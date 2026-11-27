@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,7 +26,6 @@ import org.openfinance.entity.ImportSession;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.ImportSessionRepository;
 import org.openfinance.service.ai.AIProvider;
-import org.openfinance.service.ai.FinancialQuestion;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.scheduling.annotation.Async;
@@ -392,7 +392,7 @@ public class AICategorizationService {
     private boolean hasDescriptiveText(ImportedTransaction transaction) {
         String text = String.valueOf(transaction.getMemo()) + " " + transaction.getPayee();
         return !"null null".equals(text)
-                && !FinancialQuestion.normalize(text)
+                && !normalize(text)
                         .replace("null", "")
                         .replaceAll("[\\p{L}]*[0-9]+[\\p{L}0-9]*", "")
                         .strip()
@@ -438,7 +438,7 @@ public class AICategorizationService {
     }
 
     private Set<String> words(String value) {
-        return Arrays.stream(FinancialQuestion.normalize(value).split(" "))
+        return Arrays.stream(normalize(value).split(" "))
                 .map(
                         word ->
                                 word.endsWith("ies")
@@ -533,5 +533,13 @@ public class AICategorizationService {
                     e.getClass().getSimpleName());
             return null;
         }
+    }
+
+    private static String normalize(String text) {
+        return Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}-]+", " ")
+                .strip();
     }
 }

@@ -1,13 +1,13 @@
 {
   "title": "AI Financial Advisor",
-  "subtitle": "Powered by Ollama • Ask me about your finances",
+  "subtitle": "Ask me about your finances",
   "newConversation": "New Conversation",
   "minimize": "Minimize chat",
   "closeChat": "Close chat",
   "openChat": "Open AI Assistant",
   "unavailable": {
     "title": "AI Service Unavailable",
-    "description": "The Ollama AI service is not available. Please make sure Ollama is running and try again.",
+    "description": "The configured AI service is unavailable. Check the connection and try again.",
     "retry": "Retry Connection"
   },
   "welcome": {
@@ -74,5 +74,33 @@
     "loading": "Loading conversation…",
     "hiddenTitle": "Conversation {{id}}"
   },
-  "contentHidden": "Chat content is hidden while amounts are hidden."
+  "contentHidden": "Chat content is hidden while amounts are hidden.",
+  "activity": {
+    "title": "Answer activity",
+    "thinking": "Considering your question",
+    "review": "Checking the evidence",
+    "writing": "Preparing the answer",
+    "retry": "Trying again",
+    "summary": "Reasoning summary",
+    "tool": "Financial lookup",
+    "tools": {
+      "overview": "Financial overview",
+      "accounts": "Accounts",
+      "spending": "Income and spending",
+      "budgets": "Budgets",
+      "holdings": "Assets and debts",
+      "transactions": "Transactions",
+      "insights": "Saved insights",
+      "recurring_bills": "Recurring schedules",
+      "financial_history": "Financial history",
+      "property_portfolio": "Property and portfolio"
+    },
+    "status": {
+      "running": "Reading",
+      "done": "Read",
+      "unavailable": "Unavailable",
+      "reused": "Already read",
+      "interrupted": "Interrupted"
+    }
+  }
 }

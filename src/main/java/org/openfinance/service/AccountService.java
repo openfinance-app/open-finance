@@ -1105,7 +1105,8 @@ public class AccountService {
                 pageContent, pageable, results.size());
     }
 
-    private static BigDecimal comparisonBalance(AccountResponse res, AmountCurrencyMode mode) {
+    /** Comparable account-card value, including portfolio holdings and available conversions. */
+    public static BigDecimal comparisonBalance(AccountResponse res, AmountCurrencyMode mode) {
         return AmountComparison.select(
                 res.getBalance(),
                 res.getCurrency(),

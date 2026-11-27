@@ -199,21 +199,21 @@ application:
       enabled: ${AI_CATEGORIZATION_ENABLED:true}
     # Whole-operation deadline, including all insight calls; bounded to at most 600 seconds.
     request-timeout-seconds: 600
+    max-tool-calls: ${APPLICATION_AI_MAX_TOOL_CALLS:12}
     ollama:
       base-url: http://localhost:11434
       model: llama3.2:3b
       timeout-seconds: 600
-      max-tokens: 2048
       temperature: 0.7
       max-history-messages: 10
       max-context-tokens: 8192
     openai:
+      max-context-tokens: 128000
       api-key: ''
       model: gpt-4o-mini
       temperature: 0.7
-      max-tokens: 2048
       timeout-seconds: 60
-      base-url: ''
+      base-url: ${APPLICATION_AI_OPENAI_BASE_URL:}
   cors:
     allowed-origins: http://localhost:3000
     allowed-methods: GET,POST,PUT,DELETE,OPTIONS

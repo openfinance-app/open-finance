@@ -206,6 +206,13 @@ public class InsightService {
         return insights.stream().map(this::toDto).collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
+    public List<InsightResponse> getInsightHistory(Long userId) {
+        return insightRepository.findByUser_IdOrderByPriorityAscCreatedAtDesc(userId).stream()
+                .map(this::toDto)
+                .toList();
+    }
+
     /**
      * Get top N insights for dashboard display.
      *
@@ -1075,7 +1082,7 @@ public class InsightService {
     }
 
     /** Convert an amount at a given recurring frequency to its monthly equivalent. */
-    private BigDecimal toMonthlyAmount(BigDecimal amount, RecurringFrequency frequency) {
+    public static BigDecimal toMonthlyAmount(BigDecimal amount, RecurringFrequency frequency) {
         if (amount == null || frequency == null) {
             return BigDecimal.ZERO;
         }

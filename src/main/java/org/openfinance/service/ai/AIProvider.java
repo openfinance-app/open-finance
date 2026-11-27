@@ -29,14 +29,6 @@ public interface AIProvider {
         return context;
     }
 
-    /** Conservative byte-token upper bound for providers without a locally available tokenizer. */
-    default int countInputTokens(String prompt, String context) {
-        return (instructions(context) + prompt + FinancialResponseGuard.responseSchema(context))
-                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)
-                        .length
-                + 384;
-    }
-
     /**
      * Sends a prompt with financial context and returns the complete response.
      *
@@ -45,6 +37,26 @@ public interface AIProvider {
      * @return Mono emitting the AI-generated response text
      */
     Mono<String> sendPrompt(String prompt, String context);
+
+    /** Input allowance for this model after reserving room for the reply. */
+    int inputTokenBudget();
+
+    /** Conservative token estimate for plain chat, without the structured-output schema. */
+    default int chatTextTokens(String text) {
+        return text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    }
+
+    /** Multi-turn ledger conversation without external tools or a structured-output schema. */
+    Mono<String> chat(ChatInput input);
+
+    default boolean supportsToolChat() {
+        return false;
+    }
+
+    default Mono<AgentTools.Step> toolChat(
+            ChatInput input, java.util.List<AgentTools.Round> rounds, int allowance) {
+        return Mono.error(new AgentTools.Unsupported());
+    }
 
     /** Task-specific JSON output without advisor prose or external tools. */
     Mono<String> sendStructuredPrompt(

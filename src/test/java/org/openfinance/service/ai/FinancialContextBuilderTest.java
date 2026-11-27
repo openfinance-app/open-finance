@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,38 +21,55 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openfinance.dto.AIDto;
+import org.openfinance.dto.AccountResponse;
 import org.openfinance.dto.BudgetProgressResponse;
-import org.openfinance.entity.Account;
+import org.openfinance.dto.TransactionResponse;
 import org.openfinance.entity.AcquisitionType;
 import org.openfinance.entity.Asset;
 import org.openfinance.entity.Budget;
+import org.openfinance.entity.Category;
+import org.openfinance.entity.Liability;
 import org.openfinance.entity.Transaction;
+import org.openfinance.entity.TransactionSplit;
 import org.openfinance.entity.TransactionType;
-import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.BudgetRepository;
+import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.LiabilityRepository;
 import org.openfinance.repository.TransactionRepository;
+import org.openfinance.repository.TransactionSplitRepository;
+import org.openfinance.service.AccountService;
 import org.openfinance.service.BudgetService;
+import org.openfinance.service.DashboardService;
 import org.openfinance.service.DefaultCurrencyProvider;
 import org.openfinance.service.ExchangeRateService;
+import org.openfinance.service.LiabilityService;
 import org.openfinance.service.NetWorthService;
+import org.openfinance.service.TransactionService;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.test.util.ReflectionTestUtils;
+import reactor.core.publisher.Mono;
 
 @ExtendWith(MockitoExtension.class)
 class FinancialContextBuilderTest {
-    @Mock AccountRepository accountRepository;
-    @Mock org.openfinance.repository.CategoryRepository categoryRepository;
+    @Mock AccountService accountService;
+    @Mock CategoryRepository categoryRepository;
     @Mock TransactionRepository transactionRepository;
-    @Mock org.openfinance.repository.TransactionSplitRepository transactionSplitRepository;
+    @Mock TransactionSplitRepository transactionSplitRepository;
     @Mock AssetRepository assetRepository;
     @Mock LiabilityRepository liabilityRepository;
+    @Mock LiabilityService liabilityService;
+    @Mock FinancialReportsLedger reports;
+    @Mock TransactionLedgerSearch transactionSearch;
+    @Mock TransactionService transactions;
     @Mock BudgetRepository budgetRepository;
     @Mock NetWorthService netWorthService;
     @Mock ExchangeRateService exchangeRateService;
     @Mock DefaultCurrencyProvider defaultCurrencyProvider;
     @Mock BudgetService budgetService;
+    @Mock DashboardService dashboardService;
     @Spy ObjectMapper objectMapper = new ObjectMapper();
     @Spy ResourceBundleMessageSource messageSource = messages();
     @InjectMocks FinancialContextBuilder builder;
@@ -64,113 +83,46 @@ class FinancialContextBuilderTest {
     }
 
     @Test
-    void doesNotSubstituteCurrentOrAggregateFactsForUnresolvedScopes() throws Exception {
-        String context =
-                "[FACT] "
-                        + objectMapper.writeValueAsString(
-                                new FinancialFact(
-                                        "net_worth",
-                                        "Net worth",
-                                        "6660",
-                                        "EUR",
-                                        LocalDate.now().toString(),
-                                        ""))
-                        + "\n"
-                        + "[FACT] "
-                        + objectMapper.writeValueAsString(
-                                new FinancialFact(
-                                        "account.1",
-                                        "Balance",
-                                        "6160",
-                                        "EUR",
-                                        LocalDate.now().toString(),
-                                        "Household checking"));
-        String historical =
-                builder.forQuestion(
-                        1L, Locale.ENGLISH, "What was my net worth on 2026-08-01?", context);
-        assertThat(historical)
-                .startsWith("[CLARIFICATION]")
-                .contains("historical")
-                .doesNotContain("[FACT]");
-        String unknown =
-                builder.forQuestion(
-                        1L,
-                        Locale.ENGLISH,
-                        "What is the balance of my Lunar savings account?",
-                        context);
-        assertThat(unknown)
-                .startsWith("[CLARIFICATION]")
-                .contains("exact name")
-                .doesNotContain("[FACT]");
-    }
-
-    @Test
-    void frenchGroceryAliasKeepsCategoryScope() {
-        org.openfinance.entity.Category groceries =
-                org.openfinance.entity.Category.builder()
-                        .id(41L)
-                        .name("Groceries")
-                        .nameKey("category.groceries")
-                        .build();
-        when(categoryRepository.findByUserId(1L)).thenReturn(List.of(groceries));
-        Transaction purchase = tx("200", "EUR", TransactionType.EXPENSE);
-        purchase.setCategoryId(41L);
-        Transaction other = tx("120", "EUR", TransactionType.EXPENSE);
-        other.setCategoryId(42L);
-        when(transactionRepository.findByUserIdAndDateBetween(
-                        1L, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)))
-                .thenReturn(List.of(purchase, other));
-        String context =
-                builder.forQuestion(
-                        1L,
-                        Locale.FRENCH,
-                        "Combien ai-je dépensé en courses en septembre 2026 ?",
-                        "");
-        assertThat(facts(context))
-                .containsOnlyKeys(
-                        "requested.category.41.income",
-                        "requested.category.41.expenses",
-                        "requested.category.41.net");
-        assertThat(facts(context).get("requested.category.41.expenses").amount())
-                .isEqualTo("200.00");
-    }
-
-    @Test
-    void exactCustomCategoryNameWinsOverAGroceryAlias() {
-        org.openfinance.entity.Category groceries =
-                org.openfinance.entity.Category.builder()
-                        .id(41L)
-                        .name("Groceries")
-                        .nameKey("category.groceries")
-                        .build();
-        org.openfinance.entity.Category courses =
-                org.openfinance.entity.Category.builder().id(42L).name("Courses").build();
-
-        when(categoryRepository.findByUserId(1L)).thenReturn(List.of(groceries, courses));
-        Transaction grocery = tx("200", "EUR", TransactionType.EXPENSE);
-        grocery.setCategoryId(41L);
-        Transaction course = tx("35", "EUR", TransactionType.EXPENSE);
-        course.setCategoryId(42L);
-        when(transactionRepository.findByUserIdAndDateBetween(
-                        1L, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)))
-                .thenReturn(List.of(grocery, course));
-        Map<String, FinancialFact> selected =
-                facts(
-                        builder.forQuestion(
-                                1L,
-                                Locale.FRENCH,
-                                "Combien ai-je dépensé en courses en septembre 2026 ?",
-                                ""));
-        assertThat(selected)
-                .containsOnlyKeys(
-                        "requested.category.42.income",
-                        "requested.category.42.expenses",
-                        "requested.category.42.net");
-        assertThat(selected.get("requested.category.42.expenses").amount()).isEqualTo("35.00");
+    void discussionRetrievesNamedPayeeTotalsBeyondTheRecentTransactionSample() {
+        LocalDate today = LocalDate.now();
+        LedgerQuery query =
+                new LedgerQuery(
+                        LedgerQuery.Section.SPENDING,
+                        today.withDayOfMonth(1).minusMonths(1),
+                        today.withDayOfMonth(1).minusDays(1),
+                        "Corner Market");
+        Transaction first = tx("7.19", "EUR", TransactionType.EXPENSE);
+        Transaction second = tx("10", "USD", TransactionType.EXPENSE);
+        Transaction deleted = tx("100", "EUR", TransactionType.EXPENSE);
+        deleted.setIsDeleted(true);
+        for (Transaction t : List.of(first, second, deleted)) t.setPayee("Corner Market");
+        when(transactionRepository.findByUserIdAndDateBetween(1L, query.start(), query.end()))
+                .thenReturn(List.of(first, second, deleted));
+        ConversationLedger ledger = builder.forChat(1L, Locale.ENGLISH, query, "", true);
+        assertThat(ledger.records())
+                .contains(
+                        "Expenses paid to payee — \"Corner Market\": 12.19 EUR ("
+                                + query.start()
+                                + " / "
+                                + query.end());
     }
 
     @BeforeEach
     void setup() {
+        lenient()
+                .when(transactionSearch.search(anyLong(), any(), any()))
+                .thenAnswer(
+                        inv ->
+                                new TransactionLedgerSearch(
+                                                transactions, objectMapper, messageSource)
+                                        .search(
+                                                inv.getArgument(0),
+                                                inv.getArgument(1),
+                                                inv.getArgument(2)));
+        lenient()
+                .when(transactions.searchTransactions(anyLong(), any(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+        lenient().when(liabilityService.currentDebt(any())).thenCallRealMethod();
         lenient().when(defaultCurrencyProvider.resolveForUser(1L)).thenReturn("EUR");
         lenient()
                 .when(defaultCurrencyProvider.resolve(anyString()))
@@ -205,18 +157,22 @@ class FinancialContextBuilderTest {
 
     @Test
     void usesDatedCashFlowButCurrentBalanceConversionAndExcludesTransfersAndDeletedTransactions() {
-        when(accountRepository.findByUserIdAndIsActive(1L, true))
+        when(accountService.getAccountsByUserId(1L))
                 .thenReturn(
                         List.of(
-                                Account.builder()
+                                AccountResponse.builder()
+                                        .baseCurrency("EUR")
                                         .id(1L)
                                         .name("Euro")
                                         .balance(new BigDecimal("2880"))
                                         .currency("EUR")
                                         .build(),
-                                Account.builder()
+                                AccountResponse.builder()
+                                        .baseCurrency("EUR")
                                         .id(2L)
                                         .name("Dollar")
+                                        .isConverted(true)
+                                        .balanceInBaseCurrency(new BigDecimal("720"))
                                         .balance(new BigDecimal("900"))
                                         .currency("USD")
                                         .build()));
@@ -278,7 +234,7 @@ class FinancialContextBuilderTest {
 
     @Test
     void honoursLocaleAndExcludesPlannedHoldings() {
-        when(assetRepository.findByUserId(1L))
+        when(assetRepository.findCurrentHoldingsByUserId(1L))
                 .thenReturn(
                         List.of(
                                 Asset.builder()
@@ -297,14 +253,8 @@ class FinancialContextBuilderTest {
 
     @Test
     void retrievesTheRequestedHistoricalCategoryIncludingChildrenAndDatedFx() {
-        org.openfinance.entity.Category parent =
-                org.openfinance.entity.Category.builder().id(40L).name("Food").build();
-        org.openfinance.entity.Category child =
-                org.openfinance.entity.Category.builder()
-                        .id(41L)
-                        .parentId(40L)
-                        .name("Groceries")
-                        .build();
+        Category parent = Category.builder().id(40L).name("Food").build();
+        Category child = Category.builder().id(41L).parentId(40L).name("Groceries").build();
         when(categoryRepository.findByUserId(1L)).thenReturn(List.of(parent, child));
         Transaction groceries = tx("100", "EUR", TransactionType.EXPENSE);
         groceries.setCategoryId(41L);
@@ -318,27 +268,13 @@ class FinancialContextBuilderTest {
         when(transactionRepository.findByUserIdAndDateBetween(
                         1L, LocalDate.of(2025, 9, 1), LocalDate.of(2025, 9, 30)))
                 .thenReturn(List.of(groceries, converted, unrelated, removed));
-        Map<String, FinancialFact> selected =
-                facts(
-                        builder.forQuestion(
-                                1L,
-                                Locale.ENGLISH,
-                                "How much did I spend on Food in September 2025?",
-                                "[VERIFIED_FINANCIAL_DATA]"));
-        assertThat(selected)
-                .containsOnlyKeys(
-                        "requested.category.40.income",
-                        "requested.category.40.expenses",
-                        "requested.category.40.net");
-        assertThat(selected.get("requested.category.40.expenses").amount()).isEqualTo("135.00");
-        assertThat(selected.get("requested.category.40.expenses").period())
-                .isEqualTo("2025-09-01 / 2025-09-30");
+        assertThat(historical("Food"))
+                .contains("Category expenses — \"Food\": 135.00 EUR (2025-09-01 / 2025-09-30)");
     }
 
     @Test
     void categoryIncomeDoesNotUseExpenseTotals() {
-        org.openfinance.entity.Category salary =
-                org.openfinance.entity.Category.builder().id(51L).name("Salary").build();
+        Category salary = Category.builder().id(51L).name("Salary").build();
 
         when(categoryRepository.findByUserId(1L)).thenReturn(List.of(salary));
         Transaction income = tx("2500", "EUR", TransactionType.INCOME);
@@ -348,25 +284,14 @@ class FinancialContextBuilderTest {
         when(transactionRepository.findByUserIdAndDateBetween(
                         1L, LocalDate.of(2025, 9, 1), LocalDate.of(2025, 9, 30)))
                 .thenReturn(List.of(income, other));
-        FinancialFact fact =
-                facts(
-                                builder.forQuestion(
-                                        1L,
-                                        Locale.ENGLISH,
-                                        "What was my Salary income in September 2025?",
-                                        "[VERIFIED_FINANCIAL_DATA]"))
-                        .get("requested.category.51.income");
-        assertThat(fact.amount()).isEqualTo("2500.00");
-        assertThat(fact.label()).isEqualTo("Category income");
+        assertThat(historical("Salary")).contains("Category income — \"Salary\": 2500.00 EUR");
     }
 
     @Test
     void allocatesSplitsBeforeCategoryFilteringAndConvertsAtTheTransactionDate() {
-        org.openfinance.entity.Category groceries =
-                org.openfinance.entity.Category.builder().id(41L).name("Groceries").build();
+        Category groceries = Category.builder().id(41L).name("Groceries").build();
 
-        org.openfinance.entity.Category utilities =
-                org.openfinance.entity.Category.builder().id(42L).name("Utilities").build();
+        Category utilities = Category.builder().id(42L).name("Utilities").build();
 
         when(categoryRepository.findByUserId(1L)).thenReturn(List.of(groceries, utilities));
         Transaction ordinary = tx("72.35", "EUR", TransactionType.EXPENSE);
@@ -383,114 +308,20 @@ class FinancialContextBuilderTest {
                 .when(transactionSplitRepository.findByTransactionIdIn(List.of(10L, 11L)))
                 .thenReturn(
                         List.of(
-                                org.openfinance.entity.TransactionSplit.builder()
+                                TransactionSplit.builder()
                                         .transactionId(11L)
                                         .categoryId(41L)
                                         .amount(new BigDecimal("60"))
                                         .build(),
-                                org.openfinance.entity.TransactionSplit.builder()
+                                TransactionSplit.builder()
                                         .transactionId(11L)
                                         .categoryId(42L)
                                         .amount(new BigDecimal("40"))
                                         .build()));
-        Map<String, FinancialFact> selected =
-                facts(
-                        builder.forQuestion(
-                                1L,
-                                Locale.ENGLISH,
-                                "How much did I spend on Groceries and Utilities in September 2025?",
-                                ""));
-        assertThat(selected.get("requested.category.41.expenses").amount()).isEqualTo("102.35");
-        assertThat(selected.get("requested.category.42.expenses").amount()).isEqualTo("20.00");
-        verify(exchangeRateService).convert(new BigDecimal("60"), "USD", "EUR", split.getDate());
-    }
-
-    @Test
-    void selectsAllRequestedMetricsIncludingAssetsAndLiabilities() throws Exception {
-        String context = "[VERIFIED_FINANCIAL_DATA]\n";
-        for (String id :
-                List.of(
-                        "net_worth",
-                        "assets.total",
-                        "liabilities.total",
-                        "budget.1.remaining",
-                        "account.1")) {
-            context +=
-                    "[FACT] "
-                            + objectMapper.writeValueAsString(
-                                    new FinancialFact(
-                                            id,
-                                            id,
-                                            "100.00",
-                                            "EUR",
-                                            "today",
-                                            id.startsWith("budget") ? "Groceries" : ""))
-                            + "\n";
-        }
-        assertThat(
-                        facts(
-                                builder.forQuestion(
-                                        1L,
-                                        Locale.ENGLISH,
-                                        "What is my net worth and remaining Groceries budget?",
-                                        context)))
-                .containsOnlyKeys("net_worth", "budget.1.remaining");
-        assertThat(
-                        facts(
-                                builder.forQuestion(
-                                        1L,
-                                        Locale.ENGLISH,
-                                        "How much are my total assets and liabilities?",
-                                        context)))
-                .containsOnlyKeys("assets.total", "liabilities.total");
-    }
-
-    @Test
-    void historySelectsTheCategoryWithTheNewPeriodAndUnresolvedPeriodsReadNoLedger() {
-        org.openfinance.entity.Category groceries =
-                org.openfinance.entity.Category.builder().id(41L).name("Groceries").build();
-
-        when(categoryRepository.findByUserId(1L)).thenReturn(List.of(groceries));
-        Transaction purchase = tx("72.35", "EUR", TransactionType.EXPENSE);
-        purchase.setCategoryId(41L);
-        when(transactionRepository.findByUserIdAndDateBetween(
-                        1L, LocalDate.of(2025, 10, 1), LocalDate.of(2025, 10, 31)))
-                .thenReturn(List.of(purchase));
-        FinancialFact fact =
-                facts(
-                                builder.forQuestion(
-                                        1L,
-                                        Locale.ENGLISH,
-                                        "And in October 2025?",
-                                        "",
-                                        List.of(
-                                                "How much did I spend on Groceries in September 2025?")))
-                        .get("requested.category.41.expenses");
-        assertThat(fact.amount()).isEqualTo("72.35");
-        assertThat(fact.period()).isEqualTo("2025-10-01 / 2025-10-31");
-        clearInvocations(transactionRepository);
-        assertThat(
-                        builder.forQuestion(
-                                1L, Locale.ENGLISH, "How much did I spend last quarter?", ""))
-                .doesNotContain("[FACT]")
-                .contains("Ask for explicit start and end dates");
-        verifyNoInteractions(transactionRepository);
-    }
-
-    @Test
-    void unrelatedQuestionsDoNotExposeFinancialFactsOrInviteIrrelevantNumbers() {
-        String context =
-                "[VERIFIED_FINANCIAL_DATA]\n[FACT] {\"id\":\"net_worth\",\"label\":\"Net worth\",\"amount\":\"100.00\",\"currency\":\"EUR\",\"period\":\"today\",\"entity\":\"\"}\n";
-        assertThat(
-                        builder.forQuestion(
-                                1L, Locale.ENGLISH, "What is the capital of Italy?", context))
-                .doesNotContain("[FACT]");
-        assertThat(
-                        builder.forQuestion(
-                                1L, Locale.ENGLISH, "What is my mortgage interest rate?", context))
-                .doesNotContain("[FACT]");
-        assertThat(facts(builder.forQuestion(1L, Locale.ENGLISH, "What is my net worth?", context)))
-                .containsOnlyKeys("net_worth");
+        assertThat(historical("Groceries"))
+                .contains("Category expenses — \"Groceries\": 102.35 EUR");
+        assertThat(historical("Utilities"))
+                .contains("Category expenses — \"Utilities\": 20.00 EUR");
     }
 
     private Transaction tx(String amount, String currency, TransactionType type) {
@@ -503,19 +334,31 @@ class FinancialContextBuilderTest {
                 .build();
     }
 
+    private String historical(String subject) {
+        LedgerQuery query =
+                new LedgerQuery(
+                        LedgerQuery.Section.SPENDING,
+                        LocalDate.of(2025, 9, 1),
+                        LocalDate.of(2025, 9, 30),
+                        subject);
+        return builder.forChat(1L, Locale.ENGLISH, query, "", true).records();
+    }
+
     @Test
     void retainsCryptoAndThreeDecimalFiatFactPrecision() {
         when(defaultCurrencyProvider.resolveForUser(1L)).thenReturn("BTC");
-        when(accountRepository.findByUserIdAndIsActive(1L, true))
+        when(accountService.getAccountsByUserId(1L))
                 .thenReturn(
                         List.of(
-                                Account.builder()
+                                AccountResponse.builder()
+                                        .baseCurrency("BTC")
                                         .id(1L)
                                         .name("Bitcoin")
                                         .currency("BTC")
                                         .balance(new BigDecimal("0.07636913001"))
                                         .build(),
-                                Account.builder()
+                                AccountResponse.builder()
+                                        .baseCurrency("BTC")
                                         .id(2L)
                                         .name("Dinar")
                                         .currency("KWD")
@@ -524,6 +367,56 @@ class FinancialContextBuilderTest {
         Map<String, FinancialFact> result = facts(builder.buildContext(1L, Locale.ENGLISH));
         assertThat(result.get("account.1").amount()).isEqualTo("0.07636913001");
         assertThat(result.get("account.2").amount()).isEqualTo("1.234");
+    }
+
+    @Test
+    void ranksSignedAccountCardValuesIncludingTiesAndNeverRanksMissingConversions() {
+        AccountResponse local =
+                AccountResponse.builder()
+                        .id(1L)
+                        .name("Local")
+                        .currency("EUR")
+                        .baseCurrency("EUR")
+                        .balance(new BigDecimal("-15"))
+                        .build();
+        AccountResponse foreign =
+                AccountResponse.builder()
+                        .id(2L)
+                        .name("Foreign")
+                        .currency("XOF")
+                        .baseCurrency("EUR")
+                        .balance(new BigDecimal("-9840"))
+                        .balanceInBaseCurrency(new BigDecimal("-15.000"))
+                        .isConverted(true)
+                        .build();
+        AccountResponse overdraft =
+                AccountResponse.builder()
+                        .id(3L)
+                        .name("Overdraft")
+                        .currency("EUR")
+                        .baseCurrency("EUR")
+                        .balance(new BigDecimal("-16"))
+                        .build();
+        when(accountService.getAccountsByUserId(1L)).thenReturn(List.of(overdraft, foreign, local));
+        LedgerQuery accounts = new LedgerQuery(LedgerQuery.Section.ACCOUNTS, null, null, null);
+        String records =
+                builder.forChat(
+                                1L,
+                                Locale.ENGLISH,
+                                accounts,
+                                builder.buildMinimalContext(1L, Locale.ENGLISH),
+                                false)
+                        .records();
+        assertThat(records)
+                .contains(
+                        "Highest balance", "Lowest balance", "-9840 XOF = -15.00 EUR", "Overdraft");
+        foreign.setIsConverted(false);
+        foreign.setBalanceInBaseCurrency(foreign.getBalance());
+        String partial = builder.buildMinimalContext(1L, Locale.ENGLISH);
+        assertThat(facts(partial)).doesNotContainKey("accounts.total");
+        assertThat(builder.forChat(1L, Locale.ENGLISH, accounts, partial, false).records())
+                .contains("conversion unavailable")
+                .doesNotContain("Highest balance", "Lowest balance");
     }
 
     private Map<String, FinancialFact> facts(String context) {
@@ -549,9 +442,21 @@ class FinancialContextBuilderTest {
         income.setId(32L);
         Transaction transfer = tx("40", "EUR", TransactionType.TRANSFER);
         transfer.setId(33L);
-        when(transactionRepository.findByUserIdAndDateBetween(
-                        1L, LocalDate.now().minusMonths(3), LocalDate.now()))
-                .thenReturn(List.of(expense, income, transfer));
+        List<TransactionResponse> page =
+                List.of(expense, income, transfer).stream()
+                        .map(
+                                t ->
+                                        TransactionResponse.builder()
+                                                .id(t.getId())
+                                                .date(t.getDate())
+                                                .amount(t.getAmount())
+                                                .currency(t.getCurrency())
+                                                .type(t.getType())
+                                                .description(t.getDescription())
+                                                .build())
+                        .toList();
+        when(transactions.searchTransactions(eq(1L), any(), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(page));
         Asset asset =
                 Asset.builder()
                         .id(41L)
@@ -561,8 +466,8 @@ class FinancialContextBuilderTest {
                         .currentPrice(new BigDecimal("10.01"))
                         .acquisitionType(AcquisitionType.PURCHASE)
                         .build();
-        when(assetRepository.findByUserId(1L)).thenReturn(List.of(asset));
-        org.openfinance.entity.Liability debt = new org.openfinance.entity.Liability();
+        when(assetRepository.findCurrentHoldingsByUserId(1L)).thenReturn(List.of(asset));
+        Liability debt = new Liability();
         debt.setId(51L);
         debt.setName("Mortgage");
         debt.setCurrency("GBP");
@@ -579,6 +484,125 @@ class FinancialContextBuilderTest {
     }
 
     @Test
+    void monthlyPaymentsReachTheWriterAfterSeveralBroadLookups() {
+        List<Asset> assets = new ArrayList<>();
+        for (long i = 1; i <= 32; i++) {
+            assets.add(
+                    Asset.builder()
+                            .id(i)
+                            .name("Portfolio holding " + i)
+                            .currency("EUR")
+                            .quantity(BigDecimal.ONE)
+                            .currentPrice(BigDecimal.TEN)
+                            .build());
+        }
+        when(assetRepository.findCurrentHoldingsByUserId(1L)).thenReturn(assets);
+        Liability mortgage = new Liability();
+        mortgage.setId(42L);
+        mortgage.setName("Deferred home loan");
+        mortgage.setCurrency("EUR");
+        mortgage.setCurrentBalance("80000");
+        mortgage.setMinimumPayment("600.00");
+        mortgage.setAmortizationStartDate(LocalDate.now().plusMonths(3));
+        when(liabilityRepository.findByUserIdOrderByCreatedAtDesc(1L))
+                .thenReturn(List.of(mortgage));
+        when(liabilityService.effectiveMonthlyPayment(mortgage))
+                .thenReturn(new BigDecimal("225.00"));
+
+        AIProvider provider = mock(AIProvider.class);
+        when(provider.inputTokenBudget()).thenReturn(6144);
+        when(provider.chatTextTokens(anyString())).thenCallRealMethod();
+        when(provider.supportsToolChat()).thenReturn(true);
+        List<AgentTools.Call> calls =
+                List.of(
+                        new AgentTools.Call("1", "overview", "{}"),
+                        new AgentTools.Call("2", "spending", "{}"),
+                        new AgentTools.Call("3", "holdings", "{}"),
+                        new AgentTools.Call("4", "accounts", "{}"));
+        when(provider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(Mono.just(new AgentTools.Step(calls, List.of())));
+        when(provider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            ChatInput input = inv.getArgument(0);
+                            assertThat(input.instructions()).contains("omitted");
+                            assertThat(input.instructions().lines())
+                                    .anyMatch(
+                                            line ->
+                                                    line.contains("Deferred home loan")
+                                                            && line.contains("225.00")
+                                                            && line.contains("600.00")
+                                                            && line.contains(
+                                                                    mortgage.getAmortizationStartDate()
+                                                                            .toString()));
+                            return Mono.just("Model reply");
+                        });
+        AIContextBudget budget = new AIContextBudget(provider, objectMapper);
+        AIRequestLimits limits = new AIRequestLimits();
+        LedgerChatAgent agent =
+                new LedgerChatAgent(provider, budget, builder, objectMapper, limits);
+        ReflectionTestUtils.setField(agent, "maxToolCalls", calls.size());
+        agent.answer(
+                1L,
+                AIDto.ChatRequest.builder()
+                        .includeFullContext(true)
+                        .question("What could I afford?")
+                        .build(),
+                Locale.ENGLISH,
+                messageSource.getMessage("ai.chat.instructions", null, Locale.ENGLISH),
+                List.of(),
+                10,
+                limits.deadline());
+        verify(provider).chat(any());
+    }
+
+    @Test
+    void distinguishesRepaidDebtFromAnUnknownMonthlyPayment() {
+        Liability repaid = new Liability();
+        repaid.setId(11L);
+        repaid.setName("Repaid");
+        repaid.setCurrentBalance("0");
+        repaid.setCurrency("USD");
+        Liability incomplete = new Liability();
+        incomplete.setId(12L);
+        incomplete.setName("Incomplete terms");
+        incomplete.setCurrentBalance("4000");
+        incomplete.setMinimumPayment("0");
+        incomplete.setCurrency("USD");
+        when(liabilityRepository.findByUserIdOrderByCreatedAtDesc(1L))
+                .thenReturn(List.of(repaid, incomplete));
+        when(liabilityService.effectiveMonthlyPayment(repaid)).thenReturn(BigDecimal.ZERO);
+        when(liabilityService.effectiveMonthlyPayment(incomplete)).thenReturn(null);
+        Map<String, FinancialFact> details = facts(builder.buildContext(1L, Locale.FRENCH));
+        FinancialFact paid = details.get("liability.11.monthlyPayment");
+        assertThat(paid.amount()).isEqualTo("0.00");
+        assertThat(paid.currency()).isEqualTo("USD");
+        assertThat(paid.label()).isEqualTo("Mensualité actuelle (assurance comprise)");
+        assertThat(details)
+                .containsKey("liability.12")
+                .doesNotContainKeys(
+                        "liability.11.minimumPayment",
+                        "liability.12.monthlyPayment",
+                        "liability.12.minimumPayment");
+        assertThat(facts(builder.buildMinimalContext(1L, Locale.FRENCH)))
+                .doesNotContainKeys("liability.11.monthlyPayment", "liability.12");
+        LedgerQuery holdings = new LedgerQuery(LedgerQuery.Section.HOLDINGS, null, null, null);
+        Map<Long, JsonNode> payments =
+                builder.lookup(1L, Locale.FRENCH, holdings, true).entries().stream()
+                        .filter(row -> "monthlyDebtPayment".equals(row.path("record").asText()))
+                        .collect(
+                                Collectors.toMap(
+                                        row -> row.path("liabilityId").asLong(),
+                                        Function.identity()));
+        assertThat(
+                        new BigDecimal(
+                                payments.get(11L).get("currentMonthlyIncludingInsurance").asText()))
+                .isEqualByComparingTo("0");
+        assertThat(payments.get(12L).get("currentMonthlyIncludingInsurance").isNull()).isTrue();
+        assertThat(builder.lookup(1L, Locale.FRENCH, holdings, false).entries()).isEmpty();
+    }
+
+    @Test
     void historicalCashFlowKeepsIncomeExpensesAndNetDistinct() {
         when(transactionRepository.findByUserIdAndDateBetween(
                         1L, LocalDate.of(2025, 9, 1), LocalDate.of(2025, 9, 30)))
@@ -586,59 +610,8 @@ class FinancialContextBuilderTest {
                         List.of(
                                 tx("200", "EUR", TransactionType.INCOME),
                                 tx("70", "USD", TransactionType.EXPENSE)));
-        Map<String, FinancialFact> selected =
-                facts(
-                        builder.forQuestion(
-                                1L,
-                                Locale.ENGLISH,
-                                "What was my cash flow in September 2025?",
-                                ""));
-        assertThat(selected)
-                .containsOnlyKeys("requested.income", "requested.expenses", "requested.surplus");
-        assertThat(selected.get("requested.income").amount()).isEqualTo("200.00");
-        assertThat(selected.get("requested.expenses").amount()).isEqualTo("35.00");
-        assertThat(selected.get("requested.surplus").amount()).isEqualTo("165.00");
-    }
-
-    @Test
-    void unavailableHistoricalDataDoesNotLeakPartialFacts() {
-        when(transactionRepository.findByUserIdAndDateBetween(
-                        1L, LocalDate.of(2025, 9, 1), LocalDate.of(2025, 9, 30)))
-                .thenThrow(new IllegalStateException("Database unavailable"));
-        String context =
-                builder.forQuestion(1L, Locale.ENGLISH, "What did I spend in September 2025?", "");
-        assertThat(context).contains("Requested period data unavailable").doesNotContain("[FACT]");
-    }
-
-    @Test
-    void balanceQuestionsSelectNamedAccountsAndUseTotalsOnlyWhenUnambiguous() {
-        when(accountRepository.findByUserIdAndIsActive(1L, true))
-                .thenReturn(
-                        List.of(
-                                Account.builder()
-                                        .id(1L)
-                                        .name("Travel fund")
-                                        .balance(new BigDecimal("100"))
-                                        .currency("EUR")
-                                        .build(),
-                                Account.builder()
-                                        .id(2L)
-                                        .name("Household")
-                                        .balance(new BigDecimal("500"))
-                                        .currency("EUR")
-                                        .build()));
-        String context = builder.buildMinimalContext(1L);
-        Map<String, FinancialFact> named =
-                facts(
-                        builder.forQuestion(
-                                1L,
-                                Locale.ENGLISH,
-                                "What is the balance in Travel fund?",
-                                context));
-        assertThat(named).containsOnlyKeys("account.1");
-        assertThat(named.get("account.1").amount()).isEqualTo("100.00");
-        assertThat(facts(builder.forQuestion(1L, Locale.ENGLISH, "What is my balance?", context)))
-                .containsOnlyKeys("accounts.total");
+        assertThat(historical(null))
+                .contains("200.00 EUR", "35.00 EUR", "165.00 EUR", "2025-09-01 / 2025-09-30");
     }
 
     @Test
@@ -650,107 +623,5 @@ class FinancialContextBuilderTest {
         String context = builder.buildContext(1L, Locale.ENGLISH);
         assertThat(context).contains("Budget 99 progress unavailable.");
         assertThat(facts(context)).containsKey("net_worth").doesNotContainKey("budget.99.spent");
-    }
-
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({
-        "What remains in my Groceries budget?, budget.1.remaining",
-        "How much have I spent from my Groceries budget?, budget.1.spent",
-        "Show my Groceries budget, budget.1.limit|budget.1.spent|budget.1.remaining",
-        "Show my remaining budget, budget.1.remaining|budget.2.remaining|budget.3.remaining"
-    })
-    void budgetQuestionsKeepTheRequestedCategoryAndMetric(String question, String expected)
-            throws Exception {
-        StringBuilder context = new StringBuilder("[VERIFIED_FINANCIAL_DATA]\n");
-        for (int id = 1; id <= 3; id++) {
-            for (String metric : List.of("limit", "spent", "remaining")) {
-                context.append("[FACT] ")
-                        .append(
-                                objectMapper.writeValueAsString(
-                                        new FinancialFact(
-                                                "budget." + id + "." + metric,
-                                                metric,
-                                                "100",
-                                                "EUR",
-                                                "today",
-                                                id == 1
-                                                        ? "Groceries"
-                                                        : id == 2 ? "Transport" : "")))
-                        .append("\n");
-            }
-        }
-        assertThat(facts(builder.forQuestion(1L, Locale.ENGLISH, question, context.toString())))
-                .containsOnlyKeys(expected.split("\\|"));
-        verifyNoInteractions(transactionRepository);
-    }
-
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(
-            strings = {
-                "Show my balance this year",
-                "Show my balance last quarter",
-                "Show my balance on 2024-01-01"
-            })
-    void historicalSnapshotQuestionsNeverReuseTodaysBalances(String question) {
-        assertThat(builder.forQuestion(1L, Locale.ENGLISH, question, ""))
-                .startsWith("[CLARIFICATION]")
-                .doesNotContain("[FACT]");
-        verifyNoInteractions(transactionRepository, accountRepository);
-    }
-
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({
-        "How much did I earn in September 2024?,requested.income,25.00",
-        "How much did I spend in September 2024?,requested.expenses,10.00",
-        "How much income and expenses in September 2024?,requested.surplus,15.00"
-    })
-    void scopedIncomeAndExpenseQuestionsKeepTheRequestedTotals(
-            String question, String id, String expected) {
-        Transaction deleted = tx("900", "EUR", TransactionType.EXPENSE);
-        deleted.setIsDeleted(true);
-        when(transactionRepository.findByUserIdAndDateBetween(
-                        1L, LocalDate.of(2024, 9, 1), LocalDate.of(2024, 9, 30)))
-                .thenReturn(
-                        List.of(
-                                tx("25", "EUR", TransactionType.INCOME),
-                                tx("10", "EUR", TransactionType.EXPENSE),
-                                deleted));
-        Map<String, FinancialFact> selected =
-                facts(builder.forQuestion(1L, Locale.ENGLISH, question, ""));
-        assertThat(selected.get(id).amount()).isEqualTo(expected);
-        if (!id.endsWith("surplus")) assertThat(selected).hasSize(1);
-    }
-
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
-    void ambiguousGroceryAliasesAskForACategoryInsteadOfCombiningTotals(boolean sameKey) {
-        when(categoryRepository.findByUserId(1L))
-                .thenReturn(
-                        List.of(
-                                org.openfinance.entity.Category.builder()
-                                        .id(1L)
-                                        .name("Groceries")
-                                        .build(),
-                                org.openfinance.entity.Category.builder()
-                                        .id(2L)
-                                        .name("Food shopping")
-                                        .nameKey(sameKey ? "category.groceries" : "category.other")
-                                        .build()));
-        String answer =
-                builder.forQuestion(
-                        1L,
-                        Locale.ENGLISH,
-                        "How much did I spend on grocery in September 2024?",
-                        "");
-        if (sameKey) {
-            assertThat(answer).startsWith("[CLARIFICATION]");
-            verifyNoInteractions(transactionRepository);
-        } else {
-            assertThat(facts(answer))
-                    .containsOnlyKeys(
-                            "requested.category.1.income",
-                            "requested.category.1.expenses",
-                            "requested.category.1.net");
-        }
     }
 }

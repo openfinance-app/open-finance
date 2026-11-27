@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,11 +18,9 @@ import org.openfinance.exception.ResourceNotFoundException;
 import org.openfinance.repository.AIConversationRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.repository.UserSettingsRepository;
-import org.openfinance.service.ai.AIContextBudget;
 import org.openfinance.service.ai.AIProvider;
 import org.openfinance.service.ai.AIRequestLimits;
-import org.openfinance.service.ai.FinancialContextBuilder;
-import org.openfinance.service.ai.FinancialResponseGuard;
+import org.openfinance.service.ai.LedgerChatAgent;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
@@ -36,8 +35,8 @@ import reactor.core.publisher.Flux;
  *
  * <ol>
  *   <li>Load or create conversation
- *   <li>Build financial context from user data
- *   <li>Call Ollama with context + question + history
+ *   <li>Provide the current question and conversation history to the configured model
+ *   <li>Run the financial lookups the model requests to answer the question
  *   <li>Save conversation messages
  *   <li>Return formatted response
  * </ol>
@@ -56,8 +55,7 @@ public class AIService {
     private final AIProvider aiProvider;
     private final AIConversationWriter conversationWriter;
     private final AIRequestLimits requestLimits;
-    private final AIContextBudget contextBudget;
-    private final FinancialContextBuilder contextBuilder;
+    private final LedgerChatAgent chatAgent;
     private final AIConversationRepository conversationRepository;
     private final UserRepository userRepository;
     private final UserSettingsRepository userSettingsRepository;
@@ -74,20 +72,25 @@ public class AIService {
      *
      * <ol>
      *   <li>Load conversation (or create new)
-     *   <li>Build financial context
-     *   <li>Load conversation history (last N messages)
-     *   <li>Call Ollama with context + history + question
+     *   <li>Load conversation history
+     *   <li>Answer the request with the financial context it needs
      *   <li>Save user message and AI response
      *   <li>Return formatted response DTO
      * </ol>
      *
      * @param userId User ID making the request
      * @param request Chat request containing question and optional conversation ID
-     * @return Mono emitting ChatResponse with AI's answer
+     * @return saved conversation ID and answer
      * @throws ResourceNotFoundException if conversation not found or not owned by user
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AIDto.ChatResponse askQuestion(Long userId, AIDto.ChatRequest request) {
+        return askQuestion(userId, request, steps -> {});
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public AIDto.ChatResponse askQuestion(
+            Long userId, AIDto.ChatRequest request, Consumer<List<AIDto.Activity>> progress) {
         log.info(
                 "Processing AI request for user {} (conversation: {}, question length: {})",
                 userId,
@@ -102,61 +105,21 @@ public class AIService {
         // 1. Load or create conversation
         AIConversation conversation = loadOrCreateConversation(userId, request.getConversationId());
 
-        // 2. Build financial context with locale
-        String context =
-                Boolean.TRUE.equals(request.getIncludeFullContext())
-                        ? contextBuilder.buildContext(userId, locale)
-                        : contextBuilder.buildMinimalContext(userId, locale);
-
         List<AIDto.Message> history = parseMessages(conversation.getMessages());
-        context =
-                contextBuilder.forQuestion(
+        String instructions = messageSource.getMessage("ai.chat.instructions", null, locale);
+        AIDto.Message reply =
+                chatAgent.answer(
                         userId,
+                        request,
                         locale,
-                        request.getQuestion(),
-                        context,
-                        history.stream()
-                                .filter(message -> "user".equals(message.getRole()))
-                                .map(AIDto.Message::getContent)
-                                .toList());
-
-        String clarification =
-                context.startsWith("[CLARIFICATION] ")
-                        ? context.substring("[CLARIFICATION] ".length())
-                        : null;
-
-        // 2a. Add language instruction for non-English locales
-        String languageInstruction = buildLanguageInstruction(locale);
-        String fullContext =
-                contextBudget.compose(
-                        request.getQuestion(),
-                        languageInstruction.isEmpty()
-                                ? context
-                                : languageInstruction + "\n\n" + context,
+                        instructions,
                         history,
-                        maxHistoryMessages);
-
-        // 3. Call AI provider (block on the reactive call to stay on the servlet
-        // thread). Safe re: SecurityContextHolder: userId/locale/context are all resolved
-        // above on this servlet thread *before* the reactive chain runs, and no provider
-        // implementation reads SecurityContextHolder inside a Mono/Flux operator. If that
-        // ever changes, don't rely on ThreadLocal SecurityContext propagating onto the
-        // WebClient's Netty event-loop threads — pass the needed value in explicitly instead.
-        String aiResponse;
-        try {
-            aiResponse =
-                    clarification != null
-                            ? clarification
-                            : verifiedAnswer(request.getQuestion(), fullContext, locale, deadline);
-        } catch (RuntimeException ex) {
-            throw ex instanceof org.openfinance.service.ai.AIProviderException providerError
-                    ? providerError
-                    : new org.openfinance.service.ai.AIProviderException(
-                            aiProvider.getProviderName(), "AI request failed", ex);
-        }
+                        maxHistoryMessages,
+                        deadline,
+                        progress);
 
         // 4. Save conversation messages
-        saveConversationMessages(conversation, request.getQuestion(), aiResponse);
+        saveConversationMessages(conversation, request.getQuestion(), reply);
 
         // 5. Generate title if first message
         if (conversation.getTitle() == null) {
@@ -165,29 +128,7 @@ public class AIService {
         conversation = conversationWriter.save(conversation);
 
         // 6. Return formatted response
-        return buildChatResponse(conversation, aiResponse);
-    }
-
-    private String verifiedAnswer(String question, String context, Locale locale, long deadline) {
-        com.fasterxml.jackson.databind.JsonNode schema =
-                FinancialResponseGuard.responseSchema(context);
-        String instructions = context;
-        for (int attempt = 0; attempt < 2; attempt++) {
-            String response =
-                    aiProvider
-                            .sendStructuredPrompt(question, instructions, schema)
-                            .block(requestLimits.remaining(deadline));
-            try {
-                return FinancialResponseGuard.verifyRequestedFacts(response, context, locale);
-            } catch (org.openfinance.service.ai.AIProviderException invalid) {
-                if (attempt == 1) throw invalid;
-                instructions =
-                        context
-                                + "\nYour previous answer did not satisfy the contract. Keep explanation qualitative: no digits, monetary amounts, currencies, or numbers spelled out. Select the relevant factIds for numeric answers; the application will display their exact values. Return JSON only.";
-            }
-        }
-        throw new org.openfinance.service.ai.AIProviderException(
-                aiProvider.getProviderName(), "Unverified answer");
+        return buildChatResponse(conversation, reply);
     }
 
     /** Buffered compatibility API. Resolve and persist on the authenticated servlet thread. */
@@ -310,7 +251,7 @@ public class AIService {
     }
 
     private void saveConversationMessages(
-            AIConversation conversation, String question, String response) {
+            AIConversation conversation, String question, AIDto.Message reply) {
         try {
             // Parse existing messages
             List<AIDto.Message> messages = parseMessages(conversation.getMessages());
@@ -324,12 +265,9 @@ public class AIService {
                             .build());
 
             // Add assistant message
-            messages.add(
-                    AIDto.Message.builder()
-                            .role("assistant")
-                            .content(response)
-                            .timestamp(LocalDateTime.now())
-                            .build());
+            reply.setRole("assistant");
+            reply.setTimestamp(LocalDateTime.now());
+            messages.add(reply);
 
             // Save back to conversation
             conversation.setMessages(objectMapper.writeValueAsString(messages));
@@ -362,12 +300,14 @@ public class AIService {
         return title;
     }
 
-    private AIDto.ChatResponse buildChatResponse(AIConversation conversation, String response) {
+    private AIDto.ChatResponse buildChatResponse(AIConversation conversation, AIDto.Message reply) {
         return AIDto.ChatResponse.builder()
-                .response(response)
+                .response(reply.getContent())
+                .valuations(reply.getValuations())
+                .activity(reply.getActivity())
                 .conversationId(conversation.getId())
                 .timestamp(LocalDateTime.now())
-                .tokenCount(estimateTokenCount(response))
+                .tokenCount(estimateTokenCount(reply.getContent()))
                 .build();
     }
 
@@ -415,23 +355,5 @@ public class AIService {
                             return new Locale(lang != null ? lang : "en");
                         })
                 .orElse(Locale.ENGLISH);
-    }
-
-    /**
-     * Builds language instruction for non-English locales. Returns empty string for English.
-     *
-     * @param locale Target locale
-     * @return Language instruction or empty string for English
-     */
-    private String buildLanguageInstruction(Locale locale) {
-        if (locale.getLanguage().equals("en")) {
-            return "";
-        }
-        String languageName = locale.getDisplayLanguage(locale);
-        return messageSource.getMessage(
-                "ai.language.instruction",
-                new Object[] {languageName},
-                "Important: Please respond in " + languageName,
-                locale);
     }
 }

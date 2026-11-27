@@ -42,7 +42,7 @@ class OpenAIResponsesContractTest {
                         0.7,
                         2048,
                         5,
-                        "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+                        "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/responses");
     }
 
     @AfterEach

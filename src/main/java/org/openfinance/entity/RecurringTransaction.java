@@ -323,13 +323,25 @@ public class RecurringTransaction {
      */
     public LocalDate calculateNextOccurrence() {
         initializeAnchor();
+        return advance(nextOccurrence, frequency, anchorDay, 1);
+    }
+
+    public static LocalDate advance(
+            LocalDate date, RecurringFrequency frequency, int anchor, long steps) {
+        if (steps == 0) return date;
+        LocalDate next =
+                switch (frequency) {
+                    case DAILY -> date.plusDays(steps);
+                    case WEEKLY -> date.plusWeeks(steps);
+                    case BIWEEKLY -> date.plusWeeks(2 * steps);
+                    case MONTHLY -> date.plusMonths(steps);
+                    case QUARTERLY -> date.plusMonths(3 * steps);
+                    case YEARLY -> date.plusYears(steps);
+                };
         return switch (frequency) {
-            case DAILY -> nextOccurrence.plusDays(1);
-            case WEEKLY -> nextOccurrence.plusWeeks(1);
-            case BIWEEKLY -> nextOccurrence.plusWeeks(2);
-            case MONTHLY -> anchoredDate(nextOccurrence.plusMonths(1));
-            case QUARTERLY -> anchoredDate(nextOccurrence.plusMonths(3));
-            case YEARLY -> anchoredDate(nextOccurrence.plusYears(1));
+            case MONTHLY, QUARTERLY, YEARLY -> next.withDayOfMonth(
+                    Math.min(anchor, next.lengthOfMonth()));
+            default -> next;
         };
     }
 
@@ -343,10 +355,6 @@ public class RecurringTransaction {
     @PreUpdate
     private void initializeAnchor() {
         if (anchorDay == null && nextOccurrence != null) anchorDay = nextOccurrence.getDayOfMonth();
-    }
-
-    private LocalDate anchoredDate(LocalDate candidate) {
-        return candidate.withDayOfMonth(Math.min(anchorDay, candidate.lengthOfMonth()));
     }
 
     /**

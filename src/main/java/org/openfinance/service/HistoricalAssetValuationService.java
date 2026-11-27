@@ -12,4 +12,8 @@ public interface HistoricalAssetValuationService {
 
     BigDecimal valueAt(
             Asset asset, List<Transaction> transactions, LocalDate date, String currency);
+
+    /** Value a historical position using only prices and executions already in the ledger. */
+    BigDecimal recordedValueAt(
+            Asset asset, List<Transaction> transactions, LocalDate date, String currency);
 }

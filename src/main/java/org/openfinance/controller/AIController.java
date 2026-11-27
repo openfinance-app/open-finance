@@ -1,6 +1,11 @@
 package org.openfinance.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +40,7 @@ import org.springframework.web.bind.annotation.*;
 @Slf4j
 public class AIController {
     private final AIService aiService;
+    private final ObjectMapper mapper;
 
     /**
      * Sends a question to the AI assistant and receives a response.
@@ -91,6 +97,42 @@ public class AIController {
                 user.getId(),
                 request.getQuestion().length());
         return ResponseEntity.ok(aiService.askQuestion(user.getId(), request));
+    }
+
+    /** Flush progress on the authenticated request thread, preserving the encryption session. */
+    @PostMapping(value = "/chat/activity", produces = MediaType.APPLICATION_NDJSON_VALUE)
+    public void chatActivity(
+            @Valid @RequestBody AIDto.ChatRequest request,
+            Authentication authentication,
+            HttpServletResponse response) {
+        User user = (User) authentication.getPrincipal();
+        try {
+            AIDto.ChatResponse answer =
+                    aiService.askQuestion(
+                            user.getId(),
+                            request,
+                            steps -> writeEvent(response, "activity", steps));
+            writeEvent(response, "answer", answer);
+        } catch (RuntimeException failure) {
+            if (!response.isCommitted()) throw failure;
+            writeEvent(response, "error", "chat_failed");
+        }
+    }
+
+    private void writeEvent(HttpServletResponse response, String type, Object data) {
+        if (!response.isCommitted()) {
+            response.setContentType(MediaType.APPLICATION_NDJSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.setHeader("Cache-Control", "no-store");
+            response.setHeader("X-Accel-Buffering", "no");
+        }
+        try {
+            response.getWriter()
+                    .write(mapper.writeValueAsString(Map.of("type", type, "data", data)) + "\n");
+            response.flushBuffer();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /**

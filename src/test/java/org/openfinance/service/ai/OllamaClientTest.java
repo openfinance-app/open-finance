@@ -87,12 +87,10 @@ class OllamaClientTest {
             // When
             String model = (String) ReflectionTestUtils.getField(ollamaClient, "model");
             double temperature = (double) ReflectionTestUtils.getField(ollamaClient, "temperature");
-            int maxTokens = (int) ReflectionTestUtils.getField(ollamaClient, "maxTokens");
 
             // Then
             assertThat(model).isEqualTo("llama3.2:3b");
             assertThat(temperature).isEqualTo(0.7);
-            assertThat(maxTokens).isEqualTo(2048);
         }
     }
 
@@ -150,14 +148,14 @@ class OllamaClientTest {
             // Given
             int customMaxTokens = 4096;
             OllamaClient client =
-                    new OllamaClient(
-                            "http://localhost:11434", "llama3.2:3b", 60, customMaxTokens, 0.7);
+                    new OllamaClient("http://127.0.0.1:1", "llama3.2:3b", 60, customMaxTokens, 0.7);
 
             // When
-            int maxTokens = (int) ReflectionTestUtils.getField(client, "maxTokens");
+            ModelContextWindow window =
+                    (ModelContextWindow) ReflectionTestUtils.getField(client, "contextWindow");
 
             // Then
-            assertThat(maxTokens).isEqualTo(customMaxTokens);
+            assertThat(window.limits().block().reply()).isEqualTo(customMaxTokens);
         }
     }
 

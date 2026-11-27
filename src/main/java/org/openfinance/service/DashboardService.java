@@ -1726,6 +1726,19 @@ public class DashboardService {
     }
 
     /** Aggregates allocations, using the parent currency and effective date for every split. */
+    @Transactional(readOnly = true)
+    public Map<String, BigDecimal> getSpendingByCategory(
+            Long userId, LocalDate start, LocalDate end, Long accountId) {
+        List<Transaction> expenses =
+                transactionRepository.findByUserIdAndDateBetween(userId, start, end).stream()
+                        .filter(
+                                t ->
+                                        accountId.equals(t.getAccountId())
+                                                && t.getType() == TransactionType.EXPENSE)
+                        .toList();
+        return categoryTotals(userId, expenses);
+    }
+
     private Map<String, BigDecimal> categoryTotals(Long userId, List<Transaction> transactions) {
         String base =
                 defaultCurrencyProvider.resolve(

@@ -239,7 +239,7 @@ Each backup includes a content checksum. Open-Finance verifies it on restore and
 | -------------------------------- | ---------------------------------- | ---------------------------------------- |
 | Yahoo Finance (yfinance wrapper) | Ticker symbols only (e.g., `AAPL`) | Live price fetch                         |
 | Ollama (local)                   | Financial context + question       | AI chat — local, no internet             |
-| OpenAI (optional)                | Financial context + question       | Only if `provider: openai` is configured |
+| OpenAI or configured compatible endpoint | Chat questions and relevant financial context, insight requests, or transaction categorization inputs | When an AI feature uses `provider: openai` |
 
 ### Disabling External Calls (air-gapped mode)
 

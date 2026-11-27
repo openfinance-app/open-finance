@@ -1,10 +1,13 @@
 package org.openfinance.service.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -44,7 +47,7 @@ public class OllamaClient {
 
     private final WebClient webClient;
     private final String model;
-    private final int maxTokens;
+    private final ModelContextWindow contextWindow;
     private final double temperature;
 
     /**
@@ -53,17 +56,26 @@ public class OllamaClient {
      * @param baseUrl Base URL for Ollama API (default: http://localhost:11434)
      * @param model Model name to use (default: llama3.2:3b)
      * @param timeoutSeconds Request timeout in seconds (default: 60)
-     * @param maxTokens Maximum tokens in response (default: 2048)
+     * @param maxTokens Fallback reply limit, or zero for the provider default
      * @param temperature Sampling temperature 0.0-1.0 (default: 0.7)
      */
+    public OllamaClient(
+            String baseUrl, String model, int timeoutSeconds, int maxTokens, double temperature) {
+        this(baseUrl, model, timeoutSeconds, maxTokens, temperature, 8192);
+    }
+
+    @Autowired
     public OllamaClient(
             @Value("${application.ai.ollama.base-url}") String baseUrl,
             @Value("${application.ai.ollama.model}") String model,
             @Value("${application.ai.ollama.timeout-seconds}") int timeoutSeconds,
-            @Value("${application.ai.ollama.max-tokens}") int maxTokens,
-            @Value("${application.ai.ollama.temperature}") double temperature) {
+            @Value("${application.ai.max-output-tokens:${application.ai.ollama.max-tokens:0}}")
+                    int maxTokens,
+            @Value("${application.ai.ollama.temperature}") double temperature,
+            @Value(
+                            "${application.ai.max-context-tokens:${application.ai.ollama.max-context-tokens:8192}}")
+                    int contextFallback) {
         this.model = model;
-        this.maxTokens = maxTokens;
         this.temperature = temperature;
 
         this.webClient =
@@ -79,6 +91,8 @@ public class OllamaClient {
                                                                 .MAX_IN_MEMORY_SIZE_BYTES))
                         .build();
 
+        this.contextWindow =
+                ModelContextWindow.ollama(webClient, model, contextFallback, maxTokens);
         log.info(
                 "Initialized OllamaClient with base URL: {}, model: {}, timeout: {}s",
                 baseUrl,
@@ -125,16 +139,8 @@ public class OllamaClient {
 
         request.setMessages(List.of(systemMsg, userMsg));
 
-        // Options for generation
-        request.setOptions(new GenerationOptions(temperature, maxTokens));
-
-        return webClient
-                .post()
-                .uri("/api/chat")
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(request)
-                .retrieve()
-                .bodyToMono(ChatResponse.class)
+        return post(request)
+                .flatMap(response -> response.bodyToMono(ChatResponse.class))
                 .map(response -> response.getMessage().getContent())
                 .timeout(Duration.ofSeconds(60))
                 .doOnSuccess(
@@ -192,15 +198,8 @@ public class OllamaClient {
         userMsg.setContent(prompt);
 
         request.setMessages(List.of(systemMsg, userMsg));
-        request.setOptions(new GenerationOptions(temperature, maxTokens));
-
-        return webClient
-                .post()
-                .uri("/api/chat")
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(request)
-                .retrieve()
-                .bodyToFlux(ChatResponse.class)
+        return post(request)
+                .flatMapMany(response -> response.bodyToFlux(ChatResponse.class))
                 .mapNotNull(
                         response ->
                                 response.getMessage() == null
@@ -236,6 +235,37 @@ public class OllamaClient {
                 .timeout(Duration.ofSeconds(5))
                 .onErrorReturn(false)
                 .doOnSuccess(available -> log.debug("Ollama availability check: {}", available));
+    }
+
+    private Mono<WebClient.ResponseSpec> post(ChatRequest request) {
+        return contextWindow
+                .limits()
+                .map(
+                        limits -> {
+                            int input =
+                                    request.getMessages().stream()
+                                            .mapToInt(
+                                                    message ->
+                                                            message.getContent()
+                                                                            .getBytes(
+                                                                                    StandardCharsets
+                                                                                            .UTF_8)
+                                                                            .length
+                                                                    + 8)
+                                            .sum();
+                            int reply = limits.forInput(input).reply();
+                            request.setOptions(
+                                    new GenerationOptions(
+                                            temperature,
+                                            limits.window(),
+                                            reply > 0 ? reply : null));
+                            return webClient
+                                    .post()
+                                    .uri("/api/chat")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .bodyValue(request)
+                                    .retrieve();
+                        });
     }
 
     /**
@@ -289,18 +319,11 @@ public class OllamaClient {
         private String content;
     }
 
-    @Data
-    private static class GenerationOptions {
-        private double temperature;
-
-        @JsonProperty("num_predict")
-        private int numPredict;
-
-        public GenerationOptions(double temperature, int numPredict) {
-            this.temperature = temperature;
-            this.numPredict = numPredict;
-        }
-    }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record GenerationOptions(
+            double temperature,
+            @JsonProperty("num_ctx") int contextWindow,
+            @JsonProperty("num_predict") Integer replyLimit) {}
 
     @Data
     private static class ChatResponse {

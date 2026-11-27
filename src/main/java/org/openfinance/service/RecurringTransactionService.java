@@ -1008,6 +1008,7 @@ public class RecurringTransactionService {
                         .frequency(entity.getFrequency())
                         .frequencyDisplayName(entity.getFrequency().getDisplayName())
                         .nextOccurrence(entity.getNextOccurrence())
+                        .anchorDay(entity.getAnchorDay())
                         .endDate(entity.getEndDate())
                         .isActive(entity.getIsActive())
                         .createdAt(entity.getCreatedAt())

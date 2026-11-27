@@ -769,7 +769,6 @@ public class NetWorthService {
 
         List<Account> accounts = accountRepository.findByUserId(userId);
         List<Asset> assets = assetRepository.findByUserId(userId);
-        List<Transaction> allTransactions = transactionRepository.findByUserId(userId);
 
         // New quotes invalidate derived snapshots. Finish those writes before deciding which
         // dates to rebuild, including dates when a holding's quantity was still zero.
@@ -782,6 +781,88 @@ public class NetWorthService {
             }
         }
 
+        int savedCount =
+                reconstructPositions(
+                        userId,
+                        baseCurrency,
+                        accounts,
+                        assets,
+                        observationDates(startDate, effectiveEnd),
+                        false,
+                        snapshot -> {
+                            synchronized (
+                                    snapshotLocks.computeIfAbsent(
+                                            userId, ignored -> new Object())) {
+                                snapshotWriter.saveReconstructed(userId, snapshot);
+                            }
+                        });
+        log.info(
+                "Backfilled {} net worth snapshots for user {} from {} to {}",
+                savedCount,
+                userId,
+                startDate,
+                effectiveEnd);
+        return savedCount;
+    }
+
+    /**
+     * Existing observations plus missing month starts and exact boundaries reconstructed in memory.
+     */
+    @Transactional(readOnly = true)
+    public List<NetWorth> readNetWorthSeries(
+            Long userId, LocalDate start, LocalDate end, String currency) {
+        if (end.isAfter(ReportingClock.today())) end = ReportingClock.today();
+        if (start.isAfter(end)) return List.of();
+        Map<LocalDate, NetWorth> points = new java.util.TreeMap<>();
+        for (NetWorth saved : getNetWorthHistory(userId, start, end))
+            points.put(saved.getSnapshotDate(), inReportingCurrency(saved, currency));
+        if (end.equals(ReportingClock.today())) {
+            BigDecimal totalAssets = calculateTotalAssets(userId, currency);
+            BigDecimal totalLiabilities = calculateTotalLiabilities(userId, currency);
+            points.put(
+                    end,
+                    NetWorth.builder()
+                            .snapshotDate(end)
+                            .totalAssets(totalAssets)
+                            .totalLiabilities(totalLiabilities)
+                            .netWorth(totalAssets.subtract(totalLiabilities))
+                            .currency(currency)
+                            .build());
+        }
+        java.util.SortedSet<LocalDate> missing = observationDates(start, end);
+        missing.removeAll(points.keySet());
+        if (!missing.isEmpty())
+            reconstructPositions(
+                    userId,
+                    currency,
+                    accountRepository.findByUserId(userId),
+                    assetRepository.findByUserId(userId),
+                    missing,
+                    true,
+                    snapshot -> points.put(snapshot.getSnapshotDate(), snapshot));
+        return List.copyOf(points.values());
+    }
+
+    private java.util.SortedSet<LocalDate> observationDates(
+            LocalDate startDate, LocalDate effectiveEnd) {
+        java.util.SortedSet<LocalDate> dates =
+                new java.util.TreeSet<>(List.of(startDate, effectiveEnd));
+        for (LocalDate month = startDate.withDayOfMonth(1);
+                !month.isAfter(effectiveEnd);
+                month = month.plusMonths(1)) if (!month.isBefore(startDate)) dates.add(month);
+        return dates;
+    }
+
+    private int reconstructPositions(
+            Long userId,
+            String baseCurrency,
+            List<Account> accounts,
+            List<Asset> assets,
+            Set<LocalDate> snapshotDates,
+            boolean recordedQuotesOnly,
+            java.util.function.Consumer<NetWorth> collect) {
+        if (snapshotDates.isEmpty()) return 0;
+        List<Transaction> allTransactions = transactionRepository.findByUserId(userId);
         // Group transactions by source account and destination account
         Map<Long, List<Transaction>> txBySourceAccount =
                 allTransactions.stream().collect(Collectors.groupingBy(Transaction::getAccountId));
@@ -836,20 +917,12 @@ public class NetWorthService {
                         .collect(Collectors.groupingBy(Transaction::getLiabilityId));
 
         int savedCount = 0;
-        // Monthly samples alone cannot describe a historical month or a custom range.
-        // Reconstruct both exact boundaries with the same dated ledger as every other point.
-        java.util.SortedSet<LocalDate> snapshotDates = new java.util.TreeSet<>();
-        snapshotDates.add(startDate);
-        snapshotDates.add(effectiveEnd);
-        LocalDate month = startDate.withDayOfMonth(1);
-        while (!month.isAfter(effectiveEnd)) {
-            if (!month.isBefore(startDate)) snapshotDates.add(month);
-            month = month.plusMonths(1);
-        }
-
         for (LocalDate targetDate : snapshotDates) {
 
-            if (netWorthRepository.findByUserIdAndSnapshotDate(userId, targetDate).isEmpty()) {
+            if (recordedQuotesOnly
+                    || netWorthRepository
+                            .findByUserIdAndSnapshotDate(userId, targetDate)
+                            .isEmpty()) {
                 BigDecimal totalAssets = BigDecimal.ZERO;
                 BigDecimal totalLiabilities = BigDecimal.ZERO;
                 Set<Long> excludedAccounts =
@@ -912,8 +985,11 @@ public class NetWorthService {
                         continue;
                     }
                     BigDecimal marketValue =
-                            historicalAssetValuation.valueAt(
-                                    asset, allTransactions, targetDate, baseCurrency);
+                            recordedQuotesOnly
+                                    ? historicalAssetValuation.recordedValueAt(
+                                            asset, allTransactions, targetDate, baseCurrency)
+                                    : historicalAssetValuation.valueAt(
+                                            asset, allTransactions, targetDate, baseCurrency);
                     totalAssets = totalAssets.add(marketValue);
                 }
 
@@ -1033,15 +1109,14 @@ public class NetWorthService {
                             NetWorth.builder()
                                     .userId(userId)
                                     .snapshotDate(targetDate)
+                                    .reconstructed(true)
                                     .totalAssets(totalAssets)
                                     .totalLiabilities(totalLiabilities)
                                     .netWorth(netWorthAtDate)
                                     .currency(baseCurrency)
                                     .currencyId(resolveCurrencyId(baseCurrency))
                                     .build();
-                    synchronized (snapshotLocks.computeIfAbsent(userId, ignored -> new Object())) {
-                        snapshotWriter.saveReconstructed(userId, snapshot);
-                    }
+                    collect.accept(snapshot);
                     savedCount++;
                     log.debug(
                             "Backfilled net worth snapshot for user {} on {}: assets={}, liabilities={}, net={}",
@@ -1053,13 +1128,6 @@ public class NetWorthService {
                 }
             }
         }
-
-        log.info(
-                "Backfilled {} net worth snapshots for user {} from {} to {}",
-                savedCount,
-                userId,
-                startDate,
-                effectiveEnd);
         return savedCount;
     }
 

@@ -22,7 +22,7 @@ Example questions you can ask:
 
 - “How much did I spend on restaurants last month?”
 - “Am I on track with my grocery budget?”
-- “What’s my net worth trend over the last 6 months?”
+- “If I spent 10% less on restaurants, how much could I save?”
 - “Which category had the highest spending in March?”
 
 ---
@@ -34,7 +34,7 @@ Open-Finance supports two AI backends:
 | Provider              | Description                                                                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | **Ollama (local)**    | Runs entirely on your device — no data leaves your machine. This is the default.                                    |
-| **OpenAI (optional)** | Uses OpenAI’s API for potentially better answers. When enabled, a summary of your financial data is sent to OpenAI. |
+| **OpenAI or compatible server** | Sends the question and relevant financial context to the API endpoint configured for the installation. |
 
 The active provider is configured by your administrator. See [Security Features](security-features.md) for privacy considerations when using OpenAI.
 
@@ -50,22 +50,61 @@ Each chat session is stored as a separate conversation. You can maintain multipl
 
 ---
 
+While a reply is being prepared, open the activity line to follow its financial lookups. Afterward, select **Answer activity** above the reply to see the tools used, their stated purpose, the periods consulted and any unavailable results. Providers that supply public reasoning summaries can show them here too. The activity is saved with the reply and follows the same visibility setting as the conversation.
+
 ## What the Assistant Knows
 
-Before answering your question, the assistant automatically retrieves and uses:
+You can start with a suggested question or write your own. Follow-ups in the same conversation can refer to earlier questions, answers and plans. For example, after asking where your money went this month, you can ask “Which of those expenses could I reduce?” or “What about last month?”
 
-- Your total assets, liabilities, and net worth
-- Your last 30 days of transactions (summarised by category)
-- Your active budgets and their current progress
-- Your currency and locale settings
+The four suggested questions are editable prompts. The configured model can answer directly or call read-only tools, inspect their results and make further lookups before replying. For example, it can fetch March and April grocery totals separately, or read a saved alert, identify a merchant and then check that merchant’s recurring bills. After a native tool lookup, the model checks which sources it actually read and can fetch evidence for a missing part of the question. Recent conversation turns remain available for follow-up questions.
 
-This means you never need to paste or explain your data — the assistant already has the context it needs.
+Open-Finance uses native function calling with Ollama, OpenAI Chat Completions and OpenAI Responses when supported. When the model returns text without a native call, it checks the question and the records collected so far and selects any further lookups using structured JSON. The same lookup flow is available on endpoints that reject native tools. The model writes the final chat reply in a separate request with access to the collected records and conversation history. Each turn shares the installation’s request timeout and allows up to 12 tool calls by default. Administrators can set `APPLICATION_AI_MAX_TOOL_CALLS` in the deployment environment. If a lookup limit is reached, the assistant receives the results collected so far and is asked to identify any gaps.
+
+The records include dated income and expenses, category spending, active budgets, holdings and debts. Active accounts include their native balances and the base-currency valuations used by the Accounts page. Highest and lowest positions are labeled when all active accounts can be compared. Historical spending uses transaction-date conversions.
+
+OF reads the selected model’s context window from the configured endpoint and reserves room for the reply. Ollama reports the loaded window, or model settings when the model is unloaded. OpenAI-compatible servers can report a window in their model list or model details. If the endpoint omits it or is unavailable, OF uses `APPLICATION_AI_MAX_CONTEXT_TOKENS` when set. The fallback defaults to 128,000 tokens for OpenAI-compatible endpoints and 8,192 for Ollama.
+
+OF discovers the reply limit independently, including Ollama’s `num_predict` setting. OF reserves up to 2,048 tokens while packing the conversation. Short requests can use the full advertised output allowance. For longer requests OF fits the allowance to the space left by the estimated input, including tool results. When no output limit is published, set `APPLICATION_AI_MAX_OUTPUT_TOKENS` for an explicit fallback or leave it unset to use the endpoint’s default.
+
+The model receives as many complete records and recent turns as its context window permits. Historical cash flows are dated separately from current balances. Amounts in assistant replies use your current currency display mode, number format and decimal places, including when you reopen a saved conversation.
+
+---
+
+## Connect an MCP client
+
+The built-in assistant and external Model Context Protocol clients can query the same ten read-only tools. The model chooses a tool using its description and supplies any reporting dates or entity name. The server returns dated records as readable text and structured facts with exact decimal amounts and currency codes. The built-in assistant calls the tool handlers directly. External clients discover them with `tools/list` and invoke them with `tools/call`. See the [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
+
+| Tool | Records |
+| --- | --- |
+| `accounts` | Account balances, institution, cash and holdings. Active accounts include comparable rankings and available versus locked capital. Use `status` to request closed accounts or all accounts. |
+| `spending` | Dated income, expenses, cash flow, category totals and ranked merchants. Supply an account ID to scope spending or a partial merchant name to find matches. |
+| `budgets` | Current allowance, rollover, progress and status, or the actual budget windows overlapping a requested period. |
+| `transactions` | Paginated transaction search with transfer directions and accounts, categories, split lines, notes, tags and reconciliation. Filters include account, category, amount, linked records and transaction type. |
+| `holdings` | Current holdings with quantity, price, purchase cost and gains, property equity and rent, and outstanding debts. Each loan’s payment record gives its current monthly amount including insurance, contractual minimum before insurance, and principal repayment start date when available. |
+| `insights` | Localized saved alerts with priority, date and dismissal status. Defaults to active alerts. |
+| `recurring_bills` | Active expense schedules, native and monthly amounts, and upcoming occurrences within a requested range. Set `type` to `income`, `transfer` or `all` to include other schedules. |
+| `overview` | Current financial summary, or cash flow and closing net worth for a past period. The result identifies reconstructed closing values. |
+| `financial_history` | Dated net worth and monthly cash flow. Missing month starts and period boundaries are reconstructed from recorded positions and prices. Reconstructed points are marked. Supply an account ID or name for its historical closing cash balances. |
+| `property_portfolio` | Current properties with linked mortgage balances and monthly payments, equity, rent and yield, plus investment holdings, allocation, cost basis and unrealized gains. Historical portfolio returns are unavailable. |
+
+Transaction searches return 10 postings by default. Pass `size` (1–100) and a zero-based `page`, and follow `structuredContent.page.nextPage` while it has a value. The total counts postings, including each matching leg of a transfer. Use `subject` for a keyword search in descriptions, notes and payees. Omit the period for the current month to date, or pass `"period":"all"` to search all dates. For example, `{"subject":"insurance","period":"all","size":20,"page":0}` returns the first page of matches.
+
+In your MCP client, add a **Streamable HTTP** server at `https://YOUR-OPEN-FINANCE-HOST/api/v1/mcp`. Configure the following headers on the **client** using credentials from the Open-Finance login response. The client needs to support custom request headers.
+
+| HTTP header | Value |
+| --- | --- |
+| `Authorization` | `Bearer <token>` |
+| `X-Encryption-Session` | The opaque `encryptionKey` from that same login when encryption is enabled |
+
+These are your ordinary Open-Finance session credentials. Use a trusted client, keep the values in its secret store, and refresh them when the session expires. The built-in assistant uses the existing web session automatically.
+
+For example, after initialization a client can call `spending` with `{"period":"2026-03-01/2026-03-31","subject":"Groceries"}`. A calendar month can also be supplied directly, for example `{"month":"2026-03","subject":"Groceries"}`. Omitting the period selects the current month to date for spending and transactions, and the current active alerts and recurring expenses for insights and recurring bills. Each call reads the signed-in user's ledger. External clients can call several tools in succession to compare periods or explore results. The endpoint works independently of the installation’s configured AI provider.
 
 ---
 
 ## Privacy
 
-When using the default **Ollama** provider, all processing happens locally on your server — no financial data is sent anywhere externally. When using **OpenAI**, a financial summary is transmitted to OpenAI’s servers. The choice of provider is set during installation.
+The default Ollama deployment processes chat on your server. With the OpenAI provider, the configured endpoint receives the question, relevant financial facts, and recent conversation history. The default endpoint belongs to OpenAI. Administrators can select a different server in the [deployment configuration](../../README.md#use-openai-or-a-compatible-server).
 
 ---
 

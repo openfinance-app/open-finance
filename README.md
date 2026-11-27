@@ -24,7 +24,7 @@
 - **Operation history** — Undo/redo functionality
 - **Import, export & backup** — QIF/OFX/QFX/CSV/JSON import with duplicate detection
 - **File attachments** — Support for attaching files to transactions
-- **AI & intelligence** — Local AI assistant (Ollama), automated financial insights, and anomaly detection
+- **AI & intelligence** — Financial assistant with Ollama, OpenAI, or a compatible endpoint, automated financial insights, and anomaly detection
 - **Market data & news** — Live quotes and historical prices (Yahoo Finance), plus locale-aware financial news feeds
 - **Privacy, security & i18n** — Local-first with encryption at rest, JWT authentication, multi-currency support, and English/French interface
 
@@ -71,7 +71,7 @@ This sets the JVM timezone used for logs and server-local dates and times.
 
 ### Optional: With local AI assistant
 
-The AI chat/insight features need Ollama (~4.7GB image) + SearXNG, opt-in via the `ai` profile:
+To run the assistant locally with Ollama (~4.7GB image) and SearXNG, enable the `ai` profile.
 
 ```bash
 docker compose --profile ai up -d
@@ -79,6 +79,25 @@ docker compose --profile ai up -d
 docker compose --profile ai exec ollama ollama pull qwen2.5:0.5b
 # Open http://localhost:8080
 ```
+
+### Use OpenAI or a compatible server
+
+Set the provider in `.env` and run `docker compose up -d app`. This configuration applies to the whole installation. Use an API URL reachable from the app container and a model ID advertised by that server.
+
+```dotenv
+APPLICATION_AI_PROVIDER=openai
+APPLICATION_AI_OPENAI_BASE_URL=http://model-server:8000/v1
+APPLICATION_AI_OPENAI_MODEL=your-model-id
+APPLICATION_AI_OPENAI_API_KEY=
+```
+
+Supply the server's API key if it requires bearer authentication. The app checks the model using `GET /models` and sends requests to `POST /chat/completions`. You can also enter the full Chat Completions URL. For a compatible Responses gateway, enter its full URL ending in `/responses`.
+
+OF automatically uses the context window advertised for the selected model. For endpoints that omit the window, set `APPLICATION_AI_MAX_CONTEXT_TOKENS` in `.env` to the model’s supported capacity, for example `1000000` for a one-million-token deployment. The context window covers input and output together. OF also uses the advertised output limit, reducing it when the prompt needs more room. If output metadata is missing, OF uses the endpoint’s normal reply length unless you set a fallback with `APPLICATION_AI_MAX_OUTPUT_TOKENS`.
+
+For OpenAI itself, leave `APPLICATION_AI_OPENAI_BASE_URL` empty and set your OpenAI key and model. This uses the Responses API with built-in web search for requests that need external sources.
+
+External AI clients can connect to the authenticated, read-only MCP server at `/api/v1/mcp`. See [MCP tools and connection settings](docs/wiki/ai-assistant.md#connect-an-mcp-client).
 
 _Bug reports and feature requests → [GitHub Issues](https://github.com/openfinance-app/open-finance/issues)_
 

@@ -1,5 +1,6 @@
 package org.openfinance.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -16,17 +17,36 @@ import lombok.NoArgsConstructor;
  * @since Sprint 11 - AI Assistant Integration
  */
 public class AIDto {
+    /** Exact account valuation used for a verified reply, retained with the saved message. */
+    public record Valuation(
+            String amount, String currency, String baseAmount, String baseCurrency) {}
+
+    /** User-facing work performed during one answer. Tool results stay in the ledger. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Activity(
+            String kind,
+            String tool,
+            String status,
+            String subject,
+            String start,
+            String end,
+            String summary) {
+        public static Activity phase(String kind) {
+            return new Activity(kind, null, null, null, null, null, null);
+        }
+    }
 
     /** Request DTO for sending a message to the AI assistant. */
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("preset")
     public static class ChatRequest {
 
         /** User's question or message to the AI. */
         @NotBlank(message = "{ai.question.blank}")
-        @Size(min = 3, max = 2000, message = "{ai.question.size}")
+        @Size(max = 2000, message = "{ai.question.size}")
         private String question;
 
         /**
@@ -54,6 +74,12 @@ public class AIDto {
 
         /** AI's response text. */
         private String response;
+
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        private List<Valuation> valuations;
+
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        private List<Activity> activity;
 
         /** Conversation ID for this exchange. */
         @JsonProperty("conversation_id")
@@ -124,12 +150,21 @@ public class AIDto {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class Message {
+        public static Message reply(String content) {
+            return Message.builder().content(content).build();
+        }
 
         /** Message role: "user" or "assistant". */
         private String role;
 
         /** Message content/text. */
         private String content;
+
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        private List<Valuation> valuations;
+
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        private List<Activity> activity;
 
         /** When message was sent/received. */
         private LocalDateTime timestamp;

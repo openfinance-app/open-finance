@@ -7,6 +7,35 @@
  * @since Sprint 11 - AI Assistant Integration
  */
 
+export type LedgerTool =
+  | 'overview'
+  | 'accounts'
+  | 'spending'
+  | 'budgets'
+  | 'holdings'
+  | 'transactions'
+  | 'insights'
+  | 'recurring_bills'
+  | 'financial_history'
+  | 'property_portfolio';
+
+export interface ActivityStep {
+  kind: 'thinking' | 'tool' | 'review' | 'writing' | 'retry' | 'summary';
+  tool?: LedgerTool;
+  status?: 'running' | 'done' | 'unavailable' | 'reused' | 'interrupted';
+  subject?: string;
+  start?: string;
+  end?: string;
+  summary?: string;
+}
+
+export interface ChatValuation {
+  amount: string;
+  currency: string;
+  baseAmount: string;
+  baseCurrency: string;
+}
+
 /**
  * Message in a conversation
  */
@@ -16,6 +45,8 @@ export interface Message {
 
   /** Message content text */
   content: string;
+  valuations?: ChatValuation[];
+  activity?: ActivityStep[];
 
   /** Message timestamp (ISO 8601 format) */
   timestamp: string;
@@ -41,6 +72,8 @@ export interface ChatRequest {
 export interface ChatResponse {
   /** AI assistant's response text */
   response: string;
+  valuations?: ChatValuation[];
+  activity?: ActivityStep[];
 
   /** Conversation ID (for follow-up messages) */
   conversation_id: string;

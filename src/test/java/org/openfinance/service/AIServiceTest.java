@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +18,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -29,7 +33,12 @@ import org.openfinance.repository.AIConversationRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.service.ai.AIProvider;
+import org.openfinance.service.ai.AgentTools;
+import org.openfinance.service.ai.ChatInput;
+import org.openfinance.service.ai.ConversationLedger;
 import org.openfinance.service.ai.FinancialContextBuilder;
+import org.openfinance.service.ai.LedgerChatAgent;
+import org.openfinance.service.ai.LedgerQuery;
 import org.springframework.context.MessageSource;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -93,13 +102,16 @@ class AIServiceTest {
     }
 
     @Test
-    void clarificationPromptsBypassTheProviderAndPersistABoundedTitleInTheDefaultLocale() {
+    void unresolvedAccountQuestionsCanBeDiscussedAndPersistABoundedTitleInTheDefaultLocale() {
         UserSettings settings = new UserSettings();
         settings.setLanguage(null);
         when(userSettingsRepository.findByUserId(userId)).thenReturn(Optional.of(settings));
-        when(contextBuilder.buildMinimalContext(userId, Locale.ENGLISH))
-                .thenReturn("[CLARIFICATION] Which account should I use?");
-        String question = "Explain my account history ".repeat(10).trim();
+        when(contextBuilder.lookup(eq(userId), eq(Locale.ENGLISH), any(), eq(false)))
+                .thenReturn(
+                        new ConversationLedger(
+                                "[CLARIFICATION] Which account should I use?", List.of()));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Which account should I use?"));
+        String question = "What is my balance in " + "Example ".repeat(30).trim();
         AIDto.ChatResponse response =
                 aiService.askQuestion(
                         userId,
@@ -108,77 +120,406 @@ class AIServiceTest {
                                 .includeFullContext(false)
                                 .build());
         assertThat(response.getResponse()).isEqualTo("Which account should I use?");
-        verify(aiProvider, never()).sendStructuredPrompt(anyString(), anyString(), any());
+        verify(aiProvider, times(2)).sendStructuredPrompt(eq(question), anyString(), any());
         ArgumentCaptor<AIConversation> saved = ArgumentCaptor.forClass(AIConversation.class);
         verify(conversationWriter).save(saved.capture());
         assertThat(saved.getValue().getTitle()).isEqualTo(question.substring(0, 197) + "...");
         assertThat(saved.getValue().getMessages()).contains("Which account should I use?");
     }
 
-    private String jsonAnswer(String text) {
-        com.fasterxml.jackson.databind.node.ObjectNode answer =
-                new ObjectMapper().createObjectNode();
-        answer.put("explanation", text);
-        answer.putArray("factIds");
-        return answer.toString();
+    @Test
+    void modelCanChooseAnotherToolAfterReadingTheFirstResult() {
+        when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
+                .thenAnswer(
+                        inv -> {
+                            String context = inv.getArgument(1);
+                            if (context.contains("14.50 EUR")) return Mono.just(selection("none"));
+                            if (context.contains("Example Utility"))
+                                return Mono.just(
+                                        "{\"focus\":\"recurring_bills\",\"period\":\"current\",\"subject\":\"Example Utility\"}");
+                            return Mono.just(selection("insights"));
+                        });
+        when(contextBuilder.lookup(eq(userId), any(), any(), eq(true)))
+                .thenAnswer(
+                        inv -> {
+                            LedgerQuery query = inv.getArgument(2);
+                            return new ConversationLedger(
+                                    query.subject() == null
+                                            ? "Saved alert for Example Utility"
+                                            : "Example Utility costs 14.50 EUR per month",
+                                    List.of());
+                        });
+        when(aiProvider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            ChatInput input = inv.getArgument(0);
+                            assertThat(input.instructions())
+                                    .contains("Saved alert for Example Utility", "14.50 EUR");
+                            return Mono.just("The flagged bill costs 14.50 EUR per month.");
+                        });
+        assertThat(
+                        aiService
+                                .askQuestion(
+                                        userId,
+                                        AIDto.ChatRequest.builder()
+                                                .question("What is the bill behind my alert?")
+                                                .includeFullContext(true)
+                                                .build())
+                                .getResponse())
+                .contains("14.50 EUR");
+        verify(contextBuilder, times(2)).lookup(eq(userId), any(), any(), eq(true));
     }
 
     @Test
-    void retriesAnInvalidClaimAndSavesOnlyTheVerifiedAnswer() {
-        when(contextBuilder.buildMinimalContext(eq(userId), any(Locale.class)))
-                .thenReturn("Current finances");
+    void parallelNativeCallsRespectTheLimitAndDeduplicateEquivalentCalendarPeriods() {
+        LedgerChatAgent agent =
+                new LedgerChatAgent(
+                        aiProvider, contextBudget, contextBuilder, objectMapper, requestLimits);
+        org.springframework.test.util.ReflectionTestUtils.setField(agent, "maxToolCalls", 3);
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        List<AgentTools.Call> calls =
+                List.of(
+                        new AgentTools.Call("a", "spending", "{\"month\":\"2026-03-01\"}"),
+                        new AgentTools.Call(
+                                "b", "spending", "{\"period\":\"2026-03-01/2026-03-31\"}"),
+                        new AgentTools.Call("c", "insights", "{}"),
+                        new AgentTools.Call("d", "holdings", "{}"));
+        when(aiProvider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(Mono.just(new AgentTools.Step(calls, List.of())));
+        when(contextBuilder.lookup(anyLong(), any(), any(), anyBoolean()))
+                .thenReturn(new ConversationLedger("Observed records", List.of()));
+        when(aiProvider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            ChatInput input = inv.getArgument(0);
+                            assertThat(input.instructions())
+                                    .contains(
+                                            "2026-03-01/2026-03-31",
+                                            "Observed records",
+                                            "Lookup stopped")
+                                    .doesNotContain("holdings current");
+                            return Mono.just("A partial answer from the records.");
+                        });
+        assertThat(
+                        agent.answer(
+                                        userId,
+                                        AIDto.ChatRequest.builder()
+                                                .question("Compare my finances")
+                                                .includeFullContext(true)
+                                                .build(),
+                                        Locale.ENGLISH,
+                                        "Use recorded facts.",
+                                        List.of(),
+                                        2,
+                                        requestLimits.deadline())
+                                .getContent())
+                .contains("partial");
+        verify(contextBuilder, times(2)).lookup(eq(userId), any(), any(), eq(true));
+    }
+
+    @Test
+    void reviewsSuggestedNamesBeforeAskingUserForDetails() {
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        AgentTools.Call first =
+                new AgentTools.Call("first", "recurring_bills", "{\"subject\":\"low-balance\"}");
+        when(aiProvider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(
+                        Mono.just(new AgentTools.Step(List.of(first), List.of())),
+                        Mono.just(ollamaText("Please supply the payee.")));
+        when(contextBuilder.lookup(eq(userId), any(), any(), eq(true)))
+                .thenReturn(
+                        new ConversationLedger(
+                                "0 matching. Available names include Example Utility.",
+                                List.of(),
+                                List.of()),
+                        new ConversationLedger("Example Utility costs 14.50 EUR.", List.of()));
         when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
                 .thenReturn(
-                        Mono.just(jsonAnswer("You have 999 euros.")),
-                        Mono.just(jsonAnswer("One practical step is to review your budget.")));
+                        Mono.just(
+                                "{\"focus\":\"recurring_bills\",\"period\":\"current\",\"subject\":\"Example Utility\"}"),
+                        Mono.just(selection("none")));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Example Utility costs 14.50 EUR."));
         AIDto.ChatResponse response =
                 aiService.askQuestion(
                         userId,
                         AIDto.ChatRequest.builder()
-                                .question("Help me budget")
-                                .includeFullContext(false)
+                                .question("How much is the utility bill?")
+                                .includeFullContext(true)
                                 .build());
-        assertThat(response.getResponse())
-                .isEqualTo("One practical step is to review your budget.");
-        verify(aiProvider, times(2)).sendStructuredPrompt(anyString(), anyString(), any());
-        ArgumentCaptor<AIConversation> saved = ArgumentCaptor.forClass(AIConversation.class);
-        verify(conversationWriter).save(saved.capture());
-        assertThat(saved.getValue().getMessages())
-                .doesNotContain("999")
-                .contains("One practical step");
+        assertThat(response.getResponse()).isEqualTo("Example Utility costs 14.50 EUR.");
+        verify(contextBuilder, times(2)).lookup(eq(userId), any(), any(), eq(true));
     }
 
     @Test
-    void neverPersistsAnUnverifiedAnswerAsSuccess() {
-        when(contextBuilder.buildMinimalContext(eq(userId), any(Locale.class)))
-                .thenReturn("Current finances");
+    void textOnlyToolCallForHelloIsNeverShownOrSaved() {
+        String invocation = "{\"name\":\"greeting\",\"parameters\":{}}";
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        when(aiProvider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(Mono.just(ollamaText(invocation)));
+        when(aiProvider.sendStructuredPrompt(eq("Hello"), anyString(), any()))
+                .thenReturn(Mono.just(selection("none")));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Hello! How can I help?"));
+
+        AIDto.ChatResponse reply =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder()
+                                .question("Hello")
+                                .includeFullContext(true)
+                                .build());
+
+        assertThat(reply.getResponse()).isEqualTo("Hello! How can I help?");
+        verifyNoInteractions(contextBuilder);
+        ArgumentCaptor<AIConversation> saved = ArgumentCaptor.forClass(AIConversation.class);
+        verify(conversationWriter).save(saved.capture());
+        assertThat(saved.getValue().getMessages())
+                .contains("Hello! How can I help?")
+                .doesNotContain("greeting");
+    }
+
+    @Test
+    void ollamaCanChooseToReplyInTheOrdinaryChatChannel() throws Exception {
+        AgentTools.Step choice =
+                AgentTools.step(
+                        AgentTools.Wire.OLLAMA,
+                        objectMapper.readTree(
+                                """
+                {"done":true,"message":{"role":"assistant","content":"","tool_calls":[
+                  {"function":{"name":"answer_without_lookup","arguments":{}}}
+                ]}}
+                """));
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        when(aiProvider.toolChat(any(), anyList(), anyInt())).thenReturn(Mono.just(choice));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Bonjour ! Comment allez-vous ?"));
+        AIDto.ChatResponse reply =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder()
+                                .question("Bonjour")
+                                .includeFullContext(true)
+                                .build());
+        assertThat(reply.getResponse()).isEqualTo("Bonjour ! Comment allez-vous ?");
+        verify(aiProvider)
+                .chat(argThat(input -> input.turns().getLast().content().equals("Bonjour")));
+        verify(aiProvider, never()).sendStructuredPrompt(anyString(), anyString(), any());
+        verifyNoInteractions(contextBuilder);
+    }
+
+    @Test
+    void highestBalanceAfterHelloUsesAccountRecordsEvenWhenToolTextIsMalformed() throws Exception {
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                aiService, "maxHistoryMessages", 10);
+        String question = "Which account has the highest balance?";
+        String misplacedCall =
+                "{\"name\":\"accounts\",\"parameters{\"purpose\":\""
+                        + question
+                        + "\",\"subject\":\"\"}}";
+        AIConversation history = createConversation(18L, userId, "Hello");
+        history.setMessages(
+                """
+                [{"role":"user","content":"Hello"},{"role":"assistant","content":"Hello. How can I assist you with your ledger today?"}]
+                """);
+        when(conversationRepository.findByIdAndUser_Id(18L, userId))
+                .thenReturn(Optional.of(history));
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        when(aiProvider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(Mono.just(ollamaText(misplacedCall)));
+        when(aiProvider.sendStructuredPrompt(eq(question), anyString(), any()))
+                .thenReturn(Mono.just(selection("accounts")), Mono.just(selection("none")));
+        when(contextBuilder.lookup(eq(userId), any(), any(), eq(true)))
+                .thenReturn(
+                        new ConversationLedger(
+                                "Willow: 735.24 EUR (highest balance)\nOak: 100.00 EUR",
+                                List.of()));
+        String answer = "Willow has the highest balance at 735.24 EUR.";
+        when(aiProvider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            ChatInput input = inv.getArgument(0);
+                            assertThat(input.instructions())
+                                    .contains("Willow: 735.24 EUR", "Oak: 100.00 EUR");
+                            assertThat(input.turns())
+                                    .extracting(ChatInput.Turn::content)
+                                    .containsExactly(
+                                            "Hello",
+                                            "Hello. How can I assist you with your ledger today?",
+                                            question);
+                            return Mono.just(answer);
+                        });
+
+        AIDto.ChatResponse reply =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder()
+                                .conversationId(18L)
+                                .question(question)
+                                .includeFullContext(true)
+                                .build());
+
+        assertThat(reply.getResponse()).isEqualTo(answer);
+        assertThat(reply.getActivity())
+                .anyMatch(step -> "accounts".equals(step.tool()) && "done".equals(step.status()));
+        verify(contextBuilder)
+                .lookup(
+                        eq(userId),
+                        any(),
+                        argThat(q -> q.focus() == LedgerQuery.Section.ACCOUNTS),
+                        eq(true));
+        ArgumentCaptor<AIConversation> saved = ArgumentCaptor.forClass(AIConversation.class);
+        verify(conversationWriter).save(saved.capture());
+        assertThat(saved.getValue().getId()).isEqualTo(18L);
+        assertThat(
+                        objectMapper
+                                .readTree(saved.getValue().getMessages())
+                                .get(3)
+                                .path("content")
+                                .asText())
+                .isEqualTo(answer);
+    }
+
+    @Test
+    void aTextOnlyInvocationLeavesToolSelectionToTheModel() {
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        when(aiProvider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(Mono.just(ollamaText("{\"name\":\"accounts\",\"parameters\":{}}")));
         when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
-                .thenReturn(Mono.just(jsonAnswer("You have 999 euros.")));
+                .thenReturn(Mono.just(selection("recurring_bills")), Mono.just(selection("none")));
+        when(contextBuilder.lookup(anyLong(), any(), any(), anyBoolean()))
+                .thenReturn(new ConversationLedger("Internet bill: 24.00 EUR", List.of()));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Your internet bill is 24.00 EUR."));
+
+        AIDto.ChatResponse reply =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder()
+                                .question("How much is my internet bill?")
+                                .includeFullContext(true)
+                                .build());
+
+        assertThat(reply.getResponse()).isEqualTo("Your internet bill is 24.00 EUR.");
+        ArgumentCaptor<LedgerQuery> query = ArgumentCaptor.forClass(LedgerQuery.class);
+        verify(contextBuilder).lookup(eq(userId), any(), query.capture(), eq(true));
+        assertThat(query.getValue().focus()).isEqualTo(LedgerQuery.Section.RECURRING_BILLS);
+    }
+
+    @Test
+    void retriesAToolEnvelopeInFinalTextWithTheRecordedEvidence() {
+        when(contextBuilder.lookup(anyLong(), any(), any(), anyBoolean()))
+                .thenReturn(new ConversationLedger("Savings: 240.00 EUR", List.of()));
+        when(aiProvider.chat(any()))
+                .thenReturn(
+                        Mono.just("```json\n{\"name\":\"accounts\",\"arguments\":{}}\n```"),
+                        Mono.just("You have 240.00 EUR in savings."));
+        AIDto.ChatResponse result =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder()
+                                .question("And my savings?")
+                                .includeFullContext(true)
+                                .build());
+        assertThat(result.getResponse()).isEqualTo("You have 240.00 EUR in savings.");
+        ArgumentCaptor<ChatInput> inputs = ArgumentCaptor.forClass(ChatInput.class);
+        verify(aiProvider, times(2)).chat(inputs.capture());
+        assertThat(inputs.getAllValues())
+                .allMatch(
+                        i ->
+                                i.instructions().contains("240.00 EUR")
+                                        && i.turns().getLast().content().equals("And my savings?"));
+    }
+
+    @Test
+    void repeatedlyMalformedRepliesEndWithoutSavingAProtocolMessage() {
+        when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
+                .thenReturn(Mono.just(selection("none")));
+        when(aiProvider.chat(any()))
+                .thenReturn(
+                        Mono.just(
+                                "{\"tool_calls\":[{\"function\":{\"name\":\"anything\",\"arguments\":\"{}\"}}]}"));
         assertThatThrownBy(
                         () ->
                                 aiService.askQuestion(
                                         userId,
-                                        AIDto.ChatRequest.builder()
-                                                .question("Help me budget")
-                                                .includeFullContext(false)
-                                                .build()))
+                                        AIDto.ChatRequest.builder().question("Bonjour").build()))
                 .isInstanceOf(org.openfinance.service.ai.AIProviderException.class);
-        verifyNoInteractions(conversationWriter);
+        verify(aiProvider, times(2)).chat(any());
+        verifyNoInteractions(conversationWriter, contextBuilder);
+    }
+
+    @Test
+    void nativeToolRejectionKeepsAdaptiveLookupsAvailable() {
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        when(aiProvider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(Mono.error(new AgentTools.Unsupported()));
+        when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
+                .thenReturn(
+                        Mono.just(selection("insights")),
+                        Mono.just(selection("recurring_bills")),
+                        Mono.just(selection("none")));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Here are the records."));
+        aiService.askQuestion(
+                userId,
+                AIDto.ChatRequest.builder()
+                        .question("Tell me about bills behind my saved alerts")
+                        .includeFullContext(true)
+                        .build());
+        verify(contextBuilder, times(2)).lookup(eq(userId), any(), any(), eq(true));
+        verify(aiProvider, times(3)).sendStructuredPrompt(anyString(), anyString(), any());
+    }
+
+    private static AgentTools.Step ollamaText(String content) {
+        ObjectNode response = JsonNodeFactory.instance.objectNode().put("done", true);
+        response.putObject("message").put("role", "assistant").put("content", content);
+        return AgentTools.step(AgentTools.Wire.OLLAMA, response);
+    }
+
+    private static String selection(String focus) {
+        return "{\"focus\":\"" + focus + "\",\"period\":\"current\",\"subject\":\"\"}";
+    }
+
+    @Test
+    void invalidDateSelectionLetsTheModelAskForClarificationWithoutSubstitutingAnotherPeriod() {
+        when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
+                .thenReturn(
+                        Mono.just(
+                                "{\"focus\":\"spending\",\"period\":\"2025-02-30/2025-03-01\",\"subject\":\"\"}"));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Which dates would you like to review?"));
+        var reply =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder().question("What about that period?").build());
+        assertThat(reply.getResponse()).isEqualTo("Which dates would you like to review?");
+        verifyNoInteractions(contextBuilder);
+        verify(aiProvider)
+                .chat(argThat(input -> input.instructions().contains("could not be resolved")));
     }
 
     @BeforeEach
     void setUp() {
         userId = 1L;
         lenient()
-                .when(
-                        contextBuilder.forQuestion(
-                                anyLong(), any(Locale.class), anyString(), anyString(), anyList()))
-                .thenAnswer(invocation -> invocation.getArgument(3));
+                .when(messageSource.getMessage(anyString(), isNull(), any(Locale.class)))
+                .thenReturn("Use the ledger.");
+        lenient()
+                .when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
+                .thenAnswer(
+                        inv ->
+                                Mono.just(
+                                        selection(
+                                                ((String) inv.getArgument(1)).contains("<ledger>")
+                                                        ? "none"
+                                                        : "overview")));
+        lenient()
+                .when(contextBuilder.lookup(anyLong(), any(), any(), anyBoolean()))
+                .thenReturn(new ConversationLedger("", List.of()));
+        lenient().when(aiProvider.inputTokenBudget()).thenReturn(6144);
         contextBudget =
                 new org.openfinance.service.ai.AIContextBudget(
                         aiProvider, new ObjectMapper().findAndRegisterModules());
         org.springframework.test.util.ReflectionTestUtils.setField(
-                aiService, "contextBudget", contextBudget);
+                aiService,
+                "chatAgent",
+                new LedgerChatAgent(
+                        aiProvider, contextBudget, contextBuilder, objectMapper, requestLimits));
         lenient()
                 .when(conversationWriter.save(any()))
                 .thenAnswer(
@@ -195,6 +536,38 @@ class AIServiceTest {
         // creation)
         // Use lenient() because not all tests create new conversations
         lenient().when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Hello!", "Hi", "Bonjour 👋", "Good morning", "Merci beaucoup !"})
+    void standaloneSocialMessagesReachTheModelWithoutFinancialData(String greeting) {
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                aiService, "objectMapper", new ObjectMapper().findAndRegisterModules());
+        AIConversation conversation = createConversation(42L, userId, "Monthly budget");
+        conversation.setMessages(
+                "[{\"role\":\"assistant\",\"content\":\"Your balance is 2500 EUR.\"}]");
+        when(conversationRepository.findByIdAndUser_Id(42L, userId))
+                .thenReturn(Optional.of(conversation));
+        when(aiProvider.sendStructuredPrompt(eq(greeting), anyString(), any()))
+                .thenReturn(Mono.just(selection("none")));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Hello!"));
+        AIDto.ChatResponse response =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder()
+                                .conversationId(42L)
+                                .question(greeting)
+                                .includeFullContext(true)
+                                .build());
+        assertThat(response.getResponse()).isEqualTo("Hello!");
+        ArgumentCaptor<ChatInput> input = ArgumentCaptor.forClass(ChatInput.class);
+        verify(aiProvider).chat(input.capture());
+        assertThat(input.getValue().turns()).containsExactly(new ChatInput.Turn("user", greeting));
+        assertThat(input.getValue().instructions()).doesNotContain("<ledger>");
+        ArgumentCaptor<AIConversation> saved = ArgumentCaptor.forClass(AIConversation.class);
+        verify(conversationWriter).save(saved.capture());
+        assertThat(saved.getValue().getMessages()).contains("2500 EUR", greeting);
+        verifyNoInteractions(contextBuilder);
     }
 
     @Test
@@ -214,10 +587,9 @@ class AIServiceTest {
                         .build();
         when(conversationRepository.findByIdAndUser_Id(42L, userId))
                 .thenReturn(Optional.of(conversation));
-        when(contextBuilder.buildMinimalContext(eq(userId), any(Locale.class)))
-                .thenReturn("Current finances");
-        when(aiProvider.sendStructuredPrompt(eq("What was my target?"), anyString(), any()))
-                .thenReturn(Mono.just(jsonAnswer("We can discuss your previous target.")));
+        when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(false)))
+                .thenReturn(new ConversationLedger("Current finances", List.of()));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("You set a target of 500."));
         aiService.askQuestion(
                 userId,
                 AIDto.ChatRequest.builder()
@@ -225,22 +597,16 @@ class AIServiceTest {
                         .question("What was my target?")
                         .includeFullContext(false)
                         .build());
-        ArgumentCaptor<String> context = ArgumentCaptor.forClass(String.class);
-        verify(aiProvider)
-                .sendStructuredPrompt(eq("What was my target?"), context.capture(), any());
-        verify(contextBuilder)
-                .forQuestion(
-                        eq(userId),
-                        any(Locale.class),
-                        eq("What was my target?"),
-                        eq("Current finances"),
-                        eq(List.of("My target is 500")));
-        assertThat(context.getValue())
-                .contains(
-                        "My target is 500",
-                        "We can use that target",
-                        "\"role\":\"user\"",
-                        "\"role\":\"assistant\"");
+        ArgumentCaptor<ChatInput> input = ArgumentCaptor.forClass(ChatInput.class);
+        verify(aiProvider).chat(input.capture());
+        assertThat(input.getValue().instructions())
+                .contains("Current finances")
+                .doesNotContain("My target is 500");
+        assertThat(input.getValue().turns())
+                .containsExactly(
+                        new ChatInput.Turn("user", "My target is 500"),
+                        new ChatInput.Turn("assistant", "We can use that target"),
+                        new ChatInput.Turn("user", "What was my target?"));
     }
 
     @Test
@@ -259,10 +625,9 @@ class AIServiceTest {
                         });
         when(conversationRepository.findByIdAndUser_Id(42L, userId))
                 .thenAnswer(inv -> Optional.ofNullable(stored.get()));
-        when(contextBuilder.buildMinimalContext(eq(userId), any(Locale.class)))
-                .thenReturn("Context");
-        when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
-                .thenReturn(Mono.just(jsonAnswer("Acknowledged")));
+        when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(false)))
+                .thenReturn(new ConversationLedger("Context", List.of()));
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Acknowledged"));
         for (int turn = 0; turn < 12; turn++) {
             aiService.askQuestion(
                     userId,
@@ -275,9 +640,11 @@ class AIServiceTest {
         assertThat(aiService.getConversation(userId, 42L).getMessages()).hasSize(24);
         assertThat(aiService.getConversation(userId, 42L).getMessages().getFirst().getContent())
                 .isEqualTo("Turn 0");
-        ArgumentCaptor<String> contexts = ArgumentCaptor.forClass(String.class);
-        verify(aiProvider, times(12)).sendStructuredPrompt(anyString(), contexts.capture(), any());
-        assertThat(contexts.getAllValues().getLast()).contains("Turn 10").doesNotContain("Turn 0");
+        ArgumentCaptor<ChatInput> inputs = ArgumentCaptor.forClass(ChatInput.class);
+        verify(aiProvider, times(12)).chat(inputs.capture());
+        assertThat(inputs.getValue().turns())
+                .extracting(ChatInput.Turn::content)
+                .containsExactly("Turn 10", "Acknowledged", "Turn 11");
     }
 
     @Nested
@@ -298,10 +665,9 @@ class AIServiceTest {
             String context = "=== FINANCIAL SUMMARY ===\nNet Worth: $45,000.00";
             String aiResponse = "Here is your financial summary.";
 
-            when(contextBuilder.buildContext(eq(userId), any(Locale.class))).thenReturn(context);
-            when(aiProvider.sendStructuredPrompt(
-                            eq("What is my net worth?"), eq(context + "\n"), any()))
-                    .thenReturn(Mono.just(jsonAnswer(aiResponse)));
+            when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(true)))
+                    .thenReturn(new ConversationLedger(context, List.of()));
+            when(aiProvider.chat(any())).thenReturn(Mono.just(aiResponse));
             when(conversationWriter.save(any(AIConversation.class)))
                     .thenAnswer(
                             invocation -> {
@@ -318,9 +684,16 @@ class AIServiceTest {
             assertThat(response.getResponse()).isEqualTo(aiResponse);
             assertThat(response.getConversationId()).isNotNull();
 
-            verify(contextBuilder).buildContext(eq(userId), any(Locale.class));
+            verify(contextBuilder).lookup(eq(userId), any(Locale.class), any(), eq(true));
             verify(aiProvider)
-                    .sendStructuredPrompt(eq("What is my net worth?"), eq(context + "\n"), any());
+                    .chat(
+                            argThat(
+                                    input ->
+                                            context.lines().allMatch(input.instructions()::contains)
+                                                    && input.turns()
+                                                            .getLast()
+                                                            .content()
+                                                            .equals("What is my net worth?")));
             verify(conversationWriter, atLeastOnce()).save(any(AIConversation.class));
         }
 
@@ -343,11 +716,9 @@ class AIServiceTest {
 
             when(conversationRepository.findByIdAndUser_Id(conversationId, userId))
                     .thenReturn(Optional.of(existingConversation));
-            when(contextBuilder.buildMinimalContext(eq(userId), any(Locale.class)))
-                    .thenReturn(context);
-            when(aiProvider.sendStructuredPrompt(
-                            eq("Show me my expenses"), eq(context + "\n"), any()))
-                    .thenReturn(Mono.just(jsonAnswer(aiResponse)));
+            when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(false)))
+                    .thenReturn(new ConversationLedger(context, List.of()));
+            when(aiProvider.chat(any())).thenReturn(Mono.just(aiResponse));
 
             // When
             AIDto.ChatResponse response = aiService.askQuestion(userId, request);
@@ -357,9 +728,16 @@ class AIServiceTest {
             assertThat(response.getResponse()).isEqualTo(aiResponse);
             assertThat(response.getConversationId()).isEqualTo(conversationId);
 
-            verify(contextBuilder).buildMinimalContext(eq(userId), any(Locale.class));
+            verify(contextBuilder).lookup(eq(userId), any(Locale.class), any(), eq(false));
             verify(aiProvider)
-                    .sendStructuredPrompt(eq("Show me my expenses"), eq(context + "\n"), any());
+                    .chat(
+                            argThat(
+                                    input ->
+                                            context.lines().allMatch(input.instructions()::contains)
+                                                    && input.turns()
+                                                            .getLast()
+                                                            .content()
+                                                            .equals("Show me my expenses")));
         }
 
         @Test
@@ -372,8 +750,9 @@ class AIServiceTest {
                             .includeFullContext(true)
                             .build();
 
-            when(contextBuilder.buildContext(eq(userId), any(Locale.class))).thenReturn("context");
-            when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
+            when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(true)))
+                    .thenReturn(new ConversationLedger("context", List.of()));
+            when(aiProvider.chat(any()))
                     .thenReturn(Mono.error(new RuntimeException("Ollama service unavailable")));
 
             // When / Then
@@ -391,9 +770,9 @@ class AIServiceTest {
                             .includeFullContext(true)
                             .build();
 
-            when(contextBuilder.buildContext(eq(userId), any(Locale.class))).thenReturn("context");
-            when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
-                    .thenReturn(Mono.just(jsonAnswer("Response")));
+            when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(true)))
+                    .thenReturn(new ConversationLedger("context", List.of()));
+            when(aiProvider.chat(any())).thenReturn(Mono.just("Response"));
 
             ArgumentCaptor<AIConversation> conversationCaptor =
                     ArgumentCaptor.forClass(AIConversation.class);
@@ -441,9 +820,9 @@ class AIServiceTest {
                             .includeFullContext(true)
                             .build();
 
-            when(contextBuilder.buildContext(eq(userId), any(Locale.class))).thenReturn("context");
-            when(aiProvider.sendStructuredPrompt(eq("Explain my budget"), anyString(), any()))
-                    .thenReturn(Mono.just(jsonAnswer("Your budget is balanced.")));
+            when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(true)))
+                    .thenReturn(new ConversationLedger("context", List.of()));
+            when(aiProvider.chat(any())).thenReturn(Mono.just("Your budget is balanced."));
             when(conversationWriter.save(any(AIConversation.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -455,8 +834,8 @@ class AIServiceTest {
                     .expectNext("Your budget is balanced.")
                     .verifyComplete();
 
-            verify(contextBuilder).buildContext(eq(userId), any(Locale.class));
-            verify(aiProvider).sendStructuredPrompt(eq("Explain my budget"), anyString(), any());
+            verify(contextBuilder).lookup(eq(userId), any(Locale.class), any(), eq(true));
+            verify(aiProvider).chat(any());
         }
 
         @Test
@@ -466,10 +845,9 @@ class AIServiceTest {
             AIDto.ChatRequest request =
                     AIDto.ChatRequest.builder().question("Test").includeFullContext(false).build();
 
-            when(contextBuilder.buildMinimalContext(eq(userId), any(Locale.class)))
-                    .thenReturn("context");
-            when(aiProvider.sendStructuredPrompt(eq("Test"), anyString(), any()))
-                    .thenReturn(Mono.just(jsonAnswer("First part, second part")));
+            when(contextBuilder.lookup(eq(userId), any(Locale.class), any(), eq(false)))
+                    .thenReturn(new ConversationLedger("context", List.of()));
+            when(aiProvider.chat(any())).thenReturn(Mono.just("First part, second part"));
 
             ArgumentCaptor<AIConversation> conversationCaptor =
                     ArgumentCaptor.forClass(AIConversation.class);
@@ -701,183 +1079,34 @@ class AIServiceTest {
     @DisplayName("Locale Resolution Tests (i18n)")
     class LocaleResolutionTests {
 
-        @Test
-        @DisplayName("should resolve English locale from UserSettings")
-        void shouldResolveEnglishLocaleFromUserSettings() {
-            // Given
-            AIDto.ChatRequest request =
-                    AIDto.ChatRequest.builder()
-                            .question("What is my net worth?")
-                            .includeFullContext(false)
-                            .build();
-
+        @ParameterizedTest
+        @ValueSource(strings = {"en", "fr"})
+        void usesTheUsersLocaleForTheModelInstructionsAndLedger(String language) {
+            Locale locale = Locale.forLanguageTag(language);
             UserSettings settings = new UserSettings();
-            settings.setUser(testUser);
-            settings.setLanguage("en");
-
+            settings.setLanguage(language);
             when(userSettingsRepository.findByUserId(userId)).thenReturn(Optional.of(settings));
-            when(contextBuilder.buildMinimalContext(eq(userId), eq(Locale.ENGLISH)))
-                    .thenReturn("Minimal context in English");
-            when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
-                    .thenReturn(Mono.just(jsonAnswer("Here is your financial summary.")));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-
-            AIConversation newConversation = createConversation(null, userId, null);
-            newConversation.setMessages("[]");
-            when(conversationWriter.save(any(AIConversation.class)))
-                    .thenAnswer(
-                            inv -> {
-                                AIConversation saved = inv.getArgument(0);
-                                saved.setId(1L);
-                                return saved;
-                            });
-
-            // When
-            AIDto.ChatResponse response = aiService.askQuestion(userId, request);
-
-            // Then
-            assertThat(response.getResponse()).isEqualTo("Here is your financial summary.");
-
-            verify(userSettingsRepository).findByUserId(userId);
-            verify(contextBuilder).buildMinimalContext(eq(userId), eq(Locale.ENGLISH));
-            verify(messageSource, never())
-                    .getMessage(anyString(), any(), anyString(), any(Locale.class));
-        }
-
-        @Test
-        @DisplayName("should resolve French locale from UserSettings")
-        void shouldResolveFrenchLocaleFromUserSettings() {
-            // Given
-            AIDto.ChatRequest request =
-                    AIDto.ChatRequest.builder()
-                            .question("Quel est mon patrimoine net?")
-                            .includeFullContext(false)
-                            .build();
-
-            UserSettings settings = new UserSettings();
-            settings.setUser(testUser);
-            settings.setLanguage("fr");
-
-            when(userSettingsRepository.findByUserId(userId)).thenReturn(Optional.of(settings));
-            when(contextBuilder.buildMinimalContext(eq(userId), eq(Locale.FRENCH)))
-                    .thenReturn("Contexte minimal en français");
-            when(messageSource.getMessage(
-                            eq("ai.language.instruction"), any(), anyString(), eq(Locale.FRENCH)))
-                    .thenReturn("Important : Veuillez répondre en français");
-            when(aiProvider.sendStructuredPrompt(
-                            anyString(),
-                            contains("Important : Veuillez répondre en français"),
-                            any()))
-                    .thenReturn(Mono.just(jsonAnswer("Voici votre situation financière.")));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-
-            AIConversation newConversation = createConversation(null, userId, null);
-            newConversation.setMessages("[]");
-            when(conversationWriter.save(any(AIConversation.class)))
-                    .thenAnswer(
-                            inv -> {
-                                AIConversation saved = inv.getArgument(0);
-                                saved.setId(1L);
-                                return saved;
-                            });
-
-            // When
-            AIDto.ChatResponse response = aiService.askQuestion(userId, request);
-
-            // Then
-            assertThat(response.getResponse()).isEqualTo("Voici votre situation financière.");
-
-            verify(userSettingsRepository).findByUserId(userId);
-            verify(contextBuilder).buildMinimalContext(eq(userId), eq(Locale.FRENCH));
-            verify(messageSource)
-                    .getMessage(
-                            eq("ai.language.instruction"), any(), anyString(), eq(Locale.FRENCH));
-        }
-
-        @Test
-        @DisplayName("should fallback to English when UserSettings not found")
-        void shouldFallbackToEnglishWhenUserSettingsNotFound() {
-            // Given
-            AIDto.ChatRequest request =
-                    AIDto.ChatRequest.builder()
-                            .question("What is my balance?")
-                            .includeFullContext(false)
-                            .build();
-
-            when(userSettingsRepository.findByUserId(userId)).thenReturn(Optional.empty());
-            when(contextBuilder.buildMinimalContext(eq(userId), eq(Locale.ENGLISH)))
-                    .thenReturn("Minimal context");
-            when(aiProvider.sendStructuredPrompt(anyString(), anyString(), any()))
-                    .thenReturn(Mono.just(jsonAnswer("Here is your account summary.")));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-
-            AIConversation newConversation = createConversation(null, userId, null);
-            newConversation.setMessages("[]");
-            when(conversationWriter.save(any(AIConversation.class)))
-                    .thenAnswer(
-                            inv -> {
-                                AIConversation saved = inv.getArgument(0);
-                                saved.setId(1L);
-                                return saved;
-                            });
-
-            // When
-            AIDto.ChatResponse response = aiService.askQuestion(userId, request);
-
-            // Then
-            assertThat(response.getResponse()).isEqualTo("Here is your account summary.");
-
-            verify(userSettingsRepository).findByUserId(userId);
-            verify(contextBuilder).buildMinimalContext(eq(userId), eq(Locale.ENGLISH));
-        }
-
-        @Test
-        @DisplayName("should not add language instruction for English locale")
-        void shouldNotAddLanguageInstructionForEnglish() {
-            // Given
-            AIDto.ChatRequest request =
-                    AIDto.ChatRequest.builder()
-                            .question("Show my budget")
-                            .includeFullContext(true)
-                            .build();
-
-            UserSettings settings = new UserSettings();
-            settings.setUser(testUser);
-            settings.setLanguage("en");
-
-            ArgumentCaptor<String> contextCaptor = ArgumentCaptor.forClass(String.class);
-
-            when(userSettingsRepository.findByUserId(userId)).thenReturn(Optional.of(settings));
-            when(contextBuilder.buildContext(eq(userId), eq(Locale.ENGLISH)))
-                    .thenReturn("Full financial context");
-            when(aiProvider.sendStructuredPrompt(anyString(), contextCaptor.capture(), any()))
-                    .thenReturn(Mono.just(jsonAnswer("Here is your budget")));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-
-            AIConversation newConversation = createConversation(null, userId, null);
-            newConversation.setMessages("[]");
-            when(conversationWriter.save(any(AIConversation.class)))
-                    .thenAnswer(
-                            inv -> {
-                                AIConversation saved = inv.getArgument(0);
-                                saved.setId(1L);
-                                return saved;
-                            });
-
-            // When
-            AIDto.ChatResponse result = aiService.askQuestion(userId, request);
-
-            // Then
-            assertThat(result).isNotNull();
-
-            // Verify context does NOT contain language instruction
-            String capturedContext = contextCaptor.getValue();
-            assertThat(capturedContext).isEqualTo("Full financial context\n");
-            assertThat(capturedContext).doesNotContain("Important:");
-            assertThat(capturedContext).doesNotContain("respond in");
-
-            verify(messageSource, never())
-                    .getMessage(anyString(), any(), anyString(), any(Locale.class));
+            when(messageSource.getMessage("ai.chat.instructions", null, locale))
+                    .thenReturn("Instructions " + language);
+            when(contextBuilder.lookup(eq(userId), eq(locale), any(), eq(false)))
+                    .thenReturn(new ConversationLedger("Ledger " + language, List.of()));
+            when(aiProvider.chat(any())).thenReturn(Mono.just("Model reply " + language));
+            var response =
+                    aiService.askQuestion(
+                            userId,
+                            AIDto.ChatRequest.builder()
+                                    .question("My finances?")
+                                    .includeFullContext(false)
+                                    .build());
+            assertThat(response.getResponse()).isEqualTo("Model reply " + language);
+            verify(aiProvider)
+                    .chat(
+                            argThat(
+                                    input ->
+                                            input.instructions()
+                                                            .contains("Instructions " + language)
+                                                    && input.instructions()
+                                                            .contains("Ledger " + language)));
         }
     }
 }

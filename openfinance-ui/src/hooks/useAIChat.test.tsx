@@ -2,6 +2,8 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
+import { I18nextProvider } from 'react-i18next';
+import i18n from '@/test/i18n-test';
 import {
   useOllamaHealth,
   useSendMessage,
@@ -51,7 +53,9 @@ describe('useAIChat hooks', () => {
   });
 
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </I18nextProvider>
   );
 
   // ── useOllamaHealth ─────────────────────────────────────────────────
@@ -109,6 +113,66 @@ describe('useAIChat hooks', () => {
         },
         { timeout: 610000, headers: { 'X-Encryption-Session': 'test-encryption-key' } }
       );
+    });
+
+    it('publishes partial progress as it arrives and resolves only with the final answer', async () => {
+      const steps = [{ kind: 'tool', tool: 'accounts', status: 'running' }];
+      const activity = JSON.stringify({ type: 'activity', data: steps }) + '\n';
+      const answer = {
+        response: 'Balance',
+        conversation_id: '7',
+        activity: [{ ...steps[0], status: 'done' }],
+      };
+      let finish!: () => void;
+      mockedApiClient.post.mockImplementationOnce(
+        (
+          _path: string,
+          _body: unknown,
+          config: {
+            onDownloadProgress: (input: { event: { target: { responseText: string } } }) => void;
+          }
+        ) => {
+          config.onDownloadProgress({ event: { target: { responseText: activity.slice(0, 8) } } });
+          config.onDownloadProgress({ event: { target: { responseText: activity } } });
+          return new Promise(resolve => {
+            finish = () =>
+              resolve({ data: activity + JSON.stringify({ type: 'answer', data: answer }) + '\n' });
+          });
+        }
+      );
+      const { result } = renderHook(() => useSendMessage(true), { wrapper });
+      act(() => result.current.mutate({ question: 'Balance?' }));
+      await waitFor(() => expect(result.current.activity).toEqual(steps));
+      expect(result.current.isPending).toBe(true);
+      act(() => finish());
+      await waitFor(() => expect(result.current.data).toEqual(answer));
+    });
+
+    it.each(['{"type":"error","data":"chat_failed"}\n', '{"type":"activity","data":[]}\n'])(
+      'rejects failed or interrupted activity streams',
+      async data => {
+        mockedApiClient.post.mockResolvedValueOnce({ data });
+        const { result } = renderHook(() => useSendMessage(true), { wrapper });
+        act(() => result.current.mutate({ question: 'Balance?' }));
+        await waitFor(() => expect(result.current.isError).toBe(true));
+      }
+    );
+
+    it('sends suggested questions, edited prompts, and follow-ups as ordinary messages', async () => {
+      const question =
+        'Can you analyze my spending patterns and tell me where most of my money is going?';
+      mockedApiClient.post.mockResolvedValue({ data: { response: 'Recorded expenses' } });
+      const { result } = renderHook(() => useSendMessage(), { wrapper });
+      await act(async () => {
+        await result.current.mutateAsync({ question });
+        await result.current.mutateAsync({ question: question + ' Compare with last month.' });
+        await result.current.mutateAsync({ question, conversation_id: '1' });
+      });
+      expect(mockedApiClient.post.mock.calls.map(([_, body]: [string, unknown]) => body)).toEqual([
+        { question },
+        { question: question + ' Compare with last month.' },
+        { question, conversation_id: '1' },
+      ]);
     });
 
     it('should throw error when encryption key is missing', async () => {
@@ -179,7 +243,14 @@ describe('useAIChat hooks', () => {
       });
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['ai', 'conversations'] });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ['ai', 'conversations'],
+        exact: true,
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ['ai', 'conversations', 'conv-456'],
+        exact: true,
+      });
     });
   });
 
@@ -217,7 +288,9 @@ describe('useAIChat hooks', () => {
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(result.current.data).toEqual(mockConversation);
-      expect(mockedApiClient.get).toHaveBeenCalledWith('/ai/conversations/conv-1');
+      expect(mockedApiClient.get).toHaveBeenCalledWith('/ai/conversations/conv-1', {
+        signal: expect.any(AbortSignal),
+      });
     });
 
     it('should be disabled when conversation id is null', () => {
@@ -241,18 +314,41 @@ describe('useAIChat hooks', () => {
       expect(mockedApiClient.delete).toHaveBeenCalledWith('/ai/conversations/conv-1');
     });
 
-    it('should invalidate conversations query on success', async () => {
-      mockedApiClient.delete.mockResolvedValue({});
-      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
-
-      const { result } = renderHook(() => useDeleteConversation(), { wrapper });
+    it('refreshes history without requesting the deleted chat again', async () => {
+      const chat = { id: 'conv-1', messages: [] };
+      let deleted = false;
+      mockedApiClient.get.mockImplementation(async (url: string) => {
+        if (url === '/ai/conversations') return { data: deleted ? [] : [chat] };
+        if (deleted) throw new Error('Conversation not found');
+        return { data: chat };
+      });
+      mockedApiClient.delete.mockImplementation(async () => {
+        deleted = true;
+      });
+      const { result } = renderHook(
+        () => {
+          const [id, select] = React.useState<string | null>(chat.id);
+          const list = useConversations();
+          const detail = useConversation(id);
+          const remove = useDeleteConversation();
+          return { list, detail, remove, select };
+        },
+        { wrapper }
+      );
+      await waitFor(() => expect(result.current.detail.data).toEqual(chat));
+      expect(result.current.list.data).toEqual([chat]);
+      mockedApiClient.get.mockClear();
 
       await act(async () => {
-        result.current.mutate('conv-1');
+        await result.current.remove.mutateAsync(chat.id);
+        result.current.select(null);
       });
 
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['ai', 'conversations'] });
+      await waitFor(() => expect(result.current.list.data).toEqual([]));
+      expect(mockedApiClient.get.mock.calls.map(([url]: [string]) => url)).toEqual([
+        '/ai/conversations',
+      ]);
+      expect(queryClient.getQueryData(['ai', 'conversations', chat.id])).toBeUndefined();
     });
   });
 

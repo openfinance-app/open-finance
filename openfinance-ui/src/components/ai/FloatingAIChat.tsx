@@ -26,6 +26,8 @@ import {
 import { useVisibility } from '@/context/VisibilityContext';
 import { useAuthContext } from '@/context/AuthContext';
 import ChatMessage from '@/components/ai/ChatMessage';
+import { ChatActivityError } from '@/services/chat-activity';
+import { ChatActivity } from '@/components/ai/ChatActivity';
 import ChatInput from '@/components/ai/ChatInput';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/types/ai';
@@ -66,7 +68,7 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
   const conversations = useConversations();
   const deleteConversation = useDeleteConversation();
 
-  const sendMessage = useSendMessage();
+  const sendMessage = useSendMessage(true);
   const savedMessages =
     conversation && String(conversation.id) === conversationId ? conversation.messages : [];
   const messages = localMessages ?? savedMessages;
@@ -124,6 +126,8 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
         role: 'assistant',
         content: response.response,
         timestamp: response.timestamp,
+        valuations: response.valuations,
+        activity: response.activity,
       };
 
       setMessages(prev => [...(prev ?? []), aiMessage]);
@@ -154,6 +158,7 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
 
       const errorMessage: Message = {
         role: 'assistant',
+        activity: error instanceof ChatActivityError ? error.activity : undefined,
         content: errorContent,
         timestamp: new Date().toISOString(),
       };
@@ -350,6 +355,9 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
                 {messages.map((message, index) => (
                   <ChatMessage key={index} message={message} isStreaming={false} />
                 ))}
+                {sendMessage.isPending && (
+                  <ChatActivity steps={sendMessage.activity ?? []} pending />
+                )}
                 <div ref={messagesEndRef} />
               </>
             )}

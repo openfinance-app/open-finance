@@ -39,19 +39,23 @@ public class AIProviderConfig {
     @Value("${application.ai.ollama.temperature:0.7}")
     private double ollamaTemperature;
 
-    @Value("${application.ai.ollama.max-tokens:2048}")
+    @Value("${application.ai.max-output-tokens:${application.ai.ollama.max-tokens:0}}")
     private int ollamaMaxTokens;
 
     @Value("${application.ai.ollama.timeout-seconds:600}")
     private int ollamaTimeout;
 
     @Value("${application.ai.max-context-tokens:${application.ai.ollama.max-context-tokens:8192}}")
-    private int maxContextTokens = 8192;
+    private int ollamaContextFallback = 8192;
 
     @Value("${application.ai.ollama.searxng.base-url:}")
     private String searxngBaseUrl;
 
     // ---- OpenAI settings ----
+    @Value(
+            "${application.ai.max-context-tokens:${application.ai.openai.max-context-tokens:128000}}")
+    private int openaiContextFallback = 128000;
+
     @Value("${application.ai.openai.api-key:}")
     private String openaiApiKey;
 
@@ -61,7 +65,7 @@ public class AIProviderConfig {
     @Value("${application.ai.openai.temperature:0.7}")
     private double openaiTemperature;
 
-    @Value("${application.ai.openai.max-tokens:2048}")
+    @Value("${application.ai.max-output-tokens:${application.ai.openai.max-tokens:0}}")
     private int openaiMaxTokens;
 
     @Value("${application.ai.openai.timeout-seconds:60}")
@@ -81,19 +85,14 @@ public class AIProviderConfig {
         log.info("Configuring AI provider: {}", selected);
 
         return switch (selected) {
-            case "openai" -> {
-                if (openaiApiKey == null || openaiApiKey.isBlank()) {
-                    throw new IllegalStateException(
-                            "application.ai.openai.api-key must be set when provider is 'openai'");
-                }
-                yield new OpenAIProvider(
-                        openaiApiKey,
-                        openaiModel,
-                        openaiTemperature,
-                        openaiMaxTokens,
-                        openaiTimeout,
-                        (openaiBaseUrl == null || openaiBaseUrl.isBlank()) ? null : openaiBaseUrl);
-            }
+            case "openai" -> new OpenAIProvider(
+                    openaiApiKey,
+                    openaiModel,
+                    openaiTemperature,
+                    openaiMaxTokens,
+                    openaiTimeout,
+                    openaiBaseUrl,
+                    openaiContextFallback);
             case "ollama" -> new OllamaAIProvider(
                     ollamaBaseUrl,
                     ollamaModel,
@@ -101,7 +100,7 @@ public class AIProviderConfig {
                     ollamaMaxTokens,
                     ollamaTimeout,
                     (searxngBaseUrl == null || searxngBaseUrl.isBlank()) ? null : searxngBaseUrl,
-                    maxContextTokens);
+                    ollamaContextFallback);
             default -> throw new IllegalStateException(
                     "Unknown AI provider: '" + selected + "'. Supported values: ollama, openai");
         };

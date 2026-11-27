@@ -12,6 +12,8 @@ import { Bot, AlertCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { useAIChat, useSendMessage } from '@/hooks/useAIChat';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import ChatMessage from '@/components/ai/ChatMessage';
+import { ChatActivityError } from '@/services/chat-activity';
+import { ChatActivity } from '@/components/ai/ChatActivity';
 import ChatInput from '@/components/ai/ChatInput';
 import SuggestedPrompts from '@/components/ai/SuggestedPrompts';
 import { FullPageSpinner } from '@/components/LoadingComponents';
@@ -25,12 +27,13 @@ export const AIAssistantPage: React.FC = () => {
   const [inputValue, setInputValue] = React.useState('');
   const [messages, setMessages] = React.useState<Message[]>([]);
   const [conversationId, setConversationId] = React.useState<string | null>(null);
+  const generation = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { isOllamaAvailable, isCheckingHealth, healthError, refetchHealth } =
     useAIChat(conversationId);
 
-  const sendMessage = useSendMessage();
+  const sendMessage = useSendMessage(true);
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
@@ -40,6 +43,7 @@ export const AIAssistantPage: React.FC = () => {
   const handleSendMessage = async () => {
     if (!inputValue.trim() || sendMessage.isPending) return;
 
+    const turn = generation.current;
     const userMessage: Message = {
       role: 'user',
       content: inputValue.trim(),
@@ -58,21 +62,26 @@ export const AIAssistantPage: React.FC = () => {
         include_full_context: true,
       });
 
+      if (generation.current !== turn) return;
       // Add AI response
       const aiMessage: Message = {
         role: 'assistant',
         content: response.response,
         timestamp: response.timestamp,
+        valuations: response.valuations,
+        activity: response.activity,
       };
 
       setMessages(prev => [...prev, aiMessage]);
       setConversationId(response.conversation_id);
     } catch (error) {
+      if (generation.current !== turn) return;
       console.error('Failed to send message:', error);
 
       // Add error message
       const errorMessage: Message = {
         role: 'assistant',
+        activity: error instanceof ChatActivityError ? error.activity : undefined,
         content: t('processingError'),
         timestamp: new Date().toISOString(),
       };
@@ -86,6 +95,8 @@ export const AIAssistantPage: React.FC = () => {
   };
 
   const handleNewConversation = () => {
+    generation.current++;
+    sendMessage.reset();
     setMessages([]);
     setConversationId(null);
     setInputValue('');
@@ -172,6 +183,7 @@ export const AIAssistantPage: React.FC = () => {
               ))}
 
               {/* Scroll anchor */}
+              {sendMessage.isPending && <ChatActivity steps={sendMessage.activity ?? []} pending />}
               <div ref={messagesEndRef} />
             </>
           )}

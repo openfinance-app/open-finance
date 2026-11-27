@@ -134,6 +134,8 @@ public class RecurringTransactionResponse {
      */
     private LocalDate nextOccurrence;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore private Integer anchorDay;
+
     /**
      * Optional end date after which the recurring transaction stops.
      *

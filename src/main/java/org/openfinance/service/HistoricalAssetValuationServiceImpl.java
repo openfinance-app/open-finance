@@ -51,17 +51,33 @@ public class HistoricalAssetValuationServiceImpl implements HistoricalAssetValua
                 month = month.plusMonths(1)) {
             dates.add(month.atEndOfMonth());
         }
-        loadQuotes(asset, dates);
+        loadQuotes(asset, dates, true);
     }
 
     @Override
     public BigDecimal valueAt(
             Asset asset, List<Transaction> transactions, LocalDate date, String currency) {
+        return valueAt(asset, transactions, date, currency, true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal recordedValueAt(
+            Asset asset, List<Transaction> transactions, LocalDate date, String currency) {
+        return valueAt(asset, transactions, date, currency, false);
+    }
+
+    private BigDecimal valueAt(
+            Asset asset,
+            List<Transaction> transactions,
+            LocalDate date,
+            String currency,
+            boolean allowMarketLookup) {
         if (asset.getPurchaseDate() != null && asset.getPurchaseDate().isAfter(date))
             return BigDecimal.ZERO;
         InvestmentHoldings.Position position = position(asset, transactions, date);
         if (position.quantity().signum() == 0) return BigDecimal.ZERO;
-        NavigableMap<LocalDate, Quote> quotes = loadQuotes(asset, List.of(date));
+        NavigableMap<LocalDate, Quote> quotes = loadQuotes(asset, List.of(date), allowMarketLookup);
         if (quotes.floorEntry(date) == null) addDatedFallbacks(quotes, asset, transactions, date);
         Map.Entry<LocalDate, Quote> selected = quotes.floorEntry(date);
         if (selected != null) {
@@ -78,7 +94,8 @@ public class HistoricalAssetValuationServiceImpl implements HistoricalAssetValua
         return exchangeRates.convert(position.cost(), asset.getCurrency(), currency, date);
     }
 
-    private NavigableMap<LocalDate, Quote> loadQuotes(Asset asset, List<LocalDate> dates) {
+    private NavigableMap<LocalDate, Quote> loadQuotes(
+            Asset asset, List<LocalDate> dates, boolean allowMarketLookup) {
         NavigableMap<LocalDate, Quote> quotes = new TreeMap<>();
         prices.findByAssetIdAndUserIdOrderByPriceDateAsc(asset.getId(), asset.getUserId()).stream()
                 .filter(row -> !"TRADE".equals(row.getSource()))
@@ -91,7 +108,8 @@ public class HistoricalAssetValuationServiceImpl implements HistoricalAssetValua
                                                 row.getCurrency(),
                                                 AssetPriceHistoryWriter.priority(
                                                         row.getSource()))));
-        if (dates.stream().anyMatch(date -> !quotes.containsKey(date))
+        if (allowMarketLookup
+                && dates.stream().anyMatch(date -> !quotes.containsKey(date))
                 && asset.getSymbol() != null
                 && !asset.getSymbol().isBlank()) {
             List<HistoricalPrice> history = fetch(asset);

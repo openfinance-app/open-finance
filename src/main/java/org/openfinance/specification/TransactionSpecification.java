@@ -143,7 +143,12 @@ public class TransactionSpecification {
             }
 
             // Filter by transaction type
-            if (criteria.getType() != null) {
+            if (criteria.getType() == org.openfinance.entity.TransactionType.TRANSFER) {
+                predicates.add(
+                        criteriaBuilder.or(
+                                criteriaBuilder.isNotNull(root.get("transferId")),
+                                criteriaBuilder.equal(root.get("type"), criteria.getType())));
+            } else if (criteria.getType() != null) {
                 predicates.add(criteriaBuilder.equal(root.get("type"), criteria.getType()));
             }
             if (Boolean.TRUE.equals(criteria.getExcludeTransfers())) {

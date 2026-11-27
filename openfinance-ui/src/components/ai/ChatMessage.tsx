@@ -14,10 +14,12 @@ import React from 'react';
 import { useVisibility } from '@/context/VisibilityContext';
 import { useTranslation } from 'react-i18next';
 import { COPY_FEEDBACK_RESET_MS } from '@/constants/timing';
-import ReactMarkdown from 'react-markdown';
+import { ChatMarkdown } from '@/components/ai/ChatMarkdown';
+import { ChatActivity } from '@/components/ai/ChatActivity';
 import { Bot, User, Copy, Check } from 'lucide-react';
 import type { Message } from '@/types/ai';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
+import { displayedChatMarkdown } from '@/components/ai/chat-amounts';
 
 interface ChatMessageProps {
   message: Message;
@@ -27,16 +29,20 @@ interface ChatMessageProps {
 /**
  * ChatMessage displays a single message in the conversation
  */
-export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming = false }) => {
+export const ChatMessage = React.memo(function ChatMessage({
+  message,
+  isStreaming = false,
+}: ChatMessageProps) {
   const [copied, setCopied] = React.useState(false);
   const isUser = message.role === 'user';
   const { isAmountsVisible } = useVisibility();
   const { t } = useTranslation('ai');
   const { time } = useDateFormatter();
+  const replyRef = React.useRef<HTMLDivElement>(null);
 
   const handleCopy = async () => {
     if (!isAmountsVisible) return;
-    await navigator.clipboard.writeText(message.content);
+    await navigator.clipboard.writeText(displayedChatMarkdown(message.content, replyRef.current));
     setCopied(true);
     setTimeout(() => setCopied(false), COPY_FEEDBACK_RESET_MS);
   };
@@ -55,88 +61,26 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
       </div>
 
       {/* Message Content */}
-      <div className={`flex-1 max-w-3xl ${isUser ? 'flex justify-end' : ''}`}>
+      <div className={`min-w-0 flex-1 max-w-3xl ${isUser ? 'flex justify-end' : ''}`}>
         <div
-          className={`rounded-2xl px-4 py-3 ${
+          className={`min-w-0 max-w-full rounded-2xl px-4 py-3 [overflow-wrap:anywhere] ${
             isUser ? 'bg-blue-600 text-white' : 'bg-surface-elevated text-text-primary'
           }`}
         >
+          {!isUser && isAmountsVisible && !!message.activity?.length && (
+            <ChatActivity steps={message.activity} />
+          )}
           {/* Message text */}
           {!isAmountsVisible ? (
             <p>{t('contentHidden')}</p>
           ) : isUser ? (
-            <p className="whitespace-pre-wrap break-words">{message.content}</p>
+            <p className="whitespace-pre-wrap">{message.content}</p>
           ) : (
-            <div className="prose prose-sm dark:prose-invert max-w-none">
-              <ReactMarkdown
-                components={{
-                  // Style code blocks
-                  code: ({ className, children, ...props }: any) => {
-                    const inline = !className;
-                    return inline ? (
-                      <code
-                        className="bg-surface-elevated rounded px-1.5 py-0.5 text-sm font-mono"
-                        {...props}
-                      >
-                        {children}
-                      </code>
-                    ) : (
-                      <code
-                        className="block bg-background text-text-secondary rounded-lg p-4 overflow-x-auto text-sm font-mono"
-                        {...props}
-                      >
-                        {children}
-                      </code>
-                    );
-                  },
-                  // Style links
-                  a: ({ node, children, ...props }) => (
-                    <a
-                      className="text-blue-600 hover:underline"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      {...props}
-                    >
-                      {children}
-                    </a>
-                  ),
-                  // Style lists
-                  ul: ({ node, children, ...props }) => (
-                    <ul className="list-disc pl-5 space-y-1" {...props}>
-                      {children}
-                    </ul>
-                  ),
-                  ol: ({ node, children, ...props }) => (
-                    <ol className="list-decimal pl-5 space-y-1" {...props}>
-                      {children}
-                    </ol>
-                  ),
-                  // Style headings
-                  h1: ({ node, children, ...props }) => (
-                    <h1 className="text-2xl font-bold mt-4 mb-2" {...props}>
-                      {children}
-                    </h1>
-                  ),
-                  h2: ({ node, children, ...props }) => (
-                    <h2 className="text-xl font-bold mt-3 mb-2" {...props}>
-                      {children}
-                    </h2>
-                  ),
-                  h3: ({ node, children, ...props }) => (
-                    <h3 className="text-lg font-semibold mt-2 mb-1" {...props}>
-                      {children}
-                    </h3>
-                  ),
-                  // Style paragraphs
-                  p: ({ node, children, ...props }) => (
-                    <p className="mb-2 last:mb-0" {...props}>
-                      {children}
-                    </p>
-                  ),
-                }}
-              >
-                {message.content}
-              </ReactMarkdown>
+            <div
+              ref={replyRef}
+              className="prose prose-sm dark:prose-invert max-w-none [&_pre]:overflow-x-auto"
+            >
+              <ChatMarkdown content={message.content} valuations={message.valuations} />
 
               {/* Streaming indicator */}
               {isStreaming && (
@@ -184,6 +128,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message, isStreaming =
       </div>
     </div>
   );
-};
+});
 
 export default ChatMessage;

@@ -2462,7 +2462,9 @@ public class LiabilityService {
                 .toList();
     }
 
-    private BigDecimal currentDebt(Liability liability) {
+    /** Outstanding debt from the owning ledger, including account-backed credit cards. */
+    @Transactional(readOnly = true)
+    public BigDecimal currentDebt(Liability liability) {
         if (liability.getRepresentedByAccountId() == null)
             return decryptAmount(liability.getCurrentBalance());
         return accountRepository

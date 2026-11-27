@@ -3,13 +3,16 @@ package org.openfinance.service.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +23,8 @@ import reactor.test.StepVerifier;
 
 class AIProviderBoundaryTest {
     private HttpServer server;
+    private final java.util.concurrent.atomic.AtomicInteger requests =
+            new java.util.concurrent.atomic.AtomicInteger();
     private String response = "{}";
     private String contentType = "application/json";
     private int status = 200;
@@ -32,6 +37,7 @@ class AIProviderBoundaryTest {
         server.createContext(
                 "/",
                 exchange -> {
+                    requests.incrementAndGet();
                     received.countDown();
                     try {
                         release.await(5, TimeUnit.SECONDS);
@@ -60,8 +66,32 @@ class AIProviderBoundaryTest {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
+    private AtomicReference<JsonNode> capture(String path, String reply) {
+        AtomicReference<JsonNode> sent = new AtomicReference<>();
+        server.createContext(
+                path,
+                exchange -> {
+                    if ("POST".equals(exchange.getRequestMethod()))
+                        sent.set(new ObjectMapper().readTree(exchange.getRequestBody()));
+                    byte[] data = reply.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, data.length);
+                    exchange.getResponseBody().write(data);
+                    exchange.close();
+                });
+        return sent;
+    }
+
+    private static final String CHAT_REPLY =
+            "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"OK\"}}]}";
+    private static final String OLLAMA_REPLY = "{\"done\":true,\"message\":{\"content\":\"OK\"}}";
+
+    private ChatInput question(String text) {
+        return new ChatInput("Use the ledger.", List.of(new ChatInput.Turn("user", text)));
+    }
+
     private OpenAIProvider openai() {
-        return new OpenAIProvider("fixture", "gpt-4o-mini", 0.2, 128, 5, url());
+        return new OpenAIProvider("fixture", "gpt-4o-mini", 0.2, 128, 5, url() + "/responses");
     }
 
     private OllamaAIProvider ollama() {
@@ -79,6 +109,185 @@ class AIProviderBoundaryTest {
         assertThat(ollama().isAvailable().block()).isFalse();
         response = "{\"models\":[{\"name\":\"fixture:latest\"}]}";
         assertThat(ollama().isAvailable().block()).isTrue();
+    }
+
+    @Test
+    void usesOnlyTheSelectedOpenAiModelAndCachesItsAdvertisedWindow() {
+        response =
+                """
+            {"data":[{"id":"other","context_window":4096},
+                     {"id":"deepseek-flash","context_window":1048576,"max_output_tokens":393216}]}
+            """;
+        OpenAIProvider provider =
+                new OpenAIProvider("", "deepseek-flash", 0.2, 2048, 5, url(), 8192);
+        AIContextBudget budget = new AIContextBudget(provider, new ObjectMapper());
+        assertThat(budget.inputBudget()).isEqualTo(1048576 - 2048);
+        String rows = ("Recorded amount: 123.45 EUR\n").repeat(5000) + "Final mortgage record";
+        assertThat(
+                        budget.conversation(
+                                        "Review", "Use the ledger.", rows, java.util.List.of(), 0)
+                                .instructions())
+                .contains("Final mortgage record")
+                .doesNotContain("omitted");
+        AtomicReference<JsonNode> sent = capture("/chat/completions", CHAT_REPLY);
+        assertThat(provider.chat(question("Hi")).block()).isEqualTo("OK");
+        assertThat(sent.get().get("max_tokens").intValue()).isEqualTo(393216);
+        assertThat(provider.chat(question("x".repeat(720000))).block()).isEqualTo("OK");
+        assertThat(sent.get().get("max_tokens").intValue()).isBetween(327000, 328576);
+        assertThat(requests.get()).isOne();
+    }
+
+    @Test
+    void checksModelDetailsWhenTheListOmitsTheWindowAndHonorsASmallerServerLimit() {
+        response = "{\"data\":[{\"id\":\"fixture\",\"max_output_tokens\":4096}]}";
+        server.createContext(
+                "/models/fixture",
+                exchange -> {
+                    byte[] data =
+                            "{\"id\":\"fixture\",\"max_model_len\":4096}"
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, data.length);
+                    exchange.getResponseBody().write(data);
+                    exchange.close();
+                });
+        assertThat(
+                        new OpenAIProvider("", "fixture", 0.2, 256, 5, url(), 1000000)
+                                .inputTokenBudget())
+                .isEqualTo(2048);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"data\":[{\"id\":\"other\",\"context_length\":65536}]}",
+                "{\"data\":[{\"id\":\"fixture\",\"context_window\":-1}]}",
+                "{\"data\":[{\"id\":\"fixture\",\"context_window\":1000000000000}]}",
+                "invalid JSON"
+            })
+    void fallsBackAndCachesMissingOrInvalidMetadata(String metadata) {
+        response = metadata;
+        OpenAIProvider provider = new OpenAIProvider("", "fixture", 0, 128, 5, url(), 32000);
+        assertThat(provider.inputTokenBudget()).isEqualTo(31872);
+        assertThat(provider.inputTokenBudget()).isEqualTo(31872);
+        assertThat(requests.get()).isEqualTo(2);
+    }
+
+    @Test
+    void ollamaUsesTheLoadedWindowForBudgetAndGeneration() throws Exception {
+        response =
+                "{\"models\":[{\"name\":\"other\",\"context_length\":32768},{\"name\":\"fixture:latest\",\"context_length\":4096}]}";
+        OllamaAIProvider provider =
+                new OllamaAIProvider(url(), "fixture", 0.2, 5000, 5, null, 1000000);
+        assertThat(provider.inputTokenBudget()).isEqualTo(2048);
+        java.util.concurrent.atomic.AtomicReference<com.fasterxml.jackson.databind.JsonNode> sent =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        server.createContext(
+                "/api/chat",
+                exchange -> {
+                    sent.set(new ObjectMapper().readTree(exchange.getRequestBody()));
+                    byte[] data =
+                            "{\"done\":true,\"message\":{\"content\":\"Hello\"}}"
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, data.length);
+                    exchange.getResponseBody().write(data);
+                    exchange.close();
+                });
+        assertThat(
+                        provider.chat(
+                                        new ChatInput(
+                                                "system",
+                                                java.util.List.of(
+                                                        new ChatInput.Turn("user", "Hi"))))
+                                .block())
+                .isEqualTo("Hello");
+        assertThat(sent.get().at("/options/num_ctx").asInt()).isEqualTo(4096);
+        assertThat(sent.get().at("/options/num_predict").asInt()).isBetween(3500, 4095);
+        assertThat(requests.get()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"num_ctx 16384,16384", "temperature 0.2,131072", "num_ctx 999999,131072"})
+    void ollamaReadsTheConfiguredModelsParametersAndArchitectureWhenUnloaded(
+            String parameters, int expected) {
+        response =
+                "{\"models\":[],\"parameters\":\""
+                        + parameters
+                        + "\",\"model_info\":{\"general.architecture\":\"llama\",\"llama.context_length\":131072}}";
+        assertThat(ollama().inputTokenBudget()).isEqualTo(expected - 128);
+        assertThat(requests.get()).isEqualTo(2);
+    }
+
+    @Test
+    void combinesTheResponsesModelWindowWithTheServedOutputLimitFromTheList() {
+        response = "{\"id\":\"fixture\",\"context_window\":80000}";
+        capture(
+                "/models",
+                "{\"data\":[{\"id\":\"fixture\",\"max_output_tokens\":20000,\"top_provider\":{\"max_completion_tokens\":12000}}]}");
+        // The detail route is more specific than the list route.
+        capture("/models/fixture", response);
+        AtomicReference<JsonNode> sent =
+                capture(
+                        "/responses",
+                        "{\"status\":\"completed\",\"output\":[{\"content\":[{\"type\":\"output_text\",\"text\":\"OK\"}]}]}");
+        OpenAIProvider provider =
+                new OpenAIProvider("", "fixture", 0, 512, 5, url() + "/responses", 8192);
+        assertThat(provider.inputTokenBudget()).isEqualTo(80000 - 2048);
+        assertThat(provider.chat(question("Hi")).block()).isEqualTo("OK");
+        assertThat(sent.get().get("max_output_tokens").intValue()).isEqualTo(12000);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,0", "7000,7000"})
+    void usesConfiguredFallbackOrLeavesReplyLengthToTheEndpoint(int fallback, int expected) {
+        response =
+                "{\"data\":[{\"id\":\"fixture\",\"context_length\":32000,\"max_output_tokens\":-5}]}";
+        AtomicReference<JsonNode> sent = capture("/chat/completions", CHAT_REPLY);
+        OpenAIProvider provider = new OpenAIProvider("", "fixture", 0, fallback, 5, url(), 8192);
+        assertThat(provider.chat(question("Hi")).block()).isEqualTo("OK");
+        if (expected == 0) assertThat(sent.get().has("max_tokens")).isFalse();
+        else assertThat(sent.get().get("max_tokens").intValue()).isEqualTo(expected);
+        assertThat(provider.inputTokenBudget()).isEqualTo(32000 - 2048);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "num_predict 7000,512,7000",
+        "num_predict -1,512,0",
+        "temperature 0.3,512,512",
+        "temperature 0.3,0,0"
+    })
+    void appliesOllamaModelOutputSettingsWithTheLoadedWindow(
+            String parameters, int fallback, int expected) {
+        response = "{\"models\":[{\"name\":\"fixture:latest\",\"context_length\":16384}]}";
+        capture(
+                "/api/show",
+                "{\"parameters\":\""
+                        + parameters
+                        + "\",\"model_info\":{\"general.architecture\":\"llama\",\"llama.context_length\":65536}}");
+        AtomicReference<JsonNode> sent = capture("/api/chat", OLLAMA_REPLY);
+        OllamaAIProvider provider = new OllamaAIProvider(url(), "fixture", 0.2, fallback, 5, null);
+        assertThat(provider.chat(question("Hi")).block()).isEqualTo("OK");
+        assertThat(sent.get().at("/options/num_ctx").intValue()).isEqualTo(16384);
+        if (expected == 0) assertThat(sent.get().at("/options").has("num_predict")).isFalse();
+        else assertThat(sent.get().at("/options/num_predict").intValue()).isEqualTo(expected);
+    }
+
+    @Test
+    void ollamaPromptAndStreamDelegateGenerationWhenTheModelRequestsUnlimitedPrediction() {
+        response = "{\"models\":[{\"name\":\"fixture:latest\",\"context_length\":16384}]}";
+        capture("/api/show", "{\"parameters\":\"num_predict -1\"}");
+        AtomicReference<JsonNode> sent =
+                capture(
+                        "/api/chat",
+                        "{\"model\":\"fixture\",\"message\":{\"role\":\"assistant\",\"content\":\"OK\"},\"done\":true}");
+        OllamaAIProvider provider = new OllamaAIProvider(url(), "fixture", 0.2, 512, 5, null);
+        assertThat(provider.sendPrompt("Hi", "").block()).isEqualTo("OK");
+        assertThat(sent.get().at("/options").has("num_predict")).isFalse();
+        provider.streamResponse("Hi", "").collectList().block(Duration.ofSeconds(5));
+        assertThat(sent.get().get("stream").booleanValue()).isTrue();
+        assertThat(sent.get().at("/options").has("num_predict")).isFalse();
     }
 
     @Test
@@ -121,14 +330,7 @@ class AIProviderBoundaryTest {
 
     @ParameterizedTest
     @CsvSource(
-            value = {
-                "NULL|gpt-4o-mini",
-                "''|gpt-4o-mini",
-                "'  '|gpt-4o-mini",
-                "fixture|NULL",
-                "fixture|''",
-                "fixture|'  '"
-            },
+            value = {"fixture|NULL", "fixture|''", "fixture|'  '"},
             delimiter = '|',
             nullValues = "NULL")
     void incompleteConfigurationIsUnavailableWithoutAnHttpRequest(String key, String model) {
@@ -196,10 +398,7 @@ class AIProviderBoundaryTest {
     void unknownModelsStillReceiveAConservativePositiveTokenBudget() {
         OpenAIProvider provider =
                 new OpenAIProvider("fixture", "unregistered-local-model", 0.2, 128, 1, url());
-        assertThat(
-                        provider.countInputTokens(
-                                "A lengthy question about recorded spending",
-                                "A financial context"))
+        assertThat(provider.chatTextTokens("A lengthy question about recorded spending"))
                 .isGreaterThan(10);
     }
 

@@ -1,13 +1,13 @@
 {
   "title": "Conseiller financier IA",
-  "subtitle": "Propulsé par Ollama • Posez-moi des questions sur vos finances",
+  "subtitle": "Posez-moi des questions sur vos finances",
   "newConversation": "Nouvelle conversation",
   "minimize": "Réduire le chat",
   "closeChat": "Fermer le chat",
   "openChat": "Ouvrir l'assistant IA",
   "unavailable": {
     "title": "Service IA indisponible",
-    "description": "Le service IA Ollama n'est pas disponible. Veuillez vous assurer qu'Ollama est en cours d'exécution et réessayer.",
+    "description": "Le service d’IA configuré est indisponible. Vérifiez la connexion et réessayez.",
     "retry": "Réessayer la connexion"
   },
   "welcome": {
@@ -74,5 +74,33 @@
     "loading": "Chargement de la conversation…",
     "hiddenTitle": "Conversation {{id}}"
   },
-  "contentHidden": "Le contenu du chat est masqué lorsque les montants sont masqués."
+  "contentHidden": "Le contenu du chat est masqué lorsque les montants sont masqués.",
+  "activity": {
+    "title": "Étapes de la réponse",
+    "thinking": "Analyse de votre question",
+    "review": "Vérification des données",
+    "writing": "Préparation de la réponse",
+    "retry": "Nouvelle tentative",
+    "summary": "Résumé du raisonnement",
+    "tool": "Recherche financière",
+    "tools": {
+      "overview": "Vue d’ensemble",
+      "accounts": "Comptes",
+      "spending": "Revenus et dépenses",
+      "budgets": "Budgets",
+      "holdings": "Actifs et dettes",
+      "transactions": "Transactions",
+      "insights": "Analyses enregistrées",
+      "recurring_bills": "Échéances récurrentes",
+      "financial_history": "Historique financier",
+      "property_portfolio": "Immobilier et portefeuille"
+    },
+    "status": {
+      "running": "En cours",
+      "done": "Consulté",
+      "unavailable": "Indisponible",
+      "reused": "Déjà consulté",
+      "interrupted": "Interrompu"
+    }
+  }
 }

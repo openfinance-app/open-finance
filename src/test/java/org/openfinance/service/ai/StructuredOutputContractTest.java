@@ -25,7 +25,7 @@ class StructuredOutputContractTest {
         try {
             AIProvider provider =
                     new OllamaAIProvider(url(server), "fixture", 0.7, 123, 5, null, 1024);
-            JsonNode schema = FinancialResponseGuard.responseSchema("");
+            JsonNode schema = LedgerQuery.schema(json);
             String output =
                     provider.sendStructuredPrompt("Classify", "Only classify.", schema)
                             .block(Duration.ofSeconds(5));
@@ -56,8 +56,9 @@ class StructuredOutputContractTest {
                                 "{\"status\":\"completed\",\"output\":[{\"content\":[{\"type\":\"output_text\",\"text\":\"{}\"}]}]}"));
         try {
             AIProvider provider =
-                    new OpenAIProvider("fixture", "gpt-4o-mini", 0.7, 123, 5, url(server));
-            JsonNode schema = FinancialResponseGuard.responseSchema("");
+                    new OpenAIProvider(
+                            "fixture", "gpt-4o-mini", 0.7, 123, 5, url(server) + "/responses");
+            JsonNode schema = LedgerQuery.schema(json);
             assertThat(
                             provider.sendStructuredPrompt("Classify", "Only classify.", schema)
                                     .block(Duration.ofSeconds(5)))
@@ -67,6 +68,57 @@ class StructuredOutputContractTest {
                     .isTrue();
             assertThat(request.get().has("tools")).isFalse();
             assertThat(request.get().path("store").asBoolean()).isFalse();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"/api/chat", "/v1/chat/completions", "/v1/responses"})
+    void personalChatSendsDistinctRolesAndAcceptsOrdinaryProse(String path) throws Exception {
+        String text = "You spent 60 EUR on groceries.";
+        boolean ollama = path.equals("/api/chat");
+        boolean responses = path.endsWith("/responses");
+        String response =
+                ollama
+                        ? "{\"done\":true,\"message\":{\"content\":\"" + text + "\"}}"
+                        : responses
+                                ? "{\"status\":\"completed\",\"output\":[{\"content\":[{\"type\":\"output_text\",\"text\":\""
+                                        + text
+                                        + "\"}]}]}"
+                                : "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\""
+                                        + text
+                                        + "\"}}]}";
+        AtomicReference<JsonNode> sent = new AtomicReference<>();
+        HttpServer server = server(path, sent, new AtomicReference<>(response));
+        try {
+            AIProvider provider =
+                    ollama
+                            ? new OllamaAIProvider(url(server), "fixture", 0.7, 200, 5, null)
+                            : new OpenAIProvider(
+                                    "fixture", "fixture", 0.7, 200, 5, url(server) + path);
+            ChatInput input =
+                    new ChatInput(
+                            "Signed-in user's facts",
+                            java.util.List.of(
+                                    new ChatInput.Turn("user", "Discuss groceries"),
+                                    new ChatInput.Turn("assistant", "Let's review food."),
+                                    new ChatInput.Turn("user", "What can I change?")));
+            assertThat(provider.chat(input).block()).isEqualTo(text);
+            JsonNode body = sent.get();
+            assertThat(
+                            body.has("tools")
+                                    || body.has("format")
+                                    || body.has("response_format")
+                                    || body.has("text"))
+                    .isFalse();
+            if (responses) {
+                assertThat(body.get("instructions").asText()).isEqualTo(input.instructions());
+                assertThat(body.get("input")).isEqualTo(json.valueToTree(input.turns()));
+            } else {
+                assertThat(body.get("messages")).isEqualTo(json.valueToTree(input.messages()));
+            }
         } finally {
             server.stop(0);
         }
