@@ -106,6 +106,14 @@ export interface IBorrowingCapacity {
   financialHealthStatus: 'EXCELLENT' | 'GOOD' | 'FAIR' | 'POOR' | 'INSUFFICIENT_DATA';
   currency: string;
   analysisPeriod: number;
+  analysisMonths: number;
+  borrowingTermYears: number;
+  borrowingRatePercent: number | null;
+  borrowingRateFallback: boolean;
+  borrowingLoanType: 'PERSONAL_LOAN' | 'MORTGAGE' | null;
+  estimatedTotalRepayable: number;
+  salaryPaymentDate?: string | null;
+  debtToIncomeCeilingPercent: number;
 }
 
 /**

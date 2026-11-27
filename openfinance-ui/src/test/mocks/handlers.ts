@@ -518,11 +518,22 @@ export const dashboardHandlers = [
   // Get borrowing capacity
   http.get(`${API_BASE_URL}/dashboard/borrowing-capacity`, () => {
     return HttpResponse.json({
-      estimatedCapacity: 50000.0,
-      monthlyIncome: 6000.0,
-      monthlyDebtObligations: 1000.0,
+      availableBorrowingCapacity: 245289.99,
+      monthlyIncome: 6000,
+      monthlyExpenses: 3000,
+      monthlyDebtPayments: 1000,
+      recommendedMaxBorrowing: 1400,
       debtToIncomeRatio: 16.67,
-      isHealthy: true,
+      financialHealthStatus: 'EXCELLENT',
+      currency: 'EUR',
+      analysisMonths: 12,
+      analysisPeriod: 365,
+      borrowingTermYears: 20,
+      borrowingRatePercent: 3.32,
+      borrowingRateFallback: false,
+      borrowingLoanType: 'MORTGAGE',
+      estimatedTotalRepayable: 336000,
+      debtToIncomeCeilingPercent: 40,
     });
   }),
 

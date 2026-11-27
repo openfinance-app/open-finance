@@ -202,19 +202,16 @@ describe('useDashboard hooks', () => {
 
   // ── useBorrowingCapacity ────────────────────────────────────────────────
   describe('useBorrowingCapacity', () => {
-    it('should fetch borrowing capacity', async () => {
+    it('fetches borrowing capacity without dashboard range parameters', async () => {
       const mockCapacity = { maxBorrowing: 200000, debtToIncome: 0.3 };
       mockedApiClient.get.mockResolvedValue({ data: mockCapacity });
 
       const { result } = renderHook(() => useBorrowingCapacity(), { wrapper });
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(mockedApiClient.get).toHaveBeenCalledWith(
-        '/dashboard/borrowing-capacity',
-        expect.objectContaining({
-          params: { period: 90 },
-        })
-      );
+      expect(mockedApiClient.get).toHaveBeenCalledWith('/dashboard/borrowing-capacity', {
+        headers: expect.any(Object),
+      });
     });
   });
 

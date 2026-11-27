@@ -131,12 +131,8 @@ const fetchTransactionsByPeriod = async (
   return Array.isArray(data) ? data : data.content;
 };
 
-const fetchBorrowingCapacity = async (
-  period: number = 90,
-  dateRange?: DateRange
-): Promise<IBorrowingCapacity> => {
+const fetchBorrowingCapacity = async (): Promise<IBorrowingCapacity> => {
   const response = await apiClient.get<IBorrowingCapacity>('/dashboard/borrowing-capacity', {
-    params: periodParams(period, dateRange),
     headers: buildEncryptionHeaders(),
   });
   return response.data;
@@ -246,10 +242,10 @@ export const usePortfolioPerformance = (period: number = 30, dateRange?: DateRan
     retry: 1,
   });
 
-export const useBorrowingCapacity = (period: number = 90, dateRange?: DateRange) =>
+export const useBorrowingCapacity = () =>
   useQuery({
-    queryKey: ['dashboard', 'borrowing-capacity', periodKey(period, dateRange)],
-    queryFn: () => fetchBorrowingCapacity(period, dateRange),
+    queryKey: ['dashboard', 'borrowing-capacity'],
+    queryFn: fetchBorrowingCapacity,
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });

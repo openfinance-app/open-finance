@@ -1,0 +1,5 @@
+{
+  "CA": { "personal-loan-rate-percent": 7.83, "mortgage-rate-percent": 4.66 },
+  "FR": { "personal-loan-rate-percent": 6.09, "mortgage-rate-percent": 3.32 },
+  "NL": { "mortgage-rate-percent": 3.90 }
+}

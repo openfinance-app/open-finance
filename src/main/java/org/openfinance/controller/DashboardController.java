@@ -812,97 +812,13 @@ public class DashboardController {
     }
 
     /**
-     * Get borrowing capacity analysis for the authenticated user.
-     *
-     * <p>Calculates borrowing capacity based on debt-to-income ratio, showing:
-     *
-     * <ul>
-     *   <li>Monthly income and expenses averages
-     *   <li>Monthly debt payment obligations
-     *   <li>Debt-to-income ratio percentage
-     *   <li>Available borrowing capacity
-     *   <li>Financial health status
-     * </ul>
-     *
-     * <p><b>Request Headers:</b>
-     *
-     * <ul>
-     *   <li>Authorization: Bearer {jwt_token}
-     *   <li>X-Encryption-Session: {base64_encoded_key}
-     * </ul>
-     *
-     * <p><b>Request Parameters:</b>
-     *
-     * <ul>
-     *   <li>period (optional, default=90) - Analysis period in days for income/expense averaging
-     * </ul>
-     *
-     * <p><b>Example Request:</b>
-     *
-     * <pre>GET /api/v1/dashboard/borrowing-capacity?period=90</pre>
-     *
-     * <p><b>Example Response (HTTP 200 OK):</b>
-     *
-     * <pre>{@code
-     * {
-     * "monthlyIncome": 5000.00,
-     * "monthlyExpenses": 3000.00,
-     * "monthlyDebtPayments": 1500.00,
-     * "debtToIncomeRatio": 30.00,
-     * "recommendedMaxBorrowing": 500.00,
-     * "availableBorrowingCapacity": 60000.00,
-     * "financialHealthStatus": "GOOD",
-     * "currency": "EUR",
-     * "analysisPeriod": 90
-     * }
-     * }</pre>
-     *
-     * @param authentication the authentication object containing the authenticated user
-     * @param period the analysis period in days (default: 90)
-     * @return ResponseEntity containing borrowing capacity analysis
+     * Current borrowing estimate based on the authenticated user's entire recorded cash-flow
+     * history.
      */
     @GetMapping("/borrowing-capacity")
-    public ResponseEntity<BorrowingCapacity> getBorrowingCapacity(
-            Authentication authentication,
-            @RequestParam(defaultValue = "90") int period,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-                    java.time.LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-                    java.time.LocalDate endDate) {
-
-        log.debug(
-                "Received borrowing capacity request for period: {} days, startDate: {}, endDate: {}",
-                period,
-                startDate,
-                endDate);
-
-        // Extract user ID from authentication
+    public ResponseEntity<BorrowingCapacity> getBorrowingCapacity(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        Long userId = user.getId();
-
-        BorrowingCapacity capacity;
-        if (startDate != null && endDate != null) {
-            if (startDate.isAfter(endDate)) return ResponseEntity.badRequest().build();
-            log.info(
-                    "Fetching borrowing capacity for user {} with custom range: {} to {}",
-                    userId,
-                    startDate,
-                    endDate);
-            capacity = dashboardService.getBorrowingCapacity(userId, startDate, endDate);
-        } else {
-            if (period <= 0) {
-                log.warn("Invalid period parameter: {}", period);
-                return ResponseEntity.badRequest().build();
-            }
-            log.info("Fetching borrowing capacity for user {} over {} days", userId, period);
-            capacity = dashboardService.getBorrowingCapacity(userId, period);
-        }
-
-        log.debug(
-                "Borrowing capacity retrieved for user {}: DTI={}%, status={}",
-                userId, capacity.getDebtToIncomeRatio(), capacity.getFinancialHealthStatus());
-
-        return ResponseEntity.ok(capacity);
+        return ResponseEntity.ok(dashboardService.getBorrowingCapacity(user.getId()));
     }
 
     /**

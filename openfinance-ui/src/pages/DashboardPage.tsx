@@ -443,10 +443,7 @@ export default function DashboardPage() {
     periodDays,
     activeDateRange
   );
-  const { data: borrowingCapacity, isLoading: borrowingLoading } = useBorrowingCapacity(
-    periodDays,
-    activeDateRange
-  );
+  const { data: borrowingCapacity, isLoading: borrowingLoading } = useBorrowingCapacity();
   const { data: netWorthAllocations, isLoading: netWorthAllocationLoading } =
     useNetWorthAllocation();
   const { data: estimatedInterest } = useEstimatedInterest(String(periodDays), activeDateRange);

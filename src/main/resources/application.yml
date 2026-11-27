@@ -142,7 +142,10 @@ application:
       excellent-max-percent: 20
       good-max-percent: 35
       fair-max-percent: 50
-      borrowing-term-years: 10
+      country-rates-file: classpath:borrowing-rates.json
+      # Fallback benchmark for loan types without a country rate (ECB euro area, September 2026).
+      personal-loan-rate-percent: 7.82
+      mortgage-rate-percent: 3.62
   rss:
     feeds:
       en:

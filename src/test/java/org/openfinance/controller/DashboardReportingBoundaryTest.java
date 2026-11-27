@@ -55,7 +55,6 @@ class DashboardReportingBoundaryTest {
         return switch (endpoint) {
             case "cashflow" -> controller.getCashFlow(authentication, period, from, to);
             case "spending" -> controller.getSpendingByCategory(authentication, period, from, to);
-            case "borrowing" -> controller.getBorrowingCapacity(authentication, period, from, to);
             case "portfolio" -> controller.getPortfolioPerformance(
                     authentication, period, from, to);
             case "sankey" -> controller.getCashflowSankey(authentication, period, from, to);
@@ -63,8 +62,15 @@ class DashboardReportingBoundaryTest {
         };
     }
 
+    @org.junit.jupiter.api.Test
+    void borrowingUsesTheAuthenticatedUsersEntireHistory() {
+        BorrowingCapacity capacity = BorrowingCapacity.builder().currency("EUR").build();
+        when(dashboard.getBorrowingCapacity(7L)).thenReturn(capacity);
+        assertThat(controller.getBorrowingCapacity(authentication).getBody()).isSameAs(capacity);
+    }
+
     static Stream<Arguments> reportingRanges() {
-        return Stream.of("cashflow", "spending", "borrowing", "portfolio", "sankey")
+        return Stream.of("cashflow", "spending", "portfolio", "sankey")
                 .flatMap(
                         endpoint ->
                                 Stream.of("none", "start-only", "end-only", "complete")
@@ -98,16 +104,6 @@ class DashboardReportingBoundaryTest {
                     when(dashboard.getSpendingByCategory(7L, start, end)).thenReturn(values);
                 else when(dashboard.getSpendingByCategory(7L, period)).thenReturn(values);
             }
-            case "borrowing" -> {
-                BorrowingCapacity value =
-                        BorrowingCapacity.builder()
-                                .currency("EUR")
-                                .availableBorrowingCapacity(new BigDecimal("42.01"))
-                                .build();
-                if (complete)
-                    when(dashboard.getBorrowingCapacity(7L, start, end)).thenReturn(value);
-                else when(dashboard.getBorrowingCapacity(7L, period)).thenReturn(value);
-            }
             case "sankey" -> {
                 CashflowSankeyDto value =
                         CashflowSankeyDto.builder()
@@ -133,7 +129,7 @@ class DashboardReportingBoundaryTest {
     }
 
     static Stream<Arguments> invalidPeriods() {
-        return Stream.of("cashflow", "spending", "borrowing", "portfolio", "sankey")
+        return Stream.of("cashflow", "spending", "portfolio", "sankey")
                 .flatMap(
                         endpoint ->
                                 Stream.of(0, -1, Integer.MIN_VALUE)
@@ -148,7 +144,7 @@ class DashboardReportingBoundaryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"cashflow", "spending", "borrowing", "portfolio", "sankey"})
+    @ValueSource(strings = {"cashflow", "spending", "portfolio", "sankey"})
     void rejectsReversedExplicitRanges(String endpoint) {
         assertThat(request(endpoint, 30, end, start).getStatusCode().value()).isEqualTo(400);
         verifyNoInteractions(dashboard, netWorth);

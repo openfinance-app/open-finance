@@ -1,5 +1,7 @@
 import { decimalValue } from '@/utils/exact-decimal';
-import { formatDecimal } from '@/utils/format';
+import { formatDate } from '@/utils/date';
+import { useUserSettings } from '@/hooks/useUserSettings';
+import { formatDecimal, formatExactNumber } from '@/utils/format';
 import { Activity, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
 import type { IBorrowingCapacity } from '@/types/dashboard';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -23,6 +25,7 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
     secondaryExchangeRate,
   } = useSecondaryConversion(capacity.currency || DEFAULT_CURRENCY);
   const { t } = useTranslation('dashboard');
+  const { data: settings } = useUserSettings();
 
   if (capacity.debtPaymentsComplete === false) {
     return (
@@ -30,6 +33,29 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
         <h3 className="plate-label mb-4">{t('borrowingCapacity.title')}</h3>
         <p className="text-sm text-text-secondary">{t('borrowingCapacity.missingPayments')}</p>
       </div>
+    );
+  }
+
+  function displayAmount(
+    field:
+      | 'availableBorrowingCapacity'
+      | 'estimatedTotalRepayable'
+      | 'monthlyIncome'
+      | 'monthlyExpenses'
+      | 'monthlyDebtPayments'
+      | 'recommendedMaxBorrowing'
+  ) {
+    const value = decimalValue(capacity, field) ?? capacity[field];
+    return (
+      <ConvertedAmount
+        amount={value}
+        currency={capacity.currency || DEFAULT_CURRENCY}
+        isConverted={false}
+        secondaryAmount={convert(value)}
+        secondaryCurrency={secCurrency}
+        secondaryExchangeRate={secondaryExchangeRate}
+        inline
+      />
     );
   }
 
@@ -51,6 +77,16 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
 
   const healthStyle = getHealthStatusStyle(capacity.financialHealthStatus);
   const HealthIcon = healthStyle.icon;
+  const loanTerms =
+    capacity.borrowingLoanType && capacity.borrowingRatePercent != null
+      ? t(`borrowingCapacity.estimateTerm.${capacity.borrowingLoanType}`, {
+          context: capacity.borrowingRateFallback ? 'fallback' : undefined,
+          count: capacity.borrowingTermYears,
+          rate: formatExactNumber(
+            decimalValue(capacity, 'borrowingRatePercent') ?? capacity.borrowingRatePercent
+          ),
+        })
+      : null;
 
   // Format percentage
   const formatPercentage = (value: number) => {
@@ -79,7 +115,11 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
         <div>
           <h3 className="plate-label ">{t('borrowingCapacity.title')}</h3>
           <p className="text-sm text-text-secondary">
-            {t('borrowingCapacity.subtitle', { days: capacity.analysisPeriod })}
+            {capacity.salaryPaymentDate
+              ? t('borrowingCapacity.salarySource', {
+                  date: formatDate(capacity.salaryPaymentDate, settings?.dateFormat),
+                })
+              : t('borrowingCapacity.subtitle', { count: capacity.analysisMonths })}
           </p>
         </div>
         <div className={`flex items-center gap-2 px-3 py-1 rounded-full ${healthStyle.bgColor}`}>
@@ -92,25 +132,24 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
 
       <div className="space-y-6 flex-grow overflow-y-auto scrollbar-thin pr-2 min-h-0">
         {/* Available Borrowing Capacity - Main metric */}
-        <div className="text-center p-4 bg-surface-elevated rounded-lg border border-border">
-          <p className="text-sm text-text-secondary mb-1">{t('borrowingCapacity.available')}</p>
-          <p className="text-3xl font-bold text-primary">
-            <ConvertedAmount
-              amount={
-                decimalValue(capacity, 'availableBorrowingCapacity') ??
-                capacity.availableBorrowingCapacity
-              }
-              currency={capacity.currency || DEFAULT_CURRENCY}
-              isConverted={false}
-              secondaryAmount={convert(
-                decimalValue(capacity, 'availableBorrowingCapacity') ??
-                  capacity.availableBorrowingCapacity
-              )}
-              secondaryCurrency={secCurrency}
-              secondaryExchangeRate={secondaryExchangeRate}
-              inline
-            />
+        <div className="mx-auto w-fit max-w-full space-y-0.5 rounded-lg border border-border bg-surface-elevated px-1.5 py-2 text-center text-xs text-text-secondary">
+          {loanTerms && <p>{loanTerms}</p>}
+          <p>
+            {t('borrowingCapacity.available')}{' '}
+            <strong className="align-baseline text-2xl text-primary">
+              {displayAmount('availableBorrowingCapacity')}
+            </strong>
           </p>
+          {loanTerms && (
+            <p className="tracking-tight">
+              {t('borrowingCapacity.totalRepayable')}{' '}
+              <strong className="text-text-primary">
+                {displayAmount('estimatedTotalRepayable')}
+              </strong>
+              {' · '}
+              {t('borrowingCapacity.excludedCosts')}
+            </p>
+          )}
         </div>
 
         {/* Debt-to-Income Ratio Gauge */}
@@ -143,11 +182,14 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
           {/* Threshold markers */}
           <div className="flex justify-between text-xs text-text-muted mt-1">
             <span>0%</span>
-            <span>20%</span>
-            <span>40%</span>
-            <span>60%</span>
+            <span>25%</span>
+            <span>50%</span>
+            <span>75%</span>
             <span>100%</span>
           </div>
+          <p className="mt-1 text-xs text-text-secondary">
+            {t('borrowingCapacity.ceiling', { percent: capacity.debtToIncomeCeilingPercent })}
+          </p>
         </div>
 
         {/* Financial Breakdown */}
@@ -157,34 +199,14 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
             <p
               className={`text-lg font-semibold ${capacity.monthlyIncome > 0 ? 'text-green-500' : 'text-text-primary'}`}
             >
-              <ConvertedAmount
-                amount={decimalValue(capacity, 'monthlyIncome') ?? capacity.monthlyIncome}
-                currency={capacity.currency || DEFAULT_CURRENCY}
-                isConverted={false}
-                secondaryAmount={convert(
-                  decimalValue(capacity, 'monthlyIncome') ?? capacity.monthlyIncome
-                )}
-                secondaryCurrency={secCurrency}
-                secondaryExchangeRate={secondaryExchangeRate}
-                inline
-              />
+              {displayAmount('monthlyIncome')}
             </p>
           </div>
 
           <div className="space-y-1">
             <p className="text-xs text-text-secondary">{t('borrowingCapacity.monthlyExpenses')}</p>
             <p className="text-lg font-semibold text-orange-500">
-              <ConvertedAmount
-                amount={decimalValue(capacity, 'monthlyExpenses') ?? capacity.monthlyExpenses}
-                currency={capacity.currency || DEFAULT_CURRENCY}
-                isConverted={false}
-                secondaryAmount={convert(
-                  decimalValue(capacity, 'monthlyExpenses') ?? capacity.monthlyExpenses
-                )}
-                secondaryCurrency={secCurrency}
-                secondaryExchangeRate={secondaryExchangeRate}
-                inline
-              />
+              {displayAmount('monthlyExpenses')}
             </p>
           </div>
 
@@ -193,41 +215,14 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
             <p
               className={`text-lg font-semibold ${capacity.monthlyDebtPayments > 0 ? 'text-red-500' : 'text-text-primary'}`}
             >
-              <ConvertedAmount
-                amount={
-                  decimalValue(capacity, 'monthlyDebtPayments') ?? capacity.monthlyDebtPayments
-                }
-                currency={capacity.currency || DEFAULT_CURRENCY}
-                isConverted={false}
-                secondaryAmount={convert(
-                  decimalValue(capacity, 'monthlyDebtPayments') ?? capacity.monthlyDebtPayments
-                )}
-                secondaryCurrency={secCurrency}
-                secondaryExchangeRate={secondaryExchangeRate}
-                inline
-              />
+              {displayAmount('monthlyDebtPayments')}
             </p>
           </div>
 
           <div className="space-y-1">
             <p className="text-xs text-text-secondary">{t('borrowingCapacity.recommended')}</p>
             <p className="text-lg font-semibold text-blue-500">
-              <ConvertedAmount
-                amount={
-                  decimalValue(capacity, 'recommendedMaxBorrowing') ??
-                  capacity.recommendedMaxBorrowing
-                }
-                currency={capacity.currency || DEFAULT_CURRENCY}
-                isConverted={false}
-                secondaryAmount={convert(
-                  decimalValue(capacity, 'recommendedMaxBorrowing') ??
-                    capacity.recommendedMaxBorrowing
-                )}
-                secondaryCurrency={secCurrency}
-                secondaryExchangeRate={secondaryExchangeRate}
-                inline
-              />
-              /mo
+              {displayAmount('recommendedMaxBorrowing')}
             </p>
           </div>
         </div>

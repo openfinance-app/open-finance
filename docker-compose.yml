@@ -53,6 +53,8 @@ services:
       APPLICATION_AI_OLLAMA_MODEL: "${APPLICATION_AI_OLLAMA_MODEL:-qwen2.5:0.5b}"
       APPLICATION_AI_MAX_CONTEXT_TOKENS:
       APPLICATION_AI_MAX_OUTPUT_TOKENS:
+      # Older provider-specific reply limits apply only if the shared fallback above is unset
+      # and the model supplies no output limit.
       APPLICATION_AI_OPENAI_MAX_TOKENS:
       APPLICATION_AI_OLLAMA_MAX_TOKENS:
       APPLICATION_AI_MAX_TOOL_CALLS: "${APPLICATION_AI_MAX_TOOL_CALLS:-12}"

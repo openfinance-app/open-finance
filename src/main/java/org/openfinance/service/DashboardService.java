@@ -4,10 +4,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -38,8 +40,11 @@ import org.openfinance.entity.Liability;
 import org.openfinance.entity.LiabilityType;
 import org.openfinance.entity.NetWorth;
 import org.openfinance.entity.Transaction;
+import org.openfinance.entity.TransactionSplit;
 import org.openfinance.entity.TransactionType;
 import org.openfinance.entity.User;
+import org.openfinance.entity.UserSettings;
+import org.openfinance.exception.ExchangeRateUnavailableException;
 import org.openfinance.mapper.TransactionMapper;
 import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
@@ -47,9 +52,12 @@ import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.LiabilityRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.UserRepository;
+import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.security.EncryptionService;
+import org.openfinance.util.MoneyPrecision;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,22 +103,27 @@ public class DashboardService {
     private final org.openfinance.repository.TransactionSplitRepository transactionSplitRepository;
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
+    private final UserSettingsRepository userSettingsRepository;
     private final TransactionMapper transactionMapper;
     private final EncryptionService encryptionService;
     private final InterestCalculatorService interestCalculatorService;
     private final ExchangeRateService exchangeRateService;
     private final DefaultCurrencyProvider defaultCurrencyProvider;
     private final org.openfinance.config.BusinessRulesProperties businessRules;
+    private final CountryBorrowingRates countryBorrowingRates;
     private final org.springframework.context.MessageSource messageSource;
 
-    /** Debt-to-income ratio ceiling used for borrowing-capacity estimates (40%). */
-    private static final BigDecimal DTI_MAX_RATIO = new BigDecimal("0.40");
-
-    /** Months per year — a unit conversion constant, not a tunable business rule. */
-    private static final BigDecimal MONTHS_PER_YEAR = BigDecimal.valueOf(12);
-
-    /** Days per month — used for period estimation in borrowing-capacity calculations. */
-    private static final BigDecimal DAYS_PER_MONTH = BigDecimal.valueOf(30);
+    private static final Set<String> SALARY_CATEGORY_NAMES =
+            Set.of(
+                    "salary",
+                    "salaries",
+                    "net salary",
+                    "net pay",
+                    "wages",
+                    "salaire",
+                    "salaires",
+                    "salaire net",
+                    "salaires nets");
 
     /** Days per year — used for period fraction calculations. */
     private static final BigDecimal DAYS_PER_YEAR = new BigDecimal("365");
@@ -1295,65 +1308,11 @@ public class DashboardService {
     }
 
     /**
-     * Gets borrowing capacity analysis for the specified user.
-     *
-     * <p>Calculates borrowing capacity based on debt-to-income ratio:
-     *
-     * <ul>
-     *   <li>Monthly income: Average INCOME transactions over analysis period
-     *   <li>Monthly expenses: Average EXPENSE transactions over analysis period
-     *   <li>Monthly debt payments: Sum of minimum payments on all liabilities
-     *   <li>Debt-to-income ratio: (monthlyDebtPayments / monthlyIncome) * 100
-     *   <li>Available capacity: Based on maintaining 40% DTI threshold
-     * </ul>
-     *
-     * <p><b>Financial Health Status:</b>
-     *
-     * <ul>
-     *   <li>EXCELLENT: DTI ≤ 20%
-     *   <li>GOOD: DTI 21-35%
-     *   <li>FAIR: DTI 36-50%
-     *   <li>POOR: DTI > 50%
-     * </ul>
-     *
-     * @param userId the ID of the user
-     * @param analysisPeriod the period in days to analyze income/expenses (default: 90)
-     * @param encryptionKey the encryption key for decrypting liability data
-     * @return borrowing capacity with debt metrics and recommendations
-     * @throws IllegalArgumentException if userId is null or analysisPeriod <= 0
+     * Current debt obligations, latest recorded salary and historical monthly cash-flow averages.
      */
-    @Cacheable(value = "borrowingCapacity", key = "#userId + '_' + #analysisPeriod")
-    public BorrowingCapacity getBorrowingCapacity(Long userId, int analysisPeriod) {
-        if (analysisPeriod <= 0) {
-            throw new IllegalArgumentException("Analysis period must be positive");
-        }
-        LocalDate endDate = ReportingClock.today();
-        return getBorrowingCapacity(userId, endDate.minusDays(analysisPeriod - 1L), endDate);
-    }
-
-    /**
-     * Calculates borrowing capacity between two explicit dates. Not cached – used for custom date
-     * range requests.
-     */
-    public BorrowingCapacity getBorrowingCapacity(
-            Long userId, LocalDate startDate, LocalDate endDate) {
-        if (userId == null) {
-            throw new IllegalArgumentException("User ID cannot be null");
-        }
-        if (startDate == null || endDate == null) {
-            throw new IllegalArgumentException("Start and end dates cannot be null");
-        }
-        if (endDate.isBefore(startDate)) {
-            throw new IllegalArgumentException("End date must be on or after start date");
-        }
-        int analysisPeriod =
-                Math.toIntExact(java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate) + 1);
-        log.debug(
-                "Calculating borrowing capacity for user {} from {} to {}",
-                userId,
-                startDate,
-                endDate);
-
+    @Cacheable(value = "borrowingCapacity", key = "#userId")
+    public BorrowingCapacity getBorrowingCapacity(Long userId) {
+        if (userId == null) throw new IllegalArgumentException("User ID cannot be null");
         User user =
                 userRepository
                         .findById(userId)
@@ -1363,53 +1322,8 @@ public class DashboardService {
                                                 "User not found with ID: " + userId));
         String baseCurrency = defaultCurrencyProvider.resolve(user.getBaseCurrency());
 
-        List<Transaction> transactions =
-                transactionRepository.findByUserIdAndDateBetween(userId, startDate, endDate);
-
-        // Internal transfer legs (transferId != null) are excluded.
-        BigDecimal totalIncome =
-                transactions.stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.INCOME
-                                                && t.getMovementType()
-                                                        != org.openfinance.entity.MovementType
-                                                                .DISBURSEMENT
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .map(
-                                t ->
-                                        convertToBase(
-                                                t.getAmount(),
-                                                t.getCurrency(),
-                                                baseCurrency,
-                                                t.getDate()))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal totalExpenses =
-                transactions.stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.EXPENSE
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .map(
-                                t ->
-                                        convertToBase(
-                                                t.getAmount(),
-                                                t.getCurrency(),
-                                                baseCurrency,
-                                                t.getDate()))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal days = BigDecimal.valueOf(analysisPeriod);
-        int scale = org.openfinance.util.MoneyPrecision.CALCULATION_SCALE;
-        BigDecimal monthlyIncome =
-                totalIncome.multiply(DAYS_PER_MONTH).divide(days, scale, RoundingMode.HALF_UP);
-        BigDecimal monthlyExpenses =
-                totalExpenses.multiply(DAYS_PER_MONTH).divide(days, scale, RoundingMode.HALF_UP);
+        BorrowingHistory history = borrowingHistory(userId, baseCurrency);
+        BigDecimal monthlyIncome = history.monthlyIncome();
 
         List<Liability> liabilities = liabilityRepository.findByUserIdOrderByCreatedAtDesc(userId);
         List<BigDecimal> debtPayments =
@@ -1434,15 +1348,22 @@ public class DashboardService {
                                 .setScale(2, RoundingMode.HALF_UP)
                         : BigDecimal.ZERO;
 
-        BigDecimal maxDebtAt40Percent = monthlyIncome.multiply(DTI_MAX_RATIO);
-        BigDecimal recommendedMaxBorrowing =
-                maxDebtAt40Percent.subtract(monthlyDebtPayments).max(BigDecimal.ZERO);
-        BigDecimal availableBorrowingCapacity =
-                recommendedMaxBorrowing
-                        .multiply(MONTHS_PER_YEAR)
-                        .multiply(
-                                BigDecimal.valueOf(
-                                        businessRules.getDebtToIncome().getBorrowingTermYears()));
+        String country =
+                userSettingsRepository
+                        .findByUserId(userId)
+                        .map(UserSettings::getCountry)
+                        .map(String::strip)
+                        .orElse(null);
+        int ceilingPercent = "FR".equalsIgnoreCase(country) ? 35 : 40;
+        BigDecimal maxMonthlyDebt = monthlyIncome.multiply(BigDecimal.valueOf(ceilingPercent, 2));
+        BigDecimal monthlyPayment =
+                debtPaymentsComplete
+                        ? maxMonthlyDebt
+                                .subtract(monthlyDebtPayments)
+                                .max(BigDecimal.ZERO)
+                                .setScale(MoneyPrecision.scale(baseCurrency), RoundingMode.DOWN)
+                        : BigDecimal.ZERO;
+        BorrowingEstimate estimate = borrowingEstimate(monthlyPayment, baseCurrency, country);
 
         String financialHealthStatus;
         if (!debtPaymentsComplete || monthlyIncome.compareTo(BigDecimal.ZERO) == 0) {
@@ -1463,18 +1384,142 @@ public class DashboardService {
 
         return BorrowingCapacity.builder()
                 .monthlyIncome(monthlyIncome)
-                .monthlyExpenses(monthlyExpenses)
+                .salaryPaymentDate(history.salaryDate())
+                .debtToIncomeCeilingPercent(ceilingPercent)
+                .monthlyExpenses(history.monthlyExpenses())
                 .monthlyDebtPayments(monthlyDebtPayments)
                 .debtPaymentsComplete(debtPaymentsComplete)
                 .debtToIncomeRatio(debtToIncomeRatio)
-                .recommendedMaxBorrowing(
-                        debtPaymentsComplete ? recommendedMaxBorrowing : BigDecimal.ZERO)
-                .availableBorrowingCapacity(
-                        debtPaymentsComplete ? availableBorrowingCapacity : BigDecimal.ZERO)
+                .recommendedMaxBorrowing(monthlyPayment)
+                .availableBorrowingCapacity(estimate.principal())
+                .estimatedTotalRepayable(estimate.totalRepayable())
+                .borrowingRatePercent(estimate.annualRatePercent())
+                .borrowingRateFallback(estimate.fallbackRate())
+                .borrowingLoanType(estimate.loanType())
+                .borrowingTermYears(estimate.years())
                 .financialHealthStatus(financialHealthStatus)
                 .currency(baseCurrency)
-                .analysisPeriod(analysisPeriod)
+                .analysisPeriod(history.days())
+                .analysisMonths(history.months())
                 .build();
+    }
+
+    private BorrowingEstimate borrowingEstimate(
+            BigDecimal monthlyPayment, String currency, String country) {
+        BigDecimal eurosPerCurrencyUnit = null;
+        if (monthlyPayment.signum() > 0
+                && businessRules.getDebtToIncome().getBorrowingTermYears() == null) {
+            try {
+                eurosPerCurrencyUnit =
+                        "EUR".equalsIgnoreCase(currency)
+                                ? BigDecimal.ONE
+                                : exchangeRateService.getExchangeRate(currency, "EUR", null);
+            } catch (IllegalStateException | IllegalArgumentException unavailable) {
+                log.debug(
+                        "Using the default illustrative loan term because {} has no EUR quote",
+                        currency);
+            }
+        }
+        return BorrowingEstimate.calculate(
+                monthlyPayment,
+                eurosPerCurrencyUnit,
+                businessRules.getDebtToIncome(),
+                countryBorrowingRates.forCountry(country));
+    }
+
+    private record BorrowingHistory(
+            BigDecimal monthlyIncome,
+            BigDecimal monthlyExpenses,
+            int months,
+            int days,
+            LocalDate salaryDate) {}
+
+    private BorrowingHistory borrowingHistory(Long userId, String baseCurrency) {
+        LocalDate today = ReportingClock.today();
+        SalaryPayment salary = latestSalaryPayment(userId, baseCurrency, today);
+        List<Transaction> history =
+                transactionRepository.findByUserIdAndIsDeletedFalseAndDateLessThanEqual(
+                        userId, today);
+        BigDecimal income = BigDecimal.ZERO;
+        BigDecimal expenses = BigDecimal.ZERO;
+        LocalDate first = null;
+        LocalDate last = null;
+        for (Transaction transaction : history) {
+            if (!transaction.isCashMovement() || transaction.getTransferId() != null) continue;
+            boolean isIncome =
+                    transaction.getType() == TransactionType.INCOME
+                            && transaction.getMovementType()
+                                    != org.openfinance.entity.MovementType.DISBURSEMENT;
+            if (!isIncome && transaction.getType() != TransactionType.EXPENSE) continue;
+            LocalDate date = transaction.getDate();
+            if (!isIncome || salary == null) {
+                BigDecimal amount =
+                        convertToBase(
+                                transaction.getAmount(),
+                                transaction.getCurrency(),
+                                baseCurrency,
+                                date);
+                if (isIncome) income = income.add(amount);
+                else expenses = expenses.add(amount);
+            }
+            if (first == null || date.isBefore(first)) first = date;
+            if (last == null || date.isAfter(last)) last = date;
+        }
+        if (first == null)
+            return new BorrowingHistory(BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, null);
+        int months =
+                Math.toIntExact(
+                        ChronoUnit.MONTHS.between(YearMonth.from(first), YearMonth.from(last)) + 1);
+        int days = Math.toIntExact(ChronoUnit.DAYS.between(first, last) + 1);
+        BigDecimal divisor = BigDecimal.valueOf(months);
+        return new BorrowingHistory(
+                salary != null
+                        ? salary.amount()
+                        : income.divide(
+                                divisor,
+                                org.openfinance.util.MoneyPrecision.CALCULATION_SCALE,
+                                RoundingMode.HALF_UP),
+                expenses.divide(
+                        divisor,
+                        org.openfinance.util.MoneyPrecision.CALCULATION_SCALE,
+                        RoundingMode.HALF_UP),
+                months,
+                days,
+                salary == null ? null : salary.date());
+    }
+
+    private record SalaryPayment(LocalDate date, BigDecimal amount) {}
+
+    private SalaryPayment latestSalaryPayment(Long userId, String baseCurrency, LocalDate today) {
+        Set<Long> categories =
+                categoryRepository.findByUserId(userId).stream()
+                        .filter(
+                                c ->
+                                        "category.salary".equals(c.getNameKey())
+                                                || SALARY_CATEGORY_NAMES.contains(
+                                                        c.getName()
+                                                                .strip()
+                                                                .toLowerCase(Locale.ROOT)))
+                        .map(Category::getId)
+                        .collect(Collectors.toSet());
+        if (categories.isEmpty()) return null;
+        List<Transaction> matches =
+                transactionRepository.findSalaryPayments(
+                        userId, today, categories, Pageable.ofSize(1));
+        if (matches.isEmpty()) return null;
+        Transaction payment = matches.getFirst();
+        List<TransactionSplit> splits =
+                transactionSplitRepository.findByTransactionIdOrderById(payment.getId());
+        BigDecimal paid =
+                splits.isEmpty()
+                        ? payment.getAmount()
+                        : splits.stream()
+                                .filter(split -> categories.contains(split.getCategoryId()))
+                                .map(TransactionSplit::getAmount)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new SalaryPayment(
+                payment.getDate(),
+                convertToBase(paid, payment.getCurrency(), baseCurrency, payment.getDate()));
     }
 
     /**
@@ -1826,8 +1871,7 @@ public class DashboardService {
                     ? exchangeRateService.convert(amount, fromCurrency, baseCurrency)
                     : exchangeRateService.convert(amount, fromCurrency, baseCurrency, date);
         } catch (Exception exception) {
-            throw new org.openfinance.exception.ExchangeRateUnavailableException(
-                    fromCurrency, baseCurrency, exception);
+            throw new ExchangeRateUnavailableException(fromCurrency, baseCurrency, exception);
         }
     }
 

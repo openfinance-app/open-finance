@@ -1,17 +1,20 @@
 package org.openfinance.config;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * Externally-configurable business-rule thresholds.
  *
- * <p>Bound to {@code application.business-rules.*} in {@code application.yml}. Every default here
- * is intentionally equal to the literal it replaced, so enabling this configuration changes no
- * behavior until an operator overrides a value. Follows the same pattern as {@link
- * ExchangeRateProperties} / {@code SchedulerProperties}.
+ * <p>Bound to {@code application.business-rules.*} in {@code application.yml}.
  *
  * <p>Example {@code application.yml}:
  *
@@ -30,17 +33,19 @@ import org.springframework.stereotype.Component;
  *       excellent-max-percent: 20
  *       good-max-percent: 35
  *       fair-max-percent: 50
- *       borrowing-term-years: 10
+ *       personal-loan-rate-percent: 7.82
+ *       mortgage-rate-percent: 3.62
  * }</pre>
  */
 @Component
+@Validated
 @ConfigurationProperties(prefix = "application.business-rules")
 @Data
 public class BusinessRulesProperties {
 
     private Insights insights = new Insights();
     private Accounts accounts = new Accounts();
-    private DebtToIncome debtToIncome = new DebtToIncome();
+    @Valid private DebtToIncome debtToIncome = new DebtToIncome();
 
     /**
      * Default withdrawal rate used by FinancialFreedomService when the request does not supply one
@@ -97,7 +102,15 @@ public class BusinessRulesProperties {
         /** Upper DTI percent (inclusive) for a FAIR financial-health rating; above this is POOR. */
         private BigDecimal fairMaxPercent = new BigDecimal("50");
 
-        /** Assumed loan term (years) used to estimate available borrowing capacity. */
-        private int borrowingTermYears = 10;
+        /** Optional fixed term. By default the dashboard selects a term by principal. */
+        @Min(1)
+        @Max(100)
+        private Integer borrowingTermYears;
+
+        /** Fallback annual rates when the country file has no entry for the selected loan type. */
+        @NotNull @PositiveOrZero
+        private BigDecimal personalLoanRatePercent = new BigDecimal("7.82");
+
+        @NotNull @PositiveOrZero private BigDecimal mortgageRatePercent = new BigDecimal("3.62");
     }
 }

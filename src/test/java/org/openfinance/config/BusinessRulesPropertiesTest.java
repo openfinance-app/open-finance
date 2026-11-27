@@ -47,7 +47,7 @@ class BusinessRulesPropertiesTest {
     }
 
     @Test
-    @DisplayName("Debt-to-income health bounds and borrowing term default to prior literals")
+    @DisplayName("Borrowing uses automatic terms and fixed-rate assumptions by default")
     void debtToIncomeDefaults() {
         BusinessRulesProperties props = new BusinessRulesProperties();
 
@@ -57,7 +57,10 @@ class BusinessRulesPropertiesTest {
                 .isEqualByComparingTo(new BigDecimal("35"));
         assertThat(props.getDebtToIncome().getFairMaxPercent())
                 .isEqualByComparingTo(new BigDecimal("50"));
-        assertThat(props.getDebtToIncome().getBorrowingTermYears()).isEqualTo(10);
+        assertThat(props.getDebtToIncome().getBorrowingTermYears()).isNull();
+        assertThat(props.getDebtToIncome().getPersonalLoanRatePercent())
+                .isEqualByComparingTo("7.82");
+        assertThat(props.getDebtToIncome().getMortgageRatePercent()).isEqualByComparingTo("3.62");
     }
 
     @Test

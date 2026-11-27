@@ -71,6 +71,27 @@ public interface TransactionRepository
             "SELECT t FROM Transaction t WHERE t.userId = :userId AND t.isDeleted = false ORDER BY t.date DESC")
     List<Transaction> findByUserId(@Param("userId") Long userId);
 
+    List<Transaction> findByUserIdAndIsDeletedFalseAndDateLessThanEqual(
+            Long userId, LocalDate through);
+
+    /** Most recent cash salary posting, including salary allocated on a split line. */
+    @Query(
+            """
+        select t from Transaction t
+        where t.userId = :userId and t.isDeleted = false and t.date <= :through
+          and t.type = org.openfinance.entity.TransactionType.INCOME and t.transferId is null
+          and (t.movementType is null or t.movementType <> org.openfinance.entity.MovementType.DISBURSEMENT)
+          and (t.investmentQuantity is null or t.investmentCash = true)
+          and (exists (select s.id from TransactionSplit s where s.transactionId = t.id and s.categoryId in :categories)
+               or (t.categoryId in :categories and not exists (select s.id from TransactionSplit s where s.transactionId = t.id)))
+        order by t.date desc, t.id desc
+        """)
+    List<Transaction> findSalaryPayments(
+            @Param("userId") Long userId,
+            @Param("through") LocalDate through,
+            @Param("categories") java.util.Set<Long> categories,
+            org.springframework.data.domain.Pageable page);
+
     /**
      * Finds active transactions for a specific user with pagination.
      *

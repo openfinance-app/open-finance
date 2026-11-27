@@ -56,6 +56,9 @@ class FinancialDashboardCalculationsTest {
     @Mock private LiabilityService liabilityService;
     @Mock private InterestCalculatorService interestCalculatorService;
     @Spy private BusinessRulesProperties businessRules = new BusinessRulesProperties();
+    @Mock private CountryBorrowingRates countryBorrowingRates;
+    @Mock private org.openfinance.repository.UserSettingsRepository userSettings;
+    @Mock private org.openfinance.repository.CategoryRepository salaryCategories;
     @InjectMocks private DashboardService dashboardService;
 
     private final LocalDate today = LocalDate.now();
@@ -73,42 +76,25 @@ class FinancialDashboardCalculationsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-        "1,30,900",
-        "2,30,450",
-        "30,3926.94,3926.94",
-        "31,3100.31,3000.30",
-        "60,6400.30,3200.15"
-    })
-    void borrowingNormalizesInclusiveDaysWithoutRoundingTheMonthFraction(
-            int days, BigDecimal income, BigDecimal expectedMonthly) {
-        LocalDate start = today.minusDays(days - 1L);
-        when(transactionRepository.findByUserIdAndDateBetween(1L, start, today))
-                .thenReturn(
-                        List.of(
-                                transaction(TransactionType.INCOME, income),
-                                transaction(
-                                        TransactionType.EXPENSE, income.divide(BigDecimal.TEN))));
-
-        BorrowingCapacity result = dashboardService.getBorrowingCapacity(1L, start, today);
-
-        assertThat(result.getAnalysisPeriod()).isEqualTo(days);
-        assertThat(result.getMonthlyIncome()).isEqualByComparingTo(expectedMonthly);
+    @CsvSource({"2023-01-31,2023-01-31,1", "2023-01-31,2023-02-01,2", "2023-12-31,2024-02-29,3"})
+    void borrowingUsesCalendarMonthsFromFirstThroughLastCashPosting(
+            LocalDate first, LocalDate last, int months) {
+        Transaction salary = transaction(TransactionType.INCOME, new BigDecimal("9000"));
+        salary.setDate(last);
+        Transaction expense = transaction(TransactionType.EXPENSE, new BigDecimal("4500"));
+        expense.setDate(first);
+        Transaction draw = transaction(TransactionType.INCOME, new BigDecimal("20000"));
+        draw.setDate(first.minusYears(2));
+        draw.setMovementType(MovementType.DISBURSEMENT);
+        when(transactionRepository.findByUserIdAndIsDeletedFalseAndDateLessThanEqual(
+                        1L, org.openfinance.util.ReportingClock.today()))
+                .thenReturn(List.of(salary, expense, draw));
+        BorrowingCapacity result = dashboardService.getBorrowingCapacity(1L);
+        assertThat(result.getAnalysisMonths()).isEqualTo(months);
+        assertThat(result.getMonthlyIncome())
+                .isEqualByComparingTo(new BigDecimal("9000").divide(BigDecimal.valueOf(months)));
         assertThat(result.getMonthlyExpenses())
-                .isEqualByComparingTo(expectedMonthly.divide(BigDecimal.TEN));
-    }
-
-    @Test
-    void borrowingPresetQueriesExactlyItsNumberOfInclusiveDays() {
-        dashboardService.getBorrowingCapacity(1L, 30);
-        verify(transactionRepository).findByUserIdAndDateBetween(1L, today.minusDays(29), today);
-    }
-
-    @Test
-    void borrowingRejectsReversedDates() {
-        assertThatThrownBy(
-                        () -> dashboardService.getBorrowingCapacity(1L, today, today.minusDays(1)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isEqualByComparingTo(new BigDecimal("4500").divide(BigDecimal.valueOf(months)));
     }
 
     @Test

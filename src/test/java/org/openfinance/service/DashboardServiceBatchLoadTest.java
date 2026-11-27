@@ -127,12 +127,15 @@ class DashboardServiceBatchLoadTest {
                                 org.openfinance.repository.TransactionSplitRepository.class),
                         categoryRepository,
                         userRepository,
+                        org.mockito.Mockito.mock(
+                                org.openfinance.repository.UserSettingsRepository.class),
                         transactionMapper,
                         encryptionService,
                         interestCalculatorService,
                         exchangeRateService,
                         defaultCurrencyProvider,
                         new org.openfinance.config.BusinessRulesProperties(),
+                        org.mockito.Mockito.mock(CountryBorrowingRates.class),
                         new org.springframework.context.support.StaticMessageSource());
         org.openfinance.testutil.DefaultCurrencyProviderMocks.stub(
                 defaultCurrencyProvider, userRepository);

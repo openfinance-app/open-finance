@@ -52,7 +52,7 @@ Your selection is remembered within the browser session. Existing saved 1M/1Y se
 - **Cash Flow, Cash Flow Sankey and Recent Transactions** use the selected dates and share the compact period label with exact dates in its tooltip. Income/expense drill-downs retain those dates and exclude internal transfers. The Sankey shows the exact previous comparison dates beside its variations.
 - **Net Worth Trend** uses observations within the selected range: 1D is one daily point, 7D is seven days, and 30D is thirty days when history is available. There is no automatically expanded history window; dates beyond the latest observation are hidden. A single point has no trend comparison.
 - **Net Worth** retains today's main total. Its change compares observations at the selected opening and closing dates; when the end lies in the future, it uses the latest available observation in that range and displays its date. Historical selections use their historical closing value. This differs from the Sankey's comparison of activity totals against a preceding period. A single-day selection cannot show an intraday change from daily history.
-- **Borrowing Capacity** normalizes the selected income and expenses into monthly averages, alongside current debt payments.
+- **Borrowing Capacity** uses the latest recorded salary and current debt payments independently of the selector.
 - **Estimated Interest** uses the selected period for estimated earned interest; the next-year projection remains a separate annual forecast.
 - **Portfolio Performance** shows current value, cost basis and unrealized gain; period investment returns are unavailable.
 - Allocation, currency, institution and map cards show current holdings. Budget Progress follows active budgets' dates. Cash Flow History has its own calendar controls, Balance Variation uses yearly history, and AI Insights and Finance News are independent of this selector.
@@ -115,7 +115,46 @@ A Sankey diagram showing where your money comes from and where it goes — from 
 
 ### Borrowing Capacity
 
-An estimate of how much additional borrowing you could take on based on your income, existing repayments, and a debt-to-income ratio.
+Borrowing Capacity uses the latest income payment categorized as salary, including an imported category named “Salaire net” or “Net salary”. For split payments it counts only the salary lines. The card shows the date of the payment used. If there is no recorded salary, it labels the historical monthly income average as the fallback. Monthly expenses and this fallback span the calendar months from the first through the latest eligible posting as of today, including intervening months with no activity. Internal transfers, loan proceeds and holdings-only entries are excluded. Foreign-currency transactions use their transaction-date rates.
+
+The card divides current monthly debt payments by monthly income to show the actual debt ratio. The maximum new monthly payment is 35% of income for France (40% elsewhere), less existing debt payments, rounded down to a payable amount in the base currency.
+
+**Estimated loan principal** is the amount that monthly payment can finance at a fixed rate. **Total to repay** adds up all the monthly installments, including interest. Both figures exclude fees and borrower insurance. If insurance comes out of the same monthly budget, the principal will be lower.
+
+OF tries each term from shortest to longest and selects the first whose financed principal fits the corresponding size band. The bands are OF planning assumptions. Lenders also consider loan purpose and security when setting the term. The shorter terms reflect published personal-loan and home-improvement loan durations. [La Banque Postale personal loan terms](https://www.labanquepostale.fr/content/dam/lbp/documents/pph/credits/credits-projets/pret-personnel-projet/fiche_pret_personnel.pdf)
+
+| Term | Principal at that term (EUR equivalent) | Estimate |
+| --- | ---: | --- |
+| 3 years | Up to €10,000 | Personal loan |
+| 5 years | Up to €25,000 | Personal loan |
+| 7 years | Up to €50,000 | Personal loan |
+| 10 years | Up to €75,000 | Personal loan |
+| 15 years | Up to €150,000 | Mortgage |
+| 20 years | Up to €300,000 | Mortgage |
+| 25 years | Above the preceding bands | Mortgage |
+
+The country in **General settings** selects the personal-loan and mortgage rates. OF reads [borrowing-rates.json](../../src/main/resources/borrowing-rates.json) at startup. To update a rate or add a country, edit the entry keyed by its uppercase ISO country code. The French entry shows both annual percentages.
+
+```json
+{
+  "FR": { "personal-loan-rate-percent": 6.09, "mortgage-rate-percent": 3.32 }
+}
+```
+
+To use your own file without rebuilding OF, copy the catalog, set `application.business-rules.debt-to-income.country-rates-file` to a `file:/...` location accessible to the backend, and restart OF. If the selected loan type has no country rate, the card still estimates the principal and labels the rate as a fallback. The installation fallback settings are `personal-loan-rate-percent` and `mortgage-rate-percent` under the same prefix. Their defaults, 7.82% and 3.62%, use the September 2026 euro-area consumer-credit and house-purchase benchmarks. [ECB new-business interest rates](https://data-api.ecb.europa.eu/service/data/MIR/M..B.A2B+A2C.A.R.A.2250.EUR.N?startPeriod=2026-09&endPeriod=2026-09&format=csvdata)
+
+OF holds the selected rate fixed over the estimated term. The bundled rates use September 2026 data from the following sources.
+
+| Coverage | Personal-loan and mortgage benchmarks |
+| --- | --- |
+| France | Amortizing consumer loans and new housing loans excluding renegotiations. [Banque de France](https://www.banque-france.fr/fr/statistiques/credit/credits-aux-particuliers-2026-09) |
+| Other euro-area countries | New consumer and house-purchase loans, reported individually by country. The Netherlands has a mortgage observation only. [ECB interest-rate data](https://data-api.ecb.europa.eu/service/data/MIR/M..B.A2B+A2C.A.R.A.2250.EUR.N?startPeriod=2026-09&endPeriod=2026-09&format=csvdata) |
+| West African Economic and Monetary Union members | Consumer and real-estate lending rates by country and purpose, table 2.2.2.4.2. [BCEAO monthly bulletin](https://www.bceao.int/index.php/fr/publications/bulletin-mensuel-des-statistiques-septembre-2026) |
+| Canada | Personal loan plans and uninsured mortgages fixed for five or more years, funds advanced. [Bank of Canada](https://www.bankofcanada.ca/rates/banking-and-financial-statistics/interest-rates-for-new-and-existing-lending-by-chartered-banks/) |
+| United Kingdom | New personal loans and newly drawn mortgages. [Bank of England](https://www.bankofengland.co.uk/statistics/money-and-credit/2026/september-2026) |
+| United States | Commercial-bank 24-month personal loans for Q3 and the 30-year fixed mortgage survey for September 24. [Federal Reserve](https://www.federalreserve.gov/releases/g19/20261106/default.htm) · [Freddie Mac](https://www.freddiemac.com/pmms/archive) |
+
+OF uses the current EUR exchange rate only to choose the term. If the exchange rate is unavailable, it uses the 10-year personal-loan scenario with the selected market’s interest assumption. Installations can specify `application.business-rules.debt-to-income.borrowing-term-years` to use a fixed term.
 
 ### Estimated Annual Interest
 

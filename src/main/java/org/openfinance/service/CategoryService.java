@@ -27,6 +27,7 @@ import org.openfinance.repository.TransactionSplitRepository;
 import org.openfinance.security.EncryptionContext;
 import org.openfinance.security.EncryptionService;
 import org.openfinance.service.history.ReversibleOperation;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
@@ -165,6 +166,7 @@ public class CategoryService {
             operation = OperationType.UPDATE,
             userArgument = 0,
             idArgument = 1)
+    @CacheEvict(value = "borrowingCapacity", key = "#userId")
     public CategoryResponse updateCategory(Long userId, Long categoryId, CategoryRequest request) {
         if (userId == null) {
             throw new IllegalArgumentException("User ID cannot be null");
@@ -252,6 +254,7 @@ public class CategoryService {
             operation = OperationType.DELETE,
             userArgument = 0,
             idArgument = 1)
+    @CacheEvict(value = "borrowingCapacity", key = "#userId")
     public void deleteCategory(Long userId, Long categoryId) {
         if (userId == null) {
             throw new IllegalArgumentException("User ID cannot be null");

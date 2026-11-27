@@ -114,7 +114,7 @@ public class UserSettingsService {
     @Caching(
             evict = {
                 @CacheEvict(
-                        value = {"dashboardSummary", "netWorthSummary"},
+                        value = {"dashboardSummary", "netWorthSummary", "borrowingCapacity"},
                         key = "#userId"),
                 @CacheEvict(
                         value = {"exchangeRates"},
@@ -260,7 +260,7 @@ public class UserSettingsService {
     @Caching(
             evict = {
                 @CacheEvict(
-                        value = {"dashboardSummary", "netWorthSummary"},
+                        value = {"dashboardSummary", "netWorthSummary", "borrowingCapacity"},
                         key = "#userId"),
                 @CacheEvict(
                         value = {"exchangeRates"},

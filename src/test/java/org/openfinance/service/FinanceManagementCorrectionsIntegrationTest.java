@@ -39,7 +39,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Encrypted persistence and warmed-cache regressions for the October UI audit. */
-@SpringBootTest
+@SpringBootTest(
+        properties =
+                "application.business-rules.debt-to-income.country-rates-file=classpath:borrowing-rates-test.json")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class FinanceManagementCorrectionsIntegrationTest {
@@ -251,7 +253,146 @@ class FinanceManagementCorrectionsIntegrationTest {
     }
 
     @Test
-    void oneDayDashboardIncludesOnlyTodayAcrossCardsAndHistory() throws Exception {
+    void borrowingUsesLatestNetSalaryAndChangesCeilingWithCountry() throws Exception {
+        long account =
+                json(
+                                "POST",
+                                "/accounts",
+                                accountBody("Cash", "CHECKING", "EUR", "0", today.minusYears(1)),
+                                201)
+                        .get("id")
+                        .asLong();
+        long salary =
+                json("POST", "/categories", Map.of("name", "Salaire net"), 201).get("id").asLong();
+        long other = json("POST", "/categories", Map.of("name", "Refunds"), 201).get("id").asLong();
+        LocalDate salaryDate = today.minusMonths(1);
+        json(
+                "POST",
+                "/transactions",
+                Map.of(
+                        "accountId",
+                        account,
+                        "date",
+                        salaryDate.minusMonths(1),
+                        "amount",
+                        "3817.54",
+                        "currency",
+                        "EUR",
+                        "type",
+                        "INCOME",
+                        "categoryId",
+                        salary),
+                201);
+        JsonNode firstSalary = json("GET", "/dashboard/borrowing-capacity", null, 200);
+        assertThat(firstSalary.path("monthlyIncome").decimalValue())
+                .isEqualByComparingTo("3817.54");
+        assertThat(firstSalary.path("salaryPaymentDate").asText())
+                .isEqualTo(salaryDate.minusMonths(1).toString());
+        json(
+                "POST",
+                "/transactions",
+                Map.of(
+                        "accountId",
+                        account,
+                        "date",
+                        salaryDate,
+                        "amount",
+                        "4000",
+                        "currency",
+                        "EUR",
+                        "type",
+                        "INCOME",
+                        "splits",
+                        List.of(
+                                Map.of("categoryId", salary, "amount", "3994.38"),
+                                Map.of("categoryId", other, "amount", "5.62"))),
+                201);
+        transaction(account, "INCOME", "7000", today);
+        json(
+                "POST",
+                "/transactions",
+                Map.of(
+                        "accountId",
+                        account,
+                        "date",
+                        today.plusDays(2),
+                        "amount",
+                        "6000",
+                        "currency",
+                        "EUR",
+                        "type",
+                        "INCOME",
+                        "categoryId",
+                        salary),
+                201);
+        json(
+                "POST",
+                "/liabilities",
+                Map.of(
+                        "name",
+                        "Loan",
+                        "type",
+                        "LOAN",
+                        "principal",
+                        "50000",
+                        "currentBalance",
+                        "50000",
+                        "minimumPayment",
+                        "621.35",
+                        "interestRate",
+                        "3",
+                        "currency",
+                        "EUR",
+                        "startDate",
+                        today.minusMonths(6)),
+                201);
+        json("PUT", "/users/me/settings", Map.of("country", "FR", "language", "en"), 200);
+        JsonNode france = json("GET", "/dashboard/borrowing-capacity", null, 200);
+        assertThat(france.path("salaryPaymentDate").asText()).isEqualTo(salaryDate.toString());
+        assertThat(france.path("monthlyIncome").decimalValue()).isEqualByComparingTo("3994.38");
+        assertThat(france.path("monthlyDebtPayments").decimalValue())
+                .isEqualByComparingTo("621.35");
+        assertThat(france.path("debtToIncomeCeilingPercent").asInt()).isEqualTo(35);
+        assertThat(france.path("debtToIncomeRatio").decimalValue()).isEqualByComparingTo("15.56");
+        assertThat(france.path("recommendedMaxBorrowing").decimalValue())
+                .isEqualByComparingTo("776.68");
+        assertThat(france.path("borrowingTermYears").asInt()).isEqualTo(10);
+        assertThat(france.path("borrowingRatePercent").decimalValue()).isEqualByComparingTo("6.09");
+        assertThat(france.required("borrowingRateFallback").booleanValue()).isFalse();
+        assertThat(france.path("borrowingLoanType").asText()).isEqualTo("PERSONAL_LOAN");
+        assertThat(
+                        france.path("availableBorrowingCapacity")
+                                .decimalValue()
+                                .setScale(2, java.math.RoundingMode.HALF_UP))
+                .isEqualByComparingTo("69674.27");
+        assertThat(france.path("estimatedTotalRepayable").decimalValue())
+                .isEqualByComparingTo("93201.60");
+        json("PUT", "/users/me/settings", Map.of("country", "CA", "language", "fr"), 200);
+        JsonNode canada = json("GET", "/dashboard/borrowing-capacity", null, 200);
+        assertThat(canada.path("debtToIncomeCeilingPercent").asInt()).isEqualTo(40);
+        assertThat(canada.path("debtToIncomeRatio")).isEqualTo(france.path("debtToIncomeRatio"));
+        assertThat(canada.path("recommendedMaxBorrowing").decimalValue())
+                .isEqualByComparingTo("976.40");
+        assertThat(canada.required("borrowingLoanType").asText()).isEqualTo("MORTGAGE");
+        assertThat(canada.required("borrowingRatePercent").decimalValue())
+                .isEqualByComparingTo("4.66");
+        assertThat(canada.required("borrowingRateFallback").booleanValue()).isFalse();
+        json("PUT", "/users/me/settings", Map.of("country", "AQ"), 200);
+        JsonNode noCountryRate = json("GET", "/dashboard/borrowing-capacity", null, 200);
+        assertThat(noCountryRate.required("borrowingRateFallback").booleanValue()).isTrue();
+        assertThat(noCountryRate.required("borrowingRatePercent").decimalValue())
+                .isEqualByComparingTo("3.62");
+        assertThat(noCountryRate.required("availableBorrowingCapacity").decimalValue())
+                .isGreaterThan(canada.required("availableBorrowingCapacity").decimalValue());
+        json("PUT", "/categories/" + salary, Map.of("name", "Other income"), 200);
+        JsonNode fallback = json("GET", "/dashboard/borrowing-capacity", null, 200);
+        assertThat(fallback.path("salaryPaymentDate").asText("")).isEmpty();
+        assertThat(fallback.path("monthlyIncome").decimalValue()).isEqualByComparingTo("4939.18");
+    }
+
+    @Test
+    void oneDayDashboardFiltersCashFlowAndHistoryWhileBorrowingUsesAllRecordedMonths()
+            throws Exception {
         long account =
                 json(
                                 "POST",
@@ -271,8 +412,19 @@ class FinanceManagementCorrectionsIntegrationTest {
                 json("GET", "/dashboard/networth-history?period=1&recalculate=true", null, 200);
         assertThat(history).hasSize(1);
         assertThat(history.get(0).get("date").asText()).isEqualTo(today.toString());
-        JsonNode borrowing = json("GET", "/dashboard/borrowing-capacity?period=1", null, 200);
-        assertThat(borrowing.get("monthlyIncome").decimalValue()).isEqualByComparingTo("300");
+        transaction(account, "INCOME", "9000", today.plusMonths(1));
+        JsonNode borrowing = json("GET", "/dashboard/borrowing-capacity", null, 200);
+        int months = today.getDayOfMonth() == 1 ? 2 : 1;
+        assertThat(borrowing.get("analysisMonths").asInt()).isEqualTo(months);
+        assertThat(borrowing.get("monthlyIncome").decimalValue())
+                .isEqualByComparingTo(BigDecimal.valueOf(210).divide(BigDecimal.valueOf(months)));
+        assertThat(borrowing.get("monthlyExpenses").decimalValue())
+                .isEqualByComparingTo(BigDecimal.valueOf(11).divide(BigDecimal.valueOf(months)));
+        for (String range :
+                List.of("?period=1", "?period=36500", "?startDate=2000-01-01&endDate=2000-01-02")) {
+            assertThat(json("GET", "/dashboard/borrowing-capacity" + range, null, 200))
+                    .isEqualTo(borrowing);
+        }
         JsonNode sankey = json("GET", "/dashboard/cashflow-sankey?period=1", null, 200);
         assertThat(sankey.get("totalIncome").decimalValue()).isEqualByComparingTo("10");
     }

@@ -58,6 +58,9 @@ class DashboardDecisionTest {
     @Mock private LiabilityService liabilityService;
     @Mock private TransactionRepository transactions;
     @Spy private BusinessRulesProperties rules = new BusinessRulesProperties();
+    @Mock private CountryBorrowingRates countryBorrowingRates;
+    @Mock private org.openfinance.repository.UserSettingsRepository userSettings;
+    @Mock private org.openfinance.repository.CategoryRepository salaryCategories;
     @InjectMocks private DashboardService service;
 
     @BeforeEach
@@ -72,6 +75,7 @@ class DashboardDecisionTest {
     @ValueSource(
             strings = {
                 "accounts",
+                "borrowing",
                 "recent",
                 "cash",
                 "spending",
@@ -87,6 +91,7 @@ class DashboardDecisionTest {
                         () -> {
                             switch (operation) {
                                 case "accounts" -> service.getAccountSummaries(null);
+                                case "borrowing" -> service.getBorrowingCapacity(null);
                                 case "recent" -> service.getRecentTransactions(null, 10);
                                 case "cash" -> service.getCashFlow(null, 30);
                                 case "spending" -> service.getSpendingByCategory(null, 30);
@@ -109,7 +114,7 @@ class DashboardDecisionTest {
     }
 
     static Stream<Arguments> invalidRequests() {
-        return Stream.of("cash flow", "spending", "sankey", "portfolio", "borrowing")
+        return Stream.of("cash flow", "spending", "sankey", "portfolio")
                 .flatMap(
                         operation ->
                                 Stream.of("user", "start", "end")
@@ -130,20 +135,11 @@ class DashboardDecisionTest {
                                 case "sankey" -> service.getCashflowSankey(owner, start, end);
                                 case "portfolio" -> service.getPortfolioPerformance(
                                         owner, start, end);
-                                case "borrowing" -> service.getBorrowingCapacity(owner, start, end);
                                 default -> throw new AssertionError(operation);
                             }
                         })
                 .isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(users, accounts, assets, liabilities, transactions);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {0, -1})
-    void borrowingNeedsAPositiveAnalysisWindow(int days) {
-        assertThatThrownBy(() -> service.getBorrowingCapacity(1L, days))
-                .isInstanceOf(IllegalArgumentException.class);
-        verifyNoInteractions(users, transactions, liabilities);
     }
 
     @ParameterizedTest
@@ -160,9 +156,10 @@ class DashboardDecisionTest {
         Liability loan = loan(LiabilityType.LOAN);
         when(liabilities.findByUserIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(loan));
         when(liabilityService.effectiveMonthlyPayment(loan)).thenReturn(payment);
-        when(transactions.findByUserIdAndDateBetween(1L, START, END))
+        when(transactions.findByUserIdAndIsDeletedFalseAndDateLessThanEqual(
+                        1L, org.openfinance.util.ReportingClock.today()))
                 .thenReturn(List.of(transaction(TransactionType.INCOME, "1000")));
-        BorrowingCapacity result = service.getBorrowingCapacity(1L, START, END);
+        BorrowingCapacity result = service.getBorrowingCapacity(1L);
         assertThat(result.getFinancialHealthStatus()).isEqualTo(status);
         assertThat(result.getDebtToIncomeRatio())
                 .isEqualByComparingTo(payment.divide(BigDecimal.TEN));
@@ -178,12 +175,13 @@ class DashboardDecisionTest {
         when(liabilities.findByUserIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(loan));
         when(liabilityService.effectiveMonthlyPayment(loan))
                 .thenReturn(unknownPayment ? null : BigDecimal.ONE);
-        when(transactions.findByUserIdAndDateBetween(1L, START, END))
+        when(transactions.findByUserIdAndIsDeletedFalseAndDateLessThanEqual(
+                        1L, org.openfinance.util.ReportingClock.today()))
                 .thenReturn(
                         unknownPayment
                                 ? List.of(transaction(TransactionType.INCOME, "1000"))
                                 : List.of());
-        BorrowingCapacity result = service.getBorrowingCapacity(1L, START, END);
+        BorrowingCapacity result = service.getBorrowingCapacity(1L);
         assertThat(result.getFinancialHealthStatus()).isEqualTo("INSUFFICIENT_DATA");
         assertThat(result.getAvailableBorrowingCapacity()).isZero();
         assertThat(result.getRecommendedMaxBorrowing()).isZero();
@@ -202,7 +200,8 @@ class DashboardDecisionTest {
         unitsIn.setInvestmentQuantity(BigDecimal.ONE);
         Transaction unitsOut = transaction(TransactionType.EXPENSE, "900");
         unitsOut.setInvestmentQuantity(BigDecimal.ONE.negate());
-        when(transactions.findByUserIdAndDateBetween(1L, START, END))
+        when(transactions.findByUserIdAndIsDeletedFalseAndDateLessThanEqual(
+                        1L, org.openfinance.util.ReportingClock.today()))
                 .thenReturn(
                         List.of(
                                 transferIn,
@@ -212,7 +211,7 @@ class DashboardDecisionTest {
                                 unitsOut,
                                 transaction(TransactionType.INCOME, "1000"),
                                 transaction(TransactionType.EXPENSE, "200")));
-        BorrowingCapacity result = service.getBorrowingCapacity(1L, START, END);
+        BorrowingCapacity result = service.getBorrowingCapacity(1L);
         assertThat(result.getMonthlyIncome()).isEqualByComparingTo("1000");
         assertThat(result.getMonthlyExpenses()).isEqualByComparingTo("200");
     }
