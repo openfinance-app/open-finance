@@ -60,6 +60,7 @@ import {
   getGainLossColor,
 } from '@/utils/portfolio';
 import { computeAssetSummary } from '@/utils/asset-summary';
+import { canRefreshAssetPrice } from '@/utils/asset-symbol';
 import type { Asset, AssetRequest, AssetType, AssetFilters as Filters } from '@/types/asset';
 import { DEFAULT_PAGE_SIZE, FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
 
@@ -224,9 +225,7 @@ export default function AssetsPage() {
   const allAssets = allAssetsPage?.content || [];
   const matchingAssets = matchingAssetsPage?.content || [];
 
-  // Assets with symbols (for price refresh)
-  const assetsWithSymbols =
-    allAssetsList?.filter(a => a.symbol && a.acquisitionType !== 'PLANNED') || [];
+  const refreshableAssets = allAssetsList?.filter(canRefreshAssetPrice) ?? [];
 
   const globalSummary = useMemo(
     () => computeAssetSummary(allAssets, baseCurrency),
@@ -257,10 +256,10 @@ export default function AssetsPage() {
   }, [isFiltered, matchingAssets, allAssets]);
 
   const handleRefreshPrices = async () => {
-    if (assetsWithSymbols.length === 0) return;
+    if (refreshableAssets.length === 0) return;
     setIsRefreshing(true);
     try {
-      const assetIds = assetsWithSymbols.map(a => a.id);
+      const assetIds = refreshableAssets.map(a => a.id);
       await updateAllPrices.mutateAsync(assetIds);
     } catch (err) {
       console.error('Failed to refresh prices:', err);
@@ -388,7 +387,7 @@ export default function AssetsPage() {
                 <Button
                   variant="secondary"
                   onClick={handleRefreshPrices}
-                  disabled={isRefreshing || assetsWithSymbols.length === 0}
+                  disabled={isRefreshing || refreshableAssets.length === 0}
                 >
                   <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
                   {isRefreshing ? t('refreshing') : t('refreshPrices')}
@@ -411,8 +410,8 @@ export default function AssetsPage() {
         </div>
 
         {/* Stale price indicator */}
-        {filters.group !== 'PHYSICAL' && allAssetsList && allAssetsList.length > 0 && (
-          <BatchUpdateIndicator assets={allAssetsList} size="md" />
+        {filters.group !== 'PHYSICAL' && (
+          <BatchUpdateIndicator assets={refreshableAssets} size="md" />
         )}
       </div>
 

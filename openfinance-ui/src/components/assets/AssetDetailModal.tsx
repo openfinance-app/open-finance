@@ -41,6 +41,7 @@ import {
 import type { Asset } from '@/types/asset';
 import { useHistoricalPrices } from '@/hooks/useMarketData';
 import { getGainLossColor } from '@/utils/portfolio';
+import { canRefreshAssetPrice } from '@/utils/asset-symbol';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { LastUpdatedIndicator } from './LastUpdatedIndicator';
@@ -563,7 +564,11 @@ export function AssetDetailModal({
                           <p className="text-sm text-muted-foreground">
                             {t('detail.fields.lastUpdated')}
                           </p>
-                          <LastUpdatedIndicator lastUpdated={asset.lastUpdated} size="sm" />
+                          <LastUpdatedIndicator
+                            lastUpdated={asset.lastUpdated}
+                            showWarning={canRefreshAssetPrice(asset)}
+                            size="sm"
+                          />
                         </div>
                       </div>
                     </div>

@@ -24,7 +24,7 @@ export function LastUpdatedIndicator({
   const isStale = isStalePrice(lastUpdated);
   const { timeZone } = useDateFormatter();
   const relativeTime = formatRelativeTime(lastUpdated, timeZone);
-  const colorClass = getTimestampColor(lastUpdated);
+  const colorClass = showWarning ? getTimestampColor(lastUpdated) : 'text-muted-foreground';
 
   const iconSize = size === 'sm' ? 12 : size === 'md' ? 14 : 16;
   const textSize = size === 'sm' ? 'text-xs' : size === 'md' ? 'text-sm' : 'text-base';

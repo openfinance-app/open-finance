@@ -188,10 +188,6 @@ vi.mock('@/components/assets/AssetList', () => ({
   ),
 }));
 
-vi.mock('@/components/assets/LastUpdatedIndicator', () => ({
-  BatchUpdateIndicator: () => null,
-}));
-
 vi.mock('@/components/assets/AssetPurchaseFlow', () => ({
   AssetPurchaseFlow: ({
     plan,
@@ -464,11 +460,41 @@ describe('AssetsPage', () => {
     }
   );
 
+  it('clears the stale warning when the last eligible quote refreshes', async () => {
+    const stale = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const property = { ...mockAsset, type: 'REAL_ESTATE' as const, symbol: undefined };
+    mockFlatAssets = [
+      { ...mockAsset, lastUpdated: stale },
+      { ...property, id: 2, lastUpdated: stale },
+      { ...property, id: 3, lastUpdated: stale },
+      { ...mockAsset, id: 4, symbol: 'PLAN', acquisitionType: 'PLANNED', lastUpdated: stale },
+    ];
+    mockRefreshPrices.mockImplementationOnce(async () => {
+      mockFlatAssets = mockFlatAssets?.map(asset =>
+        asset.id === 1 ? { ...asset, lastUpdated: new Date().toISOString() } : asset
+      );
+    });
+    renderWithProviders(<AssetsPage />);
+    expect(screen.getByText('1 stale price')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('assets:refreshPrices') }));
+    expect(mockRefreshPrices).toHaveBeenCalledWith([1]);
+    expect(await screen.findByText('Updated just now')).toBeInTheDocument();
+    expect(screen.queryByText(/stale price/i)).not.toBeInTheDocument();
+  });
+
   it('disables refresh until an owned asset has a symbol', () => {
     mockFlatAssets = undefined;
-    renderWithProviders(<AssetsPage />);
+    const { rerender } = renderWithProviders(<AssetsPage />);
     const refresh = screen.getByRole('button', { name: i18n.t('assets:refreshPrices') });
     expect(refresh).toBeDisabled();
+    mockFlatAssets = [
+      { ...mockAsset, symbol: '   ' },
+      { ...mockAsset, id: 2, symbol: 'PLAN', acquisitionType: 'PLANNED' },
+    ];
+    rerender(<AssetsPage />);
+    expect(refresh).toBeDisabled();
+    expect(screen.queryByText(/^Updated /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/stale price/i)).not.toBeInTheDocument();
     fireEvent.click(refresh);
     expect(mockRefreshPrices).not.toHaveBeenCalled();
   });

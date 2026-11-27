@@ -35,10 +35,11 @@ describe('LastUpdatedIndicator', () => {
   });
 
   it('hides warning when showWarning is false', () => {
-    (isStalePrice as any).mockReturnValue(true);
+    vi.mocked(isStalePrice).mockReturnValue(true);
     renderWithProviders(
       <LastUpdatedIndicator lastUpdated="2020-01-01T00:00:00Z" showWarning={false} />
     );
+    expect(screen.getByText(/5 minutes ago/)).toHaveClass('text-muted-foreground');
     expect(document.querySelector('.text-yellow-500')).not.toBeInTheDocument();
   });
 

@@ -180,7 +180,11 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
                   {asset.symbol ? (
                     <p className="text-xs text-muted-foreground">{asset.symbol}</p>
                   ) : (
-                    <LastUpdatedIndicator lastUpdated={asset.lastUpdated} size="sm" />
+                    <LastUpdatedIndicator
+                      lastUpdated={asset.lastUpdated}
+                      showWarning={false}
+                      size="sm"
+                    />
                   )}
                 </div>
               </td>

@@ -58,7 +58,7 @@
     "type": "Type",
     "symbol": "Symbol",
     "quantity": "Quantity",
-    "currentValue": "Current value hold",
+    "currentValue": "Current value held",
     "costBasis": "Cost Basis",
     "gainLoss": "Gain/Loss",
     "return": "Return",
