@@ -268,6 +268,7 @@ public class AccountController {
      */
     @GetMapping("/search")
     public ResponseEntity<Page<AccountResponse>> searchAccounts(
+            @RequestParam(required = false) Long recordId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) org.openfinance.entity.AccountType type,
             @RequestParam(required = false) String currency,
@@ -297,6 +298,7 @@ public class AccountController {
         // Build search criteria
         AccountSearchCriteria criteria =
                 AccountSearchCriteria.builder()
+                        .recordId(recordId)
                         .keyword(keyword)
                         .keywordRegex(keywordRegex)
                         .type(type)

@@ -375,6 +375,7 @@
   },
   "unsavedForm": "Discard your unsaved changes?",
   "formLayout": {
+    "selectedRecord": "Selected record #{{id}}",
     "needsAttention": "Check fields",
     "activeCount_one": "{{count}} active",
     "activeCount_other": "{{count}} active",

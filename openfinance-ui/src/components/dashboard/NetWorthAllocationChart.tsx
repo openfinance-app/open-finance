@@ -1,6 +1,7 @@
 import { decimalValue } from '@/utils/exact-decimal';
 import { formatPercentage } from '@/utils/format';
 import { useMemo } from 'react';
+import { useHoldingDrilldown } from '@/components/dashboard/useHoldingDrilldown';
 import { ResponsiveContainer, Treemap, Tooltip } from 'recharts';
 import { useTranslation } from 'react-i18next';
 import type { INetWorthAllocation } from '@/types/dashboard';
@@ -44,7 +45,7 @@ const CustomizedContent = (props: any) => {
   if (depth === 0 || !name) return null;
 
   return (
-    <g>
+    <g className="cursor-pointer">
       <rect
         x={x}
         y={y}
@@ -84,6 +85,7 @@ export default function NetWorthAllocationChart({
   currency,
 }: NetWorthAllocationChartProps) {
   const { t } = useTranslation('dashboard');
+  const { open, dialog } = useHoldingDrilldown();
   // Determine if we have any data
 
   // Transform data for Treemap
@@ -95,9 +97,11 @@ export default function NetWorthAllocationChart({
     return allocations
       .filter(item => Number.isFinite(item.value) && item.value !== 0)
       .map(item => ({
+        key: `${item.category}-${item.isLiability}`,
         name: t(`allocationCategories.${item.category.replace(/[^a-zA-Z0-9]/g, '_')}`, {
           defaultValue: item.category,
         }),
+        contributors: item.contributors ?? [],
         value: Math.abs(item.value), // Use absolute value for chart sizing
         originalValue: decimalValue(item, 'value') ?? item.value,
         percentage: item.percentage,
@@ -134,6 +138,10 @@ export default function NetWorthAllocationChart({
             aspectRatio={4 / 3}
             stroke="#fff"
             fill="#8884d8"
+            onClick={node => {
+              const item = chartData[node.index];
+              if (node.depth === 1 && item) open(item.name, item.contributors, currency);
+            }}
             content={<CustomizedContent />}
           >
             <Tooltip
@@ -150,8 +158,14 @@ export default function NetWorthAllocationChart({
 
       {/* Legend */}
       <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-2 text-sm">
-        {allocations.map((item, index) => (
-          <div key={`${item.category}-${item.isLiability}`} className="flex items-center gap-2">
+        {chartData.map((item, index) => (
+          <button
+            type="button"
+            key={item.key}
+            onClick={() => open(item.name, item.contributors, currency)}
+            disabled={!item.contributors.length}
+            className="flex items-center gap-2 min-w-0 rounded py-1 text-left hover:bg-surface-elevated focus-visible:outline-primary"
+          >
             <div
               className="w-3 h-3 rounded-full"
               style={{
@@ -160,17 +174,14 @@ export default function NetWorthAllocationChart({
                   : NET_WORTH_TREEMAP_ASSET_COLORS[index % 5],
               }}
             />
-            <span className="truncate text-text-secondary">
-              {t(`allocationCategories.${item.category.replace(/[^a-zA-Z0-9]/g, '_')}`, {
-                defaultValue: item.category,
-              })}
-            </span>
+            <span className="truncate text-text-secondary">{item.name}</span>
             <span className="text-text-muted ml-auto">
               {formatPercentage(Math.abs(item.percentage ?? 0), 1)}
             </span>
-          </div>
+          </button>
         ))}
       </div>
+      {dialog}
     </div>
   );
 }

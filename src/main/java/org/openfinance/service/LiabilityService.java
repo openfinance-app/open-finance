@@ -816,9 +816,19 @@ public class LiabilityService {
                 pageable.getSort().stream()
                         .anyMatch(order -> ENCRYPTED_SORT_FIELDS.contains(order.getProperty()));
 
-        if (hasSearch || sortOnEncrypted || criteria.hasAmountFilter()) {
+        if (hasSearch
+                || sortOnEncrypted
+                || criteria.hasAmountFilter()
+                || criteria.getRecordId() != null) {
             // In-memory path: fetch ALL matching liabilities, decrypt, filter, sort, page
-            List<Liability> all = liabilityRepository.findAllByUserIdAndType(userId, type);
+            List<Liability> all =
+                    criteria.getRecordId() == null
+                            ? liabilityRepository.findAllByUserIdAndType(userId, type)
+                            : liabilityRepository
+                                    .findByIdAndUserId(criteria.getRecordId(), userId)
+                                    .filter(item -> type == null || type == item.getType())
+                                    .stream()
+                                    .toList();
 
             List<LiabilityResponse> responses =
                     all.stream().map(l -> toResponseWithDecryption(l)).collect(Collectors.toList());

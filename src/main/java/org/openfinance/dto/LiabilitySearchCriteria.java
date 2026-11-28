@@ -12,6 +12,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LiabilitySearchCriteria {
+
+    private Long recordId;
     private BigDecimal balanceMin;
     private BigDecimal balanceMax;
     private BigDecimal balanceExact;

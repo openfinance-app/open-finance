@@ -375,6 +375,7 @@
   },
   "unsavedForm": "Abandonner les modifications non enregistrées ?",
   "formLayout": {
+    "selectedRecord": "Élément sélectionné nº {{id}}",
     "needsAttention": "Vérifier les champs",
     "activeCount_one": "{{count}} actif",
     "activeCount_other": "{{count}} actifs",

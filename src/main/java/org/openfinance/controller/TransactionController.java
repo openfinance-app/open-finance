@@ -677,6 +677,7 @@ public class TransactionController {
 
     @GetMapping("/search")
     public ResponseEntity<Page<TransactionResponse>> searchTransactions(
+            @RequestParam(required = false) Long recordId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long accountId,
             @RequestParam(required = false) Long importSessionId,
@@ -719,6 +720,7 @@ public class TransactionController {
         org.openfinance.dto.TransactionSearchCriteria criteria =
                 org.openfinance.dto.TransactionSearchCriteria.builder()
                         .importSessionId(importSessionId)
+                        .recordId(recordId)
                         .keyword(keyword)
                         .keywordRegex(keywordRegex)
                         .excludeTransfers(excludeTransfers)

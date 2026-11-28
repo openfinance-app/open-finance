@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router';
+import { useHoldingDrilldown } from '@/components/dashboard/useHoldingDrilldown';
+import type { HoldingContributor } from '@/types/dashboard';
 import { Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAccounts } from '@/hooks/useAccounts';
@@ -6,7 +7,6 @@ import { useAssets } from '@/hooks/useAssets';
 import { useLiabilities } from '@/hooks/useLiabilities';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
-import { cn } from '@/lib/utils';
 import { DEFAULT_CURRENCY, type MonetaryValue } from '@/utils/currency';
 import { percentage } from '@/utils/money';
 import { decimalValue, ExactDecimal, exactSum } from '@/utils/exact-decimal';
@@ -16,8 +16,7 @@ interface InstitutionGroup {
   id: number | null;
   name: string;
   logo?: string;
-  totalBalance: string;
-  accountCount: number;
+  contributors: HoldingContributor[];
 }
 
 export default function InstitutionBreakdown({
@@ -26,7 +25,7 @@ export default function InstitutionBreakdown({
   baseCurrency?: string;
 }) {
   const { t } = useTranslation('dashboard');
-  const navigate = useNavigate();
+  const { open, dialog } = useHoldingDrilldown();
   const accounts = useAccounts();
   const assets = useAssets();
   const liabilities = useLiabilities();
@@ -41,8 +40,7 @@ export default function InstitutionBreakdown({
         id,
         name: institution?.name ?? t('institutionBreakdown.noInstitution'),
         logo: institution?.logo,
-        totalBalance: '0',
-        accountCount: 0,
+        contributors: [],
       });
     return groups.get(id)!;
   };
@@ -60,7 +58,6 @@ export default function InstitutionBreakdown({
   for (const account of accounts.data ?? []) {
     if (account.isActive === false) continue;
     const row = group(account.institution);
-    row.accountCount += 1;
     const value = converted(
       decimalValue(account, 'ownBalance') ?? 0,
       account.currency,
@@ -71,8 +68,7 @@ export default function InstitutionBreakdown({
         : undefined,
       account.isConverted
     );
-    if (value == null) continue;
-    row.totalBalance = exactSum([row.totalBalance, value]);
+    row.contributors.push({ kind: 'ACCOUNT', id: account.id, name: account.name, value });
   }
   for (const asset of assets.data ?? []) {
     if (asset.isActive === false || asset.acquisitionType === 'PLANNED') continue;
@@ -83,10 +79,8 @@ export default function InstitutionBreakdown({
       decimalValue(asset, 'valueInBaseCurrency'),
       asset.isConverted
     );
-    if (value != null) {
-      const row = group(account?.institution);
-      row.totalBalance = exactSum([row.totalBalance, value]);
-    }
+    const row = group(account?.institution);
+    row.contributors.push({ kind: 'ASSET', id: asset.id, name: asset.name, value });
   }
   for (const liability of liabilities.data ?? []) {
     // Explicit account source identifies the same credit-card debt; never guess from its name.
@@ -98,13 +92,27 @@ export default function InstitutionBreakdown({
       decimalValue(liability, 'balanceInBaseCurrency'),
       liability.isConverted
     );
-    if (value != null) row.totalBalance = new ExactDecimal(row.totalBalance).minus(value).toFixed();
+    const debt = value == null ? undefined : new ExactDecimal(value).negated().toFixed();
+    row.contributors.push({
+      kind: 'LIABILITY',
+      id: liability.id,
+      name: liability.name,
+      value: debt,
+    });
   }
-  const rows = [...groups.values()].sort(
-    (a, b) =>
-      new ExactDecimal(b.totalBalance).comparedTo(a.totalBalance) || a.name.localeCompare(b.name)
-  );
-  const grandTotal = exactSum(rows.map(row => row.totalBalance));
+  const rows = [...groups.values()]
+    .map(row => {
+      const amounts = row.contributors.flatMap(item => (item.value == null ? [] : [item.value]));
+      return { ...row, totalBalance: amounts.length ? exactSum(amounts) : undefined };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.totalBalance != null) - Number(a.totalBalance != null) ||
+        new ExactDecimal(b.totalBalance ?? 0).comparedTo(a.totalBalance ?? 0) ||
+        a.name.localeCompare(b.name)
+    );
+  const balances = rows.flatMap(row => (row.totalBalance == null ? [] : [row.totalBalance]));
+  const grandTotal = exactSum(balances);
   const loading = accounts.isLoading || assets.isLoading || liabilities.isLoading;
   const error = accounts.error || assets.error || liabilities.error;
   const amount = (value: MonetaryValue) => (
@@ -166,62 +174,54 @@ export default function InstitutionBreakdown({
         !unavailable && <p className="text-sm text-text-secondary">{t('accountsCard.empty')}</p>
       ) : (
         <>
-          <div className="mb-6">
-            <div className="text-xs text-text-secondary mb-1">
-              {t('institutionBreakdown.total')}
+          {balances.length > 0 && (
+            <div className="mb-6">
+              <div className="text-xs text-text-secondary mb-1">
+                {t('institutionBreakdown.total')}
+              </div>
+              <div className="text-3xl font-bold text-primary font-mono">{amount(grandTotal)}</div>
             </div>
-            <div className="text-3xl font-bold text-primary font-mono">{amount(grandTotal)}</div>
-          </div>
+          )}
           <div className="space-y-4 flex-1 overflow-y-auto scrollbar-thin pr-2 min-h-0">
             {rows.map(row => {
-              const clickable = row.id !== null && row.accountCount > 0;
-              const RowTag = clickable ? 'button' : 'div';
+              const count = row.contributors.length;
               // Percentages are only meaningful against a positive total —
               // with a zero/negative net total they would all read 0.0%.
-              const showPercent = new ExactDecimal(grandTotal).gt(0);
+              const showPercent = row.totalBalance != null && new ExactDecimal(grandTotal).gt(0);
               const percent = showPercent ? percentage(row.totalBalance, grandTotal) : 0;
               return (
-                <RowTag
+                <button
                   key={row.id ?? 'none'}
-                  type={clickable ? 'button' : undefined}
-                  onClick={
-                    clickable
-                      ? () => navigate(`/accounts?institution=${encodeURIComponent(row.name)}`)
-                      : undefined
-                  }
-                  className={cn(
-                    'w-full text-left py-1 rounded-lg px-2 -mx-2 transition-colors',
-                    clickable && 'hover:bg-surface-elevated cursor-pointer'
-                  )}
-                  aria-label={
-                    clickable
-                      ? t('institutionBreakdown.viewAccounts', { institution: row.name })
-                      : undefined
-                  }
+                  type="button"
+                  onClick={() => open(row.name, row.contributors, baseCurrency)}
+                  className="w-full text-left py-1 rounded-lg px-2 -mx-2 transition-colors hover:bg-surface-elevated focus-visible:outline-primary"
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       {row.logo ? (
                         <img
                           src={row.logo}
                           alt=""
-                          className="h-6 w-6 rounded object-contain bg-surface flex-shrink-0"
+                          className="h-6 w-6 rounded object-contain bg-surface shrink-0"
                         />
                       ) : (
-                        <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+                        <span className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                           <Building2 className="h-3.5 w-3.5 text-primary" />
-                        </div>
+                        </span>
                       )}
-                      <span className="text-sm font-semibold text-text-primary truncate">
+                      <span
+                        className="truncate text-sm font-semibold text-text-primary"
+                        title={row.name}
+                      >
                         {row.name}
                       </span>
-                      <span className="text-xs text-text-secondary flex-shrink-0">
-                        ({t('institutionBreakdown.accountCount', { count: row.accountCount })})
+                      <span className="shrink-0 text-xs text-text-secondary">
+                        ({count} {t('currencyBreakdown.item', { count })})
                       </span>
                     </div>
-                    <div className="text-sm font-mono text-text-primary flex-shrink-0 ml-2">
-                      {amount(row.totalBalance)}
-                    </div>
+                    <span className="shrink-0 text-right text-sm font-mono text-text-primary">
+                      {row.totalBalance == null ? '—' : amount(row.totalBalance)}
+                    </span>
                   </div>
                   {showPercent && (
                     <>
@@ -240,12 +240,13 @@ export default function InstitutionBreakdown({
                       </div>
                     </>
                   )}
-                </RowTag>
+                </button>
               );
             })}
           </div>
         </>
       )}
+      {dialog}
     </div>
   );
 }

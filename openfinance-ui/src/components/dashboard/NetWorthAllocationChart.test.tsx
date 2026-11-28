@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
-import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
+import { screen, within } from '@testing-library/react';
+import { renderWithProviders, mockAuthentication, userEvent } from '@/test/test-utils';
 
 // Enhanced Treemap mock that invokes content prop
 vi.mock('recharts', () => ({
@@ -94,6 +94,29 @@ describe('NetWorthAllocationChart', () => {
   it('renders treemap with data', () => {
     renderWithProviders(<NetWorthAllocationChart allocations={allocations} currency="EUR" />);
     expect(screen.getByTestId('treemap')).toBeInTheDocument();
+  });
+
+  it('opens the named account and asset contributors from the allocation legend', async () => {
+    const records = [
+      {
+        ...allocations[0],
+        contributors: [
+          { kind: 'ACCOUNT' as const, id: 2, name: 'Brokerage', value: 4000 },
+          { kind: 'ASSET' as const, id: 2, name: 'Index fund', value: 6000 },
+        ],
+      },
+    ];
+    renderWithProviders(<NetWorthAllocationChart allocations={records} currency="EUR" />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /STOCKS/ }));
+    const detail = within(screen.getByRole('dialog'));
+    expect(detail.getByRole('link', { name: /Brokerage/ })).toHaveAttribute(
+      'href',
+      '/accounts?recordId=2'
+    );
+    expect(detail.getByRole('link', { name: /Index fund/ })).toHaveAttribute(
+      'href',
+      '/assets?highlight=2'
+    );
   });
 
   it('renders empty state with no allocations', () => {

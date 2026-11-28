@@ -1,5 +1,5 @@
 import { ActiveFilterRow } from '@/components/ui/FilterChip';
-import { getTransactionFilterCounts } from '@/utils/filter-utils';
+import { getTransactionFilterCounts, selectedRecordId } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { TransactionScope } from '@/components/transactions/TransactionScope';
@@ -52,6 +52,7 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_TYPES = ['INCOME', 'EXPENSE', 'TRANSFER'] as const;
 
 const DEEP_LINK_FILTER_KEYS = [
+  'recordId',
   'accountId',
   'assetId',
   'realEstateId',
@@ -76,6 +77,7 @@ export default function TransactionsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const recordId = selectedRecordId(searchParams);
   const requestedHighlightId = Number(searchParams.get('highlight'));
   const highlightId =
     Number.isSafeInteger(requestedHighlightId) && requestedHighlightId > 0
@@ -123,6 +125,7 @@ export default function TransactionsPage() {
       payee: payeeParam,
       payeeExact: searchParams.get('payeeExact') === 'true' || undefined,
       includeSubcategories: searchParams.get('includeSubcategories') === 'true' || undefined,
+      recordId,
       accountId: scopeId('accountId'),
       importSessionId,
       assetId: scopeId('assetId'),
@@ -146,7 +149,7 @@ export default function TransactionsPage() {
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
   const [detailId, setDetailId] = useViewState<number | null>(
     'detail',
-    highlightId,
+    recordId ?? highlightId,
     hasLinkedFilters || Boolean(highlightId)
   );
   const setDetailTransaction = (transaction: Transaction | null) =>

@@ -248,3 +248,227 @@ for (const width of [1280, 390]) {
     });
   });
 }
+
+test('opening a holdings list keeps currency tooltips closed until the amount is focused or hovered', async ({
+  page,
+}, testInfo) => {
+  await api(page, '/users/me/onboarding', {
+    country: 'FR',
+    baseCurrency: 'EUR',
+    secondaryCurrency: 'XOF',
+    language: 'en',
+    dateFormat: 'DD/MM/YYYY',
+    numberFormat: '1,234.56',
+    amountDisplayMode: 'base',
+  });
+  const bank = await api<{ id: number }>(page, '/institutions', {
+    name: 'Focus bank',
+    country: 'FR',
+  });
+  for (const name of ['Checking', 'Savings']) {
+    await api(page, '/accounts', {
+      name,
+      type: 'CHECKING',
+      currency: 'EUR',
+      initialBalance: 100,
+      institutionId: bank.id,
+    });
+  }
+  await page.goto('/dashboard');
+  const trigger = page.getByRole('button', { name: /Focus bank.*2 items/ });
+  await expect(trigger.locator('[aria-describedby][tabindex="0"]')).toBeVisible();
+  await trigger.getByText('Focus bank', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Focus bank' });
+  const title = dialog.getByRole('heading', { name: 'Focus bank' });
+  const firstRecord = dialog.getByRole('link').first();
+  const amount = firstRecord.locator('[aria-describedby][tabindex="0"]');
+  const tooltip = page.getByRole('tooltip');
+  await expect(title).toBeFocused();
+  await expect(tooltip).toHaveCount(0);
+  await dialog.screenshot({ path: testInfo.outputPath('holdings-on-open.png') });
+  await page.keyboard.press('Tab');
+  await expect(firstRecord).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(amount).toBeFocused();
+  await expect(tooltip).toContainText('XOF');
+  await page.keyboard.press('Tab');
+  await expect(tooltip).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(title).toBeFocused();
+  await expect(tooltip).toHaveCount(0);
+  await amount.hover();
+  await expect(tooltip).toContainText('XOF');
+});
+
+test('dashboard contributing records open filtered details and mixed groups', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const today = new Date().toISOString().slice(0, 10);
+  const bank = await api<{ id: number }>(page, '/institutions', {
+    name: 'Hello bank',
+    country: 'FR',
+    logo: '/logos/institutions/hellobank.png',
+  });
+  for (let index = 1; index <= 4; index++) {
+    await api(page, '/accounts', {
+      name: `XOF account ${index}`,
+      type: 'CHECKING',
+      currency: 'XOF',
+      initialBalance: 655957,
+      openingDate: today,
+      institutionId: index <= 3 ? bank.id : null,
+    });
+  }
+  const market = await api<{ id: number }>(page, '/accounts', {
+    name: 'Polymarket',
+    type: 'SAVINGS',
+    openingDate: today,
+    isInterestEnabled: true,
+    interestPeriod: 'QUARTERLY',
+    interestRate: 3,
+    currency: 'USD',
+    initialBalance: 300,
+  });
+  const loan = await api<{ id: number }>(page, '/liabilities', {
+    name: 'Hello mortgage',
+    type: 'LOAN',
+    currency: 'USD',
+    principal: 5000,
+    currentBalance: 4500,
+    minimumPayment: 50,
+    interestRate: 4,
+    startDate: today.slice(0, 4) + '-01-01',
+    institutionId: bank.id,
+  });
+  await api(page, '/real-estate', {
+    name: 'XOF property',
+    propertyType: 'RESIDENTIAL',
+    address: 'Test address',
+    purchasePrice: 655957,
+    currentValue: 655957,
+    purchaseDate: today,
+    currency: 'XOF',
+  });
+  const expense = {
+    accountId: market.id,
+    type: 'EXPENSE',
+    amount: 5,
+    currency: 'USD',
+    date: today,
+  };
+  await api(page, '/transactions', { ...expense, description: 'Other expense' });
+  const movement = await api<{ id: number }>(page, '/transactions', {
+    ...expense,
+    description: 'Selected expense',
+  });
+
+  const card = (name: string) =>
+    page
+      .locator('.react-grid-item')
+      .filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const cash = card(dashboardEn.currencyBreakdown.title);
+  const institution = card(dashboardEn.institutionBreakdown.title);
+  const allocation = card(dashboardEn.netWorthAllocation.title);
+  const interest = card(dashboardEn.estimatedInterest.title);
+  const dialog = page.getByRole('dialog');
+  const filteredDetail = async (
+    endpoint: string,
+    id: number,
+    name: string,
+    click: () => Promise<void>
+  ) => {
+    const filtered = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/v1/' + endpoint && url.searchParams.get('recordId') === String(id)
+      );
+    });
+    await click();
+    const response = await filtered;
+    expect(response.ok()).toBeTruthy();
+    const result = await response.json();
+    expect(result.content.map((item: { id: number }) => item.id)).toEqual([id]);
+    await expect(dialog).toContainText(name);
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('button', { name: 'Remove filter: Selected record #' + id })
+    ).toBeVisible();
+  };
+  await page.goto('/dashboard');
+  const bankRow = institution.getByRole('button', { name: /Hello bank/ });
+  const count = bankRow.getByText('(4 items)', { exact: true });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(count).toBeVisible();
+    await bankRow.scrollIntoViewIfNeeded();
+    const [logo, name, items] = await Promise.all(
+      [bankRow.locator('img'), bankRow.getByText('Hello bank', { exact: true }), count].map(
+        element => element.boundingBox()
+      )
+    );
+    expect(items!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+    expect(items!.y + items!.height / 2).toBeCloseTo(logo!.y + logo!.height / 2, 0);
+    await bankRow.screenshot({ path: testInfo.outputPath(`institution-row-${width}.png`) });
+  }
+  await bankRow.click();
+  await expect(dialog.getByRole('link')).toHaveCount(4);
+  await expect(dialog.getByRole('heading', { name: '3 accounts' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: '1 liability' })).toBeVisible();
+  await filteredDetail('liabilities/paged', loan.id, 'Hello mortgage', () =>
+    dialog.getByRole('link', { name: /Hello mortgage/ }).click()
+  );
+
+  await page.goto('/dashboard');
+  await filteredDetail('accounts/search', market.id, 'Polymarket', () =>
+    cash.getByRole('button', { name: /holdings in USD/ }).click()
+  );
+  await page.goto('/dashboard');
+  await cash.getByRole('button', { name: /holdings in XOF/ }).click();
+  await expect(dialog.getByRole('link')).toHaveCount(5);
+  await expect(dialog.getByRole('heading', { name: '4 accounts' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: '1 asset' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('currency-desktop.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog).toBeInViewport();
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('currency-mobile.png') });
+  await dialog.getByRole('link', { name: /XOF property/ }).click();
+  await expect(page).toHaveURL(/\/real-estate/);
+  await expect(dialog).toContainText('XOF property');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/dashboard');
+  const cashAllocation = allocation.getByRole('button', { name: /Cash & Savings/i });
+  await expect(cashAllocation).toBeVisible({ timeout: 30_000 });
+  await cashAllocation.click();
+  await expect(dialog.getByRole('link')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  await allocation
+    .locator('svg text')
+    .filter({ hasText: /^Cash & Savings$/ })
+    .click();
+  await expect(dialog.getByRole('link', { name: /Polymarket/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await filteredDetail('transactions/search', movement.id, 'Selected expense', () =>
+    card(dashboardEn.transactions.title).getByText('Selected expense', { exact: true }).click()
+  );
+  const summary = page.getByRole('region', { name: 'Matching transactions' });
+  await expect(summary.locator('dd').first()).toHaveText('1');
+  await expect(page.getByText('Other expense', { exact: true })).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Remove filter: Selected record #' + movement.id })
+    .click();
+  await expect(page.getByText('Other expense', { exact: true })).toBeVisible();
+
+  await page.goto('/dashboard');
+  await filteredDetail('accounts/search', market.id, 'Polymarket', () =>
+    interest.getByRole('button', { name: /Polymarket/ }).click()
+  );
+  await page.goto('/dashboard');
+  await filteredDetail('liabilities/paged', loan.id, 'Hello mortgage', () =>
+    interest.getByRole('button', { name: /Hello mortgage/ }).click()
+  );
+});

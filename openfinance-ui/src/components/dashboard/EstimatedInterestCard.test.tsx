@@ -144,14 +144,14 @@ describe('EstimatedInterestCard navigation', () => {
     const user = userEvent.setup();
     renderWithProviders(<EstimatedInterestCard summary={baseSummary} period="MONTHLY" />);
     await user.click(screen.getByRole('button', { name: 'View details for Savings Account' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/accounts?highlight=1');
+    expect(mockNavigate).toHaveBeenCalledWith('/accounts?recordId=1');
   });
 
   it('opens liability details for negative projected interest', async () => {
     const user = userEvent.setup();
     renderWithProviders(<EstimatedInterestCard summary={baseSummary} period="MONTHLY" />);
     await user.click(screen.getByRole('button', { name: 'View details for Loan Account' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/liabilities?highlight=2');
+    expect(mockNavigate).toHaveBeenCalledWith('/liabilities?recordId=2');
   });
 
   it('keeps repaid loans in the liabilities filter and opens their details', async () => {
@@ -173,7 +173,7 @@ describe('EstimatedInterestCard navigation', () => {
     renderWithProviders(<EstimatedInterestCard summary={summary} period="1Y" />);
     await user.selectOptions(screen.getByRole('combobox'), 'LIABILITIES');
     await user.click(screen.getByRole('button', { name: 'View details for Repaid loan' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/liabilities?highlight=10');
+    expect(mockNavigate).toHaveBeenCalledWith('/liabilities?recordId=10');
     await user.selectOptions(screen.getByRole('combobox'), 'ACCOUNTS');
     expect(
       screen.queryByRole('button', { name: 'View details for Repaid loan' })

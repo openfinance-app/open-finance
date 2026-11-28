@@ -85,6 +85,7 @@ function transactionSearchParams(filters?: TransactionFilters, paginated = true)
   if (filters?.noPayee) params.append('noPayee', 'true');
   if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);
   if (filters?.dateTo) params.append('dateTo', filters.dateTo);
+  if (filters?.recordId) params.set('recordId', String(filters.recordId));
   if (filters?.keyword) params.append('keyword', filters.keyword);
   if (filters?.keyword && filters?.keywordRegex) params.append('keywordRegex', 'true');
   if (filters?.minAmount !== undefined) params.append('amountMin', filters.minAmount.toString());

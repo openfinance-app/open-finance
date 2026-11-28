@@ -2,6 +2,11 @@ import type { LiabilityFilters } from '@/types/liability';
 import type { AssetFilters } from '@/types/asset';
 import type { AccountFilters } from '@/types/account';
 import type { TransactionFilters } from '@/types/transaction';
+export function selectedRecordId(params: URLSearchParams): number | undefined {
+  const id = Number(params.get('recordId'));
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
 /** Count criteria, never pagination or the view's default sort. Zero is a valid bound. */
 export function countActiveFilters(values: unknown[]): number {
   return values.filter(
@@ -23,6 +28,7 @@ export function getTransactionFilterCounts(filters: TransactionFilters) {
   const activeCount =
     additionalCount +
     countActiveFilters([
+      filters.recordId,
       filters.keyword,
       filters.keywordRegex,
       filters.accountId,
@@ -53,6 +59,7 @@ export function getAccountFilterCounts(filters: AccountFilters) {
   const activeCount =
     additionalCount +
     countActiveFilters([
+      filters.recordId,
       filters.keyword,
       filters.keywordRegex,
       filters.type,
@@ -95,6 +102,7 @@ export function getLiabilityFilterCounts(filters: LiabilityFilters) {
     filters.amountCurrencyMode === 'NATIVE',
   ]);
   const activeCount =
-    additionalCount + countActiveFilters([filters.search, filters.searchRegex, filters.type]);
+    additionalCount +
+    countActiveFilters([filters.recordId, filters.search, filters.searchRegex, filters.type]);
   return { additionalCount, activeCount };
 }

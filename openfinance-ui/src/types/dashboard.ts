@@ -120,7 +120,16 @@ export interface IBorrowingCapacity {
  * Net Worth Allocation category
  * Dashboard Net Worth Allocation Card
  */
+export interface HoldingContributor {
+  kind: 'ACCOUNT' | 'ASSET' | 'LIABILITY';
+  id: number;
+  name: string;
+  value?: number | string;
+  exactValues?: Record<string, string>;
+}
+
 export interface INetWorthAllocation {
+  contributors?: HoldingContributor[];
   exactValues?: Record<string, string>;
   category: string;
   value: number;

@@ -47,8 +47,8 @@ export default function EstimatedInterestCard({
   const openDetails = (interest: IAccountInterest) => {
     navigate(
       isLiability(interest)
-        ? `/liabilities?highlight=${interest.accountId}`
-        : `/accounts?highlight=${interest.accountId}`
+        ? `/liabilities?recordId=${interest.accountId}`
+        : `/accounts?recordId=${interest.accountId}`
     );
   };
 

@@ -1,6 +1,6 @@
 import { ActiveFilterRow } from '@/components/ui/FilterChip';
 import { AccountScope } from '@/components/accounts/AccountScope';
-import { getAccountFilterCounts } from '@/utils/filter-utils';
+import { getAccountFilterCounts, selectedRecordId } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { apiErrorMessage } from '@/utils/api-error';
 import { decimalValue, exactSum } from '@/utils/exact-decimal';
@@ -48,6 +48,7 @@ import type { Account, AccountRequest, AccountFilters as Filters } from '@/types
 
 /** Check if any meaningful filter (beyond pagination/sort) is active */
 function hasActiveFilters(filters: Filters): boolean {
+  if (filters.recordId) return true;
   return !!(
     filters.keyword ||
     filters.type ||
@@ -68,6 +69,7 @@ export default function AccountsPage() {
   const { baseCurrency } = useAuthContext();
   useDocumentTitle(t('title'));
   const [searchParams, setSearchParams] = useSearchParams();
+  const recordId = selectedRecordId(searchParams);
   const lowBalanceParam = searchParams.get('lowBalance') === '1';
   const capitalParam = searchParams.get('capital');
   const capital =
@@ -77,7 +79,7 @@ export default function AccountsPage() {
     : null;
   const institutionParam = searchParams.get('institution');
   const validInstitution = institutionParam?.trim() || undefined;
-  const hasFilterLink = Boolean(lowBalanceParam || validInstitution || capital);
+  const hasFilterLink = Boolean(lowBalanceParam || validInstitution || capital || recordId);
 
   const [filters, setFilters] = useViewState<Filters>(
     'filters',
@@ -85,6 +87,7 @@ export default function AccountsPage() {
       page: 0,
       size: DEFAULT_PAGE_SIZE,
       sort: 'name,asc',
+      recordId,
       lowBalance: lowBalanceParam || undefined,
       capital,
       institution: validInstitution,
@@ -97,7 +100,7 @@ export default function AccountsPage() {
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [detailAccountId, setDetailAccountId] = useViewState<number | null>(
     'detailAccountId',
-    highlightId,
+    recordId ?? highlightId,
     hasFilterLink
   );
 
@@ -110,9 +113,10 @@ export default function AccountsPage() {
 
   // Consume deep-link param after mount so a refresh doesn't re-impose the filter
   useEffect(() => {
-    if (searchParams.get('institution') !== null) {
+    if (searchParams.has('institution') || searchParams.has('recordId')) {
       const next = new URLSearchParams(searchParams);
       next.delete('institution');
+      next.delete('recordId');
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);

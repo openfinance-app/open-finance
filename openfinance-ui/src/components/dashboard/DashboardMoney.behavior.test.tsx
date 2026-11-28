@@ -326,11 +326,16 @@ describe('Institution totals require complete conversion data', () => {
       { id: 2, currency: 'EUR', currentBalance: 999, representedByAccountId: 1 },
     ];
     renderWithProviders(<InstitutionBreakdown />);
-    const bank = screen.getByRole('button', { name: 'View accounts at Bank & Trust' });
+    const bank = screen.getByRole('button', { name: /Bank & Trust/ });
     expect(within(bank).getByText('€4,503,599,627,370,496.63')).toBeInTheDocument();
     expect(bank.querySelector('img')).toHaveAttribute('src', '/logos/bank.svg');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(bank);
-    expect(state.navigate).toHaveBeenCalledWith('/accounts?institution=Bank%20%26%20Trust');
+    const records = within(screen.getByRole('dialog', { name: 'Bank & Trust' }));
+    expect(records.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
+      '/accounts?recordId=1',
+      '/assets?highlight=4',
+      '/liabilities?recordId=1',
+    ]);
   });
 });

@@ -60,6 +60,7 @@ export function useLiabilitiesPaged(
     enabled,
     queryFn: async () => {
       const params = new URLSearchParams();
+      if (filters?.recordId) params.set('recordId', String(filters.recordId));
       params.append('page', String(fetchAll ? 0 : page));
       params.append('size', String(size));
       params.append('sort', sort);

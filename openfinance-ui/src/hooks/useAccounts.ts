@@ -77,6 +77,7 @@ export function useAccountsSearch(filters?: AccountFilters, fetchAll = false) {
       : ['accounts', 'search', filters],
     queryFn: async () => {
       const params = new URLSearchParams();
+      if (filters?.recordId) params.set('recordId', String(filters.recordId));
       if (filters?.keyword) params.append('keyword', filters.keyword);
       if (filters?.keyword && filters?.keywordRegex) params.append('keywordRegex', 'true');
       if (filters?.type) params.append('type', filters.type);

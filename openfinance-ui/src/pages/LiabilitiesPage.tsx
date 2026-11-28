@@ -1,4 +1,5 @@
-import { getLiabilityFilterCounts } from '@/utils/filter-utils';
+import { ActiveFilterRow, FilterChip } from '@/components/ui/FilterChip';
+import { getLiabilityFilterCounts, selectedRecordId } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { ConvertLiabilityWizard } from '@/components/liabilities/ConvertLiabilityWizard';
 import { useLiabilityConversionEnabled } from '@/hooks/useLiabilityConversion';
@@ -46,24 +47,34 @@ export default function LiabilitiesPage() {
   const { t } = useTranslation('liabilities');
   useDocumentTitle(t('title'));
   const [searchParams, setSearchParams] = useSearchParams();
+  const recordId = selectedRecordId(searchParams);
   const highlightId = searchParams.get('highlight')
     ? parseInt(searchParams.get('highlight')!)
     : null;
 
-  const [showFilters, setShowFilters] = useViewState('showFilters', false);
+  const [showFilters, setShowFilters] = useViewState('showFilters', false, Boolean(recordId));
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isConversionOpen, setIsConversionOpen] = useState(false);
   const conversionEnabled = useLiabilityConversionEnabled();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editingLiability, setEditingLiability] = useState<Liability | null>(null);
   /** Requirement 2.1: Single state for unified details dialog */
-  const [detailId, setDetailId] = useViewState<number | null>('detail', null, Boolean(highlightId));
+  const [detailId, setDetailId] = useViewState<number | null>(
+    'detail',
+    recordId ?? null,
+    Boolean(highlightId || recordId)
+  );
   const { data: fetchedDetailLiability } = useLiability(detailId);
-  const [filters, setFilters] = useViewState<Filters>('filters', {
-    page: 0,
-    size: 20,
-    sort: 'createdAt,desc',
-  });
+  const [filters, setFilters] = useViewState<Filters>(
+    'filters',
+    {
+      recordId,
+      page: 0,
+      size: 20,
+      sort: 'createdAt,desc',
+    },
+    Boolean(recordId)
+  );
 
   const { data: liabilitiesPage, isLoading, error } = useLiabilitiesPaged(filters);
   const createLiability = useCreateLiability();
@@ -76,6 +87,7 @@ export default function LiabilitiesPage() {
     true
   );
   const hasActiveFilters =
+    !!filters.recordId ||
     !!filters.type ||
     !!filters.search ||
     filters.balanceMin !== undefined ||
@@ -86,6 +98,13 @@ export default function LiabilitiesPage() {
     true,
     hasActiveFilters
   );
+
+  useEffect(() => {
+    if (!searchParams.has('recordId')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('recordId');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // Deep link ?highlight=<id>: open the detail dialog once liabilities load
   useEffect(() => {
@@ -211,6 +230,14 @@ export default function LiabilitiesPage() {
         </div>
       </div>
 
+      {filters.recordId && (
+        <ActiveFilterRow className="mb-4">
+          <FilterChip
+            label={t('common:formLayout.selectedRecord', { id: filters.recordId })}
+            onRemove={() => handleFiltersChange({ ...filters, recordId: undefined })}
+          />
+        </ActiveFilterRow>
+      )}
       {/* Filters */}
       {showFilters && (
         <div id="liability-filters" className="mb-6">

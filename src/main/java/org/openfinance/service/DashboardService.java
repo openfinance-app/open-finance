@@ -1560,7 +1560,7 @@ public class DashboardService {
                                                 "User not found with ID: " + userId));
         String baseCurrency = defaultCurrencyProvider.resolve(user.getBaseCurrency());
 
-        Map<String, NetWorthAllocation.NetWorthAllocationBuilder> categoryMap = new HashMap<>();
+        Map<String, NetWorthAllocation> categoryMap = new HashMap<>();
 
         // Closed accounts retain value; use the same ownership boundary as NetWorthService.
         List<Account> accounts = accountRepository.findByUserId(userId);
@@ -1574,21 +1574,15 @@ public class DashboardService {
                 lockedAccounts.add(account.getId());
             String category = categorizeAccount(account.getType());
             boolean liability = account.getBalance().signum() < 0;
-            String key = category + (liability ? ":liability" : "");
-            NetWorthAllocation.NetWorthAllocationBuilder builder =
-                    categoryMap.computeIfAbsent(
-                            key,
-                            ignored ->
-                                    NetWorthAllocation.builder()
-                                            .category(category)
-                                            .value(BigDecimal.ZERO)
-                                            .itemCount(0)
-                                            .isLiability(liability)
-                                            .currency(baseCurrency));
-            BigDecimal value =
-                    convertToBase(account.getBalance(), account.getCurrency(), baseCurrency);
-            builder.value(builder.build().getValue().add(value));
-            builder.itemCount(builder.build().getItemCount() + 1);
+            addAllocation(
+                    categoryMap,
+                    category,
+                    liability,
+                    baseCurrency,
+                    convertToBase(account.getBalance(), account.getCurrency(), baseCurrency),
+                    NetWorthAllocation.Kind.ACCOUNT,
+                    account.getId(),
+                    account.getName());
         }
 
         // Process assets
@@ -1604,22 +1598,15 @@ public class DashboardService {
                                     && asset.getType().isFinancialHolding()
                             ? categorizeAccount(AccountType.LOCKED_SAVINGS)
                             : categorizeAsset(asset.getType());
-            categoryMap.computeIfAbsent(
+            addAllocation(
+                    categoryMap,
                     category,
-                    k ->
-                            NetWorthAllocation.builder()
-                                    .category(k)
-                                    .value(BigDecimal.ZERO)
-                                    .itemCount(0)
-                                    .isLiability(false)
-                                    .currency(baseCurrency));
-
-            NetWorthAllocation.NetWorthAllocationBuilder builder = categoryMap.get(category);
-            BigDecimal currentValue = categoryMap.get(category).build().getValue();
-            BigDecimal convertedAssetValue =
-                    convertToBase(asset.getTotalValue(), asset.getCurrency(), baseCurrency);
-            builder.value(currentValue.add(convertedAssetValue));
-            builder.itemCount(categoryMap.get(category).build().getItemCount() + 1);
+                    false,
+                    baseCurrency,
+                    convertToBase(asset.getTotalValue(), asset.getCurrency(), baseCurrency),
+                    NetWorthAllocation.Kind.ASSET,
+                    asset.getId(),
+                    asset.getName());
         }
 
         // Process liabilities (as negative values)
@@ -1627,70 +1614,29 @@ public class DashboardService {
         for (Liability liability : liabilities) {
             if (liability.getRepresentedByAccountId() != null) continue;
             String category = categorizeLiability(liability.getType());
-            categoryMap.computeIfAbsent(
-                    category,
-                    k ->
-                            NetWorthAllocation.builder()
-                                    .category(k)
-                                    .value(BigDecimal.ZERO)
-                                    .itemCount(0)
-                                    .isLiability(true)
-                                    .currency(baseCurrency));
-
-            // The JPA converter has already decrypted this field.
             BigDecimal balance = new BigDecimal(liability.getCurrentBalance());
-
-            NetWorthAllocation.NetWorthAllocationBuilder builder = categoryMap.get(category);
-            BigDecimal currentValue = categoryMap.get(category).build().getValue();
-            // Liabilities are negative, so we subtract the converted balance
-            BigDecimal convertedLiabilityBalance =
-                    convertToBase(balance, liability.getCurrency(), baseCurrency);
-            builder.value(currentValue.subtract(convertedLiabilityBalance));
-            builder.itemCount(categoryMap.get(category).build().getItemCount() + 1);
+            addAllocation(
+                    categoryMap,
+                    category,
+                    true,
+                    baseCurrency,
+                    convertToBase(balance, liability.getCurrency(), baseCurrency).negate(),
+                    NetWorthAllocation.Kind.LIABILITY,
+                    liability.getId(),
+                    liability.getName());
         }
 
         // Shares use the same absolute balances as treemap cell sizes, including debts.
         BigDecimal absoluteBalances =
                 categoryMap.values().stream()
-                        .map(b -> b.build().getValue())
+                        .map(NetWorthAllocation::getValue)
                         .map(BigDecimal::abs)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // Build final list with percentages
         List<NetWorthAllocation> allocations =
-                categoryMap.entrySet().stream()
-                        .map(
-                                entry -> {
-                                    NetWorthAllocation allocation = entry.getValue().build();
-
-                                    // Calculate percentage relative to all displayed balances
-                                    BigDecimal percentage =
-                                            absoluteBalances.compareTo(BigDecimal.ZERO) > 0
-                                                    ? allocation
-                                                            .getValue()
-                                                            .abs()
-                                                            .divide(
-                                                                    absoluteBalances,
-                                                                    4,
-                                                                    RoundingMode.HALF_UP)
-                                                            .multiply(BigDecimal.valueOf(100))
-                                                            .setScale(2, RoundingMode.HALF_UP)
-                                                    : BigDecimal.ZERO;
-
-                                    return NetWorthAllocation.builder()
-                                            .category(allocation.getCategory())
-                                            .value(allocation.getValue())
-                                            .percentage(percentage)
-                                            .itemCount(allocation.getItemCount())
-                                            .isLiability(allocation.getIsLiability())
-                                            .currency(baseCurrency)
-                                            .build();
-                                })
-                        .filter(
-                                a ->
-                                        a.getValue().abs().compareTo(BigDecimal.ZERO)
-                                                > 0) // Exclude zero
-                        // balances
+                categoryMap.values().stream()
+                        .filter(allocation -> allocation.getValue().signum() != 0)
                         .sorted(
                                 (a, b) ->
                                         b.getValue()
@@ -1699,6 +1645,16 @@ public class DashboardService {
                         // value
                         .collect(Collectors.toList());
 
+        for (NetWorthAllocation allocation : allocations) {
+            allocation.setPercentage(
+                    allocation
+                            .getValue()
+                            .abs()
+                            .divide(absoluteBalances, 4, RoundingMode.HALF_UP)
+                            .multiply(BigDecimal.valueOf(100))
+                            .setScale(2, RoundingMode.HALF_UP));
+        }
+
         log.info(
                 "Net worth allocation for user {}: {} categories, absolute balances {}",
                 userId,
@@ -1706,6 +1662,34 @@ public class DashboardService {
                 absoluteBalances);
 
         return allocations;
+    }
+
+    private void addAllocation(
+            Map<String, NetWorthAllocation> categories,
+            String category,
+            boolean liability,
+            String currency,
+            BigDecimal amount,
+            NetWorthAllocation.Kind kind,
+            Long id,
+            String name) {
+        String key = category + (liability ? ":liability" : "");
+        NetWorthAllocation allocation =
+                categories.computeIfAbsent(
+                        key,
+                        ignored ->
+                                NetWorthAllocation.builder()
+                                        .category(category)
+                                        .currency(currency)
+                                        .isLiability(liability)
+                                        .value(BigDecimal.ZERO)
+                                        .contributors(new ArrayList<>())
+                                        .build());
+        allocation
+                .getContributors()
+                .add(new NetWorthAllocation.Contributor(kind, id, name, amount));
+        allocation.setItemCount(allocation.getContributors().size());
+        allocation.setValue(allocation.getValue().add(amount));
     }
 
     /** Categorize account type into allocation category */

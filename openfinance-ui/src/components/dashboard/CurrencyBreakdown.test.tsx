@@ -94,7 +94,7 @@ describe('CurrencyBreakdown', () => {
     expect(document.querySelector('.animate-pulse')).toBeInTheDocument();
   });
 
-  it('navigates to assets filtered by currency when a row is clicked', async () => {
+  it('opens the one account that supplies a currency balance', async () => {
     // Re-set fixtures: mockReturnValue from the loading-state test persists through vi.clearAllMocks()
     vi.mocked(useAccounts).mockReturnValue({
       data: [
@@ -106,8 +106,8 @@ describe('CurrencyBreakdown', () => {
     } as any);
     const user = userEvent.setup();
     renderWithProviders(<CurrencyBreakdown baseCurrency="USD" />);
-    await user.click(screen.getByRole('button', { name: 'View assets in USD' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/assets?currency=USD');
+    await user.click(screen.getByRole('button', { name: 'View holdings in USD' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/accounts?recordId=2');
   });
 });
 
@@ -147,7 +147,7 @@ describe('CurrencyBreakdown underlying positions', () => {
       error: null,
     } as ReturnType<typeof useAssets>);
     renderWithProviders(<CurrencyBreakdown baseCurrency="EUR" />);
-    const row = screen.getByRole('button', { name: 'View assets in EUR' });
+    const row = screen.getByRole('button', { name: 'View holdings in EUR' });
     expect(within(row).getByText('1000')).toBeInTheDocument();
     expect(screen.queryByText('900')).not.toBeInTheDocument();
   });
@@ -166,9 +166,9 @@ describe('CurrencyBreakdown underlying positions', () => {
       error: null,
     } as ReturnType<typeof useAssets>);
     renderWithProviders(<CurrencyBreakdown baseCurrency="EUR" />);
-    expect(screen.getByRole('button', { name: 'View assets in USD' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View holdings in USD' })).toBeInTheDocument();
     expect(
-      within(screen.getByRole('button', { name: 'View assets in EUR' })).getByText('100')
+      within(screen.getByRole('button', { name: 'View holdings in EUR' })).getByText('100')
     ).toBeInTheDocument();
   });
 
@@ -189,9 +189,9 @@ describe('CurrencyBreakdown underlying positions', () => {
       error: null,
     } as ReturnType<typeof useAssets>);
     renderWithProviders(<CurrencyBreakdown baseCurrency="EUR" />);
-    expect(screen.getByRole('button', { name: 'View assets in EUR' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'View assets in USD' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'View assets in GBP' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View holdings in EUR' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View holdings in USD' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View holdings in GBP' })).not.toBeInTheDocument();
     expect(screen.queryByText('No assets yet')).not.toBeInTheDocument();
   });
 
@@ -216,11 +216,13 @@ describe('CurrencyBreakdown underlying positions', () => {
 
       renderWithProviders(<CurrencyBreakdown baseCurrency="EUR" />);
 
-      const row = screen.getByRole('button', { name: 'View assets in BTC' });
+      const row = screen.getByRole('button', { name: 'View holdings in BTC' });
       expect(within(row).getByText('1')).toBeInTheDocument();
       expect(within(row).getByText('73284.26')).toBeInTheDocument();
       expect(within(row).getByText('100.0% of total')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'View assets in EUR' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'View holdings in EUR' })
+      ).not.toBeInTheDocument();
       expect(useLatestExchangeRates).toHaveBeenLastCalledWith(['EUR'], 'EUR', 0);
     }
   );
@@ -265,16 +267,21 @@ describe('CurrencyBreakdown underlying positions', () => {
 
     renderWithProviders(<CurrencyBreakdown baseCurrency="EUR" />);
 
-    const bitcoin = screen.getByRole('button', { name: 'View assets in BTC' });
+    const bitcoin = screen.getByRole('button', { name: 'View holdings in BTC' });
     expect(within(bitcoin).getByText('1.5')).toBeInTheDocument();
     expect(within(bitcoin).getByText('106000')).toBeInTheDocument();
     expect(
-      within(screen.getByRole('button', { name: 'View assets in EUR' })).getByText('100')
+      within(screen.getByRole('button', { name: 'View holdings in EUR' })).getByText('100')
     ).toBeInTheDocument();
     expect(screen.getByText('106100')).toBeInTheDocument();
 
     await userEvent.setup().click(bitcoin);
-    expect(mockNavigate).toHaveBeenCalledWith('/assets?type=CRYPTO&symbol=BTC');
+    const dialog = screen.getByRole('dialog', { name: 'BTC' });
+    const links = within(dialog).getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/assets?highlight=1',
+      '/assets?highlight=2',
+    ]);
   });
 
   it('keeps a crypto holding without a symbol out of the EUR cash group', () => {
@@ -288,9 +295,9 @@ describe('CurrencyBreakdown underlying positions', () => {
 
     renderWithProviders(<CurrencyBreakdown baseCurrency="EUR" />);
 
-    const row = screen.getByRole('button', { name: 'View assets in Bitcoin' });
+    const row = screen.getByRole('button', { name: 'View holdings in Bitcoin' });
     expect(within(row).getByText('70000')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'View assets in EUR' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View holdings in EUR' })).not.toBeInTheDocument();
   });
 
   it.each([true, false])('never treats a missing FX rate as one while loading is %s', isLoading => {
@@ -316,7 +323,7 @@ describe('CurrencyBreakdown underlying positions', () => {
 
     renderWithProviders(<CurrencyBreakdown baseCurrency="EUR" />);
 
-    const row = screen.getByRole('button', { name: 'View assets in BTC' });
+    const row = screen.getByRole('button', { name: 'View holdings in BTC' });
     expect(within(row).getByText('1')).toBeInTheDocument();
     expect(screen.queryByText('80000')).not.toBeInTheDocument();
     expect(screen.queryByText('100.0% of total')).not.toBeInTheDocument();

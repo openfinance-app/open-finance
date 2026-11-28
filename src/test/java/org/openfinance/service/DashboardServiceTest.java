@@ -1481,6 +1481,13 @@ class DashboardServiceTest {
                 .satisfies(
                         entry -> {
                             assertThat(entry.getCategory()).isEqualTo("Locked Capital");
+                            assertThat(entry.getContributors())
+                                    .extracting(
+                                            org.openfinance.dto.NetWorthAllocation.Contributor
+                                                    ::kind)
+                                    .containsExactly(
+                                            org.openfinance.dto.NetWorthAllocation.Kind.ACCOUNT,
+                                            org.openfinance.dto.NetWorthAllocation.Kind.ASSET);
                             assertThat(entry.getValue()).isEqualByComparingTo("100");
                         });
     }

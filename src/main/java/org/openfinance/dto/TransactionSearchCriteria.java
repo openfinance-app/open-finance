@@ -39,6 +39,8 @@ import org.openfinance.entity.TransactionType;
 @AllArgsConstructor
 public class TransactionSearchCriteria {
 
+    private Long recordId;
+
     /**
      * Keyword to search in description, notes, and payee fields (case-insensitive).
      *

@@ -268,7 +268,16 @@
     "viewIncome": "View income transactions",
     "viewExpenses": "View expense transactions"
   },
+  "contributors": {
+    "ACCOUNT_one": "{{count}} account",
+    "ACCOUNT_other": "{{count}} accounts",
+    "ASSET_one": "{{count}} asset",
+    "ASSET_other": "{{count}} assets",
+    "LIABILITY_one": "{{count}} liability",
+    "LIABILITY_other": "{{count}} liabilities"
+  },
   "currencyBreakdown": {
+    "viewHoldings": "View holdings in {{currency}}",
     "empty": "No assets yet",
     "title": "Assets by Currency",
     "total": "Total Assets",
@@ -285,19 +294,13 @@
     "valuationUnavailable": "Valuation unavailable: an exchange rate is missing.",
     "footer": "Foreign currency values converted at current exchange rates",
     "loadError": "Failed to load currency breakdown",
-    "rate": "Rate: {{rate}}",
-    "viewAssets": "View assets in {{currency}}"
+    "rate": "Rate: {{rate}}"
   },
   "institutionBreakdown": {
     "title": "Breakdown by Institution",
     "total": "Total (base currency)",
     "noInstitution": "Direct / No Institution",
-    "accountCount": "{{count}} account",
-    "accountCount_one": "{{count}} account",
-    "accountCount_other": "{{count}} accounts",
-    "accountCount_plural": "{{count}} accounts",
     "percentOfTotal": "{{percent}}% of total",
-    "viewAccounts": "View accounts at {{institution}}",
     "loading": "Loading institutions…",
     "missingRates": "Some foreign-currency balances could not be converted and are excluded.",
     "loadError": "Unable to load institution balances."

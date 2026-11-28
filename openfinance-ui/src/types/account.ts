@@ -24,6 +24,7 @@ export type InterestPeriod = 'ANNUAL' | 'HALF_YEARLY' | 'QUARTERLY' | 'MONTHLY' 
  * Account filters for search
  */
 export interface AccountFilters {
+  recordId?: number;
   keyword?: string;
   /** When true, `keyword` is treated as a regular expression instead of a plain substring. */
   keywordRegex?: boolean;

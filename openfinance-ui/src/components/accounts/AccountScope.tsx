@@ -12,6 +12,12 @@ export function AccountScope({
   const { t } = useTranslation(['accounts', 'dashboard']);
   return (
     <>
+      {filters.recordId && (
+        <FilterChip
+          label={t('common:formLayout.selectedRecord', { id: filters.recordId })}
+          onRemove={() => onChange({ ...filters, recordId: undefined })}
+        />
+      )}
       {filters.lowBalance && (
         <FilterChip
           label={t('filters.lowBalance')}

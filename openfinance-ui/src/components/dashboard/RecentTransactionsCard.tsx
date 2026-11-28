@@ -190,7 +190,7 @@ export default function RecentTransactionsCard({
           return (
             <div
               key={transaction.id}
-              onClick={() => navigate(`/transactions?highlight=${transaction.id}`)}
+              onClick={() => navigate(`/transactions?recordId=${transaction.id}`)}
               className="flex cursor-pointer items-center gap-3 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
             >
               {/* Payee avatar / type icon */}

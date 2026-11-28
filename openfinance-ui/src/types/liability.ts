@@ -138,6 +138,7 @@ export interface LiabilityTotals {
 
 // UI Filter state
 export interface LiabilityFilters {
+  recordId?: number;
   balanceMin?: number | string;
   balanceMax?: number | string;
   balanceExact?: number | string;

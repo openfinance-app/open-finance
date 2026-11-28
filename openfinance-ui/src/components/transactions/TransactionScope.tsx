@@ -39,6 +39,12 @@ export function TransactionScope({
   ] as const;
   return (
     <>
+      {filters.recordId && (
+        <FilterChip
+          label={t('common:formLayout.selectedRecord', { id: filters.recordId })}
+          onRemove={() => onChange({ ...filters, recordId: undefined })}
+        />
+      )}
       {(['noCategory', 'noPayee', 'excludeTransfers'] as const).map(
         key =>
           filters[key] && (

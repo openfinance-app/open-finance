@@ -138,7 +138,7 @@ describe('RecentTransactionsCard navigation', () => {
       <RecentTransactionsCard transactions={[tx]} periodLabel="" isLoading={false} />
     );
     await user.click(screen.getByRole('button', { name: 'View transaction details' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/transactions?highlight=11');
+    expect(mockNavigate).toHaveBeenCalledWith('/transactions?recordId=11');
   });
 
   // it('filters by account when the account chip is clicked (no row navigation)', async () => {

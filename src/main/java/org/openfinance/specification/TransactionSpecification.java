@@ -64,6 +64,9 @@ public class TransactionSpecification {
 
             // Always filter by userId (security)
             predicates.add(criteriaBuilder.equal(root.get("userId"), userId));
+            if (criteria.getRecordId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("id"), criteria.getRecordId()));
+            }
 
             // Always exclude soft-deleted transactions
             predicates.add(criteriaBuilder.equal(root.get("isDeleted"), false));

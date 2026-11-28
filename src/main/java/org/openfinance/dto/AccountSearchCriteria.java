@@ -36,6 +36,8 @@ import org.openfinance.entity.AccountType;
 @AllArgsConstructor
 public class AccountSearchCriteria {
 
+    private Long recordId;
+
     /**
      * Keyword to search in decrypted account name, description, account number and institution
      * (case-insensitive substring match).

@@ -268,7 +268,16 @@
     "viewIncome": "Voir les transactions de revenus",
     "viewExpenses": "Voir les transactions de dépenses"
   },
+  "contributors": {
+    "ACCOUNT_one": "{{count}} compte",
+    "ACCOUNT_other": "{{count}} comptes",
+    "ASSET_one": "{{count}} actif",
+    "ASSET_other": "{{count}} actifs",
+    "LIABILITY_one": "{{count}} passif",
+    "LIABILITY_other": "{{count}} passifs"
+  },
   "currencyBreakdown": {
+    "viewHoldings": "Voir les éléments en {{currency}}",
     "empty": "Aucun actif pour le moment",
     "title": "Actifs par devise",
     "total": "Total des actifs",
@@ -285,19 +294,13 @@
     "valuationUnavailable": "Valorisation indisponible : un taux de change est manquant.",
     "footer": "Valeurs en devises étrangères converties aux taux de change actuels",
     "loadError": "Échec du chargement de la répartition par devise",
-    "rate": "Taux : {{rate}}",
-    "viewAssets": "Voir les actifs en {{currency}}"
+    "rate": "Taux : {{rate}}"
   },
   "institutionBreakdown": {
     "title": "Répartition par établissement",
     "total": "Total (devise de base)",
     "noInstitution": "Direct / Aucun établissement",
-    "accountCount": "{{count}} compte",
-    "accountCount_one": "{{count}} compte",
-    "accountCount_other": "{{count}} comptes",
-    "accountCount_plural": "{{count}} comptes",
     "percentOfTotal": "{{percent}} % du total",
-    "viewAccounts": "Voir les comptes de {{institution}}",
     "loading": "Chargement des établissements…",
     "missingRates": "Certains soldes en devises n’ont pas pu être convertis et sont exclus.",
     "loadError": "Impossible de charger les soldes par établissement."

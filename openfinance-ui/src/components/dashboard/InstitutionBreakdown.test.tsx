@@ -95,34 +95,36 @@ describe('InstitutionBreakdown', () => {
     expect(screen.getByText('18000')).toBeInTheDocument();
   });
 
-  it('shows one balance, account count and percentage per institution', () => {
+  it('shows one balance, item count and percentage per institution', () => {
     renderWithProviders(<InstitutionBreakdown baseCurrency="EUR" />);
-    const institution = screen.getByRole('button', { name: 'View accounts at BNP' });
+    const institution = screen.getByRole('button', { name: /BNP/ });
     expect(within(institution).getByText('15000')).toBeInTheDocument();
-    expect(within(institution).getByText('(2 accounts)')).toBeInTheDocument();
+    expect(within(institution).getByText('(2 items)')).toBeInTheDocument();
     expect(within(institution).getByText('83.3% of total')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('navigates to accounts filtered by institution when a row is clicked', async () => {
+  it('shows each contributing account when an institution groups multiple records', async () => {
     renderWithProviders(<InstitutionBreakdown baseCurrency="EUR" />);
-    const user = userEvent.setup();
-    // Only the BNP group is clickable; the "Direct / No Institution" group is a plain div.
-    await user.click(screen.getByRole('button', { name: /View accounts at/ }));
-    expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('/accounts?institution=BNP');
+    await userEvent.setup().click(screen.getByRole('button', { name: /BNP/ }));
+    const dialog = screen.getByRole('dialog', { name: 'BNP' });
+    expect(within(dialog).getByRole('link', { name: /Checking/ })).toHaveAttribute(
+      'href',
+      '/accounts?recordId=1'
+    );
+    expect(within(dialog).getByRole('link', { name: /Savings/ })).toHaveAttribute(
+      'href',
+      '/accounts?recordId=2'
+    );
   });
 
-  it('renders the No Institution group as a non-clickable row', () => {
+  it('opens the sole account in the group without an institution', async () => {
     renderWithProviders(<InstitutionBreakdown baseCurrency="EUR" />);
-    // Fixtures include account id 3 with institution: null → "Direct / No Institution" group.
-    const noInstitutionLabel = screen.getByText('Direct / No Institution');
-    expect(noInstitutionLabel.closest('button')).toBeNull();
-    const buttons = screen.queryAllByRole('button', { name: /View accounts at/ });
-    buttons.forEach(b => expect(b.textContent).not.toContain('No Institution'));
+    await userEvent.setup().click(screen.getByRole('button', { name: /Direct \/ No Institution/ }));
+    expect(mockNavigate).toHaveBeenCalledWith('/accounts?recordId=3');
   });
 
-  it('subtracts linked debt from the two account balances in the institution amount', () => {
+  it('subtracts linked debt from the two account balances in the institution amount', async () => {
     vi.mocked(useAccounts).mockReturnValue({
       data: [
         {
@@ -159,15 +161,19 @@ describe('InstitutionBreakdown', () => {
       error: null,
     } as ReturnType<typeof useLiabilities>);
     renderWithProviders(<InstitutionBreakdown baseCurrency="EUR" />);
-    const institution = screen.getByRole('button', { name: 'View accounts at Institution X' });
+    const institution = screen.getByRole('button', { name: /Institution X/ });
     expect(within(institution).getAllByText('10000')).toHaveLength(1);
-    expect(within(institution).getByText('(2 accounts)')).toBeInTheDocument();
+    expect(within(institution).getByText('(3 items)')).toBeInTheDocument();
     expect(within(institution).getByText('100.0% of total')).toBeInTheDocument();
     expect(screen.getAllByText('10000')).toHaveLength(2);
     expect(screen.queryByText('20000')).not.toBeInTheDocument();
+    await userEvent.setup().click(institution);
+    expect(
+      within(screen.getByRole('dialog')).getByRole('link', { name: /Liability C/ })
+    ).toHaveAttribute('href', '/liabilities?recordId=7');
   });
 
-  it('includes loan-only institutions with a signed net balance', () => {
+  it('includes loan-only institutions with a signed net balance', async () => {
     vi.mocked(useLiabilities).mockReturnValue({
       data: [
         {
@@ -182,7 +188,10 @@ describe('InstitutionBreakdown', () => {
       error: null,
     } as ReturnType<typeof useLiabilities>);
     renderWithProviders(<InstitutionBreakdown baseCurrency="EUR" />);
-    expect(screen.getByText('Lender only').closest('button')).toBeNull();
+    const lender = screen.getByRole('button', { name: /Lender only/ });
+    expect(within(lender).getByText('(1 item)')).toBeInTheDocument();
+    await userEvent.setup().click(lender);
+    expect(mockNavigate).toHaveBeenCalledWith('/liabilities?recordId=7');
     expect(screen.getByText('-25000')).toBeInTheDocument();
     expect(screen.getByText('-7000')).toBeInTheDocument();
   });
@@ -225,7 +234,7 @@ describe('InstitutionBreakdown', () => {
     } as ReturnType<typeof useLiabilities>);
     renderWithProviders(<InstitutionBreakdown baseCurrency="EUR" />);
     expect(
-      within(screen.getByRole('button', { name: 'View accounts at BNP' })).getByText('4500')
+      within(screen.getByRole('button', { name: /BNP/ })).getByText('4500')
     ).toBeInTheDocument();
     expect(screen.getAllByText('4500')).toHaveLength(2);
   });
@@ -249,7 +258,7 @@ describe('InstitutionBreakdown', () => {
       error: null,
     } as ReturnType<typeof useAssets>);
     renderWithProviders(<InstitutionBreakdown baseCurrency="EUR" />);
-    const institution = screen.getByRole('button', { name: 'View accounts at Margin bank' });
+    const institution = screen.getByRole('button', { name: /Margin bank/ });
     expect(within(institution).getByText('100')).toBeInTheDocument();
     expect(screen.queryByText('200')).not.toBeInTheDocument();
   });

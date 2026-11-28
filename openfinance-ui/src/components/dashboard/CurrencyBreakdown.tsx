@@ -16,7 +16,8 @@ import { formatDecimal } from '@/utils/format';
 import { useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useHoldingDrilldown } from '@/components/dashboard/useHoldingDrilldown';
+import type { HoldingContributor } from '@/types/dashboard';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useAssets } from '@/hooks/useAssets';
 import { useLatestExchangeRates } from '@/hooks/useCurrency';
@@ -33,7 +34,7 @@ interface CurrencyPosition {
   valuationCurrency: string;
   value: string;
   isCrypto: boolean;
-  href: string;
+  contributor: HoldingContributor;
 }
 
 interface CurrencyBalance {
@@ -41,11 +42,10 @@ interface CurrencyBalance {
   currency: string;
   balance: string;
   balanceInBase: string;
-  accountCount: number;
+  contributors: HoldingContributor[];
   percentage?: number;
   rate?: number | string;
   isCrypto: boolean;
-  href: string;
   isLoading: boolean;
   isUnavailable: boolean;
 }
@@ -129,7 +129,7 @@ export default function CurrencyBreakdown({
       valuationCurrency: account.currency,
       value: String(cash),
       isCrypto: isCryptoCurrency(account.currency),
-      href: `/assets?currency=${encodeURIComponent(account.currency)}`,
+      contributor: { kind: 'ACCOUNT', id: account.id, name: account.name, value: String(cash) },
     });
   });
 
@@ -145,11 +145,12 @@ export default function CurrencyBreakdown({
       valuationCurrency: asset.currency,
       value: String(decimalValue(asset, 'totalValue') ?? 0),
       isCrypto,
-      href: isCrypto
-        ? coin
-          ? `/assets?type=CRYPTO&symbol=${encodeURIComponent(coin)}`
-          : `/assets?highlight=${asset.id}`
-        : `/assets?currency=${encodeURIComponent(currency)}`,
+      contributor: {
+        kind: 'ASSET',
+        id: asset.id,
+        name: asset.name,
+        value: decimalValue(asset, isCrypto ? 'quantity' : 'totalValue') ?? 0,
+      },
     });
   });
 
@@ -183,7 +184,7 @@ function CurrencyBreakdownContent({
     secondaryCurrency: secCurrency,
     secondaryExchangeRate,
   } = useSecondaryConversion(baseCurrency);
-  const navigate = useNavigate();
+  const { open, dialog } = useHoldingDrilldown();
   // Convert recorded valuations before grouping: BTC holdings may be priced in EUR and USD.
   const valuationCurrencies = [...new Set(positions.map(position => position.valuationCurrency))];
   const rates = useLatestExchangeRates(valuationCurrencies, baseCurrency, refreshKey);
@@ -200,9 +201,8 @@ function CurrencyBreakdownContent({
       currency: position.currency,
       balance: '0',
       balanceInBase: '0',
-      accountCount: 0,
+      contributors: [],
       isCrypto: position.isCrypto,
-      href: position.href,
       isLoading: false,
       isUnavailable: false,
     };
@@ -211,12 +211,11 @@ function CurrencyBreakdownContent({
       group.balanceInBase,
       hasRate ? new ExactDecimal(position.value).times(rate!).toFixed() : 0,
     ]);
-    group.accountCount += 1;
+    group.contributors.push(position.contributor);
     group.isCrypto ||= position.isCrypto;
     group.isLoading ||= isLoading;
     group.isUnavailable ||= !hasRate && !isLoading;
     if (!position.isCrypto && isForeignValuation && hasRate) group.rate = rate;
-    if (position.isCrypto) group.href = position.href;
     groups.set(position.key, group);
   });
 
@@ -284,11 +283,14 @@ function CurrencyBreakdownContent({
             key={currencyBalance.key}
             currencyBalance={currencyBalance}
             baseCurrency={baseCurrency}
-            onOpen={() => navigate(currencyBalance.href)}
+            onOpen={() =>
+              open(currencyBalance.currency, currencyBalance.contributors, currencyBalance.currency)
+            }
           />
         ))}
       </div>
 
+      {dialog}
       {/* Footer Note */}
       {valuationCurrencies.some(currency => currency !== baseCurrency) && (
         <div className="mt-4 pt-4 border-t border-border">
@@ -324,7 +326,7 @@ function CurrencyBalanceRow({ currencyBalance, baseCurrency, onOpen }: CurrencyB
       type="button"
       onClick={onOpen}
       className="w-full text-left py-2 rounded-lg hover:bg-surface-elevated transition-colors px-2 -mx-2"
-      aria-label={t('currencyBreakdown.viewAssets', { currency: currencyBalance.currency })}
+      aria-label={t('currencyBreakdown.viewHoldings', { currency: currencyBalance.currency })}
     >
       {/* Currency info and balance */}
       <div className="flex items-center justify-between mb-2">
@@ -333,8 +335,8 @@ function CurrencyBalanceRow({ currencyBalance, baseCurrency, onOpen }: CurrencyB
             {currencyBalance.currency}
           </span>
           <span className="text-xs text-text-secondary">
-            ({currencyBalance.accountCount}{' '}
-            {t('currencyBreakdown.item', { count: currencyBalance.accountCount })})
+            ({currencyBalance.contributors.length}{' '}
+            {t('currencyBreakdown.item', { count: currencyBalance.contributors.length })})
           </span>
         </div>
         <div className="text-right">

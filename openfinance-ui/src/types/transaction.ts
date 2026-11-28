@@ -274,6 +274,7 @@ export interface InvestmentQuote {
 }
 
 export interface TransactionFilters {
+  recordId?: number;
   includeSubcategories?: boolean;
   payeeExact?: boolean;
   excludeTransfers?: boolean;

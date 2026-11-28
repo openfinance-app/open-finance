@@ -1,6 +1,7 @@
 package org.openfinance.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +20,16 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class NetWorthAllocation {
+
+    public enum Kind {
+        ACCOUNT,
+        ASSET,
+        LIABILITY
+    }
+
+    public record Contributor(Kind kind, Long id, String name, BigDecimal value) {}
+
+    private List<Contributor> contributors;
 
     /** Category name (e.g., "Cash & Savings", "Investments", "Real Estate", "Mortgages") */
     private String category;
