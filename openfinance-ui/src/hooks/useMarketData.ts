@@ -98,6 +98,7 @@ export function useUpdateAssetPrice() {
       // Invalidate assets query to refetch with updated prices
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['assets'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
         queryClient.invalidateQueries({ queryKey: ['accounts'] }),
         queryClient.invalidateQueries({ queryKey: ['market', 'history'] }),
         // Refresh dashboard cards (Net Worth, Total Assets) which cache with a long staleTime
@@ -125,6 +126,7 @@ export function useUpdateAllAssetPrices() {
       // Invalidate assets query to refetch with updated prices
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['assets'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
         queryClient.invalidateQueries({ queryKey: ['accounts'] }),
         queryClient.invalidateQueries({ queryKey: ['market', 'history'] }),
         // Refresh dashboard cards (Net Worth, Total Assets) which cache with a long staleTime

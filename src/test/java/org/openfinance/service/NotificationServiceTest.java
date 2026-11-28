@@ -30,7 +30,6 @@ import org.openfinance.dto.NotificationResponse;
 import org.openfinance.dto.NotificationResponse.NotificationSeverity;
 import org.openfinance.dto.NotificationResponse.NotificationType;
 import org.openfinance.entity.Account;
-import org.openfinance.entity.Asset;
 import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.ExchangeRateRepository;
@@ -184,9 +183,8 @@ class NotificationServiceTest {
     void quoteWarningsResolveRealTranslationsAndUseAUserScopedCutoff(String language) {
         freshRates();
         LocaleContextHolder.setLocale(Locale.forLanguageTag(language));
-        when(assets.findByUserIdAndLastUpdatedBefore(eq(USER_ID), any(LocalDateTime.class)))
-                .thenReturn(
-                        List.of(Asset.builder().id(1L).build(), Asset.builder().id(2L).build()));
+        when(assets.countAssetsNeedingPriceRefresh(eq(USER_ID), any(LocalDateTime.class)))
+                .thenReturn(2);
         LocalDateTime before = LocalDateTime.now().minusDays(1);
 
         assertThat(service.getNotifications(USER_ID))
@@ -214,7 +212,7 @@ class NotificationServiceTest {
                                                     : "Update Prices");
                         });
         ArgumentCaptor<LocalDateTime> cutoff = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(assets).findByUserIdAndLastUpdatedBefore(eq(USER_ID), cutoff.capture());
+        verify(assets).countAssetsNeedingPriceRefresh(eq(USER_ID), cutoff.capture());
         assertThat(cutoff.getValue()).isBetween(before, LocalDateTime.now().minusDays(1));
     }
 

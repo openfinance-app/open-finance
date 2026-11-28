@@ -12,7 +12,6 @@ import org.openfinance.dto.NotificationResponse;
 import org.openfinance.dto.NotificationResponse.NotificationSeverity;
 import org.openfinance.dto.NotificationResponse.NotificationType;
 import org.openfinance.entity.Account;
-import org.openfinance.entity.Asset;
 import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.ExchangeRateRepository;
@@ -92,10 +91,8 @@ public class NotificationService {
     private List<NotificationResponse> checkStaleQuotes(Long userId) {
         LocalDateTime threshold = LocalDateTime.now().minusDays(STALE_QUOTE_DAYS);
 
-        List<Asset> staleAssets =
-                assetRepository.findByUserIdAndLastUpdatedBefore(userId, threshold);
-
-        if (staleAssets.isEmpty()) {
+        int count = assetRepository.countAssetsNeedingPriceRefresh(userId, threshold);
+        if (count == 0) {
             return List.of();
         }
 
@@ -110,9 +107,9 @@ public class NotificationService {
                         .message(
                                 messageSource.getMessage(
                                         "notification.stale.quotes.message",
-                                        new Object[] {staleAssets.size(), STALE_QUOTE_DAYS},
+                                        new Object[] {count, STALE_QUOTE_DAYS},
                                         LocaleContextHolder.getLocale()))
-                        .count(staleAssets.size())
+                        .count(count)
                         .actionUrl("/assets")
                         .actionLabel(
                                 messageSource.getMessage(

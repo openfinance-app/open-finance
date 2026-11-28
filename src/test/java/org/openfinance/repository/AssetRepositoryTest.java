@@ -14,6 +14,7 @@ import org.openfinance.dto.AssetGroup;
 import org.openfinance.dto.AssetSearchCriteria;
 import org.openfinance.entity.Account;
 import org.openfinance.entity.AccountType;
+import org.openfinance.entity.AcquisitionType;
 import org.openfinance.entity.Asset;
 import org.openfinance.entity.AssetCondition;
 import org.openfinance.entity.AssetType;
@@ -524,6 +525,40 @@ class AssetRepositoryTest {
     }
 
     // === Edge Case Tests ===
+
+    @Test
+    @DisplayName(
+            "Quote alerts count only this user's refreshable assets with old or missing prices")
+    void countsOnlyStaleRefreshableAssets() {
+        LocalDateTime cutoff = LocalDateTime.of(2026, 1, 15, 12, 0);
+        LocalDateTime old = cutoff.minusHours(1);
+        Long userId = testUser.getId();
+        Asset held = saveQuote(userId, "AAPL", AcquisitionType.PURCHASE, old);
+        Asset gift = saveQuote(userId, "AAPL", AcquisitionType.GIFT, null);
+        saveQuote(userId, null, AcquisitionType.PURCHASE, old);
+        saveQuote(userId, " \t ", AcquisitionType.PURCHASE, old);
+        saveQuote(userId, "PLAN", AcquisitionType.PLANNED, old);
+        saveQuote(userId, "FRESH", AcquisitionType.PURCHASE, cutoff);
+        saveQuote(otherUser.getId(), "OTHER", AcquisitionType.PURCHASE, old);
+
+        assertThat(assetRepository.countAssetsNeedingPriceRefresh(userId, cutoff)).isEqualTo(2);
+        held.setLastUpdated(cutoff.plusMinutes(1));
+        assertThat(assetRepository.countAssetsNeedingPriceRefresh(userId, cutoff)).isOne();
+        gift.setLastUpdated(cutoff.plusMinutes(1));
+        assertThat(assetRepository.countAssetsNeedingPriceRefresh(userId, cutoff)).isZero();
+    }
+
+    private Asset saveQuote(
+            Long userId,
+            String symbol,
+            AcquisitionType acquisitionType,
+            LocalDateTime lastUpdated) {
+        Asset asset = workspaceAsset(userId, AssetType.STOCK);
+        asset.setSymbol(symbol);
+        asset.setAcquisitionType(acquisitionType);
+        asset.setLastUpdated(lastUpdated);
+        return assetRepository.save(asset);
+    }
 
     @Test
     @DisplayName("Should return empty list when no assets exist for user")

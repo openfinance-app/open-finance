@@ -1,5 +1,6 @@
 package org.openfinance.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.openfinance.entity.Asset;
@@ -151,15 +152,21 @@ public interface AssetRepository
             "SELECT a FROM Asset a WHERE a.userId = :userId AND a.symbol IS NOT NULL AND a.symbol != ''")
     List<Asset> findAssetsWithSymbols(@Param("userId") Long userId);
 
-    /**
-     * Finds assets with last price update before a specific date/time.
-     *
-     * <p>Used for stale quote notifications.
-     *
-     * @param userId User ID
-     * @param threshold DateTime threshold
-     * @return List of assets with stale quotes
-     */
-    @EntityGraph(attributePaths = {"account"})
-    List<Asset> findByUserIdAndLastUpdatedBefore(Long userId, java.time.LocalDateTime threshold);
+    @Query(
+            """
+            SELECT a.symbol FROM Asset a
+            WHERE a.userId = :userId AND a.symbol IS NOT NULL
+              AND a.acquisitionType <> org.openfinance.entity.AcquisitionType.PLANNED
+              AND (a.lastUpdated IS NULL OR a.lastUpdated < :cutoff)
+            """)
+    List<String> findStaleQuoteSymbols(
+            @Param("userId") Long userId, @Param("cutoff") LocalDateTime cutoff);
+
+    default int countAssetsNeedingPriceRefresh(Long userId, LocalDateTime cutoff) {
+        // SQL TRIM on SQLite and PostgreSQL leaves whitespace such as tabs intact.
+        return Math.toIntExact(
+                findStaleQuoteSymbols(userId, cutoff).stream()
+                        .filter(symbol -> !symbol.isBlank())
+                        .count());
+    }
 }

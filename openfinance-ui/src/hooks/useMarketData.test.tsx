@@ -29,10 +29,12 @@ describe('useMarketData hooks', () => {
   );
 
   it.each(['single', 'all'])(
-    'marks cached account balances stale after a %s price refresh',
+    'invalidates balances and the notification bell after a %s price refresh',
     async mode => {
       const searchKey = ['accounts', 'search', { type: 'INVESTMENT' }];
       const detailKey = ['accounts', 2];
+      const notificationsKey = ['notifications', '1', 'en'];
+      queryClient.setQueryData(notificationsKey, [{ type: 'STALE_QUOTES', count: 2 }]);
       queryClient.setQueryData(searchKey, { content: [{ id: 2, balance: 100 }] });
       queryClient.setQueryData(detailKey, { id: 2, balance: 100 });
       mockedApiClient.post.mockResolvedValue({ data: { updated: 1, failed: 0 } });
@@ -49,6 +51,7 @@ describe('useMarketData hooks', () => {
       });
       expect(queryClient.getQueryState(searchKey)?.isInvalidated).toBe(true);
       expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(notificationsKey)?.isInvalidated).toBe(true);
     }
   );
 
