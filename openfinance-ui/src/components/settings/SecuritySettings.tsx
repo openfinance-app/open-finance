@@ -14,11 +14,13 @@ import { SECURITY_EXTENDED_MESSAGE_DURATION_MS } from '@/constants/timing';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Lock, Shield, AlertTriangle, Smartphone, Eye, EyeOff } from 'lucide-react';
+import { Lock, Shield, AlertTriangle, Smartphone, Eye, EyeOff, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/services/apiClient';
 import { useAuthContext } from '@/context/AuthContext';
 import { useNavigate } from 'react-router';
+import { Switch } from '@/components/ui/Switch';
+import { useUpdateUserSettings, useUserSettings } from '@/hooks/useUserSettings';
 
 // Validation schemas
 const passwordChangeSchema = z
@@ -101,6 +103,8 @@ export function SecuritySettings() {
   const { clearAuth } = useAuthContext();
   const navigate = useNavigate();
   const { t } = useTranslation('settings');
+  const { data: settings, isError: settingsLoadFailed } = useUserSettings();
+  const updateSettings = useUpdateUserSettings();
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [showMasterPasswordForm, setShowMasterPasswordForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -524,6 +528,32 @@ export function SecuritySettings() {
           </form>
         )}
       </div>
+
+      <section className="bg-surface rounded-lg p-6 border border-border">
+        <div className="flex items-start justify-between gap-4">
+          <h3 className="plate-label">
+            <label htmlFor="review-web-searches" className="flex items-center gap-2 cursor-pointer">
+              <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
+              {t('security.webSearch.label')}
+            </label>
+          </h3>
+          <Switch
+            id="review-web-searches"
+            aria-describedby="review-web-searches-hint"
+            checked={settings?.reviewWebSearches ?? false}
+            disabled={!settings || updateSettings.isPending}
+            onCheckedChange={checked => updateSettings.mutate({ reviewWebSearches: checked })}
+          />
+        </div>
+        <p id="review-web-searches-hint" className="mt-1 max-w-prose text-sm text-text-secondary">
+          {t('security.webSearch.hint')}
+        </p>
+        {(settingsLoadFailed || updateSettings.isError) && (
+          <p role="alert" className="mt-3 text-sm text-error">
+            {t(settingsLoadFailed ? 'display.loadError' : 'security.webSearch.saveError')}
+          </p>
+        )}
+      </section>
 
       {/* Two-Factor Authentication (Future) */}
       <div className="bg-surface rounded-lg p-6 border border-border opacity-60">

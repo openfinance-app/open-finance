@@ -3,15 +3,11 @@
   "description": "Manage your account preferences and application settings",
   "tabs": {
     "general": "General",
-    "security": "Security",
+    "security": "Security and privacy",
     "display": "Display",
     "backup": "Backup"
   },
   "general": {
-    "reviewWebSearches": "Ask before web research",
-    "reviewWebSearchesHint": "Review the search terms for each question. You can approve one search or all related searches for that answer. Background insights will skip web searches.",
-    "reviewWebSearchesError": "Could not save your web search preference.",
-
     "title": "General Settings",
     "description": "Manage your account preferences",
     "currencies": {
@@ -123,7 +119,7 @@
   },
   "profile": {
     "title": "Profile Settings",
-    "description": "Manage your account information. Password changes are in <1>Security Settings</1>.",
+    "description": "Manage your account information. Change your passwords in <1>Security and privacy</1>.",
     "documentTitle": "Profile",
     "photoSection": "Profile Photo",
     "chooseProfilePhoto": "Choose profile photo",
@@ -151,8 +147,13 @@
     "imageTooLarge": "Image is too large ({{size}} MB). Maximum allowed size is 2 MB."
   },
   "security": {
-    "title": "Security Settings",
-    "description": "Manage your passwords and security options",
+    "title": "Security and privacy",
+    "description": "Manage your passwords and choose when the assistant can search the web.",
+    "webSearch": {
+      "label": "Ask before web searches",
+      "hint": "Review the search terms in chat. You can approve the search, skip it, or approve all searches for this question. When this is on, insight cards don’t search the web, even when you refresh them.",
+      "saveError": "Could not save your web search preference. Please try again."
+    },
     "loginPassword": {
       "title": "Change Login Password",
       "description": "Update the password you use to log in to your account",

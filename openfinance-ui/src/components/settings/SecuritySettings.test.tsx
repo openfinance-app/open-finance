@@ -10,6 +10,7 @@ import { SecuritySettings } from './SecuritySettings';
 
 vi.mock('@/services/apiClient', () => ({
   default: {
+    get: vi.fn(),
     put: vi.fn(),
   },
 }));
@@ -22,12 +23,31 @@ describe('SecuritySettings', () => {
     clearAuthentication();
     mockAuthentication();
     vi.clearAllMocks();
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { userId: 1, reviewWebSearches: false } });
     Element.prototype.scrollIntoView = vi.fn();
   });
 
   it('renders security settings heading', () => {
     renderWithProviders(<SecuritySettings />);
-    expect(screen.getByText('Security Settings')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Security and privacy' })).toBeInTheDocument();
+  });
+
+  it('saves the web search preference and keeps the saved value when a later update fails', async () => {
+    const user = userEvent.setup();
+    mockPut.mockResolvedValueOnce({ data: { userId: 1, reviewWebSearches: true } });
+    renderWithProviders(<SecuritySettings />);
+
+    const toggle = screen.getByRole('switch', { name: 'Ask before web searches' });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(mockPut).toHaveBeenCalledWith('/users/me/settings', { reviewWebSearches: true });
+    await waitFor(() => expect(toggle).toBeChecked());
+
+    mockPut.mockRejectedValueOnce(new Error('Offline'));
+    await user.click(toggle);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save');
+    expect(toggle).toBeChecked();
   });
 
   it('renders login password section', () => {

@@ -1,0 +1,7 @@
+use_default_settings: true
+server:
+  # The SearXNG entrypoint replaces this placeholder when it creates the instance settings.
+  secret_key: "ultrasecretkey"
+  image_proxy: true
+search:
+  formats: [html, json]

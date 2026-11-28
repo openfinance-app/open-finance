@@ -47,7 +47,7 @@ describe('SettingsPage', () => {
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
 
-    const securityTab = screen.getByRole('button', { name: /security/i });
+    const securityTab = screen.getByRole('button', { name: 'Security and privacy' });
     await user.click(securityTab);
     expect(screen.getByTestId('security-settings')).toBeInTheDocument();
   });

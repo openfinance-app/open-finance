@@ -6,13 +6,15 @@
 #
 # Quick start (app only, ~450MB pull):
 #   1. git clone https://github.com/openfinance-app/open-finance.git && cd open-finance
-#      (or curl just this file + .env.example — clone is only to fetch these two files)
+#      For an app-only installation, you can also download just this file and .env.example.
 #   2. cp .env.example .env   # set JWT_SECRET and choose APPLICATION_ENCRYPTION_ENABLED
 #      Compose auto-loads `.env` from this directory — no extra flag needed.
 #   3. docker compose up -d
 #   4. Open http://localhost:8080
 #
 # With local AI assistant (~5.5GB extra pull for Ollama CUDA image + model):
+#   If downloading files individually, also fetch docker/searxng/settings.template.yml
+#   and keep that path relative to this Compose file.
 #   1. cp .env.example .env
 #   2. docker compose --profile ai up -d
 #   3. docker compose --profile ai exec ollama ollama pull ${APPLICATION_AI_OLLAMA_MODEL:-qwen2.5:0.5b}
@@ -168,14 +170,7 @@ services:
 
 configs:
   searxng_template:
-    # The image entrypoint copies this template and generates the instance secret.
-    content: |
-      use_default_settings: true
-      server:
-        secret_key: "ultrasecretkey"
-        image_proxy: true
-      search:
-        formats: [html, json]
+    file: ./docker/searxng/settings.template.yml
 
 volumes:
   open_finance_data:

@@ -11,6 +11,7 @@ import { useViewState } from '@/hooks/useViewState';
  * Requirements: REQ-6.3 (User Settings & Preferences)
  */
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { GeneralSettings } from '@/components/settings/GeneralSettings';
 import { DisplaySettings } from '@/components/settings/DisplaySettings';
@@ -24,7 +25,12 @@ type SettingsTab = 'general' | 'security' | 'display' | 'backup';
  */
 export default function SettingsPage() {
   const { t } = useTranslation('settings');
-  const [activeTab, setActiveTab] = useViewState<SettingsTab>('tab', 'general');
+  const openSecurity = useLocation().state?.tab === 'security';
+  const [activeTab, setActiveTab] = useViewState<SettingsTab>(
+    'tab',
+    openSecurity ? 'security' : 'general',
+    openSecurity
+  );
   const [generalHasChanges, setGeneralHasChanges] = useState(false);
 
   // Warn user before leaving the page via browser/tab close while unsaved changes exist
@@ -57,7 +63,7 @@ export default function SettingsPage() {
 
         {/* Tabs */}
         <div className="border-b border-border mb-6">
-          <div className="flex space-x-8">
+          <div className="grid grid-cols-2 items-stretch gap-x-2 gap-y-4 sm:flex sm:gap-x-8">
             <button
               onClick={() => handleTabChange('general')}
               className={`pb-4 px-2 text-xs font-semibold uppercase tracking-[0.12em] transition-colors relative ${

@@ -5,7 +5,7 @@ import { SecuritySettings } from '@/components/settings/SecuritySettings';
 import apiClient from '@/services/apiClient';
 import { STORAGE_KEYS } from '@/constants/storage';
 
-vi.mock('@/services/apiClient', () => ({ default: { put: vi.fn() } }));
+vi.mock('@/services/apiClient', () => ({ default: { get: vi.fn(), put: vi.fn() } }));
 const put = vi.mocked(apiClient.put);
 
 function openForm(master: boolean): void {
@@ -39,6 +39,7 @@ function submit(master: boolean): void {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(apiClient.get).mockResolvedValue({ data: { userId: 1, reviewWebSearches: false } });
   mockAuthentication();
   Element.prototype.scrollIntoView = vi.fn();
 });

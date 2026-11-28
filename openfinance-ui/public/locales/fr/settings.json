@@ -3,15 +3,11 @@
   "description": "Gérez vos préférences de compte et les paramètres de l'application",
   "tabs": {
     "general": "Général",
-    "security": "Sécurité",
+    "security": "Sécurité et confidentialité",
     "display": "Affichage",
     "backup": "Sauvegarde"
   },
   "general": {
-    "reviewWebSearches": "Demander avant une recherche web",
-    "reviewWebSearchesHint": "Vérifiez les termes de recherche pour chaque question. Vous pouvez autoriser une seule recherche ou toutes les recherches liées à cette réponse. Les analyses en arrière-plan ignoreront les recherches web.",
-    "reviewWebSearchesError": "Impossible d’enregistrer votre préférence de recherche web.",
-
     "title": "Paramètres généraux",
     "description": "Gérez vos préférences de compte",
     "currencies": {
@@ -123,7 +119,7 @@
   },
   "profile": {
     "title": "Paramètres du profil",
-    "description": "Gérez les informations de votre compte. Les modifications de mot de passe se trouvent dans les <1>paramètres de sécurité</1>.",
+    "description": "Gérez les informations de votre compte. Modifiez vos mots de passe dans <1>Sécurité et confidentialité</1>.",
     "documentTitle": "Profil",
     "photoSection": "Photo de profil",
     "chooseProfilePhoto": "Choisir une photo de profil",
@@ -151,8 +147,13 @@
     "imageTooLarge": "L'image est trop grande ({{size}} Mo). La taille maximale autorisée est de 2 Mo."
   },
   "security": {
-    "title": "Paramètres de sécurité",
-    "description": "Gérez vos mots de passe et options de sécurité",
+    "title": "Sécurité et confidentialité",
+    "description": "Gérez vos mots de passe et choisissez quand l’assistant peut effectuer une recherche web.",
+    "webSearch": {
+      "label": "Demander avant une recherche web",
+      "hint": "Vérifiez les termes proposés dans la discussion. Vous pouvez autoriser la recherche, l’ignorer ou autoriser toutes les recherches pour cette question. Avec cette option, les cartes d’analyse ne consultent pas le Web, même si vous les actualisez.",
+      "saveError": "Impossible d’enregistrer votre préférence de recherche web. Veuillez réessayer."
+    },
     "loginPassword": {
       "title": "Modifier le mot de passe de connexion",
       "description": "Mettez à jour le mot de passe utilisé pour vous connecter à votre compte",

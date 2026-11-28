@@ -267,22 +267,6 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
         <p className="text-text-secondary text-sm">{t('general.description')}</p>
       </div>
 
-      <section className="rounded-lg border border-border bg-surface p-6">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={settings?.reviewWebSearches ?? false}
-            disabled={!settings || updateSettings.isPending}
-            onChange={event => updateSettings.mutate({ reviewWebSearches: event.target.checked })}
-          />
-          {t('general.reviewWebSearches')}
-        </label>
-        <p className="mt-2 text-xs text-text-secondary">{t('general.reviewWebSearchesHint')}</p>
-        {updateSettings.isError && updateSettings.variables?.reviewWebSearches !== undefined && (
-          <p role="alert">{t('general.reviewWebSearchesError')}</p>
-        )}
-      </section>
-
       {/* Country Section */}
       <div className="bg-surface rounded-lg p-6 border border-border">
         <div className="flex items-center gap-2 mb-1">

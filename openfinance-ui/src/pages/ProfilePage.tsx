@@ -120,7 +120,13 @@ export default function ProfilePage() {
             t={t}
             i18nKey="profile.description"
             components={{
-              1: <Link to={ROUTES.SETTINGS} className="text-primary hover:underline" />,
+              1: (
+                <Link
+                  to={ROUTES.SETTINGS}
+                  state={{ tab: 'security' }}
+                  className="text-primary hover:underline"
+                />
+              ),
             }}
           />
         }
