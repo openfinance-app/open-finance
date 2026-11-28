@@ -45,7 +45,7 @@ class UserSettingsServiceTest {
 
     private UserSettingsUpdateRequest request(Boolean enabled, Integer places) {
         return new UserSettingsUpdateRequest(
-                null, null, null, null, null, null, null, null, enabled, places, null);
+                null, null, null, null, null, null, null, null, enabled, places, null, null);
     }
 
     @Test
@@ -58,6 +58,19 @@ class UserSettingsServiceTest {
         assertThat(response.decimalPlacesOverrideEnabled()).isFalse();
         assertThat(response.preferredDecimalPlaces()).isEqualTo(2);
         assertThat(response.useDeviceTimezone()).isTrue();
+        assertThat(response.reviewWebSearches()).isFalse();
+    }
+
+    @Test
+    void savesReviewEverySearchAndPreservesItOnUnrelatedUpdates() {
+        when(userSettingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(settings));
+        when(userSettingsRepository.save(settings)).thenReturn(settings);
+        UserSettingsUpdateRequest strict =
+                new UserSettingsUpdateRequest(
+                        null, null, null, null, null, null, null, null, null, null, null, true);
+        assertThat(service.updateUserSettings(USER_ID, strict).reviewWebSearches()).isTrue();
+        assertThat(service.updateUserSettings(USER_ID, request(true, 3)).reviewWebSearches())
+                .isTrue();
     }
 
     @Test
@@ -78,14 +91,16 @@ class UserSettingsServiceTest {
                                 null,
                                 null,
                                 null,
-                                false));
+                                false,
+                                null));
         assertThat(overridden.timezone()).isEqualTo("Asia/Tokyo");
         assertThat(overridden.useDeviceTimezone()).isFalse();
         UserSettingsResponse automatic =
                 service.updateUserSettings(
                         USER_ID,
                         new UserSettingsUpdateRequest(
-                                null, null, null, null, null, null, null, null, null, null, true));
+                                null, null, null, null, null, null, null, null, null, null, true,
+                                null));
         assertThat(automatic.timezone()).isEqualTo("Asia/Tokyo");
         assertThat(automatic.useDeviceTimezone()).isTrue();
     }
@@ -98,7 +113,8 @@ class UserSettingsServiceTest {
                 service.updateUserSettings(
                         USER_ID,
                         new UserSettingsUpdateRequest(
-                                null, null, null, null, "UTC", null, null, null, null, null, null));
+                                null, null, null, null, "UTC", null, null, null, null, null, null,
+                                null));
         assertThat(response.useDeviceTimezone()).isFalse();
     }
 

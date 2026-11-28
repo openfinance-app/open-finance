@@ -1,11 +1,16 @@
 package org.openfinance.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -36,12 +41,32 @@ public class AIDto {
         }
     }
 
+    /** Editable terms awaiting an explicit decision on the latest conversation turn. */
+    public record SearchReview(UUID id, String query, boolean fullContext) {}
+
+    /** Server-side checkpoint held in the saved message while awaiting a decision. */
+    public record CompletedSearch(String proposal, String query, String evidence, String status) {}
+
+    @JsonIgnoreProperties("answered")
+    public record SearchContext(String proposal, List<CompletedSearch> completed) {}
+
+    public enum SearchScope {
+        @JsonProperty("once")
+        ONCE,
+        @JsonProperty("session")
+        SESSION
+    }
+
+    /** A null query skips further research. Older clients approved the whole answer. */
+    public record SearchDecision(
+            @NotNull UUID id, @Size(max = 2000) String query, SearchScope scope) {}
+
     /** Request DTO for sending a message to the AI assistant. */
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("preset")
+    @JsonIgnoreProperties("preset")
     public static class ChatRequest {
 
         /** User's question or message to the AI. */
@@ -63,6 +88,14 @@ public class AIDto {
         @Builder.Default
         @JsonProperty("include_full_context")
         private Boolean includeFullContext = true;
+
+        @Valid
+        @JsonProperty("search_decision")
+        private SearchDecision searchDecision;
+
+        @JsonIgnore private boolean reviewWebSearches;
+        @JsonIgnore private List<Activity> priorActivity;
+        @JsonIgnore private SearchContext searchContext;
     }
 
     /** Response DTO containing AI assistant's reply. */
@@ -80,6 +113,10 @@ public class AIDto {
 
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         private List<Activity> activity;
+
+        @JsonProperty("search_review")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private SearchReview searchReview;
 
         /** Conversation ID for this exchange. */
         @JsonProperty("conversation_id")
@@ -165,6 +202,13 @@ public class AIDto {
 
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         private List<Activity> activity;
+
+        @JsonProperty("search_review")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private SearchReview searchReview;
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private SearchContext searchContext;
 
         /** When message was sent/received. */
         private LocalDateTime timestamp;

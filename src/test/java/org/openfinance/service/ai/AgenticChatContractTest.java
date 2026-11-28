@@ -206,7 +206,7 @@ class AgenticChatContractTest {
             assertThat(requests.getLast().has("tools")).isFalse();
             assertThat(requests.getLast().toString()).contains("26.40 EUR", "37.80 EUR");
             assertThat(requests.getFirst().path("tools"))
-                    .hasSize(wire == AgentTools.Wire.OLLAMA ? 11 : 10);
+                    .hasSize(wire == AgentTools.Wire.OLLAMA ? 12 : 11);
             String field = wire == AgentTools.Wire.RESPONSES ? "input" : "messages";
             JsonNode second = requests.get(1).path(field);
             JsonNode last = requests.get(2).path(field);

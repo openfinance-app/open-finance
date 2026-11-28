@@ -52,4 +52,5 @@ public record UserSettingsUpdateRequest(
         @Min(value = 1, message = "{settings.decimal.places.invalid}")
                 @Max(value = 8, message = "{settings.decimal.places.invalid}")
                 Integer preferredDecimalPlaces,
-        Boolean useDeviceTimezone) {}
+        Boolean useDeviceTimezone,
+        Boolean reviewWebSearches) {}

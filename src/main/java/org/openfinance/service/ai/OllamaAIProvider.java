@@ -38,7 +38,7 @@ public class OllamaAIProvider implements AIProvider {
     private final Duration timeout;
     private final ModelContextWindow contextWindow;
     private final String baseUrl;
-    private final String searxngBaseUrl;
+    private final SearxngSearch search;
     private final double temperature;
 
     /**
@@ -85,7 +85,7 @@ public class OllamaAIProvider implements AIProvider {
             int maxContextTokens) {
 
         this.baseUrl = baseUrl;
-        this.searxngBaseUrl = searxngBaseUrl;
+        this.search = new SearxngSearch(searxngBaseUrl);
         this.temperature = temperature;
         this.model = model;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
@@ -132,39 +132,18 @@ public class OllamaAIProvider implements AIProvider {
                         .timeout(timeout)
                         .build();
 
-        if (searxngBaseUrl != null && !searxngBaseUrl.isBlank()) {
-            dev.langchain4j.web.search.WebSearchEngine webSearchEngine =
-                    dev.langchain4j.community.web.search.searxng.SearXNGWebSearchEngine.builder()
-                            .baseUrl(searxngBaseUrl)
-                            .build();
-            dev.langchain4j.web.search.WebSearchTool searchTool =
-                    dev.langchain4j.web.search.WebSearchTool.from(webSearchEngine);
-
-            this.assistant =
-                    AiServices.builder(Assistant.class)
-                            .chatLanguageModel(chatModel)
-                            .streamingChatLanguageModel(streamingModel)
-                            .tools(searchTool)
-                            .build();
-            log.info(
-                    "Initialized OllamaAIProvider with SearXNG Tool — url={}, model={}",
-                    searxngBaseUrl,
-                    model);
-        } else {
-            this.assistant =
-                    AiServices.builder(Assistant.class)
-                            .chatLanguageModel(chatModel)
-                            .streamingChatLanguageModel(streamingModel)
-                            .build();
-            log.info(
-                    "Initialized OllamaAIProvider — baseUrl={}, model={}, temperature={}, maxTokens={}",
-                    baseUrl,
-                    model,
-                    temperature,
-                    limits.reply());
-        }
+        this.assistant =
+                AiServices.builder(Assistant.class)
+                        .chatLanguageModel(chatModel)
+                        .streamingChatLanguageModel(streamingModel)
+                        .build();
         assistantLimits = limits;
         return assistant;
+    }
+
+    @Override
+    public Mono<String> searchWeb(WebSearchQuery query) {
+        return search.search(query);
     }
 
     @Override

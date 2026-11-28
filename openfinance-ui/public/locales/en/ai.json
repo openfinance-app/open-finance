@@ -1,4 +1,11 @@
 {
+  "searchReview": {
+    "closed": "This search review has closed. Ask again if you still need the information.",
+    "terms": "Search terms",
+    "acceptOnce": "Accept once",
+    "acceptQuestion": "Accept for this question",
+    "skip": "Skip"
+  },
   "title": "AI Financial Advisor",
   "subtitle": "Ask me about your finances",
   "newConversation": "New Conversation",
@@ -93,6 +100,7 @@
       "insights": "Saved insights",
       "recurring_bills": "Recurring schedules",
       "financial_history": "Financial history",
+      "web_search": "Web search",
       "property_portfolio": "Property and portfolio"
     },
     "status": {

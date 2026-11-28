@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.AIDto;
 import org.openfinance.entity.AIConversation;
 import org.openfinance.entity.User;
+import org.openfinance.entity.UserSettings;
 import org.openfinance.exception.ResourceNotFoundException;
 import org.openfinance.repository.AIConversationRepository;
 import org.openfinance.repository.UserRepository;
@@ -21,8 +23,11 @@ import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.service.ai.AIProvider;
 import org.openfinance.service.ai.AIRequestLimits;
 import org.openfinance.service.ai.LedgerChatAgent;
+import org.openfinance.service.ai.WebSearchQuery;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,12 +105,22 @@ public class AIService {
         long deadline = requestLimits.deadline();
 
         // 0. Resolve user locale
-        Locale locale = resolveUserLocale(userId);
+        Optional<UserSettings> settings = userSettingsRepository.findByUserId(userId);
+        Locale locale =
+                settings.map(UserSettings::getLanguage)
+                        .map(Locale::forLanguageTag)
+                        .orElse(Locale.ENGLISH);
+        request.setReviewWebSearches(settings.map(UserSettings::isReviewWebSearches).orElse(false));
 
         // 1. Load or create conversation
         AIConversation conversation = loadOrCreateConversation(userId, request.getConversationId());
 
         List<AIDto.Message> history = parseMessages(conversation.getMessages());
+        if (request.getSearchDecision() != null) {
+            claimSearchDecision(conversation, history, request, locale);
+        } else if (!history.isEmpty() && history.getLast().getSearchReview() != null) {
+            closeReview(history.getLast(), locale);
+        }
         String instructions = messageSource.getMessage("ai.chat.instructions", null, locale);
         AIDto.Message reply =
                 chatAgent.answer(
@@ -119,7 +134,9 @@ public class AIService {
                         progress);
 
         // 4. Save conversation messages
-        saveConversationMessages(conversation, request.getQuestion(), reply);
+        if (reply.getSearchReview() != null)
+            reply.setContent(messageSource.getMessage("ai.search.review", null, locale));
+        saveConversationMessages(conversation, history, request.getQuestion(), reply);
 
         // 5. Generate title if first message
         if (conversation.getTitle() == null) {
@@ -251,31 +268,69 @@ public class AIService {
     }
 
     private void saveConversationMessages(
-            AIConversation conversation, String question, AIDto.Message reply) {
+            AIConversation conversation,
+            List<AIDto.Message> messages,
+            String question,
+            AIDto.Message reply) {
+        // Add user message
+        messages.add(
+                AIDto.Message.builder()
+                        .role("user")
+                        .content(question)
+                        .timestamp(LocalDateTime.now())
+                        .build());
+
+        // Add assistant message
+        reply.setRole("assistant");
+        reply.setTimestamp(LocalDateTime.now());
+        messages.add(reply);
+
+        writeMessages(conversation, messages);
+    }
+
+    private void writeMessages(AIConversation conversation, List<AIDto.Message> messages) {
         try {
-            // Parse existing messages
-            List<AIDto.Message> messages = parseMessages(conversation.getMessages());
-
-            // Add user message
-            messages.add(
-                    AIDto.Message.builder()
-                            .role("user")
-                            .content(question)
-                            .timestamp(LocalDateTime.now())
-                            .build());
-
-            // Add assistant message
-            reply.setRole("assistant");
-            reply.setTimestamp(LocalDateTime.now());
-            messages.add(reply);
-
-            // Save back to conversation
             conversation.setMessages(objectMapper.writeValueAsString(messages));
 
         } catch (JsonProcessingException e) {
             log.error("Failed to save conversation messages: {}", e.getMessage());
             throw new RuntimeException("Failed to save conversation", e);
         }
+    }
+
+    /**
+     * Commit the versioned claim before sending any query. Retries and concurrent clicks cannot
+     * reuse it.
+     */
+    private void claimSearchDecision(
+            AIConversation conversation,
+            List<AIDto.Message> history,
+            AIDto.ChatRequest request,
+            Locale locale) {
+        AIDto.SearchDecision decision = request.getSearchDecision();
+        AIDto.SearchReview pending = history.isEmpty() ? null : history.getLast().getSearchReview();
+        if (pending == null
+                || history.getLast().getSearchContext() == null
+                || !pending.id().equals(decision.id())
+                || history.size() < 2
+                || !request.getQuestion().equals(history.get(history.size() - 2).getContent())) {
+            throw new OptimisticLockingFailureException("This search review is no longer pending");
+        }
+        if (decision.query() != null) new WebSearchQuery(decision.query());
+        request.setIncludeFullContext(pending.fullContext());
+        request.setSearchContext(history.getLast().getSearchContext());
+        request.setPriorActivity(history.getLast().getActivity());
+        closeReview(history.getLast(), locale);
+        writeMessages(conversation, history);
+        conversation.setVersion(conversationWriter.save(conversation).getVersion());
+        history.removeLast();
+        history.removeLast();
+    }
+
+    private void closeReview(AIDto.Message message, Locale locale) {
+        message.setSearchReview(null);
+        message.setSearchContext(null);
+        message.setContent(messageSource.getMessage("ai.search.review.closed", null, locale));
     }
 
     private List<AIDto.Message> parseMessages(String messagesJson) {
@@ -305,6 +360,7 @@ public class AIService {
                 .response(reply.getContent())
                 .valuations(reply.getValuations())
                 .activity(reply.getActivity())
+                .searchReview(reply.getSearchReview())
                 .conversationId(conversation.getId())
                 .timestamp(LocalDateTime.now())
                 .tokenCount(estimateTokenCount(reply.getContent()))
@@ -326,6 +382,14 @@ public class AIService {
     private AIDto.ConversationDetail toConversationDetail(AIConversation conversation) {
         List<AIDto.Message> messages = parseMessages(conversation.getMessages());
 
+        for (AIDto.Message message : messages) {
+            if (message.getSearchReview() != null) {
+                message.setContent(
+                        messageSource.getMessage(
+                                "ai.search.review", null, LocaleContextHolder.getLocale()));
+            }
+            message.setSearchContext(null);
+        }
         return AIDto.ConversationDetail.builder()
                 .id(conversation.getId())
                 .title(conversation.getTitle())
@@ -338,22 +402,5 @@ public class AIService {
     private Integer estimateTokenCount(String text) {
         // Rough estimation: ~4 characters per token
         return text.length() / 4;
-    }
-
-    /**
-     * Resolves user's preferred locale from UserSettings. Falls back to English if not found.
-     *
-     * @param userId User ID
-     * @return User's locale or English as fallback
-     */
-    private Locale resolveUserLocale(Long userId) {
-        return userSettingsRepository
-                .findByUserId(userId)
-                .map(
-                        settings -> {
-                            String lang = settings.getLanguage();
-                            return new Locale(lang != null ? lang : "en");
-                        })
-                .orElse(Locale.ENGLISH);
     }
 }

@@ -48,7 +48,7 @@ public class AIProviderConfig {
     @Value("${application.ai.max-context-tokens:${application.ai.ollama.max-context-tokens:8192}}")
     private int ollamaContextFallback = 8192;
 
-    @Value("${application.ai.ollama.searxng.base-url:}")
+    @Value("${application.ai.searxng.base-url}")
     private String searxngBaseUrl;
 
     // ---- OpenAI settings ----
@@ -71,6 +71,9 @@ public class AIProviderConfig {
     @Value("${application.ai.openai.timeout-seconds:60}")
     private int openaiTimeout;
 
+    @Value("${application.ai.openai.web-search-timeout-seconds:300}")
+    private int hostedSearchTimeout;
+
     @Value("${application.ai.openai.base-url:}")
     private String openaiBaseUrl;
 
@@ -92,7 +95,9 @@ public class AIProviderConfig {
                     openaiMaxTokens,
                     openaiTimeout,
                     openaiBaseUrl,
-                    openaiContextFallback);
+                    openaiContextFallback,
+                    searxngBaseUrl,
+                    hostedSearchTimeout);
             case "ollama" -> new OllamaAIProvider(
                     ollamaBaseUrl,
                     ollamaModel,

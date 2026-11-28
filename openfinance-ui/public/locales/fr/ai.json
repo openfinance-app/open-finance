@@ -1,4 +1,11 @@
 {
+  "searchReview": {
+    "closed": "Cette demande de recherche est clôturée. Posez à nouveau votre question si nécessaire.",
+    "terms": "Termes de recherche",
+    "acceptOnce": "Accepter une fois",
+    "acceptQuestion": "Accepter pour cette question",
+    "skip": "Ignorer"
+  },
   "title": "Conseiller financier IA",
   "subtitle": "Posez-moi des questions sur vos finances",
   "newConversation": "Nouvelle conversation",
@@ -93,6 +100,7 @@
       "insights": "Analyses enregistrées",
       "recurring_bills": "Échéances récurrentes",
       "financial_history": "Historique financier",
+      "web_search": "Recherche sur le Web",
       "property_portfolio": "Immobilier et portefeuille"
     },
     "status": {

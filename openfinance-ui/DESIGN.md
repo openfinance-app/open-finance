@@ -77,29 +77,33 @@ components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.primary-foreground}"
-    typography: label
     rounded: "{rounded.control}"
-    padding: "10px 16px"
+    height: "40px"
+    padding: "0 16px"
   button-primary-hover:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.primary-foreground}"
     rounded: "{rounded.control}"
-    padding: "10px 16px"
+    height: "40px"
+    padding: "0 16px"
   button-secondary:
     backgroundColor: "{colors.surface-elevated}"
     textColor: "{colors.text-primary}"
     rounded: "{rounded.control}"
-    padding: "10px 16px"
+    height: "40px"
+    padding: "0 16px"
   button-ghost:
     backgroundColor: "transparent"
     textColor: "{colors.text-primary}"
     rounded: "{rounded.control}"
-    padding: "10px 16px"
+    height: "40px"
+    padding: "0 16px"
   button-danger:
     backgroundColor: "{colors.error}"
     textColor: "#ffffff"
     rounded: "{rounded.control}"
-    padding: "10px 16px"
+    height: "40px"
+    padding: "0 16px"
   card-plate:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text-primary}"
@@ -144,7 +148,7 @@ Density is instrument-grade: compact rows, tabular numerals, engraved caps for p
 - Engraved voices: Marcellus roman caps for plate titles/wordmark, 11px debossed `plate-label` caps for field markings
 - Instrument numerals: JetBrains Mono `tabular-nums` for every amount on the page
 - Palette re-voicing: legacy Tailwind green/red/yellow/blue/gray steps are remapped into the mineral family at the token level, so every gain/loss/info surface speaks steel-and-brass
-- The bolt-slide: the world's one authored motion, masking/unmasking amounts with a staggered clip-path sweep
+- The bolt-slide: the world's one authored motion, masking and revealing amounts with a clip-path sweep
 - Browser-surface theming: `theme-color #0c0e10`, `color-scheme dark` — the vault extends past the viewport edge
 
 ## Colors
@@ -202,7 +206,7 @@ A cool charcoal-steel ground with one warm metal (aged brass) reserved for hardw
 - **Title / Plate Label** (Inter, 600, 11px, 0.18em tracking, UPPERCASE, `text-tertiary` with a debossing text-shadow): the `.plate-label` utility — card titles (`CardTitle`), field markings, section labels, sticky date-group headers, table head cells (11px, 0.14em).
 - **Body** (Inter, 400, 14px, 1.5): descriptions, metadata, form values. 16px inside `md` inputs/buttons on mobile for zoom-avoidance.
 - **Label** (Inter, 500, 12–14px): form labels, badge text, nav item labels (14px, sub-items 12px).
-- **Instrument** (JetBrains Mono, 600–700, tabular-nums): every amount. The master readout is 44px/700/−0.02em tracking; account balances 24px/700; transaction amounts 14–16px/600; deltas share the gain/loss color.
+- **Instrument** (JetBrains Mono, 600–700, tabular-nums): every amount. The net-worth readout uses 32px below 640px and 44px from 640px, with weight 700 and −0.02em tracking. Account balances use 24px/700 and transaction amounts use 14–16px/600.
 
 ### Named Rules
 **The Instrument Numerals Rule.** Every monetary amount on the page renders in JetBrains Mono with `tabular-nums` (the `.number-display` utility or `font-mono` classes) — no exceptions, including deltas, projections, and converted-currency tooltips. Proportional digits in an amount is a defect.
@@ -213,9 +217,9 @@ A cool charcoal-steel ground with one warm metal (aged brass) reserved for hardw
 
 The app shell is a fixed left rail plus a machined top bar: sidebar 240px (72px collapsed, `--spacing-sidebar` / `--spacing-sidebar-collapsed`), top bar 64px (`--spacing-topbar`, sticky, backdrop-blurred `bg-background/95`). The sidebar carries an inset right hairline (`shadow-[inset_-1px_0_0_rgb(0_0_0/0.35)]`) like the vault-index drawer edge; on mobile it becomes an overlay drawer with a scrim.
 
-Content pages use generous plate padding (cards `p-6` / 24px at `md`, `p-4`/`p-8` available) and vertical section rhythm of `space-y-6`. The dashboard is a react-grid-layout tray wall (compactType vertical, explicit lg/md/sm breakpoints) whose drag/resize chrome is re-voiced into the world: brass dashed breathing placeholder, diagonal-striped resize grip that tints brass on hover, brass state ring + deep contact shadow while dragging. Transaction ledgers group rows under sticky engraved date headers separated by brass hairlines; list rows enter with a capped stagger (`--stagger-index` × 45ms, max 360ms).
+Content pages use generous plate padding (cards `p-6` / 24px at `md`, `p-4`/`p-8` available) and vertical section rhythm of `space-y-6`. The dashboard grid uses its container width. At 0, 480, 768, 996, and 1200px it provides 2, 4, 6, 10, and 12 columns respectively. Rows are 40px high with 16px gutters. The two phone layouts give the net-worth card at least seven rows so wrapped amounts stay visible. A brass dashed outline marks the drop target, and a striped grip handles resizing. Transaction ledgers group rows under sticky engraved date headers separated by brass hairlines; list rows enter with a capped stagger (`--stagger-index` × 45ms, max 360ms).
 
-Touch targets meet WCAG 2.5.5: interactive controls are min 44px on mobile/tablet, tightening on `md:` and up (e.g. buttons `h-11 md:h-10`, `sm` `h-10 md:h-8`).
+The shared Button gives small, medium, and icon controls a minimum height of 44px below 768px. From 768px, small buttons are 32px high and medium and icon buttons are 40px. Large buttons are 48px high at all widths.
 
 ## Elevation & Depth
 
@@ -269,7 +273,7 @@ Status plates in miniature: 6px radius, `bg-{status}/10` fill, `text-{status}`, 
 - **Hover (opt-in `hover` prop):** lifts to `bg-surface-elevated`, border strengthens, `shadow-plate-lift`, −2px translate — the plate rises off the tray.
 - **Internal Padding:** 24px default (`p-6`), 16/32 available.
 - **CardTitle** is always a `.plate-label` (11px engraved caps); **CardDescription** is 14px secondary text.
-- The **master plate** (`NetWorthCard`) adds the guilloché rosette top-right, the 44px instrument readout, gain/loss-colored delta markers, and asset/liability sub-plates behind a hairline.
+- The **master plate** (`NetWorthCard`) adds the guilloché rosette top-right, the responsive instrument readout, gain/loss-colored delta markers, and asset/liability sub-plates behind a hairline.
 
 ### Inputs / Fields
 - **Style:** recessed slot — `bg-background/60`, `shadow-slot`, 1px `border-border`, 8px radius, 40px tall, 14px text.
@@ -281,20 +285,20 @@ Status plates in miniature: 6px radius, `bg-{status}/10` fill, `text-{status}`, 
 ### Navigation
 - **Sidebar (the vault index):** 240px rail on the app background, inset right hairline. Items are 12px-padded rows, 8px radius, secondary text; hover brightens text and fills `bg-surface`. **Active** is a machined well: `bg-surface shadow-slot` with a 3px brass gradient index pin (`from-brass-bright to-primary`, 60% height, rounded) inset at the left edge. Groups expand into an indented tree with a 50%-alpha hairline rail; collapsed mode shows hover tooltips on steel plates.
 - **TopBar:** 64px machined bar, `bg-background/95 backdrop-blur-sm`, bottom hairline plus a tight contact shadow. Left-to-right: global search slot (center), then the hardware cluster.
-- **The vault lock (privacy toggle):** the system's one mechanical control. Disengaged: ghost icon button. Engaged: brass-tinted plate — `border-primary/40 bg-primary/15 text-primary` with the brass halo. Every `PrivateAmount` on the page replays the bolt-slide (clip-path sweep, 420ms expo, staggered ≤280ms via `--bolt-index`) and masks with `blur-md select-none`.
+- **The vault lock (privacy toggle):** the system's one mechanical control. Disengaged: ghost icon button. Engaged: brass-tinted plate — `border-primary/40 bg-primary/15 text-primary` with the brass halo. `PrivateAmount` replays the 420ms bolt-slide when visibility changes. Hidden amounts use a blur, disable text selection, and carry `aria-hidden`. The delay defaults to zero. A supplied `--bolt-index` adds 35ms per step up to 280ms.
 - **PeriodSelector:** a recessed well (`shadow-slot`) of preset pills; the active preset is the primary-brass gradient chip with inset bevel — the same hardware voice as the primary button, at pill scale.
 
 ### Tables
 Register typography: header cells are engraved markings (11px, 600, uppercase, 0.14em tracking, `text-tertiary`), rows separated by hairlines, hover fills `bg-muted/50`. Footer is a `bg-muted/50` band over a top hairline.
 
 ### Progress
-A machined groove: 8px-tall rounded track in the app background with `shadow-slot` and a hairline; the fill is brass (`bg-primary` or a status override) scaling on `scaleX` (transform-only) with expo easing — 700ms grow on mount, 500ms on update.
+The shared Progress component draws an 8px rounded track with a hairline and `shadow-slot`. Its brass or status-colored fill scales from the left to the current value. Changes animate over 500ms with expo easing.
 
 ### Dialogs
-The vault-door plate: 12px radius, `bg-surface border-border-strong shadow-plate-lift`, centered over an 80%-opacity blurred scrim. Titles are Marcellus uppercase (18px, 0.06em tracking). Entrance is the tw-animate fade+zoom+slide set at 200ms.
+The vault-door plate: 12px radius, `bg-surface border-border-strong shadow-plate-lift`, centered over an 80%-opacity blurred scrim. Titles are Marcellus uppercase (18px, 0.06em tracking). The panel opens over 240ms and closes over 150ms while the overlay fades. Reduced-motion mode uses a 1ms fade. Dialog content leaves a 16px viewport margin on each edge when space is tight.
 
 ### Signature: AppLogo (vault-wheel logomark)
-A machined vault-door wheel in one glyph: 12 index ticks (every third tick heavier), three spokes, a hub, all stroked with the `#e3c06a → #a98a3e` brass gradient. The wordmark beside it is Marcellus 15px caps at 0.14em tracking. This mark is the world's identity — do not recolor it, restyle it, or substitute a generic icon.
+A machined vault-door wheel in one glyph: 36 evenly spaced dial marks, three spokes, a hub, all stroked with the `#e3c06a → #a98a3e` brass gradient. The wordmark beside it is Marcellus 15px caps at 0.14em tracking. This mark is the world's identity — do not recolor it, restyle it, or substitute a generic icon.
 
 ### Signature: Guilloché & plate-label utilities
 `.bg-guilloche` engraves the banknote rosette behind hero surfaces (master plate, auth door); `.plate-label` debosses 11px caps with a theme-aware text-shadow (dark: black above; light: white below). `.hairline-brass` draws the engraved brass separator. These three utilities are the engraving kit — reuse them rather than inventing new decoration.

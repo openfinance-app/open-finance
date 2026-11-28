@@ -33,7 +33,7 @@ Open-Finance supports two AI backends:
 
 | Provider              | Description                                                                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Ollama (local)**    | Runs entirely on your device — no data leaves your machine. This is the default.                                    |
+| **Ollama (local)**    | Runs the model locally by default. Live searches send the query to SearXNG and its configured search engines.                                    |
 | **OpenAI or compatible server** | Sends the question and relevant financial context to the API endpoint configured for the installation. |
 
 The active provider is configured by your administrator. See [Security Features](security-features.md) for privacy considerations when using OpenAI.
@@ -57,6 +57,15 @@ While a reply is being prepared, open the activity line to follow its financial 
 You can start with a suggested question or write your own. Follow-ups in the same conversation can refer to earlier questions, answers and plans. For example, after asking where your money went this month, you can ask “Which of those expenses could I reduce?” or “What about last month?”
 
 The four suggested questions are editable prompts. The configured model can answer directly or call read-only tools, inspect their results and make further lookups before replying. For example, it can fetch March and April grocery totals separately, or read a saved alert, identify a merchant and then check that merchant’s recurring bills. After a native tool lookup, the model checks which sources it actually read and can fetch evidence for a missing part of the question. Recent conversation turns remain available for follow-up questions.
+
+### Web search
+
+You can ask about any topic. For “I owe €180,000 at 4.2%. How do I compare with 20-year mortgage rates in France?”, the assistant can search for `20-year mortgage rates France` and use your figures afterwards. The assistant drafts the initial public query from the current question alone. It can use a bank or product you explicitly name as the public search target.
+
+For “What rate does my bank offer?”, the assistant can look up the lender in your records. Before sending a query that relies on those records, chat shows you the proposed terms. You can edit the terms before approving. **Accept once** runs that search and asks again before sending new terms. **Accept for this question** also allows the assistant to run related searches while answering this question. **Skip** finishes the answer using the information already available. Expand answer activity to see each lookup and its progress. The final answer cites the sources it uses. A hosted search provider may reformulate them. If hosted search is slow or unavailable, Open-Finance can submit the same terms to SearXNG.
+
+Under **Settings → General**, enable **Ask before web research** to approve the starting terms for each question. This is the way to check sensitive details you type yourself, which automatic filtering can miss. The setting also pauses background web searches. With automatic searches enabled, background insights use general public research queries. Your bills, merchants, balances and country settings stay out of those queries. A remote conversation model still receives relevant records when analyzing results.
+
 
 Open-Finance uses native function calling with Ollama, OpenAI Chat Completions and OpenAI Responses when supported. When the model returns text without a native call, it checks the question and the records collected so far and selects any further lookups using structured JSON. The same lookup flow is available on endpoints that reject native tools. The model writes the final chat reply in a separate request with access to the collected records and conversation history. Each turn shares the installation’s request timeout and allows up to 12 tool calls by default. Administrators can set `APPLICATION_AI_MAX_TOOL_CALLS` in the deployment environment. If a lookup limit is reached, the assistant receives the results collected so far and is asked to identify any gaps.
 

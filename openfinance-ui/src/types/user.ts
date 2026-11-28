@@ -47,6 +47,7 @@ export interface UpdateProfileRequest {
  * User display and locale settings
  */
 export interface UserSettings {
+  reviewWebSearches?: boolean;
   id: number;
   userId: number;
   theme: 'dark' | 'light';
@@ -72,6 +73,7 @@ export interface UserSettings {
  * Request to update user settings (all fields optional for partial updates)
  */
 export interface UpdateUserSettingsRequest {
+  reviewWebSearches?: boolean;
   theme?: 'dark' | 'light';
   dateFormat?: 'MM/DD/YYYY' | 'DD/MM/YYYY' | 'YYYY-MM-DD';
   numberFormat?: '1,234.56' | '1.234,56' | '1 234,56';

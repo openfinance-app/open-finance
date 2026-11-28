@@ -147,6 +147,14 @@ public final class AgentTools {
                     .set("parameters", parameters(section));
             if (wire == Wire.RESPONSES) function.put("strict", false);
         }
+        ObjectNode searchTool = tools.addObject().put("type", "function");
+        ObjectNode search = wire == Wire.RESPONSES ? searchTool : searchTool.putObject("function");
+        search.put("name", "web_search")
+                .put(
+                        "description",
+                        "Search the web for information and sources relevant to the user’s question.");
+        if (wire == Wire.RESPONSES) search.put("strict", false);
+        WebSearchQuery.schema(search.putObject("parameters"));
         ArrayNode messages =
                 JSON.valueToTree(wire == Wire.RESPONSES ? chat.turns() : chat.messages());
         body.set(wire == Wire.RESPONSES ? "input" : "messages", messages);

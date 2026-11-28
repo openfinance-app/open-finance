@@ -346,13 +346,6 @@
             <artifactId>langchain4j-ollama</artifactId>
         </dependency>
 
-        <!-- Langchain4J SearXNG Web Search Engine Integration -->
-        <dependency>
-            <groupId>dev.langchain4j</groupId>
-            <artifactId>langchain4j-community-web-search-engine-searxng</artifactId>
-            <version>${langchain4j.version}</version>
-        </dependency>
-
         <!-- Langchain4J OpenAI Integration -->
         <dependency>
             <groupId>dev.langchain4j</groupId>

@@ -172,6 +172,12 @@ public class UserSettingsService {
             updated = true;
         }
 
+        if (request.reviewWebSearches() != null
+                && request.reviewWebSearches() != settings.isReviewWebSearches()) {
+            settings.setReviewWebSearches(request.reviewWebSearches());
+            updated = true;
+        }
+
         Boolean useDeviceTimezone = request.useDeviceTimezone();
         if (useDeviceTimezone == null && request.timezone() != null) useDeviceTimezone = false;
         if (useDeviceTimezone != null && useDeviceTimezone != settings.isUseDeviceTimezone()) {
@@ -416,6 +422,7 @@ public class UserSettingsService {
                 settings.getPreferredDecimalPlaces(),
                 settings.getCreatedAt(),
                 settings.getUpdatedAt(),
-                settings.isUseDeviceTimezone());
+                settings.isUseDeviceTimezone(),
+                settings.isReviewWebSearches());
     }
 }

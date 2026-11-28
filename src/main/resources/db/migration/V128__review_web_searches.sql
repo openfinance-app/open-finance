@@ -1,0 +1,1 @@
+ALTER TABLE user_settings ADD COLUMN review_web_searches BOOLEAN NOT NULL DEFAULT FALSE;

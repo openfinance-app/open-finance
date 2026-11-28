@@ -33,6 +33,6 @@ class TimezoneValidationTest {
 
     private UserSettingsUpdateRequest request(String timezone) {
         return new UserSettingsUpdateRequest(
-                null, null, null, null, timezone, null, null, null, null, null, false);
+                null, null, null, null, timezone, null, null, null, null, null, false, null);
     }
 }

@@ -197,6 +197,8 @@ application:
       interval-hours: 6
   ai:
     provider: ollama
+    searxng:
+      base-url: ${APPLICATION_AI_SEARXNG_BASE_URL:${application.ai.ollama.searxng.base-url:${APPLICATION_SEARXNG_BASE_URL:http://localhost:8888}}}
     categorization:
       # Disable only AI import suggestions; rules and history matching still run.
       enabled: ${AI_CATEGORIZATION_ENABLED:true}
@@ -216,6 +218,7 @@ application:
       model: gpt-4o-mini
       temperature: 0.7
       timeout-seconds: 60
+      web-search-timeout-seconds: 300
       base-url: ${APPLICATION_AI_OPENAI_BASE_URL:}
   cors:
     allowed-origins: http://localhost:3000

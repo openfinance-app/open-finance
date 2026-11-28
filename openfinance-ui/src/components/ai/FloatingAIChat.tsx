@@ -28,9 +28,10 @@ import { useAuthContext } from '@/context/AuthContext';
 import ChatMessage from '@/components/ai/ChatMessage';
 import { ChatActivityError } from '@/services/chat-activity';
 import { ChatActivity } from '@/components/ai/ChatActivity';
+import { closeSearchReview } from '@/components/ai/search-review';
 import ChatInput from '@/components/ai/ChatInput';
 import { cn } from '@/lib/utils';
-import type { Message } from '@/types/ai';
+import type { Message, SearchDecision } from '@/types/ai';
 
 /**
  * FloatingAIChat renders a circular FAB in the bottom-right corner.
@@ -100,81 +101,98 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
     return () => document.removeEventListener('keydown', handleEsc);
   }, [isOpen]);
 
-  const handleSendMessage = useCallback(async () => {
-    if (!inputValue.trim() || sendMessage.isPending || isLoadingConversation || conversationError)
-      return;
-    const requestGeneration = generation.current;
+  const handleSendMessage = useCallback(
+    async (decision?: SearchDecision) => {
+      const question = decision ? messages.at(-2)?.content : inputValue.trim();
+      if (!question || sendMessage.isPending || isLoadingConversation || conversationError) return;
+      const requestGeneration = generation.current;
 
-    const userMessage: Message = {
-      role: 'user',
-      content: inputValue.trim(),
-      timestamp: new Date().toISOString(),
-    };
-
-    setMessages([...messages, userMessage]);
-    setInputValue('');
-
-    try {
-      const response = await sendMessage.mutateAsync({
-        question: userMessage.content,
-        conversation_id: conversationId,
-        include_full_context: true,
-      });
-
-      if (generation.current !== requestGeneration) return;
-      const aiMessage: Message = {
-        role: 'assistant',
-        content: response.response,
-        timestamp: response.timestamp,
-        valuations: response.valuations,
-        activity: response.activity,
-      };
-
-      setMessages(prev => [...(prev ?? []), aiMessage]);
-      changeConversation(String(response.conversation_id));
-    } catch (error) {
-      if (generation.current !== requestGeneration) return;
-
-      let errorContent: string;
-      if (axios.isAxiosError(error) && (error.code === 'ERR_NETWORK' || !error.response)) {
-        // Network failure or Ollama unreachable — no HTTP response received
-        errorContent = t(
-          'networkError',
-          'The AI service is temporarily unreachable. Please check your connection and try again.'
-        );
-      } else if (axios.isAxiosError(error) && error.response && error.response.status >= 500) {
-        // Backend/server-side error
-        errorContent = t(
-          'serverError',
-          'The AI service encountered an internal error. Please try again in a moment.'
-        );
-      } else {
-        // Generic processing error (e.g. 4xx or unknown)
-        errorContent = t(
-          'processingError',
-          'Sorry, I encountered an error processing your request. Please try again.'
-        );
-      }
-
-      const errorMessage: Message = {
-        role: 'assistant',
-        activity: error instanceof ChatActivityError ? error.activity : undefined,
-        content: errorContent,
+      const userMessage: Message = {
+        role: 'user',
+        content: question,
         timestamp: new Date().toISOString(),
       };
 
-      setMessages(prev => [...(prev ?? []), errorMessage]);
-    }
-  }, [
-    inputValue,
-    sendMessage,
-    conversationId,
-    isLoadingConversation,
-    conversationError,
-    changeConversation,
-    messages,
-    t,
-  ]);
+      if (!decision) {
+        setMessages([...messages, userMessage]);
+        setInputValue('');
+      }
+
+      try {
+        const response = await sendMessage.mutateAsync({
+          question: userMessage.content,
+          conversation_id: conversationId,
+          include_full_context: true,
+          ...(decision && { search_decision: decision }),
+        });
+
+        if (generation.current !== requestGeneration) return;
+        const aiMessage: Message = {
+          role: 'assistant',
+          content: response.response,
+          timestamp: response.timestamp,
+          valuations: response.valuations,
+          activity: response.activity,
+          search_review: response.search_review,
+        };
+
+        setMessages(prev => [...(decision ? messages.slice(0, -1) : (prev ?? [])), aiMessage]);
+        changeConversation(String(response.conversation_id));
+      } catch (error) {
+        if (generation.current !== requestGeneration) return;
+
+        if (decision) {
+          if (error instanceof ChatActivityError) {
+            setMessages(prev =>
+              closeSearchReview(prev ?? messages, decision.id, t('processingError'), error.activity)
+            );
+          } else if (axios.isAxiosError(error) && error.response?.status === 409) {
+            setMessages(closeSearchReview(messages, decision.id, t('searchReview.closed')));
+          }
+          return;
+        }
+        let errorContent: string;
+        if (axios.isAxiosError(error) && (error.code === 'ERR_NETWORK' || !error.response)) {
+          // Network failure or Ollama unreachable — no HTTP response received
+          errorContent = t(
+            'networkError',
+            'The AI service is temporarily unreachable. Please check your connection and try again.'
+          );
+        } else if (axios.isAxiosError(error) && error.response && error.response.status >= 500) {
+          // Backend/server-side error
+          errorContent = t(
+            'serverError',
+            'The AI service encountered an internal error. Please try again in a moment.'
+          );
+        } else {
+          // Generic processing error (e.g. 4xx or unknown)
+          errorContent = t(
+            'processingError',
+            'Sorry, I encountered an error processing your request. Please try again.'
+          );
+        }
+
+        const errorMessage: Message = {
+          role: 'assistant',
+          activity: error instanceof ChatActivityError ? error.activity : undefined,
+          content: errorContent,
+          timestamp: new Date().toISOString(),
+        };
+
+        setMessages(prev => [...(prev ?? []), errorMessage]);
+      }
+    },
+    [
+      inputValue,
+      sendMessage,
+      conversationId,
+      isLoadingConversation,
+      conversationError,
+      changeConversation,
+      messages,
+      t,
+    ]
+  );
 
   const handleSelectPrompt = useCallback((question: string) => {
     setInputValue(question);
@@ -353,7 +371,17 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
               /* Messages */
               <>
                 {messages.map((message, index) => (
-                  <ChatMessage key={index} message={message} isStreaming={false} />
+                  <ChatMessage
+                    key={index}
+                    message={message}
+                    isStreaming={false}
+                    onSearchDecision={
+                      index === messages.length - 1 && conversationId
+                        ? handleSendMessage
+                        : undefined
+                    }
+                    busy={sendMessage.isPending}
+                  />
                 ))}
                 {sendMessage.isPending && (
                   <ChatActivity steps={sendMessage.activity ?? []} pending />

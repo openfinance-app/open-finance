@@ -44,4 +44,5 @@ public record UserSettingsResponse(
         int preferredDecimalPlaces,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
-        boolean useDeviceTimezone) {}
+        boolean useDeviceTimezone,
+        boolean reviewWebSearches) {}

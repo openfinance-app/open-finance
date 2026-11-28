@@ -6,6 +6,7 @@
  *
  * @since Sprint 11 - AI Assistant Integration
  */
+import axios from 'axios';
 import React, { useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bot, AlertCircle, RefreshCw, Sparkles } from 'lucide-react';
@@ -14,10 +15,11 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import ChatMessage from '@/components/ai/ChatMessage';
 import { ChatActivityError } from '@/services/chat-activity';
 import { ChatActivity } from '@/components/ai/ChatActivity';
+import { closeSearchReview } from '@/components/ai/search-review';
 import ChatInput from '@/components/ai/ChatInput';
 import SuggestedPrompts from '@/components/ai/SuggestedPrompts';
 import { FullPageSpinner } from '@/components/LoadingComponents';
-import type { Message } from '@/types/ai';
+import type { Message, SearchDecision } from '@/types/ai';
 
 export const AIAssistantPage: React.FC = () => {
   const { t } = useTranslation('ai');
@@ -40,19 +42,22 @@ export const AIAssistantPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSendMessage = async () => {
-    if (!inputValue.trim() || sendMessage.isPending) return;
+  const handleSendMessage = async (decision?: SearchDecision) => {
+    const question = decision ? messages.at(-2)?.content : inputValue.trim();
+    if (!question || sendMessage.isPending) return;
 
     const turn = generation.current;
     const userMessage: Message = {
       role: 'user',
-      content: inputValue.trim(),
+      content: question,
       timestamp: new Date().toISOString(),
     };
 
     // Add user message immediately
-    setMessages(prev => [...prev, userMessage]);
-    setInputValue('');
+    if (!decision) {
+      setMessages(prev => [...prev, userMessage]);
+      setInputValue('');
+    }
 
     try {
       // Send to backend
@@ -60,6 +65,7 @@ export const AIAssistantPage: React.FC = () => {
         question: userMessage.content,
         conversation_id: conversationId,
         include_full_context: true,
+        ...(decision && { search_decision: decision }),
       });
 
       if (generation.current !== turn) return;
@@ -70,12 +76,23 @@ export const AIAssistantPage: React.FC = () => {
         timestamp: response.timestamp,
         valuations: response.valuations,
         activity: response.activity,
+        search_review: response.search_review,
       };
 
-      setMessages(prev => [...prev, aiMessage]);
+      setMessages(prev => [...(decision ? prev.slice(0, -1) : prev), aiMessage]);
       setConversationId(response.conversation_id);
     } catch (error) {
       if (generation.current !== turn) return;
+      if (decision) {
+        if (error instanceof ChatActivityError) {
+          setMessages(prev =>
+            closeSearchReview(prev, decision.id, t('processingError'), error.activity)
+          );
+        } else if (axios.isAxiosError(error) && error.response?.status === 409) {
+          setMessages(prev => closeSearchReview(prev, decision.id, t('searchReview.closed')));
+        }
+        return;
+      }
       console.error('Failed to send message:', error);
 
       // Add error message
@@ -179,7 +196,15 @@ export const AIAssistantPage: React.FC = () => {
             // Messages
             <>
               {messages.map((message, index) => (
-                <ChatMessage key={index} message={message} isStreaming={false} />
+                <ChatMessage
+                  key={index}
+                  message={message}
+                  isStreaming={false}
+                  onSearchDecision={
+                    index === messages.length - 1 && conversationId ? handleSendMessage : undefined
+                  }
+                  busy={sendMessage.isPending}
+                />
               ))}
 
               {/* Scroll anchor */}

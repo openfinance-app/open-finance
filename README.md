@@ -91,13 +91,7 @@ APPLICATION_AI_OPENAI_MODEL=your-model-id
 APPLICATION_AI_OPENAI_API_KEY=
 ```
 
-Supply the server's API key if it requires bearer authentication. The app checks the model using `GET /models` and sends requests to `POST /chat/completions`. You can also enter the full Chat Completions URL. For a compatible Responses gateway, enter its full URL ending in `/responses`.
 
-OF automatically uses the context window advertised for the selected model. For endpoints that omit the window, set `APPLICATION_AI_MAX_CONTEXT_TOKENS` in `.env` to the model’s supported capacity, for example `1000000` for a one-million-token deployment. The context window covers input and output together. OF also uses the advertised output limit, reducing it when the prompt needs more room. If output metadata is missing, OF uses the endpoint’s normal reply length unless you set a fallback with `APPLICATION_AI_MAX_OUTPUT_TOKENS`.
-
-For OpenAI itself, leave `APPLICATION_AI_OPENAI_BASE_URL` empty and set your OpenAI key and model. This uses the Responses API with built-in web search for requests that need external sources.
-
-External AI clients can connect to the authenticated, read-only MCP server at `/api/v1/mcp`. See [MCP tools and connection settings](docs/wiki/ai-assistant.md#connect-an-mcp-client).
 
 _Bug reports and feature requests → [GitHub Issues](https://github.com/openfinance-app/open-finance/issues)_
 

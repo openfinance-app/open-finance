@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
@@ -24,13 +26,19 @@ public class OpenAIProvider implements AIProvider {
     private static final String OPENAI_BASE_URL = "https://api.openai.com/v1";
     private static final String CHAT_PATH = "/chat/completions";
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ParameterizedTypeReference<JsonNode> JSON_RESPONSE =
+            new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<ServerSentEvent<String>> STREAM_EVENT =
+            new ParameterizedTypeReference<>() {};
     private final WebClient webClient;
+    private final OpenAIWebSearch webSearch;
     private final ModelContextWindow contextWindow;
     private final String model;
     private final double temperature;
     private final Duration timeout;
     private final boolean chatCompletions;
     private volatile boolean summariesUnsupported;
+    private volatile boolean temperatureUnsupported;
     private final String systemPromptTemplate;
     private final dev.langchain4j.model.openai.OpenAiTokenizer tokenizer;
 
@@ -52,6 +60,40 @@ public class OpenAIProvider implements AIProvider {
             int timeoutSeconds,
             String baseUrl,
             int contextFallback) {
+        this(apiKey, model, temperature, maxTokens, timeoutSeconds, baseUrl, contextFallback, null);
+    }
+
+    public OpenAIProvider(
+            String apiKey,
+            String model,
+            double temperature,
+            int maxTokens,
+            int timeoutSeconds,
+            String baseUrl,
+            int contextFallback,
+            String searxngUrl) {
+        this(
+                apiKey,
+                model,
+                temperature,
+                maxTokens,
+                timeoutSeconds,
+                baseUrl,
+                contextFallback,
+                searxngUrl,
+                timeoutSeconds);
+    }
+
+    public OpenAIProvider(
+            String apiKey,
+            String model,
+            double temperature,
+            int maxTokens,
+            int timeoutSeconds,
+            String baseUrl,
+            int contextFallback,
+            String searxngUrl,
+            int hostedSearchTimeoutSeconds) {
         this.model = model;
         this.temperature = temperature;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
@@ -67,6 +109,15 @@ public class OpenAIProvider implements AIProvider {
                 || uri.getFragment() != null) {
             throw new IllegalArgumentException(
                     "application.ai.openai.base-url must be an HTTP(S) URL with an optional API path");
+        }
+        // Search-only models can browse during ordinary completions that contain private records.
+        String modelId = model == null ? "" : model.strip().toLowerCase(Locale.ROOT);
+        String baseModel = modelId.split(":", 2)[0];
+        if (Arrays.asList(modelId.split(":")).contains("online")
+                || baseModel.matches("(?:openai/)?gpt-.*-search-(?:api|preview)(?:-.*)?")
+                || baseModel.matches("(?:perplexity/)?sonar(?:-.*)?")) {
+            throw new IllegalArgumentException(
+                    "Select a conversation model with automatic web browsing disabled");
         }
         boolean official = "api.openai.com".equalsIgnoreCase(uri.getHost());
         boolean hasKey = apiKey != null && !apiKey.isBlank();
@@ -106,13 +157,28 @@ public class OpenAIProvider implements AIProvider {
                                                                 .MAX_IN_MEMORY_SIZE_BYTES));
         if (hasKey) client.defaultHeaders(headers -> headers.setBearerAuth(apiKey.strip()));
         this.webClient = client.build();
+        Mono<JsonNode> preferredCard = modelCard(chatCompletions);
+        Mono<JsonNode> supplementalCard = modelCard(!chatCompletions);
+        this.webSearch =
+                new OpenAIWebSearch(
+                        webClient,
+                        model,
+                        chatCompletions,
+                        "openrouter.ai".equalsIgnoreCase(uri.getHost()),
+                        preferredCard
+                                .filter(OpenAIWebSearch::announcesSearch)
+                                .onErrorResume(error -> Mono.empty())
+                                .switchIfEmpty(supplementalCard),
+                        new SearxngSearch(searxngUrl),
+                        timeout,
+                        Duration.ofSeconds(hostedSearchTimeoutSeconds));
         this.contextWindow =
                 new ModelContextWindow(
                         model,
                         contextFallback,
                         maxTokens,
-                        modelCard(chatCompletions).map(ModelContextWindow::openAiLimits),
-                        modelCard(!chatCompletions).map(ModelContextWindow::openAiLimits));
+                        preferredCard.map(ModelContextWindow::openAiLimits),
+                        supplementalCard.map(ModelContextWindow::openAiLimits));
     }
 
     @Override
@@ -138,24 +204,50 @@ public class OpenAIProvider implements AIProvider {
                         });
     }
 
-    private Mono<WebClient.ResponseSpec> post(ObjectNode body) {
+    private <T> Flux<T> post(ObjectNode body, ParameterizedTypeReference<T> responseType) {
         return contextWindow
                 .limits()
-                .map(
+                .flatMapMany(
                         limits -> {
-                            String field = chatCompletions ? "max_tokens" : "max_output_tokens";
                             ObjectNode request = body.deepCopy();
+                            if (temperatureUnsupported) request.remove("temperature");
                             if (limits.reply() > 0) {
-                                int reply =
-                                        limits.forInput(chatTextTokens(body.toString())).reply();
-                                request.put(field, reply);
+                                String field = chatCompletions ? "max_tokens" : "max_output_tokens";
+                                request.put(
+                                        field,
+                                        limits.forInput(chatTextTokens(request.toString()))
+                                                .reply());
                             }
-                            return webClient
-                                    .post()
-                                    .uri(chatCompletions ? CHAT_PATH : "/responses")
-                                    .bodyValue(request)
-                                    .retrieve();
+                            return send(request, responseType)
+                                    .onErrorResume(
+                                            WebClientResponseException.BadRequest.class,
+                                            error -> {
+                                                if (!request.has("temperature")
+                                                        || !rejectsTemperature(error))
+                                                    return Flux.error(error);
+                                                temperatureUnsupported = true;
+                                                request.remove("temperature");
+                                                return send(request, responseType);
+                                            });
                         });
+    }
+
+    private static boolean rejectsTemperature(WebClientResponseException error) {
+        try {
+            JsonNode detail = JSON.readTree(error.getResponseBodyAsByteArray());
+            return detail != null && "temperature".equals(detail.at("/error/param").textValue());
+        } catch (IOException invalid) {
+            return false;
+        }
+    }
+
+    private <T> Flux<T> send(ObjectNode request, ParameterizedTypeReference<T> responseType) {
+        return webClient
+                .post()
+                .uri(chatCompletions ? CHAT_PATH : "/responses")
+                .bodyValue(request)
+                .retrieve()
+                .bodyToFlux(responseType);
     }
 
     private ObjectNode request(String prompt, String context, boolean stream) {
@@ -166,8 +258,12 @@ public class OpenAIProvider implements AIProvider {
         body.put("store", false);
         body.put("instructions", instructions(context));
         body.put("input", prompt);
-        body.putArray("tools").addObject().put("type", "web_search");
         return body;
+    }
+
+    @Override
+    public Mono<String> searchWeb(WebSearchQuery query) {
+        return webSearch.search(query);
     }
 
     @Override
@@ -231,8 +327,8 @@ public class OpenAIProvider implements AIProvider {
     }
 
     private Mono<AgentTools.Step> toolRequest(AgentTools.Wire wire, ObjectNode body) {
-        return post(body)
-                .flatMap(response -> response.bodyToMono(JsonNode.class))
+        return post(body, JSON_RESPONSE)
+                .singleOrEmpty()
                 .map(response -> AgentTools.step(wire, response))
                 .timeout(timeout);
     }
@@ -271,7 +367,6 @@ public class OpenAIProvider implements AIProvider {
                     .onErrorMap(this::providerError);
         }
         ObjectNode body = request(prompt, context, false);
-        body.remove("tools");
         body.put("instructions", task);
         ObjectNode format = body.putObject("text").putObject("format");
         format.put("type", "json_schema").put("name", "finance_result").put("strict", true);
@@ -293,8 +388,8 @@ public class OpenAIProvider implements AIProvider {
     }
 
     private Mono<String> postCompletion(ObjectNode body) {
-        return post(body)
-                .flatMap(response -> response.bodyToMono(JsonNode.class))
+        return post(body, JSON_RESPONSE)
+                .singleOrEmpty()
                 .map(response -> chatCompletions ? chatText(response) : responseText(response));
     }
 
@@ -351,12 +446,7 @@ public class OpenAIProvider implements AIProvider {
                             chatCompletions
                                     ? chatRequest(prompt, instructions(context), true)
                                     : request(prompt, context, true);
-                    return post(body)
-                            .flatMapMany(
-                                    response ->
-                                            response.bodyToFlux(
-                                                    new ParameterizedTypeReference<
-                                                            ServerSentEvent<String>>() {}))
+                    return post(body, STREAM_EVENT)
                             .mapNotNull(ServerSentEvent::data)
                             .takeUntil(data -> chatCompletions && "[DONE]".equals(data.strip()))
                             .map(data -> streamDelta(data, completed))

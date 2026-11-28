@@ -17,13 +17,15 @@ import { COPY_FEEDBACK_RESET_MS } from '@/constants/timing';
 import { ChatMarkdown } from '@/components/ai/ChatMarkdown';
 import { ChatActivity } from '@/components/ai/ChatActivity';
 import { Bot, User, Copy, Check } from 'lucide-react';
-import type { Message } from '@/types/ai';
+import type { Message, SearchDecision } from '@/types/ai';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { displayedChatMarkdown } from '@/components/ai/chat-amounts';
 
 interface ChatMessageProps {
   message: Message;
   isStreaming?: boolean;
+  onSearchDecision?: (decision: SearchDecision) => void;
+  busy?: boolean;
 }
 
 /**
@@ -32,6 +34,8 @@ interface ChatMessageProps {
 export const ChatMessage = React.memo(function ChatMessage({
   message,
   isStreaming = false,
+  onSearchDecision,
+  busy = false,
 }: ChatMessageProps) {
   const [copied, setCopied] = React.useState(false);
   const isUser = message.role === 'user';
@@ -46,6 +50,8 @@ export const ChatMessage = React.memo(function ChatMessage({
     setCopied(true);
     setTimeout(() => setCopied(false), COPY_FEEDBACK_RESET_MS);
   };
+
+  if (busy && message.search_review && onSearchDecision) return null;
 
   const formattedTime = time(message.timestamp);
 
@@ -80,7 +86,22 @@ export const ChatMessage = React.memo(function ChatMessage({
               ref={replyRef}
               className="prose prose-sm dark:prose-invert max-w-none [&_pre]:overflow-x-auto"
             >
-              <ChatMarkdown content={message.content} valuations={message.valuations} />
+              <ChatMarkdown
+                content={
+                  message.search_review && !onSearchDecision
+                    ? t('searchReview.closed')
+                    : message.content
+                }
+                valuations={message.valuations}
+              />
+
+              {message.search_review && onSearchDecision && (
+                <SearchReviewForm
+                  key={message.search_review.id}
+                  review={message.search_review}
+                  onDecision={onSearchDecision}
+                />
+              )}
 
               {/* Streaming indicator */}
               {isStreaming && (
@@ -101,7 +122,7 @@ export const ChatMessage = React.memo(function ChatMessage({
           >
             <span>{formattedTime}</span>
 
-            {isAmountsVisible && !isUser && !isStreaming && (
+            {isAmountsVisible && !isUser && !isStreaming && !message.search_review && (
               <>
                 <span className="text-text-muted">•</span>
                 <button
@@ -129,5 +150,62 @@ export const ChatMessage = React.memo(function ChatMessage({
     </div>
   );
 });
+
+function SearchReviewForm({
+  review,
+  onDecision,
+}: {
+  review: NonNullable<Message['search_review']>;
+  onDecision: (decision: SearchDecision) => void;
+}) {
+  const { t } = useTranslation('ai');
+  const [terms, setTerms] = React.useState(review.query);
+  const query = terms.trim();
+  return (
+    <form
+      className="mt-3 space-y-2"
+      onSubmit={event => {
+        event.preventDefault();
+        if (query) onDecision({ id: review.id, query, scope: 'once' });
+      }}
+    >
+      <label className="block text-sm">
+        {t('searchReview.terms')}
+        <textarea
+          className="mt-1 block w-full rounded border border-border bg-background p-2"
+          value={terms}
+          onChange={event => setTerms(event.target.value)}
+          maxLength={2000}
+          rows={2}
+          required
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={!query}
+          className="rounded bg-primary px-3 py-1 text-primary-foreground disabled:opacity-50"
+        >
+          {t('searchReview.acceptOnce')}
+        </button>
+        <button
+          type="button"
+          disabled={!query}
+          onClick={() => onDecision({ id: review.id, query, scope: 'session' })}
+          className="rounded border border-border px-3 py-1 disabled:opacity-50"
+        >
+          {t('searchReview.acceptQuestion')}
+        </button>
+        <button
+          type="button"
+          onClick={() => onDecision({ id: review.id, query: null })}
+          className="rounded border border-border px-3 py-1"
+        >
+          {t('searchReview.skip')}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export default ChatMessage;

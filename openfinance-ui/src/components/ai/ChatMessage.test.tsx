@@ -26,6 +26,62 @@ describe('ChatMessage', () => {
     });
   });
 
+  it('submits only edited search terms on approval and allows skipping the lookup', () => {
+    const onDecision = vi.fn();
+    const message = {
+      ...assistantMessage,
+      search_review: { id: 'review-1', query: 'Saved lender rates' },
+    };
+    render(<ChatMessage message={message} onSearchDecision={onDecision} />);
+    const terms = screen.getByRole('textbox', { name: 'Search terms' });
+    expect(terms).toHaveValue('Saved lender rates');
+    expect(onDecision).not.toHaveBeenCalled();
+    fireEvent.change(terms, { target: { value: '  General rates  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept once' }));
+    expect(onDecision).toHaveBeenLastCalledWith({
+      id: 'review-1',
+      query: 'General rates',
+      scope: 'once',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept for this question' }));
+    expect(onDecision).toHaveBeenLastCalledWith({
+      id: 'review-1',
+      query: 'General rates',
+      scope: 'session',
+    });
+    fireEvent.change(terms, { target: { value: '   ' } });
+    expect(screen.getByRole('button', { name: 'Accept once' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Accept for this question' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(onDecision).toHaveBeenLastCalledWith({ id: 'review-1', query: null });
+  });
+
+  it('replaces the approval controls with activity while researching, then shows the final answer', () => {
+    const pending: Message = {
+      ...assistantMessage,
+      content: 'Review the starting terms.',
+      search_review: { id: 'review', query: 'Current rates' },
+    };
+    const { rerender } = render(<ChatMessage message={pending} onSearchDecision={vi.fn()} busy />);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(pending.content)).not.toBeInTheDocument();
+    const answer: Message = {
+      ...assistantMessage,
+      content: 'See the [published rate](https://example.test/rates).',
+      activity: [
+        { kind: 'tool', tool: 'web_search', subject: 'Current rates', status: 'done' },
+        { kind: 'tool', tool: 'web_search', subject: 'Central bank series', status: 'done' },
+      ],
+    };
+    rerender(<ChatMessage message={answer} />);
+    expect(screen.getByRole('link', { name: 'published rate' })).toBeVisible();
+    expect(screen.queryByText('Central bank series')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Answer activity' }));
+    expect(screen.getByText('Current rates')).toBeVisible();
+    expect(screen.getByText('Central bank series')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Accept once' })).not.toBeInTheDocument();
+  });
+
   it('renders user message content', () => {
     render(<ChatMessage message={userMessage} />);
     expect(screen.getByText('What are my expenses?')).toBeInTheDocument();
@@ -101,6 +157,20 @@ describe('ChatMessage', () => {
     render(<ChatMessage message={msg} />);
     const codeEl = screen.getByText('npm install');
     expect(codeEl.tagName).toBe('CODE');
+  });
+
+  it('keeps external images in assistant replies from loading automatically', () => {
+    render(
+      <ChatMessage
+        message={{
+          role: 'assistant',
+          content: '![Rate chart](https://example.com/chart)',
+          timestamp: assistantMessage.timestamp,
+        }}
+      />
+    );
+    expect(screen.queryByRole('img', { name: 'Rate chart' })).not.toBeInTheDocument();
+    expect(screen.getByText('Rate chart')).toBeInTheDocument();
   });
 
   it('renders links with target blank', () => {

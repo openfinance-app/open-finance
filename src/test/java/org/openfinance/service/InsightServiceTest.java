@@ -44,6 +44,7 @@ import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.service.ai.AIProvider;
 import org.openfinance.service.ai.AIProviderException;
 import org.openfinance.service.ai.AIRequestLimits;
+import org.openfinance.service.ai.WebSearchQuery;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import reactor.core.publisher.Mono;
@@ -126,6 +127,9 @@ class InsightServiceTest {
         lenient()
                 .when(transactionRepository.findByUserIdAndType(1L, TransactionType.INCOME))
                 .thenReturn(List.of(tx("2000", "EUR", TransactionType.INCOME)));
+        lenient()
+                .when(aiProvider.searchWeb(any()))
+                .thenReturn(Mono.just("https://example.test/statistics"));
         lenient()
                 .when(aiProvider.sendPrompt(anyString(), anyString()))
                 .thenAnswer(
@@ -247,6 +251,56 @@ class InsightServiceTest {
                                 types ->
                                         types.contains(InsightType.REGION_COMPARISON)
                                                 && types.contains(InsightType.TAX_OBLIGATION)));
+    }
+
+    @Test
+    void onlyThePrivateComparisonReceivesTheRecurringNameAndCost() {
+        RecurringTransaction expense = recurring(891L, "EUR");
+        expense.setDescription("Northstar Family Plan");
+        expense.setAmount(new BigDecimal("143.29"));
+        when(recurringTransactionRepository.findByUserIdAndIsActive(1L))
+                .thenReturn(List.of(expense));
+        service.generateInsights(1L);
+        var queries = org.mockito.ArgumentCaptor.forClass(WebSearchQuery.class);
+        verify(aiProvider, times(3)).searchWeb(queries.capture());
+        assertThat(queries.getAllValues())
+                .extracting(WebSearchQuery::terms)
+                .satisfiesExactly(
+                        benchmark ->
+                                assertThat(benchmark)
+                                        .contains("household")
+                                        .doesNotContain("France", "EUR"),
+                        tax ->
+                                assertThat(tax)
+                                        .contains("income tax")
+                                        .doesNotContain("France", "EUR"),
+                        plans ->
+                                assertThat(plans)
+                                        .contains("subscription prices")
+                                        .doesNotContain("Northstar", "France", "EUR", "143.29"));
+        verify(aiProvider)
+                .sendPrompt(
+                        argThat(
+                                text ->
+                                        text.contains("Northstar Family Plan")
+                                                && text.contains("143.29")
+                                                && text.contains("891")),
+                        contains("https://example.test/statistics"));
+    }
+
+    @Test
+    void reviewEverySearchSkipsAllExternalResearchAndKeepsLocalRecurringTotals() {
+        when(userSettingsRepository.findByUserId(1L))
+                .thenReturn(
+                        java.util.Optional.of(
+                                org.openfinance.entity.UserSettings.builder()
+                                        .reviewWebSearches(true)
+                                        .build()));
+        when(recurringTransactionRepository.findByUserIdAndIsActive(1L))
+                .thenReturn(List.of(recurring(1L, "EUR")));
+        assertThat(service.generateInsightsDetailed(1L).insights())
+                .anyMatch(i -> i.getType() == InsightType.RECURRING_BILLING);
+        verify(aiProvider, never()).searchWeb(any());
     }
 
     @Test

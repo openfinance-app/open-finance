@@ -8,6 +8,8 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +20,8 @@ class OpenAIResponsesContractTest {
     private HttpServer server;
     private OpenAIProvider provider;
     private final AtomicReference<JsonNode> request = new AtomicReference<>();
+    private final List<JsonNode> requests = new CopyOnWriteArrayList<>();
+    private String rejectedParameter;
     private String contentType = "application/json";
     private String response;
 
@@ -28,9 +32,18 @@ class OpenAIResponsesContractTest {
                 "/v1/responses",
                 exchange -> {
                     request.set(new ObjectMapper().readTree(exchange.getRequestBody()));
-                    byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+                    requests.add(request.get());
+                    boolean reject =
+                            rejectedParameter != null && request.get().has(rejectedParameter);
+                    String payload =
+                            reject
+                                    ? "{\"error\":{\"type\":\"invalid_request_error\",\"param\":\""
+                                            + rejectedParameter
+                                            + "\"}}"
+                                    : response;
+                    byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type", contentType);
-                    exchange.sendResponseHeaders(200, bytes.length);
+                    exchange.sendResponseHeaders(reject ? 400 : 200, bytes.length);
                     exchange.getResponseBody().write(bytes);
                     exchange.close();
                 });
@@ -51,7 +64,7 @@ class OpenAIResponsesContractTest {
     }
 
     @Test
-    void sendsSearchToResponsesAndReadsMessageAfterToolOutput() {
+    void sendsPrivatePromptsWithoutHostedTools() {
         response =
                 "{\"status\":\"completed\",\"output\":[{\"type\":\"web_search_call\"},{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"Answer\"}]}]}";
         assertThat(
@@ -59,11 +72,40 @@ class OpenAIResponsesContractTest {
                                 .block(Duration.ofSeconds(10)))
                 .isEqualTo("Answer");
         assertThat(request.get().path("input").asText()).isEqualTo("Quoted \"prompt\"\nNext line");
-        assertThat(request.get().path("tools").get(0).path("type").asText())
-                .isEqualTo("web_search");
+        assertThat(request.get().has("tools")).isFalse();
         assertThat(request.get().path("max_output_tokens").asInt()).isEqualTo(2048);
         assertThat(request.get().has("messages")).isFalse();
         assertThat(request.get().path("store").asBoolean()).isFalse();
+    }
+
+    @Test
+    void retriesWithoutRejectedTemperatureAndRemembersForSubsequentRequests() {
+        rejectedParameter = "temperature";
+        response =
+                "{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"OK\"}]}]}";
+        assertThat(
+                        provider.chat(
+                                        new ChatInput(
+                                                "test",
+                                                List.of(new ChatInput.Turn("user", "hello"))))
+                                .block())
+                .isEqualTo("OK");
+        assertThat(provider.sendPrompt("hello again", "").block()).isEqualTo("OK");
+        assertThat(requests)
+                .extracting(body -> body.has("temperature"))
+                .containsExactly(true, false, false);
+        com.fasterxml.jackson.databind.node.ObjectNode expected = requests.getFirst().deepCopy();
+        expected.remove("temperature");
+        assertThat(requests.get(1)).isEqualTo(expected);
+    }
+
+    @Test
+    void unrelatedBadRequestIsReturnedWithoutRetry() {
+        rejectedParameter = "input";
+        StepVerifier.create(provider.sendPrompt("hello", ""))
+                .expectError(AIProviderException.class)
+                .verify();
+        assertThat(requests).hasSize(1);
     }
 
     @Test
@@ -77,6 +119,7 @@ class OpenAIResponsesContractTest {
                 .expectNext("Hello", " world")
                 .verifyComplete();
         assertThat(request.get().path("stream").asBoolean()).isTrue();
+        assertThat(request.get().has("tools")).isFalse();
     }
 
     @Test

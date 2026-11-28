@@ -8,6 +8,10 @@
     "backup": "Sauvegarde"
   },
   "general": {
+    "reviewWebSearches": "Demander avant une recherche web",
+    "reviewWebSearchesHint": "Vérifiez les termes de recherche pour chaque question. Vous pouvez autoriser une seule recherche ou toutes les recherches liées à cette réponse. Les analyses en arrière-plan ignoreront les recherches web.",
+    "reviewWebSearchesError": "Impossible d’enregistrer votre préférence de recherche web.",
+
     "title": "Paramètres généraux",
     "description": "Gérez vos préférences de compte",
     "currencies": {

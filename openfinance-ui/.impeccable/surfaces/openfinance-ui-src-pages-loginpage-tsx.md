@@ -1,8 +1,8 @@
 ---
 version: 1
 slug: "openfinance-ui-src-pages-loginpage-tsx"
-primary_target: "openfinance-ui/src/pages/LoginPage.tsx"
-related_targets: ["openfinance-ui/src/pages/RegisterPage.tsx","openfinance-ui/src/pages/OnboardingPage.tsx"]
+primary_target: "src/pages/LoginPage.tsx"
+related_targets: ["src/pages/RegisterPage.tsx","src/pages/OnboardingPage.tsx"]
 ---
 
 # Surface: Auth doors (/login, /register, /onboarding)

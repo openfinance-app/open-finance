@@ -92,9 +92,10 @@ public record LedgerQuery(
                     .append('\n');
         return instructions
                 + """
+                For web_search put a specific free-text search query in subject. Use the minimum terms needed. A query requiring private information needs user review. Use prior search results when they cover the question. Request a follow-up lookup yourself when evidence is missing. Finish once you can answer the question.
                 Return focus (tool name), period, subject and purpose. In purpose give a short user-facing sentence in their language describing what the lookup will verify, or an empty string for none. Unless the user specifies a different period, copy the literal "current".
                 For a calendar month use YYYY-MM, for example 2025-09. For an exact range use YYYY-MM-DD/YYYY-MM-DD. Today is %s.
-                Copy an explicitly named entity into subject, otherwise use an empty string.
+                For ledger tools copy an explicitly named entity into subject, otherwise use an empty string.
                 """
                         .formatted(today);
     }
@@ -173,9 +174,17 @@ public record LedgerQuery(
         ObjectNode schema = argumentSchema(mapper);
         ObjectNode properties = schema.withObjectProperty("properties");
         properties.remove("month");
+        properties
+                .withObjectProperty("subject")
+                .put("maxLength", WebSearchQuery.MAX_LENGTH)
+                .put(
+                        "description",
+                        "For web_search, the search query. For ledger tools, an optional named entity up to 250 characters.");
+
         properties.putObject("purpose").put("type", "string");
         ArrayNode sections = properties.putObject("focus").put("type", "string").putArray("enum");
         for (Section section : Section.values()) sections.add(section.toolName());
+        sections.add("web_search");
         ObjectNode filters =
                 properties
                         .putObject("filters")

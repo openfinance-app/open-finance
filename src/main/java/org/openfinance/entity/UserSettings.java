@@ -107,6 +107,9 @@ public class UserSettings {
     @Builder.Default
     private boolean useDeviceTimezone = true;
 
+    @Column(name = "review_web_searches", nullable = false)
+    private boolean reviewWebSearches;
+
     /** Last valid browser zone, used by scheduled work when device mode is selected. */
     @Column(name = "last_device_timezone", length = 50, nullable = false)
     @Builder.Default

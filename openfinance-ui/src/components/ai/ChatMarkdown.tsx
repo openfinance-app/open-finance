@@ -46,6 +46,8 @@ const markdownComponents: Components = {
       </code>
     );
   },
+  // Render image descriptions without initiating third-party requests from a private chat.
+  img: ({ alt }) => <>{alt}</>,
   // Style links
   a: ({ node: _node, children, ...props }) => (
     <a

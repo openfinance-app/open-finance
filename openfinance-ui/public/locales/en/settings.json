@@ -8,6 +8,10 @@
     "backup": "Backup"
   },
   "general": {
+    "reviewWebSearches": "Ask before web research",
+    "reviewWebSearchesHint": "Review the search terms for each question. You can approve one search or all related searches for that answer. Background insights will skip web searches.",
+    "reviewWebSearchesError": "Could not save your web search preference.",
+
     "title": "General Settings",
     "description": "Manage your account preferences",
     "currencies": {

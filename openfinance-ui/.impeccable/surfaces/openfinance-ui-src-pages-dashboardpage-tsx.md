@@ -1,8 +1,8 @@
 ---
 version: 1
 slug: "openfinance-ui-src-pages-dashboardpage-tsx"
-primary_target: "openfinance-ui/src/pages/DashboardPage.tsx"
-related_targets: ["openfinance-ui/src/components/dashboard/NetWorthCard.tsx"]
+primary_target: "src/pages/DashboardPage.tsx"
+related_targets: ["src/components/dashboard/NetWorthCard.tsx"]
 ---
 
 # Surface: Dashboard (/dashboard)

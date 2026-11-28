@@ -76,6 +76,55 @@ describe('FloatingAIChat', () => {
 
   // ====== Rendering ======
 
+  it('resumes the original question with the edited query and replaces the pending review', async () => {
+    const question = 'What rate does my bank offer?';
+    const answer = { conversation_id: '42', timestamp: '2026-01-01T12:00:00Z' };
+    mockMutateAsync
+      .mockResolvedValueOnce({
+        ...answer,
+        response: 'Review the search terms.',
+        search_review: { id: 'review', query: 'My lender rates' },
+      })
+      .mockResolvedValueOnce({ ...answer, response: 'Here are the advertised rates.' });
+    renderWithProviders(<FloatingAIChat />);
+    fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: question } });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    const terms = await screen.findByRole('textbox', { name: 'Search terms' });
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+    fireEvent.change(terms, { target: { value: 'General mortgage rates' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept for this question' }));
+    expect(await screen.findByText('Here are the advertised rates.')).toBeInTheDocument();
+    expect(mockMutateAsync).toHaveBeenLastCalledWith({
+      question,
+      conversation_id: '42',
+      include_full_context: true,
+      search_decision: { id: 'review', query: 'General mortgage rates', scope: 'session' },
+    });
+    expect(screen.queryByText('Review the search terms.')).not.toBeInTheDocument();
+    expect(screen.getAllByText(question)).toHaveLength(1);
+  });
+
+  it('closes an approval already consumed in another tab', async () => {
+    mockMutateAsync
+      .mockResolvedValueOnce({
+        conversation_id: '42',
+        timestamp: '2026-01-01T12:00:00Z',
+        response: 'Review the starting terms.',
+        search_review: { id: 'review', query: 'Additional rates' },
+      })
+      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
+    renderWithProviders(<FloatingAIChat />);
+    fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Compare public rates' } });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Skip' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByText(/This search review has closed/)).toBeVisible();
+  });
+
   it('renders FAB button when AI is available', () => {
     renderWithProviders(<FloatingAIChat />);
 

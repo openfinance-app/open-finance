@@ -38,6 +38,11 @@ public interface AIProvider {
      */
     Mono<String> sendPrompt(String prompt, String context);
 
+    /** Looks up a free-text query through the configured search provider. */
+    default Mono<String> searchWeb(WebSearchQuery query) {
+        return Mono.error(new AIProviderException(getProviderName(), "Public search unavailable"));
+    }
+
     /** Input allowance for this model after reserving room for the reply. */
     int inputTokenBudget();
 

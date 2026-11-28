@@ -21,13 +21,22 @@ export type LedgerTool =
 
 export interface ActivityStep {
   kind: 'thinking' | 'tool' | 'review' | 'writing' | 'retry' | 'summary';
-  tool?: LedgerTool;
+  tool?: LedgerTool | 'web_search';
   status?: 'running' | 'done' | 'unavailable' | 'reused' | 'interrupted';
   subject?: string;
   start?: string;
   end?: string;
   summary?: string;
 }
+
+export interface SearchReview {
+  id: string;
+  query: string;
+}
+
+export type SearchDecision =
+  | { id: string; query: string; scope: 'once' | 'session' }
+  | { id: string; query: null };
 
 export interface ChatValuation {
   amount: string;
@@ -47,6 +56,7 @@ export interface Message {
   content: string;
   valuations?: ChatValuation[];
   activity?: ActivityStep[];
+  search_review?: SearchReview;
 
   /** Message timestamp (ISO 8601 format) */
   timestamp: string;
@@ -64,6 +74,7 @@ export interface ChatRequest {
 
   /** Whether to include full financial context (default: true) */
   include_full_context?: boolean;
+  search_decision?: SearchDecision;
 }
 
 /**
@@ -74,6 +85,7 @@ export interface ChatResponse {
   response: string;
   valuations?: ChatValuation[];
   activity?: ActivityStep[];
+  search_review?: SearchReview;
 
   /** Conversation ID (for follow-up messages) */
   conversation_id: string;

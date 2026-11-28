@@ -2,6 +2,7 @@ package org.openfinance.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -9,9 +10,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,12 +36,14 @@ import org.openfinance.repository.AIConversationRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.service.ai.AIProvider;
+import org.openfinance.service.ai.AIProviderException;
 import org.openfinance.service.ai.AgentTools;
 import org.openfinance.service.ai.ChatInput;
 import org.openfinance.service.ai.ConversationLedger;
 import org.openfinance.service.ai.FinancialContextBuilder;
 import org.openfinance.service.ai.LedgerChatAgent;
 import org.openfinance.service.ai.LedgerQuery;
+import org.openfinance.service.ai.WebSearchQuery;
 import org.springframework.context.MessageSource;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -491,6 +496,318 @@ class AIServiceTest {
         verifyNoInteractions(contextBuilder);
         verify(aiProvider)
                 .chat(argThat(input -> input.instructions().contains("could not be resolved")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"approve", "skip", "strict", "malformed", "sensitive", "unavailable"})
+    void requiresAndConsumesOneSearchDecision(String mode) throws Exception {
+        String question =
+                mode.equals("strict")
+                        ? "Bank X advertised rates?"
+                        : "What rate does my bank offer?";
+        String privateQuery = "Example Bank current rate";
+        boolean strict = mode.equals("strict");
+        when(userSettingsRepository.findByUserId(userId))
+                .thenReturn(Optional.of(UserSettings.builder().reviewWebSearches(strict).build()));
+        when(aiProvider.sendStructuredPrompt(eq(question), anyString(), any()))
+                .thenAnswer(
+                        inv -> {
+                            String instructions = inv.getArgument(1);
+                            if (instructions.startsWith("Draft one minimal")) {
+                                return Mono.just(
+                                        switch (mode) {
+                                            case "strict" -> "{\"automatic\":true,\"query\":\"Bank X advertised rates\"}";
+                                            case "malformed" -> "{\"automatic\":\"true\"}";
+                                            case "sensitive" -> "{\"automatic\":true,\"query\":\"balance €180000\"}";
+                                            default -> "{\"automatic\":false,\"query\":\"\"}";
+                                        });
+                            }
+                            return Mono.just(
+                                    "{\"focus\":\"web_search\",\"subject\":\""
+                                            + privateQuery
+                                            + "\"}");
+                        });
+        AIConversation saved = createConversation(42L, userId, "Rates");
+        saved.setMessages("[]");
+        when(conversationRepository.findByIdAndUser_Id(42L, userId)).thenReturn(Optional.of(saved));
+        when(conversationWriter.save(any()))
+                .thenAnswer(
+                        inv -> {
+                            AIConversation change = inv.getArgument(0);
+                            saved.setMessages(change.getMessages());
+                            saved.setVersion(saved.getVersion() + 1);
+                            return saved;
+                        });
+        AIDto.ChatRequest request =
+                AIDto.ChatRequest.builder().question(question).conversationId(42L).build();
+        AIDto.SearchReview review = aiService.askQuestion(userId, request).getSearchReview();
+        assertThat(review.query()).isEqualTo(strict ? "Bank X advertised rates" : privateQuery);
+        assertThat(aiService.getConversation(userId, 42L).getMessages().getLast().getSearchReview())
+                .isEqualTo(review);
+        verify(aiProvider, never()).searchWeb(any());
+        String edited = mode.equals("skip") ? null : "Edited public terms";
+        request.setSearchDecision(
+                new AIDto.SearchDecision(java.util.UUID.randomUUID(), edited, null));
+        assertThatThrownBy(() -> aiService.askQuestion(userId, request))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        request.setSearchDecision(new AIDto.SearchDecision(review.id(), edited, null));
+        if (edited != null)
+            when(aiProvider.searchWeb(any()))
+                    .thenAnswer(
+                            inv -> {
+                                assertThat(saved.getMessages())
+                                        .doesNotContain(review.id().toString());
+                                if (mode.equals("unavailable"))
+                                    return Mono.error(
+                                            new org.openfinance.service.ai.AIProviderException(
+                                                    "fixture", "offline"));
+                                return Mono.just("https://example.test/rate");
+                            });
+        when(aiProvider.chat(any())).thenReturn(Mono.just("Your comparison"));
+        AIDto.ChatResponse reply = aiService.askQuestion(userId, request);
+        assertThat(reply.getResponse()).isEqualTo("Your comparison");
+        if (mode.equals("unavailable"))
+            assertThat(reply.getActivity())
+                    .filteredOn(step -> "web_search".equals(step.tool()))
+                    .extracting(AIDto.Activity::status)
+                    .containsExactly("unavailable");
+        assertThat(aiService.getConversation(userId, 42L).getMessages()).hasSize(2);
+        assertThatThrownBy(() -> aiService.askQuestion(userId, request))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        if (edited == null) verify(aiProvider, never()).searchWeb(any());
+        else
+            verify(aiProvider, times(1))
+                    .searchWeb(new org.openfinance.service.ai.WebSearchQuery(edited));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"automatic", "once", "session"})
+    void researchesRelatedSourcesWithTheChosenPermissionAndOneAnswer(String mode) {
+        boolean review = !mode.equals("automatic");
+        String question = "Compare current mortgage rates";
+        String topic = review ? "Edited national mortgage rates" : "National mortgage rates";
+        String followUp = "Central bank mortgage rate series";
+        AIConversation saved = createConversation(42L, userId, "Rates");
+        saved.setMessages("[]");
+        when(conversationRepository.findByIdAndUser_Id(42L, userId)).thenReturn(Optional.of(saved));
+        when(userSettingsRepository.findByUserId(userId))
+                .thenReturn(Optional.of(UserSettings.builder().reviewWebSearches(review).build()));
+        when(conversationWriter.save(any()))
+                .thenAnswer(
+                        inv -> {
+                            AIConversation change = inv.getArgument(0);
+                            saved.setMessages(change.getMessages());
+                            return change;
+                        });
+        when(aiProvider.sendStructuredPrompt(eq(question), anyString(), any()))
+                .thenReturn(
+                        Mono.just(selection("accounts")),
+                        Mono.just("{\"focus\":\"web_search\",\"subject\":\"Private lender loan\"}"),
+                        Mono.just("{\"automatic\":true,\"query\":\"National mortgage rates\"}"),
+                        Mono.just(
+                                "{\"focus\":\"web_search\",\"subject\":\"Private lender current publication\"}"),
+                        Mono.just(selection("none")));
+        when(aiProvider.sendStructuredPrompt(eq(topic), anyString(), any()))
+                .thenAnswer(
+                        inv -> {
+                            assertThat((String) inv.getArgument(1))
+                                    .contains("Bulletin A")
+                                    .doesNotContain("Private lender", question);
+                            return Mono.just("{\"automatic\":true,\"query\":\"" + followUp + "\"}");
+                        });
+        when(aiProvider.searchWeb(new WebSearchQuery(topic)))
+                .thenReturn(Mono.just("Bulletin A https://example.test/a"));
+        when(aiProvider.searchWeb(new WebSearchQuery(followUp)))
+                .thenReturn(Mono.just("Bulletin B https://example.test/b"));
+        when(aiProvider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            assertThat(((ChatInput) inv.getArgument(0)).instructions())
+                                    .contains("Bulletin A", "Bulletin B");
+                            return Mono.just(
+                                    "Your comparison [A](https://example.test/a) and [B](https://example.test/b)");
+                        });
+
+        AIDto.ChatRequest request =
+                AIDto.ChatRequest.builder().question(question).conversationId(42L).build();
+        if (review) {
+            AIDto.ChatResponse permission = aiService.askQuestion(userId, request);
+            verify(aiProvider, never()).searchWeb(any());
+            verify(aiProvider, never()).chat(any());
+            assertThat(permission.getSearchReview().query()).isEqualTo("National mortgage rates");
+            request.setSearchDecision(
+                    objectMapper.convertValue(
+                            Map.of(
+                                    "id",
+                                    permission.getSearchReview().id().toString(),
+                                    "query",
+                                    topic,
+                                    "scope",
+                                    mode),
+                            AIDto.SearchDecision.class));
+        }
+        List<List<AIDto.Activity>> updates = new ArrayList<>();
+        AIDto.ChatResponse answer = aiService.askQuestion(userId, request, updates::add);
+        if (mode.equals("once")) {
+            AIDto.SearchReview next =
+                    aiService
+                            .getConversation(userId, 42L)
+                            .getMessages()
+                            .getLast()
+                            .getSearchReview();
+            assertThat(next).isEqualTo(answer.getSearchReview());
+            assertThat(next.id()).isNotEqualTo(request.getSearchDecision().id());
+            assertThat(next.query()).isEqualTo(followUp);
+            verify(aiProvider, times(1)).searchWeb(any());
+            verify(aiProvider, never()).chat(any());
+            request.setSearchDecision(
+                    new AIDto.SearchDecision(next.id(), next.query(), AIDto.SearchScope.ONCE));
+            answer = aiService.askQuestion(userId, request, updates::add);
+        }
+        assertThat(answer.getSearchReview()).isNull();
+        assertThat(answer.getResponse()).startsWith("Your comparison").doesNotContain("Bulletin");
+        assertThat(
+                        updates.stream()
+                                .map(List::getLast)
+                                .filter(step -> "web_search".equals(step.tool())))
+                .extracting(AIDto.Activity::subject, AIDto.Activity::status)
+                .containsExactly(
+                        tuple(topic, "running"),
+                        tuple(topic, "done"),
+                        tuple(followUp, "running"),
+                        tuple(followUp, "done"));
+        assertThat(answer.getActivity()).anyMatch(step -> "accounts".equals(step.tool()));
+        List<AIDto.Message> messages = aiService.getConversation(userId, 42L).getMessages();
+        assertThat(messages).hasSize(2);
+        assertThat(messages.getLast().getContent()).isEqualTo(answer.getResponse());
+        assertThat(messages.getLast().getActivity()).isEqualTo(answer.getActivity());
+        assertThat(messages.getLast().getSearchContext()).isNull();
+        verify(aiProvider, times(2)).searchWeb(any());
+        verify(aiProvider).chat(any());
+    }
+
+    @Test
+    void rewordedSearchUsesApprovedResultsAndFinishesTheQuestion() {
+        String question = "What would I be able to borrow?";
+        String terms = "public mortgage debt ratio limit 2026";
+        String selection =
+                "{\"focus\":\"web_search\",\"subject\":\"public mortgage debt ratio 2026\"}";
+        when(aiProvider.sendStructuredPrompt(eq(question), anyString(), any()))
+                .thenReturn(
+                        Mono.just(selection),
+                        Mono.just("{\"automatic\":true,\"query\":\"" + terms + "\"}"),
+                        Mono.just(
+                                "{\"focus\":\"web_search\",\"subject\":\"mortgage debt ratio 2026\"}"),
+                        Mono.just(selection("none")));
+        when(aiProvider.searchWeb(new WebSearchQuery(terms)))
+                .thenReturn(Mono.just("https://example.test/rules"));
+        when(aiProvider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            assertThat(((ChatInput) inv.getArgument(0)).instructions())
+                                    .contains("https://example.test/rules");
+                            return Mono.just("See https://example.test/rules");
+                        });
+        AIDto.ChatResponse reply =
+                aiService.askQuestion(
+                        userId, AIDto.ChatRequest.builder().question(question).build());
+        assertThat(reply.getSearchReview()).isNull();
+        assertThat(reply.getResponse()).contains("https://example.test/rules");
+        assertThat(reply.getActivity())
+                .filteredOn(step -> "web_search".equals(step.tool()))
+                .extracting(AIDto.Activity::status)
+                .containsExactly("done", "reused");
+        verify(aiProvider, times(1)).searchWeb(any());
+    }
+
+    @Test
+    void nativeCallsResearchFollowUpAndReadLedgerInTheSameRound() {
+        String question = "Compare public rates with my own loan";
+        AgentTools.Step calls =
+                new AgentTools.Step(
+                        List.of(
+                                new AgentTools.Call(
+                                        "first", "web_search", "{\"query\":\"public rates\"}"),
+                                new AgentTools.Call(
+                                        "follow-up",
+                                        "web_search",
+                                        "{\"query\":\"specific lender rates\"}"),
+                                new AgentTools.Call("accounts", "accounts", "{}")),
+                        List.of());
+        when(aiProvider.supportsToolChat()).thenReturn(true);
+        when(aiProvider.toolChat(any(), anyList(), anyInt()))
+                .thenReturn(Mono.just(calls), Mono.just(new AgentTools.Step(List.of(), List.of())));
+        when(aiProvider.sendStructuredPrompt(eq(question), startsWith("Draft one minimal"), any()))
+                .thenReturn(Mono.just("{\"automatic\":true,\"query\":\"public rates\"}"));
+        when(aiProvider.sendStructuredPrompt(eq("public rates"), anyString(), any()))
+                .thenReturn(
+                        Mono.just(
+                                "{\"automatic\":true,\"query\":\"published national rate index\"}"));
+        when(aiProvider.searchWeb(new WebSearchQuery("public rates")))
+                .thenReturn(Mono.just("https://example.test/rates"));
+        when(aiProvider.searchWeb(new WebSearchQuery("published national rate index")))
+                .thenReturn(Mono.error(new AIProviderException("test", "offline")));
+        when(aiProvider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            assertThat(((ChatInput) inv.getArgument(0)).instructions())
+                                    .contains("https://example.test/rates", "unavailable");
+                            return Mono.just("Available comparison");
+                        });
+        AIDto.ChatResponse reply =
+                aiService.askQuestion(
+                        userId, AIDto.ChatRequest.builder().question(question).build());
+        assertThat(reply.getResponse()).isEqualTo("Available comparison");
+        assertThat(reply.getSearchReview()).isNull();
+        assertThat(reply.getActivity())
+                .filteredOn(step -> "tool".equals(step.kind()))
+                .extracting(AIDto.Activity::tool, AIDto.Activity::status)
+                .containsExactly(
+                        tuple("web_search", "done"),
+                        tuple("web_search", "unavailable"),
+                        tuple("accounts", "done"));
+        verify(aiProvider, times(2)).searchWeb(any());
+    }
+
+    @Test
+    void skippingAReopenedReviewAnswersWithEarlierEvidence() {
+        AIConversation saved = createConversation(42L, userId, "Comparison");
+        saved.setMessages(
+                """
+                [{"role":"user","content":"Compare rates"},{"role":"assistant","content":"Review the search terms.",
+                  "search_review":{"id":"00000000-0000-4000-8000-000000000001","query":"follow up","fullContext":true},
+                  "searchContext":{"proposal":"private proposal","completed":[{"proposal":"private original","query":"public rates",
+                    "status":"done","evidence":"https://example.test/rates\\nPublished rate summary."}]}}]
+                """);
+        when(conversationRepository.findByIdAndUser_Id(42L, userId)).thenReturn(Optional.of(saved));
+        AIDto.Message shown = aiService.getConversation(userId, 42L).getMessages().getLast();
+        assertThat(shown.getContent())
+                .doesNotContain("https://example.test/rates", "Published rate summary.", "private");
+        assertThat(shown.getSearchReview()).isNotNull();
+        assertThat(shown.getSearchContext()).isNull();
+        verifyNoInteractions(aiProvider, conversationWriter);
+        when(aiProvider.chat(any()))
+                .thenAnswer(
+                        inv -> {
+                            assertThat(((ChatInput) inv.getArgument(0)).instructions())
+                                    .contains(
+                                            "Published rate summary.",
+                                            "skipped further web search");
+                            return Mono.just("Based on the earlier source.");
+                        });
+        AIDto.ChatResponse answer =
+                aiService.askQuestion(
+                        userId,
+                        AIDto.ChatRequest.builder()
+                                .question("Compare rates")
+                                .conversationId(42L)
+                                .searchDecision(
+                                        new AIDto.SearchDecision(
+                                                shown.getSearchReview().id(), null, null))
+                                .build());
+        assertThat(answer.getSearchReview()).isNull();
+        assertThat(answer.getResponse()).isEqualTo("Based on the earlier source.");
+        verify(aiProvider, never()).searchWeb(any());
     }
 
     @BeforeEach
