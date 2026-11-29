@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.openfinance.entity.AssetType;
 
 /**
  * DTO representing a single category in the net worth allocation breakdown.
@@ -27,7 +28,15 @@ public class NetWorthAllocation {
         LIABILITY
     }
 
-    public record Contributor(Kind kind, Long id, String name, BigDecimal value) {}
+    @Builder
+    public record Contributor(
+            Kind kind,
+            Long id,
+            String name,
+            BigDecimal value,
+            Long institutionId,
+            AssetType assetType,
+            String symbol) {}
 
     private List<Contributor> contributors;
 

@@ -129,7 +129,13 @@ export default function CurrencyBreakdown({
       valuationCurrency: account.currency,
       value: String(cash),
       isCrypto: isCryptoCurrency(account.currency),
-      contributor: { kind: 'ACCOUNT', id: account.id, name: account.name, value: String(cash) },
+      contributor: {
+        kind: 'ACCOUNT',
+        id: account.id,
+        name: account.name,
+        value: String(cash),
+        institutionLogo: account.institution?.logo,
+      },
     });
   });
 
@@ -149,6 +155,8 @@ export default function CurrencyBreakdown({
         kind: 'ASSET',
         id: asset.id,
         name: asset.name,
+        assetType: asset.type,
+        symbol: asset.symbol,
         value: decimalValue(asset, isCrypto ? 'quantity' : 'totalValue') ?? 0,
       },
     });

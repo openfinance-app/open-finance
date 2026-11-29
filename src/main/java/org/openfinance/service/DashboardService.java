@@ -1579,10 +1579,20 @@ public class DashboardService {
                     category,
                     liability,
                     baseCurrency,
-                    convertToBase(account.getBalance(), account.getCurrency(), baseCurrency),
-                    NetWorthAllocation.Kind.ACCOUNT,
-                    account.getId(),
-                    account.getName());
+                    NetWorthAllocation.Contributor.builder()
+                            .kind(NetWorthAllocation.Kind.ACCOUNT)
+                            .id(account.getId())
+                            .name(account.getName())
+                            .value(
+                                    convertToBase(
+                                            account.getBalance(),
+                                            account.getCurrency(),
+                                            baseCurrency))
+                            .institutionId(
+                                    account.getInstitution() == null
+                                            ? null
+                                            : account.getInstitution().getId())
+                            .build());
         }
 
         // Process assets
@@ -1603,10 +1613,18 @@ public class DashboardService {
                     category,
                     false,
                     baseCurrency,
-                    convertToBase(asset.getTotalValue(), asset.getCurrency(), baseCurrency),
-                    NetWorthAllocation.Kind.ASSET,
-                    asset.getId(),
-                    asset.getName());
+                    NetWorthAllocation.Contributor.builder()
+                            .kind(NetWorthAllocation.Kind.ASSET)
+                            .id(asset.getId())
+                            .name(asset.getName())
+                            .value(
+                                    convertToBase(
+                                            asset.getTotalValue(),
+                                            asset.getCurrency(),
+                                            baseCurrency))
+                            .assetType(asset.getType())
+                            .symbol(asset.getSymbol())
+                            .build());
         }
 
         // Process liabilities (as negative values)
@@ -1620,10 +1638,18 @@ public class DashboardService {
                     category,
                     true,
                     baseCurrency,
-                    convertToBase(balance, liability.getCurrency(), baseCurrency).negate(),
-                    NetWorthAllocation.Kind.LIABILITY,
-                    liability.getId(),
-                    liability.getName());
+                    NetWorthAllocation.Contributor.builder()
+                            .kind(NetWorthAllocation.Kind.LIABILITY)
+                            .id(liability.getId())
+                            .name(liability.getName())
+                            .value(
+                                    convertToBase(balance, liability.getCurrency(), baseCurrency)
+                                            .negate())
+                            .institutionId(
+                                    liability.getInstitution() == null
+                                            ? null
+                                            : liability.getInstitution().getId())
+                            .build());
         }
 
         // Shares use the same absolute balances as treemap cell sizes, including debts.
@@ -1669,10 +1695,7 @@ public class DashboardService {
             String category,
             boolean liability,
             String currency,
-            BigDecimal amount,
-            NetWorthAllocation.Kind kind,
-            Long id,
-            String name) {
+            NetWorthAllocation.Contributor contributor) {
         String key = category + (liability ? ":liability" : "");
         NetWorthAllocation allocation =
                 categories.computeIfAbsent(
@@ -1685,11 +1708,9 @@ public class DashboardService {
                                         .value(BigDecimal.ZERO)
                                         .contributors(new ArrayList<>())
                                         .build());
-        allocation
-                .getContributors()
-                .add(new NetWorthAllocation.Contributor(kind, id, name, amount));
+        allocation.getContributors().add(contributor);
         allocation.setItemCount(allocation.getContributors().size());
-        allocation.setValue(allocation.getValue().add(amount));
+        allocation.setValue(allocation.getValue().add(contributor.value()));
     }
 
     /** Categorize account type into allocation category */

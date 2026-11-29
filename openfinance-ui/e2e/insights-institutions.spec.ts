@@ -415,6 +415,16 @@ test('dashboard contributing records open filtered details and mixed groups', as
   }
   await bankRow.click();
   await expect(dialog.getByRole('link')).toHaveCount(4);
+  const bankLogos = dialog.locator('a img[src="/logos/institutions/hellobank.png"][alt=""]');
+  await expect(bankLogos).toHaveCount(4);
+  await expect
+    .poll(() =>
+      bankLogos.evaluateAll(images =>
+        images.every(image => (image as HTMLImageElement).naturalWidth > 0)
+      )
+    )
+    .toBe(true);
+  await dialog.screenshot({ path: testInfo.outputPath('institution-contributors.png') });
   await expect(dialog.getByRole('heading', { name: '3 accounts' })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: '1 liability' })).toBeVisible();
   await filteredDetail('liabilities/paged', loan.id, 'Hello mortgage', () =>
@@ -428,6 +438,8 @@ test('dashboard contributing records open filtered details and mixed groups', as
   await page.goto('/dashboard');
   await cash.getByRole('button', { name: /holdings in XOF/ }).click();
   await expect(dialog.getByRole('link')).toHaveCount(5);
+  await expect(bankLogos).toHaveCount(3);
+  await expect(dialog.getByRole('link', { name: /XOF account 4/ }).locator('img')).toHaveCount(0);
   await expect(dialog.getByRole('heading', { name: '4 accounts' })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: '1 asset' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('currency-desktop.png') });
@@ -445,6 +457,7 @@ test('dashboard contributing records open filtered details and mixed groups', as
   await expect(cashAllocation).toBeVisible({ timeout: 30_000 });
   await cashAllocation.click();
   await expect(dialog.getByRole('link')).toHaveCount(5);
+  await expect(bankLogos).toHaveCount(3);
   await page.keyboard.press('Escape');
   await allocation
     .locator('svg text')

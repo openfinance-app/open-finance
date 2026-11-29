@@ -1,11 +1,8 @@
 import { useRef, useState } from 'react';
-import { useNavigate, Link } from 'react-router';
-import { useTranslation } from 'react-i18next';
-import { ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { HoldingList } from '@/components/dashboard/HoldingList';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/Dialog';
-import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import type { HoldingContributor } from '@/types/dashboard';
-import { decimalValue } from '@/utils/exact-decimal';
 
 interface Breakdown {
   title: string;
@@ -19,7 +16,6 @@ function holdingUrl({ kind, id }: HoldingContributor): string {
 }
 
 export function useHoldingDrilldown() {
-  const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const [selection, setSelection] = useState<Breakdown | null>(null);
   const trigger = useRef<HTMLElement | SVGElement | null>(null);
@@ -57,44 +53,11 @@ export function useHoldingDrilldown() {
         <DialogTitle ref={titleRef} tabIndex={-1} className="pr-6 outline-none!">
           {selection.title}
         </DialogTitle>
-        <div className="min-h-0 overflow-y-auto">
-          {(['ACCOUNT', 'ASSET', 'LIABILITY'] as const).map(kind => {
-            const items = selection.contributors.filter(item => item.kind === kind);
-            if (!items.length) return null;
-            return (
-              <section key={kind} className="mb-4 last:mb-0">
-                <h3 className="plate-label mb-1">
-                  {t(`contributors.${kind}`, { count: items.length })}
-                </h3>
-                <ul className="divide-y divide-border">
-                  {items.map(item => (
-                    <li key={item.id}>
-                      <Link
-                        to={holdingUrl(item)}
-                        className="flex min-h-11 items-center gap-2 rounded px-2 py-2 hover:bg-surface-elevated focus-visible:outline-primary"
-                      >
-                        <span className="min-w-0 flex-1 break-words text-sm">{item.name}</span>
-                        {item.value != null && (
-                          <span className="font-mono text-sm">
-                            <ConvertedAmount
-                              amount={decimalValue(item, 'value') ?? item.value}
-                              currency={selection.currency}
-                              inline
-                            />
-                          </span>
-                        )}
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="h-4 w-4 shrink-0 text-text-muted"
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        <HoldingList
+          contributors={selection.contributors}
+          currency={selection.currency}
+          getHref={holdingUrl}
+        />
       </DialogContent>
     </Dialog>
   );

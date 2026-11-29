@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/mocks/server';
 import { renderWithProviders, mockAuthentication, userEvent } from '@/test/test-utils';
 
 // Enhanced Treemap mock that invokes content prop
@@ -97,18 +99,35 @@ describe('NetWorthAllocationChart', () => {
   });
 
   it('opens the named account and asset contributors from the allocation legend', async () => {
+    const logo = '/fund-logo.png';
+    const lookup = vi.fn(() => HttpResponse.json({ logo }));
+    server.use(http.get('/api/v1/assets/2/logo', lookup));
     const records = [
       {
         ...allocations[0],
         contributors: [
           { kind: 'ACCOUNT' as const, id: 2, name: 'Brokerage', value: 4000 },
-          { kind: 'ASSET' as const, id: 2, name: 'Index fund', value: 6000 },
+          {
+            kind: 'ASSET' as const,
+            id: 2,
+            name: 'Index fund',
+            value: 6000,
+            assetType: 'ETF' as const,
+            symbol: 'FUND',
+          },
         ],
       },
     ];
     renderWithProviders(<NetWorthAllocationChart allocations={records} currency="EUR" />);
     await userEvent.setup().click(screen.getByRole('button', { name: /STOCKS/ }));
     const detail = within(screen.getByRole('dialog'));
+    const fundLink = detail.getByRole('link', { name: /Index fund/ });
+    const fundLogo = await within(fundLink).findByAltText('');
+    expect(fundLogo).toHaveAttribute('src', logo);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(detail.getByRole('link', { name: /Brokerage/ }).querySelector('img')).toBeNull();
+    fireEvent.error(fundLogo);
+    expect(fundLink.querySelector('img')).toBeNull();
     expect(detail.getByRole('link', { name: /Brokerage/ })).toHaveAttribute(
       'href',
       '/accounts?recordId=2'

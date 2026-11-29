@@ -68,7 +68,13 @@ export default function InstitutionBreakdown({
         : undefined,
       account.isConverted
     );
-    row.contributors.push({ kind: 'ACCOUNT', id: account.id, name: account.name, value });
+    row.contributors.push({
+      kind: 'ACCOUNT',
+      id: account.id,
+      name: account.name,
+      value,
+      institutionLogo: account.institution?.logo,
+    });
   }
   for (const asset of assets.data ?? []) {
     if (asset.isActive === false || asset.acquisitionType === 'PLANNED') continue;
@@ -80,7 +86,14 @@ export default function InstitutionBreakdown({
       asset.isConverted
     );
     const row = group(account?.institution);
-    row.contributors.push({ kind: 'ASSET', id: asset.id, name: asset.name, value });
+    row.contributors.push({
+      kind: 'ASSET',
+      id: asset.id,
+      name: asset.name,
+      value,
+      assetType: asset.type,
+      symbol: asset.symbol,
+    });
   }
   for (const liability of liabilities.data ?? []) {
     // Explicit account source identifies the same credit-card debt; never guess from its name.
@@ -97,6 +110,7 @@ export default function InstitutionBreakdown({
       kind: 'LIABILITY',
       id: liability.id,
       name: liability.name,
+      institutionLogo: liability.institution?.logo,
       value: debt,
     });
   }

@@ -36,6 +36,7 @@ import org.openfinance.entity.AccountType;
 import org.openfinance.entity.Asset;
 import org.openfinance.entity.AssetType;
 import org.openfinance.entity.Category;
+import org.openfinance.entity.Institution;
 import org.openfinance.entity.Liability;
 import org.openfinance.entity.NetWorth;
 import org.openfinance.entity.Transaction;
@@ -1471,6 +1472,8 @@ class DashboardServiceTest {
                         BigDecimal.ONE,
                         new BigDecimal("70"),
                         new BigDecimal("70"));
+        locked.setInstitution(Institution.builder().id(21L).build());
+        fund.setSymbol("FUND");
         fund.setAccountId(locked.getId());
         when(defaultCurrencyProvider.resolve("EUR")).thenReturn("EUR");
         when(accountRepository.findByUserId(userId)).thenReturn(List.of(locked));
@@ -1488,6 +1491,12 @@ class DashboardServiceTest {
                                     .containsExactly(
                                             org.openfinance.dto.NetWorthAllocation.Kind.ACCOUNT,
                                             org.openfinance.dto.NetWorthAllocation.Kind.ASSET);
+                            assertThat(entry.getContributors().getFirst().institutionId())
+                                    .isEqualTo(21L);
+                            assertThat(entry.getContributors().getLast().assetType())
+                                    .isEqualTo(AssetType.MUTUAL_FUND);
+                            assertThat(entry.getContributors().getLast().symbol())
+                                    .isEqualTo("FUND");
                             assertThat(entry.getValue()).isEqualByComparingTo("100");
                         });
     }

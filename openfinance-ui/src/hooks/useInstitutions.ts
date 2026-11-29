@@ -10,9 +10,10 @@ import type { Institution, InstitutionRequest } from '@/types/institution';
 /**
  * Fetch all institutions
  */
-export function useInstitutions() {
+export function useInstitutions(enabled = true) {
   return useQuery<Institution[]>({
     queryKey: ['institutions'],
+    enabled,
     queryFn: async () => {
       const response = await apiClient.get<Institution[]>('/institutions');
       return response.data;

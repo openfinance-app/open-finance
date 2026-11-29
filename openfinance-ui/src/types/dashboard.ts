@@ -124,6 +124,10 @@ export interface HoldingContributor {
   kind: 'ACCOUNT' | 'ASSET' | 'LIABILITY';
   id: number;
   name: string;
+  institutionId?: number;
+  institutionLogo?: string;
+  assetType?: AssetType;
+  symbol?: string;
   value?: number | string;
   exactValues?: Record<string, string>;
 }
