@@ -1950,7 +1950,10 @@ public class DashboardService {
                                 accountName,
                                 earned,
                                 projected,
-                                AccountInterest.SourceType.ACCOUNT));
+                                AccountInterest.SourceType.ACCOUNT,
+                                account.getInstitution() == null
+                                        ? null
+                                        : account.getInstitution().getId()));
                 totalEarned = totalEarned.add(earned);
                 totalProjected = totalProjected.add(projected);
             }
@@ -2002,7 +2005,10 @@ public class DashboardService {
                                 liabilityName,
                                 periodInterest,
                                 projectedInterest,
-                                AccountInterest.SourceType.LIABILITY));
+                                AccountInterest.SourceType.LIABILITY,
+                                liability.getInstitution() == null
+                                        ? null
+                                        : liability.getInstitution().getId()));
                 totalEarned = totalEarned.add(periodInterest);
                 totalProjected = totalProjected.add(projectedInterest);
             } catch (NumberFormatException e) {

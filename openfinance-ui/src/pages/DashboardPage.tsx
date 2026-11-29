@@ -3,7 +3,13 @@ import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Plus, ChevronDown, GripVertical, SlidersHorizontal } from 'lucide-react';
-import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
+import { Responsive } from 'react-grid-layout/legacy';
+import {
+  getBreakpointFromWidth,
+  useContainerWidth,
+  type Layout,
+  type ResponsiveLayouts,
+} from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import { isAxiosError } from 'axios';
@@ -57,7 +63,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { CreateTransactionDialog } from '@/components/transactions/CreateTransactionDialog';
 
-const ResponsiveGridLayout = WidthProvider(Responsive);
+type DashboardBreakpoint = keyof typeof GRID_LAYOUT_COLS;
 
 type DashboardCardId =
   | 'netWorth'
@@ -85,6 +91,7 @@ interface DashboardCardConfig {
   label: string;
   description: string;
   isAvailable: boolean;
+  isLoading?: boolean;
   render: () => ReactNode;
 }
 
@@ -206,6 +213,91 @@ const DEFAULT_LAYOUT_BY_ID: Record<string, any> = generateDefaultLayouts().lg.re
   {}
 );
 
+function DashboardGrid({
+  cards,
+  layouts,
+  onCommit,
+}: {
+  cards: DashboardCardConfig[];
+  layouts: ResponsiveLayouts<DashboardBreakpoint>;
+  onCommit: (breakpoint: DashboardBreakpoint, layout: Layout) => void;
+}) {
+  const { width, mounted, containerRef } = useContainerWidth({ measureBeforeMount: true });
+  const activeBreakpoint = getBreakpointFromWidth(GRID_LAYOUT_BREAKPOINTS, width);
+  const waiting = cards.some(card => card.isLoading);
+  const available = cards.filter(card => card.isAvailable).map(card => card.id);
+  // Compact once the visible card set is known. Keep its slots during period changes.
+  const [settledIds, setSettledIds] = useState<DashboardCardId[] | null>(null);
+  if (
+    !waiting &&
+    (settledIds?.length !== available.length ||
+      available.some((id, index) => settledIds?.[index] !== id))
+  ) {
+    setSettledIds(available);
+  }
+  const visibleIds = waiting ? settledIds : available;
+  return (
+    <div ref={containerRef} className="-mx-2" aria-busy={waiting}>
+      {mounted && visibleIds ? (
+        <Responsive
+          width={width}
+          breakpoint={activeBreakpoint}
+          className="layout"
+          compactType="vertical"
+          layouts={layouts}
+          breakpoints={GRID_LAYOUT_BREAKPOINTS}
+          cols={GRID_LAYOUT_COLS}
+          rowHeight={40}
+          onDragStop={layout => onCommit(activeBreakpoint, layout)}
+          onResizeStop={layout => onCommit(activeBreakpoint, layout)}
+          draggableHandle=".drag-handle"
+          margin={[16, 16]}
+        >
+          {cards
+            .filter(card => visibleIds.includes(card.id))
+            .map(card => {
+              const savedPosition = layouts[activeBreakpoint]?.find(
+                (item: { i: string }) => item.i === card.id
+              );
+              const position = savedPosition ?? DEFAULT_LAYOUT_BY_ID[card.id];
+              const mobileNetWorth =
+                card.id === 'netWorth' && ['xs', 'xxs'].includes(activeBreakpoint);
+              return (
+                <div
+                  key={card.id}
+                  data-grid={
+                    mobileNetWorth ? { ...position, h: Math.max(position.h, 7), minH: 7 } : position
+                  }
+                  className="relative group flex flex-col h-full rounded-[var(--radius-card)] overflow-hidden"
+                >
+                  <div className="drag-handle absolute right-3 top-3 z-10 p-1 bg-surface/80 rounded cursor-grab active:cursor-grabbing text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity hover:text-primary">
+                    <GripVertical className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 h-full w-full min-h-0 min-w-0">
+                    {card.isLoading ? (
+                      <div className="h-full animate-pulse rounded-lg bg-surface-elevated" />
+                    ) : (
+                      card.render()
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+        </Responsive>
+      ) : (
+        <div
+          className="grid grid-cols-1 gap-4 px-2 sm:grid-cols-2 xl:grid-cols-3"
+          aria-hidden="true"
+        >
+          {[0, 1, 2].map(index => (
+            <div key={index} className="h-64 animate-pulse rounded-lg bg-surface-elevated" />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function requestErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError<{ message?: unknown }>(error)) {
     const message = error.response?.data?.message;
@@ -241,11 +333,6 @@ export default function DashboardPage() {
   const [isTransactionFormOpen, setIsTransactionFormOpen] = useState(false);
   const transactionButtonRef = useRef<HTMLButtonElement>(null);
   const cardMenuRef = useRef<HTMLDivElement>(null);
-  // The grid owns automatic compaction. Only completed user gestures update
-  // controlled layouts; feeding automatic reports back creates a render cycle
-  // while cards arrive asynchronously or the mobile breakpoint is measured.
-  const [activeBreakpoint, setActiveBreakpoint] = useState('lg');
-
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [layouts, setLayouts] = useState<Record<string, any>>(() => {
     const defaultLayouts = generateDefaultLayouts();
@@ -446,7 +533,10 @@ export default function DashboardPage() {
   const { data: borrowingCapacity, isLoading: borrowingLoading } = useBorrowingCapacity();
   const { data: netWorthAllocations, isLoading: netWorthAllocationLoading } =
     useNetWorthAllocation();
-  const { data: estimatedInterest } = useEstimatedInterest(String(periodDays), activeDateRange);
+  const { data: estimatedInterest, isLoading: interestLoading } = useEstimatedInterest(
+    String(periodDays),
+    activeDateRange
+  );
   const { data: periodTransactions, isLoading: transactionsLoading } = useTransactionsByPeriod(
     periodDays,
     activeDateRange
@@ -549,6 +639,7 @@ export default function DashboardPage() {
       },
       {
         id: 'cashFlow',
+        isLoading: cashFlowLoading,
         label: t('cards.cashFlow.label'),
         description: t('cards.cashFlow.description'),
         isAvailable: Boolean(cashFlow),
@@ -604,6 +695,7 @@ export default function DashboardPage() {
       },
       {
         id: 'netWorthTrend',
+        isLoading: historyLoading,
         label: t('cards.netWorthTrend.label'),
         description: t('cards.netWorthTrend.description'),
         isAvailable: Boolean(historyError || netWorthHistory),
@@ -623,6 +715,7 @@ export default function DashboardPage() {
       },
       {
         id: 'portfolioPerformance',
+        isLoading: performanceLoading,
         label: t('cards.portfolioPerformance.label'),
         description: t('cards.portfolioPerformance.description'),
         isAvailable: Boolean(portfolioPerformances && portfolioPerformances.length > 0),
@@ -637,6 +730,7 @@ export default function DashboardPage() {
       },
       {
         id: 'assetAllocation',
+        isLoading: allocationLoading,
         label: t('cards.assetAllocation.label'),
         description: t('cards.assetAllocation.description'),
         isAvailable: Boolean(assetAllocations && assetAllocations.length > 0),
@@ -647,6 +741,7 @@ export default function DashboardPage() {
       },
       {
         id: 'borrowingCapacity',
+        isLoading: borrowingLoading,
         label: t('cards.borrowingCapacity.label'),
         description: t('cards.borrowingCapacity.description'),
         isAvailable: Boolean(borrowingCapacity),
@@ -655,6 +750,7 @@ export default function DashboardPage() {
       },
       {
         id: 'netWorthAllocation',
+        isLoading: netWorthAllocationLoading,
         label: t('cards.netWorthAllocation.label'),
         description: t('cards.netWorthAllocation.description'),
         isAvailable: Boolean(netWorthAllocations && netWorthAllocations.length > 0),
@@ -668,6 +764,7 @@ export default function DashboardPage() {
       },
       {
         id: 'estimatedInterest',
+        isLoading: interestLoading,
         label: t('cards.estimatedInterest.label'),
         description: t('cards.estimatedInterest.description'),
         isAvailable: Boolean(estimatedInterest && estimatedInterest.accounts?.length > 0),
@@ -714,6 +811,13 @@ export default function DashboardPage() {
     observedThrough,
     periodTransactions,
     transactionsLoading,
+    cashFlowLoading,
+    historyLoading,
+    allocationLoading,
+    performanceLoading,
+    borrowingLoading,
+    netWorthAllocationLoading,
+    interestLoading,
     t,
     navDateRange,
     comparisonRange,
@@ -737,32 +841,21 @@ export default function DashboardPage() {
   // omitted from `allLayouts`. Merge incoming positions onto the previously saved
   // layout so those absent cards keep their slots instead of being auto-placed at
   // the bottom when they reappear (fixes layout loss on navigation & period change).
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleLayoutChange = (currentLayout: any, allLayouts: any) => {
-    // Ignore the transient empty layout RGL emits before children mount / while data loads.
-    if (!currentLayout || currentLayout.length === 0) return;
-
+  const handleLayoutChange = (breakpoint: DashboardBreakpoint, layout: Layout) => {
+    if (!layout.length) return;
     setLayouts(prev => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const merged: Record<string, any> = { ...prev };
-      Object.keys(allLayouts).forEach(bp => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const incoming: any[] = allLayouts[bp] ?? [];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prevItems: any[] = prev[bp] ?? [];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const incomingById = new Map<string, any>(incoming.map(it => [it.i, it]));
-        // Keep every previously-known card, updating positions for the ones RGL reported.
-        const mergedItems = prevItems.map(it => incomingById.get(it.i) ?? it);
-        // Append any brand-new cards not present in the previous layout.
-        incoming.forEach(it => {
-          if (!mergedItems.some(m => m.i === it.i)) mergedItems.push(it);
-        });
-        merged[bp] = mergedItems;
+      const previous: Layout = prev[breakpoint] ?? gridLayouts[breakpoint] ?? [];
+      const positions = new Map(layout.map(item => [item.i, item]));
+      const merged = previous.map(item => {
+        const updated = positions.get(item.i);
+        positions.delete(item.i);
+        return updated ?? item;
       });
-      if (JSON.stringify(merged) === JSON.stringify(prev)) return prev;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-      return merged;
+      merged.push(...positions.values());
+      if (JSON.stringify(merged) === JSON.stringify(previous)) return prev;
+      const next = { ...prev, [breakpoint]: merged };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
     });
   };
 
@@ -954,54 +1047,11 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Cards grid ───────────────────────────────────────────────────── */}
-      <div className="-mx-2">
-        <ResponsiveGridLayout
-          className="layout"
-          compactType="vertical"
-          layouts={gridLayouts}
-          breakpoints={GRID_LAYOUT_BREAKPOINTS}
-          cols={GRID_LAYOUT_COLS}
-          rowHeight={40}
-          onBreakpointChange={breakpoint => {
-            setActiveBreakpoint(breakpoint);
-          }}
-          onDragStop={layout => {
-            handleLayoutChange(layout, { [activeBreakpoint]: layout });
-          }}
-          onResizeStop={layout => {
-            handleLayoutChange(layout, { [activeBreakpoint]: layout });
-          }}
-          draggableHandle=".drag-handle"
-          margin={[16, 16]}
-        >
-          {DEFAULT_CARD_ORDER.filter(cardId => {
-            const card = cardById[cardId];
-            return card && cardVisibility[cardId] && card.isAvailable;
-          }).map(cardId => {
-            const card = cardById[cardId];
-            const savedPosition = gridLayouts[activeBreakpoint]?.find(
-              (item: { i: string }) => item.i === card.id
-            );
-            const position = savedPosition ?? DEFAULT_LAYOUT_BY_ID[card.id];
-            const mobileNetWorth =
-              card.id === 'netWorth' && ['xs', 'xxs'].includes(activeBreakpoint);
-            return (
-              <div
-                key={card.id}
-                data-grid={
-                  mobileNetWorth ? { ...position, h: Math.max(position.h, 7), minH: 7 } : position
-                }
-                className="relative group flex flex-col h-full rounded-[var(--radius-card)] overflow-hidden"
-              >
-                <div className="drag-handle absolute right-3 top-3 z-10 p-1 bg-surface/80 rounded cursor-grab active:cursor-grabbing text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity hover:text-primary">
-                  <GripVertical className="h-4 w-4" />
-                </div>
-                <div className="flex-1 h-full w-full min-h-0 min-w-0">{card.render()}</div>
-              </div>
-            );
-          })}
-        </ResponsiveGridLayout>
-      </div>
+      <DashboardGrid
+        cards={DEFAULT_CARD_ORDER.filter(id => cardVisibility[id]).map(id => cardById[id])}
+        layouts={gridLayouts}
+        onCommit={handleLayoutChange}
+      />
 
       {/* ── Summary stats strip — engraved register of the vault's contents ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">

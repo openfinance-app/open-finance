@@ -75,7 +75,8 @@ vi.mock('react-grid-layout/legacy', () => ({
   WidthProvider: (component: any) => component,
 }));
 
-vi.mock('react-grid-layout', () => ({
+vi.mock('react-grid-layout', async importOriginal => ({
+  ...(await importOriginal<typeof import('react-grid-layout')>()),
   Responsive: ({ children }: any) =>
     React.createElement('div', { 'data-testid': 'responsive-grid-layout' }, children),
   WidthProvider: (component: any) => component,

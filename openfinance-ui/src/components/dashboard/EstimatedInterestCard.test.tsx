@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EstimatedInterestCard from './EstimatedInterestCard';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/mocks/server';
 import type { IEstimatedInterestSummary } from '@/types/dashboard';
 
 // Mock ConvertedAmount
@@ -75,6 +77,34 @@ describe('EstimatedInterestCard', () => {
   it('renders title and subtitle', () => {
     renderWithProviders(<EstimatedInterestCard summary={baseSummary} period="MONTHLY" />);
     expect(screen.getByText('Estimated Interest')).toBeInTheDocument();
+  });
+
+  it('uses each entity’s institution logo even when account and liability IDs match', async () => {
+    server.use(
+      http.get('/api/v1/institutions', () =>
+        HttpResponse.json([
+          { id: 11, logo: '/savings-bank.svg' },
+          { id: 22, logo: '/lender.svg' },
+        ])
+      )
+    );
+    const summary = {
+      ...baseSummary,
+      accounts: [
+        { ...baseSummary.accounts[0], accountId: 1, institutionId: 11 },
+        { ...baseSummary.accounts[1], accountId: 1, institutionId: 22 },
+        { ...baseSummary.accounts[0], accountId: 3, accountName: 'Unbranded' },
+      ],
+    };
+    renderWithProviders(<EstimatedInterestCard summary={summary} period="1M" />);
+    const savings = within(screen.getByRole('button', { name: /Savings Account/ }));
+    const loan = within(screen.getByRole('button', { name: /Loan Account/ }));
+    expect(await savings.findByAltText('')).toHaveAttribute('src', '/savings-bank.svg');
+    const logo = loan.getByAltText('');
+    expect(logo).toHaveAttribute('src', '/lender.svg');
+    fireEvent.error(logo);
+    expect(loan.queryByAltText('')).toBeNull();
+    expect(screen.getByRole('button', { name: /Unbranded/ }).querySelector('img')).toBeNull();
   });
 
   it('renders total earned amount', () => {

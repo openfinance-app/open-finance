@@ -485,3 +485,139 @@ test('dashboard contributing records open filtered details and mixed groups', as
     interest.getByRole('button', { name: /Hello mortgage/ }).click()
   );
 });
+
+test('interest logos and saved card positions survive reversed response order on reload', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const today = new Date().toISOString().slice(0, 10);
+  const savingsLogo = '/logos/institutions/societe-generale.png';
+  const loanLogo = '/logos/institutions/hellobank.png';
+  const savingsBank = await api<{ id: number }>(page, '/institutions', {
+    name: 'Savings bank',
+    logo: savingsLogo,
+  });
+  const lender = await api<{ id: number }>(page, '/institutions', {
+    name: 'Lender',
+    logo: loanLogo,
+  });
+  await api(page, '/accounts', {
+    name: 'Savings reserve',
+    type: 'SAVINGS',
+    openingDate: today,
+    currency: 'EUR',
+    initialBalance: 500,
+    institutionId: savingsBank.id,
+    isInterestEnabled: true,
+    interestPeriod: 'ANNUAL',
+    interestRate: 3,
+  });
+  await api(page, '/liabilities', {
+    name: 'Home loan',
+    type: 'LOAN',
+    startDate: today,
+    currency: 'EUR',
+    principal: 1500,
+    currentBalance: 1500,
+    minimumPayment: 25,
+    interestRate: 4,
+    institutionId: lender.id,
+  });
+  await page.evaluate(keys => {
+    localStorage.setItem(
+      'open_finance_dashboard_card_visibility',
+      JSON.stringify(
+        Object.fromEntries(
+          keys.map(key => [key, key === 'estimatedInterest' || key === 'borrowingCapacity'])
+        )
+      )
+    );
+    localStorage.setItem(
+      'open_finance_dashboard_layouts',
+      JSON.stringify({
+        lg: [
+          { i: 'borrowingCapacity', x: 0, y: 0, w: 7, h: 9 },
+          { i: 'estimatedInterest', x: 7, y: 0, w: 5, h: 9 },
+        ],
+      })
+    );
+  }, Object.keys(dashboardEn.cards));
+  await page.goto('/dashboard');
+  const tile = (title: string) =>
+    page
+      .locator('.react-grid-item')
+      .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+  const interest = tile(dashboardEn.estimatedInterest.title);
+  const capacity = tile(dashboardEn.borrowingCapacity.title);
+  const geometry = async () =>
+    Promise.all(
+      [interest, capacity].map(card =>
+        card.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const grid = el.parentElement!.getBoundingClientRect();
+          return [box.x - grid.x, box.y - grid.y, box.width, box.height].map(Math.round);
+        })
+      )
+    );
+  for (const width of [1600, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    let baseline: number[][] | undefined;
+    for (const [late, early] of [
+      ['borrowing-capacity', 'estimated-interest'],
+      ['estimated-interest', 'borrowing-capacity'],
+    ]) {
+      const match = '**/api/v1/dashboard/' + late + '*';
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      await page.route(match, async route => {
+        await gate;
+        await route.continue();
+      });
+      try {
+        const first = page.waitForResponse(response =>
+          new URL(response.url()).pathname.endsWith('/dashboard/' + early)
+        );
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await first;
+        await expect(
+          page.getByRole('heading', { name: dashboardEn.title, exact: true })
+        ).toBeVisible();
+        await expect(interest).toHaveCount(0);
+        await expect(capacity).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await expect(capacity).toBeVisible();
+      for (const [name, src] of [
+        ['Savings reserve', savingsLogo],
+        ['Home loan', loanLogo],
+      ]) {
+        const logo = interest.getByRole('button', { name: new RegExp(name) }).locator('img');
+        await expect(logo).toHaveAttribute('src', src);
+        await expect
+          .poll(() => logo.evaluate(el => (el as HTMLImageElement).naturalWidth))
+          .toBeGreaterThan(0);
+      }
+      const boxes = await geometry();
+      if (baseline) expect(boxes).toEqual(baseline);
+      else {
+        baseline = boxes;
+        if (width === 1600) {
+          expect(boxes[0][0]).toBeGreaterThan(boxes[1][0]);
+          expect(boxes[0][1]).toBe(boxes[1][1]);
+          expect(boxes[0][2]).toBeLessThan(boxes[1][2]);
+        } else {
+          expect(boxes[0][0]).toBe(boxes[1][0]);
+          expect(boxes[0][2]).toBe(boxes[1][2]);
+        }
+        await interest.screenshot({
+          path: testInfo.outputPath('interest-' + width + '.png'),
+          animations: 'disabled',
+        });
+      }
+      await page.unroute(match);
+    }
+  }
+});

@@ -189,6 +189,7 @@ export interface IAccountInterest {
   /** Net interest for January–December of the current year. */
   projectedInterest: number;
   sourceType?: 'ACCOUNT' | 'LIABILITY';
+  institutionId?: number | null;
 }
 
 /**

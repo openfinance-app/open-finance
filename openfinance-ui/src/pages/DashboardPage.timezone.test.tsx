@@ -1,9 +1,7 @@
-import { type ReactNode } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import DashboardPage from '@/pages/DashboardPage';
-import i18n from '@/test/i18n-test';
 
 interface Query {
   data?: unknown;
@@ -21,21 +19,6 @@ vi.mock('@/hooks/useDashboard', () => ({
   useNetWorthAllocation: () => state.queries.netWorthAllocation,
   useEstimatedInterest: () => state.queries.interest,
   useTransactionsByPeriod: () => state.queries.transactions,
-}));
-vi.mock('react-grid-layout/legacy', () => ({
-  WidthProvider: (component: unknown) => component,
-  Responsive: ({
-    children,
-    onBreakpointChange,
-  }: {
-    children: ReactNode;
-    onBreakpointChange: (value: string) => void;
-  }) => (
-    <div>
-      <button onClick={() => onBreakpointChange('xs')}>Use phone</button>
-      {children}
-    </div>
-  ),
 }));
 vi.mock('@/components/dashboard/RecentTransactionsCard', () => ({
   default: () => <div>RecentTransactionsCard</div>,

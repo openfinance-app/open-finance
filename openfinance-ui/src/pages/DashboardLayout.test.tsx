@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
@@ -17,19 +17,28 @@ interface GridProps {
   children: ReactNode;
   layouts: Record<string, Item[]>;
   onLayoutChange?: (current: Item[], all: Record<string, Item[]>) => void;
-  onBreakpointChange: (breakpoint: string) => void;
+  breakpoint: string;
   onDragStop: (layout: Item[]) => void;
   onResizeStop: (layout: Item[]) => void;
 }
 
-const grid = vi.hoisted(() => ({ current: undefined as GridProps | undefined }));
+const grid = vi.hoisted(() => ({
+  current: undefined as GridProps | undefined,
+  resize: vi.fn<(width: number) => void>(),
+}));
+vi.mock('react-grid-layout', async importOriginal => ({
+  ...(await importOriginal<typeof import('react-grid-layout')>()),
+  useContainerWidth: () => {
+    const [width, resize] = useState(1280);
+    grid.resize.mockImplementation(resize);
+    return { width, mounted: true, containerRef: null };
+  },
+}));
 
 vi.mock('react-grid-layout/legacy', () => ({
-  WidthProvider: (component: unknown) => component,
   Responsive: (props: GridProps) => {
     grid.current = props;
-    const { children, layouts, onLayoutChange, onBreakpointChange, onDragStop, onResizeStop } =
-      props;
+    const { children, layouts, onLayoutChange, onDragStop, onResizeStop } = props;
     // A controlled widget may echo equivalent automatic layouts after receiving props.
     useEffect(() => {
       const current = layouts.lg.map(item => ({ ...item }));
@@ -37,8 +46,7 @@ vi.mock('react-grid-layout/legacy', () => ({
     }, [layouts, onLayoutChange]);
     return (
       <div>
-        <button onClick={() => onBreakpointChange('xs')}>Use phone layout</button>
-        <button onClick={() => onBreakpointChange('md')}>Use tablet layout</button>
+        <button onClick={() => grid.resize(1024)}>Use tablet layout</button>
         <button onClick={() => onDragStop([])}>Finish empty move</button>
         <button onClick={() => onDragStop(layouts.lg)}>Finish unchanged move</button>
         <button onClick={() => onResizeStop([{ i: 'netWorth', x: 0, y: 1, w: 6, h: 8 }])}>
@@ -49,7 +57,6 @@ vi.mock('react-grid-layout/legacy', () => ({
         </button>
         <button
           onClick={() => {
-            onBreakpointChange('lg');
             onDragStop([{ i: 'netWorth', x: 2, y: 0, w: 4, h: 5 }]);
           }}
         >

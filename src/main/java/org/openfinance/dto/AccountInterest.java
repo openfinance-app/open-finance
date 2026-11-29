@@ -31,6 +31,8 @@ public class AccountInterest {
     /** Identifies the details page even when a repaid liability has no projected interest. */
     private SourceType sourceType;
 
+    private Long institutionId;
+
     public enum SourceType {
         ACCOUNT,
         LIABILITY

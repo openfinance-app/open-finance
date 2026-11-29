@@ -1,3 +1,4 @@
+import { useInstitutions } from '@/hooks/useInstitutions';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, exactSum } from '@/utils/exact-decimal';
 import { useState, useMemo } from 'react';
@@ -23,6 +24,30 @@ function isLiability(interest: IAccountInterest): boolean {
   return interest.sourceType ? interest.sourceType === 'LIABILITY' : interest.projectedInterest < 0;
 }
 
+function InterestLogo({ src }: { src?: string }) {
+  const [failedSource, setFailedSource] = useState<string>();
+  if (src && src !== failedSource) {
+    return (
+      <img
+        src={src}
+        alt=""
+        width={32}
+        height={32}
+        className="size-8 shrink-0 rounded object-contain"
+        onError={() => setFailedSource(src)}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-8 shrink-0 items-center justify-center rounded bg-blue-500/10 text-blue-500"
+    >
+      <PiggyBank className="size-4" />
+    </span>
+  );
+}
+
 /**
  * EstimatedInterestCard - Displays estimated interest earned across accounts
  * Dashboard Estimated Interest component
@@ -43,6 +68,14 @@ export default function EstimatedInterestCard({
   } = useSecondaryConversion(summary.currency || DEFAULT_CURRENCY);
   const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
+
+  const { data: institutions } = useInstitutions(
+    summary.accounts?.some(row => row.institutionId != null) ?? false
+  );
+  const logos = useMemo(
+    () => new Map(institutions?.map(institution => [institution.id, institution.logo])),
+    [institutions]
+  );
 
   const openDetails = (interest: IAccountInterest) => {
     navigate(
@@ -151,18 +184,20 @@ export default function EstimatedInterestCard({
               {t('estimatedInterest.noData')}
             </div>
           ) : (
-            filteredAccounts.map((account, index) => (
+            filteredAccounts.map(account => (
               <button
                 type="button"
-                key={`${account.accountId}-${isLiability(account) ? 'liability' : 'account'}-${index}`}
+                key={`${account.accountId}-${isLiability(account) ? 'liability' : 'account'}`}
                 onClick={() => openDetails(account)}
                 className="w-full min-w-0 flex flex-wrap justify-between items-center gap-2 p-3 hover:bg-surface-elevated rounded-lg transition-colors border border-transparent hover:border-border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 aria-label={t('estimatedInterest.viewDetails', { account: account.accountName })}
               >
                 <div className="min-w-0 flex flex-1 basis-24 items-center gap-3 overflow-hidden">
-                  <div className="w-8 h-8 rounded bg-blue-500/10 flex items-center justify-center text-blue-500 shrink-0">
-                    <PiggyBank className="w-4 h-4" />
-                  </div>
+                  <InterestLogo
+                    src={
+                      account.institutionId == null ? undefined : logos.get(account.institutionId)
+                    }
+                  />
                   <span
                     className="text-sm font-medium text-text-primary truncate"
                     title={account.accountName}

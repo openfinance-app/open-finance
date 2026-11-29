@@ -1,4 +1,3 @@
-import { type ReactNode } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
@@ -21,21 +20,6 @@ vi.mock('@/hooks/useDashboard', () => ({
   useNetWorthAllocation: () => state.queries.netWorthAllocation,
   useEstimatedInterest: () => state.queries.interest,
   useTransactionsByPeriod: () => state.queries.transactions,
-}));
-vi.mock('react-grid-layout/legacy', () => ({
-  WidthProvider: (component: unknown) => component,
-  Responsive: ({
-    children,
-    onBreakpointChange,
-  }: {
-    children: ReactNode;
-    onBreakpointChange: (value: string) => void;
-  }) => (
-    <div>
-      <button onClick={() => onBreakpointChange('xs')}>Use phone</button>
-      {children}
-    </div>
-  ),
 }));
 vi.mock('@/components/dashboard/RecentTransactionsCard', () => ({
   default: () => <div>RecentTransactionsCard</div>,
@@ -206,14 +190,34 @@ describe('dashboard request and presentation boundaries', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('renders newly available performance and interest cards and keeps them after changing breakpoint', () => {
+  it.each(['interest', 'borrowing'])(
+    'keeps the first grid layout independent of a late %s response',
+    last => {
+      state.queries.interest.isLoading = true;
+      state.queries.borrowing.isLoading = true;
+      const { rerender } = renderWithProviders(<DashboardPage />);
+      const finish = (key: string) => {
+        state.queries[key] = {
+          isLoading: false,
+          data: key === 'interest' ? { accounts: [{ accountId: 1 }] } : {},
+        };
+        rerender(<DashboardPage />);
+      };
+      finish(last === 'interest' ? 'borrowing' : 'interest');
+      expect(screen.queryByText('BorrowingCapacityCard')).toBeNull();
+      expect(screen.queryByText('EstimatedInterestCard')).toBeNull();
+      finish(last);
+      expect(screen.getByText('BorrowingCapacityCard')).toBeInTheDocument();
+      expect(screen.getByText('EstimatedInterestCard')).toBeInTheDocument();
+    }
+  );
+
+  it('renders newly available performance and interest cards', () => {
     state.queries.performance.data = [{ assetId: 1 }];
     state.queries.interest.data = { accounts: [{ accountId: 1 }] };
     renderWithProviders(<DashboardPage />);
     expect(screen.getByText('PortfolioPerformanceCards')).toBeInTheDocument();
     expect(screen.getByText('EstimatedInterestCard')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Use phone' }));
-    expect(screen.getByText('PortfolioPerformanceCards')).toBeInTheDocument();
   });
 
   it.each(['single-day', 'missing-opening', 'zero-opening', 'missing-closing'])(
