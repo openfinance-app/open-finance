@@ -7,8 +7,10 @@ import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import java.lang.annotation.Annotation;
 import java.util.List;
+import java.util.Locale;
 import org.hibernate.community.dialect.SQLiteDialect;
 import org.openfinance.service.CountryBorrowingRates;
+import org.openfinance.service.history.HistoryChangeSet;
 import org.openfinance.validation.ValidAccountType;
 import org.openfinance.validation.ValidCurrency;
 import org.openfinance.validation.ValidPassword;
@@ -27,7 +29,7 @@ import org.springframework.core.NativeDetector;
 
 @Configuration(proxyBeanMethods = false)
 @ImportRuntimeHints(NativeImageConfiguration.Hints.class)
-@RegisterReflectionForBinding(CountryBorrowingRates.Rates.class)
+@RegisterReflectionForBinding({CountryBorrowingRates.Rates.class, HistoryChangeSet.class})
 class NativeImageConfiguration {
 
     @Bean
@@ -71,6 +73,8 @@ class NativeImageConfiguration {
                     TypeReference.of("org.openfinance.service.ai.OllamaAIProvider$Assistant");
             hints.proxies().registerJdkProxy(assistant);
             hints.reflection().registerType(assistant, MemberCategory.INVOKE_PUBLIC_METHODS);
+            // The RSS cache key evaluates Locale.language through Spring Expression Language.
+            hints.reflection().registerType(Locale.class, MemberCategory.INVOKE_PUBLIC_METHODS);
             registerCacheFactories(hints);
             registerConstraints(hints);
             registerJwtTypes(hints);

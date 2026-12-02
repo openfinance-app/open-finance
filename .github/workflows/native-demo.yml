@@ -40,5 +40,7 @@ jobs:
           curl -fsS http://localhost:8080/api/v1/config/security | jq -e '.registrationEnabled == false'
           status=$(curl -so /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"username":"visitor","email":"visitor@example.org","password":"SecureDemo123!"}' http://localhost:8080/api/v1/auth/register)
           test "$status" = 403
-          curl --retry 10 --retry-all-errors --retry-delay 2 -fsS -H 'Content-Type: application/json' -d '{"username":"demo","password":"demo123"}' http://localhost:8080/api/v1/auth/login | jq -e '.token | length > 0'
+          token=$(curl --retry 10 --retry-all-errors --retry-delay 2 -fsS -H 'Content-Type: application/json' -d '{"username":"demo","password":"demo123"}' http://localhost:8080/api/v1/auth/login | jq -er '.token')
+          curl -fsS --max-time 75 -H "Authorization: Bearer $token" http://localhost:8080/api/v1/rss/finance | jq -e 'type == "array"'
+          if docker logs demo 2>&1 | grep -q 'Cannot capture reversible action'; then exit 1; fi
           docker push "$IMAGE"
