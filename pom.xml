@@ -16,7 +16,7 @@
     <!-- Project Metadata -->
     <groupId>org.openfinance</groupId>
     <artifactId>open-finance-backend</artifactId>
-    <version>0.5.32-beta</version>
+    <version>0.5.33-beta</version>
     <name>Open-Finance Backend</name>
     <description>Personal wealth management application backend</description>
 
@@ -44,6 +44,7 @@
         <spotless.version>2.41.1</spotless.version>
         <rest-assured.version>5.4.0</rest-assured.version>
         <dependency-check.version>12.2.2</dependency-check.version>
+        <sentry.version>8.66.0</sentry.version>
         <langchain4j.version>1.0.0-beta2</langchain4j.version>
         <!--
             The check-line-counts.sh script requires a POSIX shell and only runs on Linux CI.
@@ -133,7 +134,21 @@
 
     <!-- Dependencies -->
     <dependencies>
+        <dependency>
+            <groupId>io.sentry</groupId>
+            <artifactId>sentry-spring-boot-starter-jakarta</artifactId>
+            <version>${sentry.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.sentry</groupId>
+            <artifactId>sentry-logback</artifactId>
+            <version>${sentry.version}</version>
+        </dependency>
         <!-- Spring Boot Starters -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

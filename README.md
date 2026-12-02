@@ -14,6 +14,12 @@
 
 ---
 
+The hosted edition is [OpenFinance Cloud](https://openfinancecloud.com).
+
+## Optional Sentry monitoring
+
+Set `SENTRY_DSN` to opt in to backend error reporting, request traces, Logback warnings and errors, and Micrometer measurements. Omit the DSN for a local-only installation. Set `SENTRY_ENVIRONMENT` to identify the deployment. `SENTRY_RELEASE` defaults to the application version, `SENTRY_TRACES_SAMPLE_RATE` to 0.1, and `SENTRY_LOG_LEVEL` to WARN. Default PII and request body collection are disabled.
+
 ## Features
 
 - **Core finance** — Accounts, transactions (splits, bulk edit, transfers), categories, payees, and financial institutions

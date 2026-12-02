@@ -50,6 +50,11 @@ services:
       TZ: "${TZ:-UTC}"
       SPRING_DATASOURCE_URL: "jdbc:sqlite:/app/data/openfinance.db?foreign_keys=on&journal_mode=WAL&busy_timeout=10000"
       JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+      SENTRY_DSN:
+      SENTRY_ENVIRONMENT:
+      SENTRY_RELEASE:
+      SENTRY_TRACES_SAMPLE_RATE:
+      SENTRY_LOG_LEVEL:
       APPLICATION_ENCRYPTION_ENABLED: "${APPLICATION_ENCRYPTION_ENABLED:-false}"
       APPLICATION_AI_OLLAMA_BASE_URL: "http://ollama:11434"
       APPLICATION_AI_OLLAMA_MODEL: "${APPLICATION_AI_OLLAMA_MODEL:-qwen2.5:0.5b}"

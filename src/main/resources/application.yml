@@ -258,6 +258,23 @@ logging:
 jwt:
   secret: REPLACE_WITH_SECURE_SECRET_IN_PRODUCTION
   expiration: 2678400000 # 31 days; authenticated API activity renews the JWT
+# Keep the DSN property present during native AOT. An empty value disables the SDK at runtime.
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:production}
+  release: ${SENTRY_RELEASE:@project.version@}
+  send-default-pii: false
+  max-request-body-size: none
+  traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:0.1}
+  enable-cache-tracing: true
+  logs:
+    enabled: true
+  logging:
+    minimum-level: ${SENTRY_LOG_LEVEL:WARN}
+    minimum-breadcrumb-level: WARN
+    minimum-event-level: ERROR
+  metrics:
+    enabled: true
 management:
   endpoints:
     web:
