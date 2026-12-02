@@ -169,6 +169,7 @@ export default function LoginPage() {
   };
 
   const errorMessage = getErrorMessage();
+  const liveDemo = securityConfig.data?.liveDemoEnabled === true;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4 relative overflow-hidden">
@@ -185,14 +186,28 @@ export default function LoginPage() {
         <div className="text-center mb-8 flex flex-col items-center">
           <AppLogo size={44} showText={false} className="mb-5" />
           <h1 className="font-display text-[32px] leading-9 uppercase tracking-[0.08em] text-text-primary mb-2">
-            {t('login.title')}
+            {securityConfig.isLoading
+              ? 'OpenFinance'
+              : t(liveDemo ? 'login.demoTitle' : 'login.title')}
           </h1>
-          <p className="text-text-secondary">{t('login.subtitle')}</p>
+          {!securityConfig.isLoading && !liveDemo && (
+            <p className="text-text-secondary">{t('login.subtitle')}</p>
+          )}
         </div>
 
         {/* Login Form — the vault door plate */}
-        <div className="bg-surface rounded-[var(--radius-card)] p-6 border border-border shadow-plate-lift">
-          <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+        {securityConfig.isLoading ? (
+          <p role="status" className="text-center text-text-secondary">
+            {t('common:loading')}
+          </p>
+        ) : (
+          <div
+            className={
+              liveDemo
+                ? 'space-y-4'
+                : 'space-y-4 bg-surface rounded-[var(--radius-card)] p-6 border border-border shadow-plate-lift'
+            }
+          >
             {/* Success Message (e.g., after registration) */}
             {successMessage && (
               <div className="bg-success/10 border border-success rounded-lg p-3 text-success text-sm flex gap-2">
@@ -214,162 +229,173 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Username Field */}
-            <div>
-              <Input
-                id="username"
-                {...register('username')}
-                label={t('login.username.label')}
-                type="text"
-                placeholder={t('login.username.placeholder')}
-                icon={<User className="h-5 w-5" />}
-                error={errors.username?.message ? t(errors.username.message) : undefined}
-                autoComplete="username"
-                autoFocus
-              />
-            </div>
-
-            {/* Password Field */}
-            <div>
-              <div className="relative">
-                <Input
-                  id="password"
-                  {...register('password')}
-                  label={t('login.password.label')}
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  icon={<Lock className="h-5 w-5" />}
-                  className="pr-10"
-                  error={errors.password?.message ? t(errors.password.message) : undefined}
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className={passwordRevealButtonClass}
-                  aria-label={showPassword ? t('login.password.hide') : t('login.password.show')}
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-              </div>
-            </div>
-
-            {/* Master Password Field */}
-            {encryptionEnabled && (
-              <div>
-                <div className="relative">
-                  <Shield
-                    className="absolute left-3 top-10 h-5 w-5 text-primary"
-                    aria-hidden="true"
-                  />
+            {liveDemo ? (
+              <Button
+                className="w-full"
+                size="lg"
+                isLoading={loginMutation.isPending}
+                type="button"
+                disabled={loginMutation.isPending}
+                onClick={() =>
+                  handleFormSubmit({
+                    username: 'demo',
+                    password: 'demo123',
+                    masterPassword: 'master123',
+                    rememberMe: false,
+                  })
+                }
+              >
+                {t('login.openDemo')}
+              </Button>
+            ) : (
+              <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+                {/* Username Field */}
+                <div>
                   <Input
-                    id="masterPassword"
-                    {...register('masterPassword')}
-                    label={t('login.masterPassword.label')}
-                    type={showMasterPassword ? 'text' : 'password'}
-                    placeholder="••••••••••••"
-                    className="pl-10 pr-10"
-                    error={
-                      errors.masterPassword?.message ? t(errors.masterPassword.message) : undefined
-                    }
-                    autoComplete="current-password"
-                    helperText={t('login.masterPassword.helper')}
+                    id="username"
+                    {...register('username')}
+                    label={t('login.username.label')}
+                    type="text"
+                    placeholder={t('login.username.placeholder')}
+                    icon={<User className="h-5 w-5" />}
+                    error={errors.username?.message ? t(errors.username.message) : undefined}
+                    autoComplete="username"
+                    autoFocus
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowMasterPassword(!showMasterPassword)}
-                    className={passwordRevealButtonClass}
-                    aria-label={
-                      showMasterPassword
-                        ? t('login.masterPassword.hide')
-                        : t('login.masterPassword.show')
-                    }
-                    aria-pressed={showMasterPassword}
-                  >
-                    {showMasterPassword ? (
-                      <EyeOff className="h-5 w-5" />
-                    ) : (
-                      <Eye className="h-5 w-5" />
-                    )}
-                  </button>
                 </div>
-              </div>
+
+                {/* Password Field */}
+                <div>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      {...register('password')}
+                      label={t('login.password.label')}
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      icon={<Lock className="h-5 w-5" />}
+                      className="pr-10"
+                      error={errors.password?.message ? t(errors.password.message) : undefined}
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className={passwordRevealButtonClass}
+                      aria-label={
+                        showPassword ? t('login.password.hide') : t('login.password.show')
+                      }
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Master Password Field */}
+                {encryptionEnabled && (
+                  <div>
+                    <div className="relative">
+                      <Shield
+                        className="absolute left-3 top-10 h-5 w-5 text-primary"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        id="masterPassword"
+                        {...register('masterPassword')}
+                        label={t('login.masterPassword.label')}
+                        type={showMasterPassword ? 'text' : 'password'}
+                        placeholder="••••••••••••"
+                        className="pl-10 pr-10"
+                        error={
+                          errors.masterPassword?.message
+                            ? t(errors.masterPassword.message)
+                            : undefined
+                        }
+                        autoComplete="current-password"
+                        helperText={t('login.masterPassword.helper')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowMasterPassword(!showMasterPassword)}
+                        className={passwordRevealButtonClass}
+                        aria-label={
+                          showMasterPassword
+                            ? t('login.masterPassword.hide')
+                            : t('login.masterPassword.show')
+                        }
+                        aria-pressed={showMasterPassword}
+                      >
+                        {showMasterPassword ? (
+                          <EyeOff className="h-5 w-5" />
+                        ) : (
+                          <Eye className="h-5 w-5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Remember Me Checkbox */}
+                <div className="flex items-start space-x-2">
+                  <input
+                    {...register('rememberMe')}
+                    type="checkbox"
+                    id="remember-me"
+                    data-testid="remember-me-checkbox"
+                    className="h-4 w-4 mt-0.5 rounded border-border bg-surface text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface cursor-pointer"
+                  />
+                  <div className="flex-1">
+                    <label
+                      htmlFor="remember-me"
+                      className="text-sm text-text-primary cursor-pointer select-none"
+                    >
+                      {t('login.rememberMe.label')}
+                    </label>
+                    <p className="text-xs text-text-secondary mt-0.5 flex items-start gap-1.5">
+                      <AlertTriangle
+                        className="h-3.5 w-3.5 mt-px shrink-0 text-warning"
+                        aria-hidden="true"
+                      />
+                      <span>{t('login.rememberMe.warning')}</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Submit Button */}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  className="w-full"
+                  isLoading={isSubmitting || loginMutation.isPending}
+                  disabled={isSubmitting || loginMutation.isPending}
+                >
+                  {isSubmitting || loginMutation.isPending
+                    ? t('login.submitting')
+                    : t('login.submit')}
+                </Button>
+              </form>
             )}
 
-            {/* Remember Me Checkbox */}
-            <div className="flex items-start space-x-2">
-              <input
-                {...register('rememberMe')}
-                type="checkbox"
-                id="remember-me"
-                data-testid="remember-me-checkbox"
-                className="h-4 w-4 mt-0.5 rounded border-border bg-surface text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface cursor-pointer"
-              />
-              <div className="flex-1">
-                <label
-                  htmlFor="remember-me"
-                  className="text-sm text-text-primary cursor-pointer select-none"
-                >
-                  {t('login.rememberMe.label')}
-                </label>
-                <p className="text-xs text-text-secondary mt-0.5 flex items-start gap-1.5">
-                  <AlertTriangle
-                    className="h-3.5 w-3.5 mt-px shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                  <span>{t('login.rememberMe.warning')}</span>
+            {!liveDemo && securityConfig.data?.registrationEnabled !== false && (
+              <div className="mt-5 text-center">
+                <p className="text-text-secondary text-sm">
+                  {t('login.noAccount')}{' '}
+                  <Link
+                    to={ROUTES.REGISTER}
+                    className="text-primary hover:text-primary/90 font-medium transition-colors"
+                  >
+                    {t('login.createAccount')}
+                  </Link>
                 </p>
               </div>
-            </div>
-
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              className="w-full"
-              isLoading={isSubmitting || loginMutation.isPending}
-              disabled={isSubmitting || loginMutation.isPending}
-            >
-              {isSubmitting || loginMutation.isPending ? t('login.submitting') : t('login.submit')}
-            </Button>
-          </form>
-
-          {securityConfig.data?.liveDemoEnabled && (
-            <Button
-              className="mt-4 w-full"
-              type="button"
-              disabled={loginMutation.isPending}
-              onClick={() =>
-                handleFormSubmit({
-                  username: 'demo',
-                  password: 'demo123',
-                  masterPassword: 'master123',
-                  rememberMe: false,
-                })
-              }
-            >
-              {t('login.openDemo')}
-            </Button>
-          )}
-          {securityConfig.data?.registrationEnabled !== false && (
-            <div className="mt-5 text-center">
-              <p className="text-text-secondary text-sm">
-                {t('login.noAccount')}{' '}
-                <Link
-                  to={ROUTES.REGISTER}
-                  className="text-primary hover:text-primary/90 font-medium transition-colors"
-                >
-                  {t('login.createAccount')}
-                </Link>
-              </p>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Security Notice */}
-        {encryptionEnabled && (
+        {!securityConfig.isLoading && !liveDemo && encryptionEnabled && (
           <div className="mt-5 bg-surface-elevated/50 rounded-lg p-4 border border-border/50">
             <div className="flex gap-3">
               <Shield className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" aria-hidden="true" />
