@@ -336,18 +336,36 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {/* Register Link */}
-          <div className="mt-5 text-center">
-            <p className="text-text-secondary text-sm">
-              {t('login.noAccount')}{' '}
-              <Link
-                to={ROUTES.REGISTER}
-                className="text-primary hover:text-primary/90 font-medium transition-colors"
-              >
-                {t('login.createAccount')}
-              </Link>
-            </p>
-          </div>
+          {securityConfig.data?.liveDemoEnabled && (
+            <Button
+              className="mt-4 w-full"
+              type="button"
+              disabled={loginMutation.isPending}
+              onClick={() =>
+                handleFormSubmit({
+                  username: 'demo',
+                  password: 'demo123',
+                  masterPassword: 'master123',
+                  rememberMe: false,
+                })
+              }
+            >
+              {t('login.openDemo')}
+            </Button>
+          )}
+          {securityConfig.data?.registrationEnabled !== false && (
+            <div className="mt-5 text-center">
+              <p className="text-text-secondary text-sm">
+                {t('login.noAccount')}{' '}
+                <Link
+                  to={ROUTES.REGISTER}
+                  className="text-primary hover:text-primary/90 font-medium transition-colors"
+                >
+                  {t('login.createAccount')}
+                </Link>
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Security Notice */}

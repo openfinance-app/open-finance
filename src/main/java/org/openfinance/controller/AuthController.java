@@ -56,6 +56,9 @@ public class AuthController {
     private final UserService userService;
     private final AuthService authService;
 
+    @org.springframework.beans.factory.annotation.Value("${application.registration.enabled:true}")
+    private boolean registrationEnabled = true;
+
     /**
      * Registers a new user account.
      *
@@ -104,6 +107,9 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(
             @Valid @RequestBody UserRegistrationRequest request) {
+        if (!registrationEnabled) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         log.info("Received registration request for username: {}", request.getUsername());
 
         UserResponse response = userService.registerUser(request);

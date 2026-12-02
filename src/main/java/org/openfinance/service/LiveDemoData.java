@@ -44,8 +44,8 @@ import org.openfinance.security.EncryptionKeyCache;
 import org.openfinance.security.KeyManagementService;
 import org.openfinance.security.PasswordService;
 import org.openfinance.util.ReportingClock;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,8 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Seeds a complete, realistic live-demo dataset for the Open-Finance demo environment.
  *
- * <p>This bean is only instantiated when {@code application.live-demo.enabled=true} is set, so it
- * has no impact on production or test environments unless explicitly enabled.
+ * <p>The runner seeds data only when {@code application.live-demo.enabled=true} is set, so it has
+ * no impact on production or test environments unless explicitly enabled.
  *
  * <p>The demo persona is <em>Sophie Martin</em>, a 34-year-old software engineer based in Paris,
  * France, with a diversified portfolio, two real-estate properties, realistic recurring expenses
@@ -71,11 +71,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@ConditionalOnProperty(
-        name = "application.live-demo.enabled",
-        havingValue = "true",
-        matchIfMissing = false)
 public class LiveDemoData implements CommandLineRunner {
+
+    @Value("${application.live-demo.enabled:false}")
+    private boolean enabled;
 
     // ── Repositories ──────────────────────────────────────────────────────────
     private final UserRepository userRepository;
@@ -109,6 +108,9 @@ public class LiveDemoData implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        if (!enabled) {
+            return;
+        }
         log.info("Live demo mode enabled — checking whether seeding is needed...");
         seedDemoData();
     }
@@ -130,6 +132,7 @@ public class LiveDemoData implements CommandLineRunner {
         User user =
                 User.builder()
                         .username(DEMO_USERNAME)
+                        .onboardingComplete(true)
                         .email("demo@openfinance.app")
                         .passwordHash(passwordHash)
                         .masterPasswordSalt(saltBase64)

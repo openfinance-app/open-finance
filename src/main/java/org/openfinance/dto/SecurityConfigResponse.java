@@ -13,4 +13,6 @@ import lombok.NoArgsConstructor;
 public class SecurityConfigResponse {
 
     private boolean encryptionEnabled;
+    private boolean registrationEnabled;
+    private boolean liveDemoEnabled;
 }

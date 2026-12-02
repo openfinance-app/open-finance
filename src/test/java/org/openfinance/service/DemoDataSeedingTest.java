@@ -111,6 +111,7 @@ class DemoDataSeedingTest {
             throws Exception {
         prepareSeed();
         encryptionProperties.setEnabled(encrypted);
+        ReflectionTestUtils.setField(liveDemo, "enabled", true);
         liveDemo.run();
 
         assertFinancialData();
@@ -146,6 +147,7 @@ class DemoDataSeedingTest {
     void liveDemoDoesNotOverwriteAnExistingUser() throws Exception {
         when(userRepository.findByUsername("demo"))
                 .thenReturn(Optional.of(User.builder().id(USER_ID).build()));
+        ReflectionTestUtils.setField(liveDemo, "enabled", true);
         liveDemo.run();
         verify(userRepository, never()).save(any());
         verifyNoInteractions(accountRepository, categorySeeder, keyManagementService);

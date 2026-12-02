@@ -12,7 +12,7 @@
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { ROUTES } from '@/constants/routes';
 import { Lock, Mail, User, Shield, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
@@ -83,6 +83,10 @@ export default function RegisterPage() {
     }
     return apiMessage || err?.message || 'Registration failed. Please try again.';
   };
+
+  if (securityConfig.data?.registrationEnabled === false) {
+    return <Navigate to={ROUTES.LOGIN} replace />;
+  }
 
   const errorMessage = getErrorMessage();
 

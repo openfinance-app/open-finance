@@ -2,6 +2,8 @@ import apiClient from '@/services/apiClient';
 
 export interface SecurityConfig {
   encryptionEnabled: boolean;
+  registrationEnabled?: boolean;
+  liveDemoEnabled?: boolean;
 }
 
 export async function fetchSecurityConfig(): Promise<SecurityConfig> {
