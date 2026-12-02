@@ -91,8 +91,6 @@ application:
     # Per-brand slug -> full-domain overrides for names whose TLD differs from default-tld, e.g.:
     # domain-overrides:
     #   caissedepargne: caisse-epargne.fr
-  registration:
-    enabled: true
   live-demo:
     # Set to true only in development/demo environments.
     # When enabled, seeds a complete realistic dataset for the 'demo' user on first startup.

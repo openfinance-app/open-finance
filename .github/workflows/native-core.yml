@@ -1,7 +1,7 @@
-name: Native demo image
+name: Native release image
 on:
   push:
-    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,19 +26,16 @@ jobs:
           tags: ghcr.io/openfinance-app/open-finance:native-${{ github.sha }}
           cache-from: type=gha,scope=native
           cache-to: type=gha,scope=native,mode=max
-      - name: Exercise seeded native app before publishing
+      - name: Exercise native application before publishing
         env:
           IMAGE: ghcr.io/openfinance-app/open-finance:native-${{ github.sha }}
         run: |
           set -eu
           docker run -d --name demo -p 127.0.0.1:8080:8080 \
-            -e JWT_SECRET="$(openssl rand -hex 48)" -e APPLICATION_LIVE_DEMO_ENABLED=true \
-            -e APPLICATION_REGISTRATION_ENABLED=false -e APPLICATION_ENCRYPTION_ENABLED=false "$IMAGE"
+            -e JWT_SECRET="$(openssl rand -hex 48)" \
+            -e APPLICATION_ENCRYPTION_ENABLED=false "$IMAGE"
           trap 'docker logs --tail 150 demo' EXIT
           curl --retry 40 --retry-all-errors --retry-delay 3 -fsS http://localhost:8080/api/v1/health
           curl -fsS http://localhost:8080/ | grep -iq '<!doctype html>'
-          curl -fsS http://localhost:8080/api/v1/config/security | jq -e '.registrationEnabled == false'
-          status=$(curl -so /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"username":"visitor","email":"visitor@example.org","password":"SecureDemo123!"}' http://localhost:8080/api/v1/auth/register)
-          test "$status" = 403
-          curl --retry 10 --retry-all-errors --retry-delay 2 -fsS -H 'Content-Type: application/json' -d '{"username":"demo","password":"demo123"}' http://localhost:8080/api/v1/auth/login | jq -e '.token | length > 0'
+          curl -fsS http://localhost:8080/api/v1/config/security | jq -e '.encryptionEnabled == false'
           docker push "$IMAGE"

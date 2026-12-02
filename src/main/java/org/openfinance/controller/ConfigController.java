@@ -18,17 +18,9 @@ public class ConfigController {
     private final EncryptionProperties encryptionProperties;
     private final ImportProperties importProperties;
 
-    @org.springframework.beans.factory.annotation.Value("${application.registration.enabled:true}")
-    private boolean registrationEnabled = true;
-
-    @org.springframework.beans.factory.annotation.Value("${application.live-demo.enabled:false}")
-    private boolean liveDemoEnabled;
-
     @GetMapping("/security")
     public SecurityConfigResponse getSecurityConfig() {
         return SecurityConfigResponse.builder()
-                .registrationEnabled(registrationEnabled)
-                .liveDemoEnabled(liveDemoEnabled)
                 .encryptionEnabled(encryptionProperties.isEnabled())
                 .build();
     }

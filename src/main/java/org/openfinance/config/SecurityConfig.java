@@ -77,9 +77,6 @@ public class SecurityConfig {
     @Value("${application.cors.allowed-origins:http://localhost:3000}")
     private String allowedOrigins;
 
-    @Value("${application.live-demo.enabled:false}")
-    private boolean liveDemoEnabled;
-
     /**
      * Creates the encryption key filter bean, registered exclusively in the security filter chain
      * (not auto-registered as a servlet filter via {@code @Component}) to avoid double-firing.
@@ -123,57 +120,45 @@ public class SecurityConfig {
 
                 // Configure authorization rules
                 .authorizeHttpRequests(
-                        auth -> {
-                            if (liveDemoEnabled) {
-                                // All visitors share the sample account and its credentials.
-                                auth.requestMatchers(
-                                                "/api/v1/users/me/password",
-                                                "/api/v1/users/me/master-password",
-                                                "/api/v1/backup/**")
-                                        .denyAll();
-                                auth.requestMatchers(
-                                                org.springframework.http.HttpMethod.PUT,
-                                                "/api/v1/auth/profile")
-                                        .denyAll();
-                            }
-                            auth
-                                    // Public auth + health endpoints
-                                    .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login")
-                                    .permitAll()
-                                    .requestMatchers("/api/v1/config/security")
-                                    .permitAll()
-                                    .requestMatchers("/api/v1/health/**")
-                                    .permitAll()
-                                    .requestMatchers("/api/v1/ai/health")
-                                    .permitAll()
-                                    // Requirement TASK-16.2.5: Expose actuator health
-                                    // endpoint
-                                    // publicly
-                                    .requestMatchers("/actuator/health", "/actuator/info")
-                                    .permitAll()
-                                    // Requirement TASK-15.3.2: Swagger / OpenAPI UI
-                                    // endpoints
-                                    // are public
-                                    .requestMatchers(
-                                            "/swagger-ui.html",
-                                            "/swagger-ui/**",
-                                            "/v3/api-docs",
-                                            "/v3/api-docs/**",
-                                            "/swagger-resources/**",
-                                            "/webjars/**")
-                                    .permitAll()
-                                    // All API routes (except those already permitted above)
-                                    // require authentication
-                                    .requestMatchers("/api/**")
-                                    .authenticated()
-                                    // SPA shell and static assets are public — index.html
-                                    // contains no sensitive
-                                    // data; authenticated data is fetched via protected
-                                    // /api/**
-                                    // endpoints above.
-                                    .anyRequest()
-                                    .permitAll();
-                        })
+                        auth ->
+                                auth
+                                        // Public auth + health endpoints
+                                        .requestMatchers(
+                                                "/api/v1/auth/register", "/api/v1/auth/login")
+                                        .permitAll()
+                                        .requestMatchers("/api/v1/config/security")
+                                        .permitAll()
+                                        .requestMatchers("/api/v1/health/**")
+                                        .permitAll()
+                                        .requestMatchers("/api/v1/ai/health")
+                                        .permitAll()
+                                        // Requirement TASK-16.2.5: Expose actuator health
+                                        // endpoint
+                                        // publicly
+                                        .requestMatchers("/actuator/health", "/actuator/info")
+                                        .permitAll()
+                                        // Requirement TASK-15.3.2: Swagger / OpenAPI UI
+                                        // endpoints
+                                        // are public
+                                        .requestMatchers(
+                                                "/swagger-ui.html",
+                                                "/swagger-ui/**",
+                                                "/v3/api-docs",
+                                                "/v3/api-docs/**",
+                                                "/swagger-resources/**",
+                                                "/webjars/**")
+                                        .permitAll()
+                                        // All API routes (except those already permitted above)
+                                        // require authentication
+                                        .requestMatchers("/api/**")
+                                        .authenticated()
+                                        // SPA shell and static assets are public — index.html
+                                        // contains no sensitive
+                                        // data; authenticated data is fetched via protected
+                                        // /api/**
+                                        // endpoints above.
+                                        .anyRequest()
+                                        .permitAll())
 
                 // Configure stateless session management (JWT-based)
                 .sessionManagement(
