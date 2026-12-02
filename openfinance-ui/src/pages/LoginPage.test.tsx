@@ -32,13 +32,14 @@ describe('LoginPage', () => {
   const mockUseLogin = vi.mocked(useLogin);
 
   const mockSecurityConfig = (
-    data: { encryptionEnabled: boolean } | undefined,
-    isError = false
+    data: ReturnType<typeof useSecurityConfig>['data'],
+    isError = false,
+    isLoading = false
   ) => {
     vi.mocked(useSecurityConfig).mockReturnValue({
       data,
       isError,
-      isLoading: false,
+      isLoading,
     } as ReturnType<typeof useSecurityConfig>);
   };
 
@@ -64,6 +65,38 @@ describe('LoginPage', () => {
       submittedAt: 0,
       context: undefined,
     } as unknown as UseMutationResult<LoginResponse, AxiosError, LoginRequest>);
+  });
+
+  it('keeps credential fields off screen while resolving the instance mode', () => {
+    mockSecurityConfig(undefined, false, true);
+    renderWithProviders(<LoginPage />);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument();
+  });
+
+  it('offers only demo entry and allows retrying after a failed sign-in', async () => {
+    mockSecurityConfig({
+      encryptionEnabled: false,
+      liveDemoEnabled: true,
+      registrationEnabled: true,
+    });
+    mockMutateAsync.mockRejectedValueOnce(new Error('Demo temporarily unavailable'));
+    renderWithProviders(<LoginPage />);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /create one/i })).not.toBeInTheDocument();
+    const enter = screen.getByRole('button', { name: /enter the demo/i });
+    fireEvent.click(enter);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Demo temporarily unavailable');
+    fireEvent.click(enter);
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(2));
+    expect(mockMutateAsync).toHaveBeenLastCalledWith({
+      username: 'demo',
+      password: 'demo123',
+      rememberMe: false,
+    });
   });
 
   it('should render form and validation errors', async () => {
