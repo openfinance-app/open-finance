@@ -63,16 +63,68 @@ jobs:
             type=raw,value=latest
             type=semver,pattern=v{{version}}
 
-      - name: Build and push image
-        uses: docker/build-push-action@v5
+      - name: Build native release image
+        id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
-          file: Dockerfile
-          push: true
+          file: Dockerfile.native
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=native
+          cache-to: type=gha,scope=native,mode=max
+
+      - name: Exercise seeded native app before publishing
+        env:
+          IMAGE: ${{ steps.build.outputs.imageid }}
+        run: |
+          set -eu
+          docker run -d --name demo -p 127.0.0.1:8080:8080 \
+            -e JWT_SECRET="$(openssl rand -hex 48)" -e APPLICATION_LIVE_DEMO_ENABLED=true \
+            -e APPLICATION_REGISTRATION_ENABLED=false -e APPLICATION_ENCRYPTION_ENABLED=false "$IMAGE"
+          trap 'docker logs --tail 150 demo; docker rm -f demo >/dev/null' EXIT
+          curl --retry 40 --retry-all-errors --retry-delay 3 -fsS http://localhost:8080/api/v1/health
+          curl -fsS http://localhost:8080/ | grep -iq '<!doctype html>'
+          curl -fsS http://localhost:8080/api/v1/config/security | jq -e '.registrationEnabled == false'
+          status=$(curl -so /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"username":"visitor","email":"visitor@example.org","password":"SecureDemo123!"}' http://localhost:8080/api/v1/auth/register)
+          test "$status" = 403
+          token=$(curl --retry 10 --retry-all-errors --retry-delay 2 -fsS -H 'Content-Type: application/json' -d '{"username":"demo","password":"demo123"}' http://localhost:8080/api/v1/auth/login | jq -er '.token')
+          curl -fsS --max-time 75 -H "Authorization: Bearer $token" http://localhost:8080/api/v1/rss/finance | jq -e 'type == "array"'
+          if grep -F 'Cannot capture reversible action' <(docker logs demo 2>&1); then exit 1; fi
+
+      - name: Verify native startup with PostgreSQL
+        env:
+          IMAGE: ${{ steps.build.outputs.imageid }}
+        run: |
+          set -eu
+          password=$(openssl rand -hex 24)
+          docker network create postgres-check
+          docker run -d --name db --network postgres-check \
+            -e POSTGRES_DB=openfinance -e POSTGRES_PASSWORD="$password" postgres:16-alpine
+          for attempt in {1..30}; do
+            if docker exec db pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec db pg_isready -h 127.0.0.1 -U postgres
+          docker run -d --name postgres-app --network postgres-check -p 127.0.0.1:8081:8080 \
+            -e JWT_SECRET="$(openssl rand -hex 48)" \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/openfinance \
+            -e SPRING_DATASOURCE_USERNAME=postgres -e SPRING_DATASOURCE_PASSWORD="$password" \
+            -e SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver \
+            -e SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect \
+            -e SPRING_FLYWAY_LOCATIONS=classpath:db/postgresql-migration "$IMAGE"
+          trap 'docker logs --tail 150 postgres-app' EXIT
+          curl --retry 40 --retry-all-errors --retry-delay 3 -fsS http://localhost:8081/api/v1/health
+          docker exec db psql -U postgres -d openfinance -Atc 'SELECT count(*) FROM flyway_schema_history WHERE success' | grep -Ex '[1-9][0-9]*'
+
+      - name: Publish tested image under its release tags
+        env:
+          RELEASE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            docker push "$tag"
+          done <<< "$RELEASE_TAGS"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

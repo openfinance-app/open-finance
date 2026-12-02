@@ -3,9 +3,9 @@ package org.openfinance.scheduler;
 import java.sql.Connection;
 import java.sql.Statement;
 import javax.sql.DataSource;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.config.SqliteDatabaseCondition;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -33,10 +33,16 @@ import org.springframework.stereotype.Component;
 @Component
 @Conditional(SqliteDatabaseCondition.class)
 @Slf4j
-@RequiredArgsConstructor
 public class DatabaseMaintenanceScheduler {
 
     private final DataSource dataSource;
+    private final boolean sqlite;
+
+    public DatabaseMaintenanceScheduler(
+            DataSource dataSource, @Value("${spring.datasource.url:}") String databaseUrl) {
+        this.dataSource = dataSource;
+        this.sqlite = SqliteDatabaseCondition.isSqliteUrl(databaseUrl);
+    }
 
     /**
      * Runs SQLite VACUUM weekly on Sundays at 02:00 AM.
@@ -51,6 +57,9 @@ public class DatabaseMaintenanceScheduler {
      */
     @Scheduled(cron = "${scheduler.db-maintenance.vacuum-cron:0 0 2 * * SUN}")
     public void runVacuum() {
+        if (!sqlite) {
+            return;
+        }
         log.info("Starting scheduled SQLite VACUUM operation");
         long startTime = System.currentTimeMillis();
         try (Connection conn = dataSource.getConnection();
@@ -76,6 +85,9 @@ public class DatabaseMaintenanceScheduler {
      */
     @Scheduled(cron = "${scheduler.db-maintenance.analyze-cron:0 0 3 * * *}")
     public void runAnalyze() {
+        if (!sqlite) {
+            return;
+        }
         log.info("Starting scheduled SQLite ANALYZE operation");
         long startTime = System.currentTimeMillis();
         try (Connection conn = dataSource.getConnection();
@@ -98,6 +110,9 @@ public class DatabaseMaintenanceScheduler {
      */
     @Scheduled(cron = "${scheduler.db-maintenance.integrity-check-cron:0 0 3 * * SUN}")
     public void runIntegrityCheck() {
+        if (!sqlite) {
+            return;
+        }
         log.info("Starting scheduled SQLite integrity_check");
         try (Connection conn = dataSource.getConnection();
                 Statement stmt = conn.createStatement();

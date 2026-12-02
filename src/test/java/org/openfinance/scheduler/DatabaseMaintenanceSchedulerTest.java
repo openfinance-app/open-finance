@@ -8,12 +8,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -24,7 +24,12 @@ class DatabaseMaintenanceSchedulerTest {
     @Mock private Connection connection;
     @Mock private Statement statement;
     @Mock private ResultSet results;
-    @InjectMocks private DatabaseMaintenanceScheduler scheduler;
+    private DatabaseMaintenanceScheduler scheduler;
+
+    @BeforeEach
+    void setUp() {
+        scheduler = new DatabaseMaintenanceScheduler(source, "jdbc:sqlite::memory:");
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"VACUUM", "ANALYZE"})

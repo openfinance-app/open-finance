@@ -38,7 +38,8 @@ class DatabaseInitializerTest {
         when(conn.isClosed()).thenReturn(false);
         when(conn.getMetaData()).thenReturn(meta);
 
-        DatabaseInitializer initializer = new DatabaseInitializer(ds, queryPlanAnalyzer);
+        DatabaseInitializer initializer =
+                new DatabaseInitializer(ds, queryPlanAnalyzer, "jdbc:sqlite::memory:");
 
         // Act & Assert - should not throw
         assertDoesNotThrow(initializer::init);
@@ -51,7 +52,8 @@ class DatabaseInitializerTest {
         DataSource ds = mock(DataSource.class);
         when(ds.getConnection()).thenThrow(new SQLException("boom"));
 
-        DatabaseInitializer initializer = new DatabaseInitializer(ds, queryPlanAnalyzer);
+        DatabaseInitializer initializer =
+                new DatabaseInitializer(ds, queryPlanAnalyzer, "jdbc:sqlite::memory:");
 
         // Act / Assert
         RuntimeException ex = assertThrows(RuntimeException.class, initializer::init);
@@ -107,7 +109,8 @@ class DatabaseInitializerTest {
         when(meta.getTables(null, null, "system_settings", new String[] {"TABLE"}))
                 .thenReturn(rsTables);
 
-        DatabaseInitializer initializer = new DatabaseInitializer(ds, queryPlanAnalyzer);
+        DatabaseInitializer initializer =
+                new DatabaseInitializer(ds, queryPlanAnalyzer, "jdbc:sqlite::memory:");
 
         // Use reflection to call private method performDatabaseHealthCheck
         assertDoesNotThrow(
@@ -126,7 +129,8 @@ class DatabaseInitializerTest {
         // Arrange
         DataSource ds = mock(DataSource.class);
         when(ds.getConnection()).thenThrow(new SQLException("fail"));
-        DatabaseInitializer initializer = new DatabaseInitializer(ds, queryPlanAnalyzer);
+        DatabaseInitializer initializer =
+                new DatabaseInitializer(ds, queryPlanAnalyzer, "jdbc:sqlite::memory:");
 
         // Should not throw because onApplicationReady catches SQLException
         assertDoesNotThrow(initializer::onApplicationReady);

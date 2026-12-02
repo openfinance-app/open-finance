@@ -15,11 +15,16 @@ COPY --from=ui /ui/dist/ src/main/resources/static/
 RUN --mount=type=cache,target=/root/.m2 /opt/maven/bin/mvn -B -ntp -Pnative,prod -Dmaven.test.skip=true -Dcheck-line-counts.skip=true package
 
 FROM oraclelinux:9-slim
-RUN microdnf install -y libstdc++ zlib tzdata fontconfig && microdnf clean all \
-    && mkdir -p /app && chown 10001:10001 /app
+# Keep the published JVM image's numeric ownership for existing data volumes.
+RUN microdnf install -y libstdc++ zlib tzdata fontconfig wget && microdnf clean all \
+    && mkdir -p /app/data /app/logs /app/attachments /app/temp/imports /app/backups \
+    && chown -R 100:101 /app
 WORKDIR /app
 COPY --from=compiler /build/target/open-finance /app/open-finance
 COPY --from=compiler /build/target/*.so /app/
-USER 10001:10001
+USER 100:101
+ENV SPRING_DATASOURCE_URL="jdbc:sqlite:/app/data/openfinance.db?foreign_keys=on&journal_mode=WAL&busy_timeout=10000"
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/api/v1/health || exit 1
 ENTRYPOINT ["/app/open-finance"]

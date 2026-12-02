@@ -8,7 +8,9 @@ import jakarta.validation.ConstraintValidator;
 import java.lang.annotation.Annotation;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import org.hibernate.community.dialect.SQLiteDialect;
+import org.hibernate.dialect.PostgreSQLDialect;
 import org.openfinance.service.CountryBorrowingRates;
 import org.openfinance.service.history.HistoryChangeSet;
 import org.openfinance.validation.ValidAccountType;
@@ -20,9 +22,9 @@ import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.flyway.FlywayConfigurationCustomizer;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.NativeDetector;
@@ -33,11 +35,12 @@ import org.springframework.core.NativeDetector;
 class NativeImageConfiguration {
 
     @Bean
-    @Conditional(SqliteDatabaseCondition.class)
-    FlywayConfigurationCustomizer sqliteNativeMigrations() {
+    FlywayConfigurationCustomizer sqliteNativeMigrations(
+            @Value("${spring.datasource.url:}") String databaseUrl) {
         return configuration -> {
             // Flyway discovers these classes on the JVM, but cannot scan them in a native image.
-            if (NativeDetector.inNativeImage()) {
+            if (NativeDetector.inNativeImage()
+                    && SqliteDatabaseCondition.isSqliteUrl(databaseUrl)) {
                 configuration.javaMigrations(
                         new V95__plaintext_decimal_storage(),
                         new V96__catalog_currency_codes(),
@@ -62,6 +65,13 @@ class NativeImageConfiguration {
                     .registerType(SQLiteDialect.class, MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS);
             hints.reflection()
                     .registerType(org.sqlite.JDBC.class, MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS);
+            hints.reflection()
+                    .registerType(
+                            PostgreSQLDialect.class, MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS);
+            // PostgreSQL's Hibernate multi-ID loader allocates arrays of each entity ID type.
+            for (Class<?> idArray : List.of(Long[].class, String[].class, UUID[].class)) {
+                hints.reflection().registerType(idArray, MemberCategory.UNSAFE_ALLOCATED);
+            }
             // The six @Scheduled cron expressions invoke effectiveCron through SpEL.
             hints.reflection()
                     .registerType(

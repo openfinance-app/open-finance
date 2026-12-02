@@ -7,9 +7,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import javax.sql.DataSource;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.util.QueryPlanAnalyzer;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Profile;
@@ -43,12 +43,21 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @Conditional(SqliteDatabaseCondition.class)
-@RequiredArgsConstructor
 @Profile("!test")
 public class DatabaseInitializer {
 
     private final DataSource dataSource;
     private final QueryPlanAnalyzer queryPlanAnalyzer;
+    private final boolean sqlite;
+
+    public DatabaseInitializer(
+            DataSource dataSource,
+            QueryPlanAnalyzer queryPlanAnalyzer,
+            @Value("${spring.datasource.url:}") String databaseUrl) {
+        this.dataSource = dataSource;
+        this.queryPlanAnalyzer = queryPlanAnalyzer;
+        this.sqlite = SqliteDatabaseCondition.isSqliteUrl(databaseUrl);
+    }
 
     /**
      * Initializes database connection and performs startup checks. This method runs after all beans
@@ -56,6 +65,9 @@ public class DatabaseInitializer {
      */
     @PostConstruct
     public void init() {
+        if (!sqlite) {
+            return;
+        }
         log.info("Initializing database connection...");
         try {
             verifyDatabaseConnection();
@@ -71,6 +83,9 @@ public class DatabaseInitializer {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {
+        if (!sqlite) {
+            return;
+        }
         log.info("Application ready - performing database health checks");
         try {
             performDatabaseHealthCheck();

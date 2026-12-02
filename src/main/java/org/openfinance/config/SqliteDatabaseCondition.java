@@ -8,7 +8,13 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 public final class SqliteDatabaseCondition implements Condition {
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-        String databaseUrl = context.getEnvironment().getProperty("spring.datasource.url");
+        return isSqliteUrl(context.getEnvironment().getProperty("spring.datasource.url"));
+    }
+
+    /**
+     * Native images fix bean conditions at build time, so SQLite work also checks the runtime URL.
+     */
+    public static boolean isSqliteUrl(String databaseUrl) {
         return databaseUrl != null && databaseUrl.startsWith("jdbc:sqlite:");
     }
 }
