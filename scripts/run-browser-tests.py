@@ -55,6 +55,7 @@ def main():
                    APPLICATION_LOGO_FETCH_ENABLED='false', APPLICATION_SEED_ENABLED='false')
         command = ['java', '-jar', str(jar), '--spring.profiles.active=prod',
                    '--server.address=127.0.0.1', f'--server.port={port}',
+                   '--management.endpoint.health.probes.enabled=true',
                    # Use bundled currencies so live refreshes don't race fixture registration.
                    '--application.crypto-list.enabled=false',
                    f'--spring.datasource.url=jdbc:sqlite:{runtime / "browser.db"}?foreign_keys=on&journal_mode=WAL&busy_timeout=10000',
@@ -67,13 +68,17 @@ def main():
                     if process.poll() is not None:
                         raise RuntimeError('Packaged backend exited; inspect target/browser-tests logs')
                     try:
-                        with urllib.request.urlopen(base_url + '/api/v1/health', timeout=2) as response:
+                        # The HTTP port opens before startup seeders release their SQLite writes.
+                        with urllib.request.urlopen(base_url + '/actuator/health/readiness', timeout=2) as response:
                             if response.status == 200:
                                 break
                     except (urllib.error.URLError, TimeoutError):
                         time.sleep(0.5)
                 else:
                     raise TimeoutError('Packaged backend did not become ready')
+                with urllib.request.urlopen(base_url + '/api/v1/health', timeout=2) as response:
+                    if response.status != 200:
+                        raise RuntimeError('Application health check failed')
                 registration = urllib.request.Request(base_url + '/api/v1/auth/register',
                     data=json.dumps({'username': 'real_test_user', 'email': 'real_test_user@example.invalid',
                                      'password': 'Password123!', 'masterPassword': 'RealMaster123!'}).encode(),
