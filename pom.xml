@@ -645,16 +645,25 @@
             </build>
         </profile>
 
-        <!-- Native image profile (GraalVM) - see TASK-16.1.7 -->
+        <!-- Spring Boot's native profile supplies AOT processing and reachability metadata. -->
         <profile>
             <id>native</id>
             <build>
                 <plugins>
+                    <!-- Native Hibernate sessions cannot generate lazy-loading proxies at runtime. -->
+                    <plugin>
+                        <groupId>org.hibernate.orm.tooling</groupId>
+                        <artifactId>hibernate-enhance-maven-plugin</artifactId>
+                        <version>${hibernate.version}</version>
+                        <executions>
+                            <execution>
+                                <goals><goal>enhance</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
                     <plugin>
                         <groupId>org.graalvm.buildtools</groupId>
                         <artifactId>native-maven-plugin</artifactId>
-                        <version>0.9.28</version>
-                        <extensions>true</extensions>
                         <executions>
                             <execution>
                                 <id>build-native</id>
@@ -667,8 +676,7 @@
                         <configuration>
                             <imageName>open-finance</imageName>
                             <buildArgs>
-                                <buildArg>--no-fallback</buildArg>
-                                <buildArg>--initialize-at-build-time=org.slf4j</buildArg>
+                                <buildArg>-H:IncludeLocales=en,fr</buildArg>
                             </buildArgs>
                         </configuration>
                     </plugin>

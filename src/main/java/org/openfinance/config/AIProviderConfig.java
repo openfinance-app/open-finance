@@ -2,6 +2,7 @@ package org.openfinance.config;
 
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.service.ai.AIProvider;
+import org.openfinance.service.ai.ConfiguredAIProvider;
 import org.openfinance.service.ai.OllamaAIProvider;
 import org.openfinance.service.ai.OpenAIProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,12 +78,12 @@ public class AIProviderConfig {
     @Value("${application.ai.openai.base-url:}")
     private String openaiBaseUrl;
 
-    /**
-     * Creates the active {@link AIProvider} bean based on configuration.
-     *
-     * @return configured AI provider
-     */
-    @Bean
+    @Bean("aiProvider")
+    public ConfiguredAIProvider configuredAIProvider() {
+        return new ConfiguredAIProvider(aiProvider());
+    }
+
+    /** Creates the active provider using the runtime configuration. */
     public AIProvider aiProvider() {
         String selected = providerName.trim().toLowerCase();
         log.info("Configuring AI provider: {}", selected);
