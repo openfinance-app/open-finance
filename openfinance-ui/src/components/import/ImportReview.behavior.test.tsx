@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/mocks/server';
 import { ImportReview } from '@/components/import/ImportReview';
 import type { ImportTransactionDTO } from '@/types/import';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -126,6 +128,37 @@ describe('Import review decisions and selected-row edits', () => {
       { id: 3, name: 'Car' },
       { id: 4, name: 'Insurance', parentId: 3 },
     ];
+  });
+
+  it('shows the reviewed payee’s logo and keeps the name readable if the image fails', async () => {
+    server.use(
+      http.get('/api/v1/payees/active', () =>
+        HttpResponse.json([
+          { id: 1, name: 'Amazon', logo: '/logos/payees/amazon.png' },
+          { id: 2, name: 'Local shop' },
+        ])
+      )
+    );
+    renderRows([
+      { ...row, payee: '  AMAZON  ', originalPayee: 'Bank reference' },
+      { ...row, payee: 'Unlisted', originalPayee: 'Amazon' },
+    ]);
+    const amazon = screen.getByRole('cell', { name: 'AMAZON' });
+    const logo = await within(amazon).findByAltText('');
+    expect(logo).toHaveAttribute('src', '/logos/payees/amazon.png');
+    expect(within(screen.getByRole('cell', { name: 'Unlisted' })).queryByAltText('')).toBeNull();
+    fireEvent.error(logo);
+    expect(within(amazon).queryByAltText('')).toBeNull();
+    expect(amazon).toHaveTextContent('AMAZON');
+
+    fireEvent.click(screen.getAllByTitle(text('review.actions.edit'))[0]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Payee name' }), {
+      target: { value: 'Local shop' },
+    });
+    fireEvent.click(screen.getByTitle(text('review.actions.save')));
+    const edited = screen.getByRole('cell', { name: 'Local shop' });
+    expect(within(edited).queryByAltText('')).toBeNull();
+    expect(reviewed()[0].originalPayee).toBe('Bank reference');
   });
 
   it('includes unresolved ambiguous categories in the uncategorized filter and resolves them after mapping', async () => {

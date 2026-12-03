@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { CategorySelect } from '@/components/ui/CategorySelect';
 import { CategoryCombobox } from '@/components/ui/CategorySelect';
 import { PayeeCombobox } from '@/components/ui/PayeeSelector';
+import { PayeeLabel } from '@/components/ui/PayeeLabel';
 import {
   AlertCircle,
   ChevronDown,
@@ -37,6 +38,7 @@ import {
   ListTree,
 } from 'lucide-react';
 import { useCategories } from '@/hooks/useCategories';
+import { useActivePayees } from '@/hooks/usePayees';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { useUserSettings, useBaseCurrency } from '@/hooks/useUserSettings';
 import { DEFAULT_CURRENCY, getCurrencySymbol } from '@/utils/currency';
@@ -178,6 +180,11 @@ export function ImportReview({
   const [autoAssignedIndices, setAutoAssignedIndices] = useState<Set<number>>(new Set());
 
   const { data: categories = [] } = useCategories();
+  const { data: payees } = useActivePayees();
+  const payeeLogos = useMemo(
+    () => new Map(payees?.map(payee => [payee.name.trim().toLowerCase(), payee.logo])),
+    [payees]
+  );
   const { data: settings } = useUserSettings();
   const { data: baseCurrency = DEFAULT_CURRENCY } = useBaseCurrency();
 
@@ -886,12 +893,13 @@ export function ImportReview({
                               placeholder={t('review.table.payee')}
                               className="w-full"
                             />
+                          ) : transaction.payee ? (
+                            <PayeeLabel
+                              name={transaction.payee}
+                              logo={payeeLogos.get(transaction.payee.trim().toLowerCase())}
+                            />
                           ) : (
-                            <div className="break-words" title={transaction.payee || undefined}>
-                              {transaction.payee || (
-                                <span className="text-text-tertiary italic">—</span>
-                              )}
-                            </div>
+                            <span className="text-text-tertiary italic">—</span>
                           )}
                         </td>
 

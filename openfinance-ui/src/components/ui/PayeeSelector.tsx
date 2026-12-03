@@ -13,6 +13,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { DROPDOWN_CLOSE_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
+import { PayeeLabel } from '@/components/ui/PayeeLabel';
 import { markSelectInteraction } from '@/utils/selectClickGuard';
 import { useActivePayees, useFindOrCreatePayee } from '@/hooks/usePayees';
 import { useComboboxNavigation } from '@/hooks/useComboboxNavigation';
@@ -483,7 +484,7 @@ export function PayeeCombobox({
               }}
               className="w-full text-left px-3 py-1.5 text-sm hover:bg-surface-elevated data-highlighted:bg-primary/10 data-highlighted:ring-1 data-highlighted:ring-inset data-highlighted:ring-primary text-text-primary"
             >
-              {payee.name}
+              <PayeeLabel name={payee.name} logo={payee.logo} />
             </button>
           ))}
         </div>
