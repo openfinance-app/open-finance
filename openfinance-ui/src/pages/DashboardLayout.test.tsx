@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
+import { GRID_LAYOUT_COLS } from '@/constants/breakpoints';
 import DashboardPage from '@/pages/DashboardPage';
 
 interface Item {
@@ -75,6 +76,45 @@ beforeEach(() => {
   mockAuthentication();
 });
 
+it('fills every column in each default layout', async () => {
+  renderWithProviders(<DashboardPage />);
+  await screen.findByRole('button', { name: 'Complete card move' });
+  for (const [breakpoint, cards] of Object.entries(grid.current!.layouts)) {
+    const height = Math.max(...cards.map(card => card.y + card.h));
+    const width = GRID_LAYOUT_COLS[breakpoint as keyof typeof GRID_LAYOUT_COLS];
+    for (let x = 0; x < width; x++) {
+      const column = cards
+        .filter(card => card.x <= x && x < card.x + card.w)
+        .sort((a, b) => a.y - b.y);
+      let bottom = 0;
+      for (const card of column) {
+        expect(card.y, `${breakpoint} column ${x} above ${card.i}`).toBe(bottom);
+        bottom += card.h;
+      }
+      expect(bottom, `${breakpoint} column ${x}`).toBe(height);
+    }
+  }
+});
+
+it('places finance news next to the map and borrowing capacity next to cash flow', async () => {
+  renderWithProviders(<DashboardPage />);
+  await screen.findByRole('button', { name: 'Complete card move' });
+  for (const [breakpoint, cards] of Object.entries(grid.current!.layouts)) {
+    for (const [chartId, companionId] of [
+      ['financialMap', 'financeNews'],
+      ['cashFlow', 'borrowingCapacity'],
+    ]) {
+      const chart = cards.find(card => card.i === chartId)!;
+      const companion = cards.find(card => card.i === companionId)!;
+      if (breakpoint === 'lg' || breakpoint === 'md') {
+        expect(companion).toMatchObject({ x: chart.x + chart.w, y: chart.y, h: chart.h });
+      } else {
+        expect(companion).toMatchObject({ x: chart.x, y: chart.y + chart.h, w: chart.w });
+      }
+    }
+  }
+});
+
 it.each(['{broken', 'null', '[]', '{}', '{"lg":{}}', '{"lg":[],"xs":5}'])(
   'recovers safely from malformed saved layout %s',
   async saved => {
@@ -106,7 +146,7 @@ it('repairs missing and collapsed cards while retaining valid desktop positions'
     w: 4,
     h: 5,
   });
-  expect(saved.lg.find((item: Item) => item.i === 'cashFlow')).toMatchObject({ w: 12, h: 7 });
+  expect(saved.lg.find((item: Item) => item.i === 'cashFlow')).toMatchObject({ w: 8, h: 9 });
   expect(saved.lg.length).toBeGreaterThan(10);
   expect(saved.md).toBeUndefined();
   expect(grid.current?.layouts.xs.find(item => item.i === 'netWorth')).toMatchObject({
