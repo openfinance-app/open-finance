@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.openfinance.config.CacheConfig;
 import org.openfinance.dto.AccountSummary;
 import org.openfinance.dto.CashflowSankeyDto;
 import org.openfinance.dto.DashboardSummary;
@@ -49,6 +51,8 @@ import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.security.EncryptionService;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 /**
  * Unit tests for DashboardService.
@@ -1538,8 +1542,8 @@ class DashboardServiceTest {
     }
 
     @Test
-    @DisplayName("Sankey resolves system category names using the request locale")
-    void sankeyUsesFrenchCategoryNames() {
+    @DisplayName("Sankey caches translated categories separately by user, period and locale")
+    void sankeyCachesTranslatedCategories() {
         Category salary =
                 Category.builder()
                         .id(5L)
@@ -1547,7 +1551,8 @@ class DashboardServiceTest {
                         .nameKey("category.income.salary")
                         .isSystem(true)
                         .build();
-        messageSource.addMessage("category.income.salary", java.util.Locale.FRENCH, "Salaire");
+        messageSource.addMessage("category.income.salary", Locale.ENGLISH, "Salary");
+        messageSource.addMessage("category.income.salary", Locale.FRENCH, "Salaire");
         when(categoryRepository.findById(5L)).thenReturn(Optional.of(salary));
         when(defaultCurrencyProvider.resolve("EUR")).thenReturn("EUR");
         when(transactionRepository.findByUserIdAndDateBetween(
@@ -1562,17 +1567,26 @@ class DashboardServiceTest {
                                         .isDeleted(false)
                                         .date(LocalDate.now())
                                         .build()));
-        org.springframework.context.i18n.LocaleContextHolder.setLocale(java.util.Locale.FRENCH);
-        try {
-            assertThat(
-                            dashboardService
-                                    .getCashflowSankey(userId, 30)
-                                    .getIncomeSources()
-                                    .get(0)
-                                    .getName())
-                    .isEqualTo("Salaire");
+        var previousLocale = LocaleContextHolder.getLocaleContext();
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.register(CacheConfig.class);
+            context.registerBean(DashboardService.class, () -> dashboardService);
+            context.refresh();
+            DashboardService cached = context.getBean(DashboardService.class);
+            LocaleContextHolder.setLocale(Locale.FRENCH);
+            CashflowSankeyDto french = cached.getCashflowSankey(userId, 30);
+            assertThat(french.getIncomeSources().getFirst().getName()).isEqualTo("Salaire");
+            LocaleContextHolder.setLocale(Locale.ENGLISH);
+            assertThat(cached.getCashflowSankey(userId, 30).getIncomeSources().getFirst().getName())
+                    .isEqualTo("Salary");
+            LocaleContextHolder.setLocale(Locale.FRENCH);
+            assertThat(cached.getCashflowSankey(userId, 30)).isSameAs(french);
+            assertThat(cached.getCashflowSankey(userId, 7).getPeriod()).isEqualTo(7);
+            when(userRepository.findById(2L))
+                    .thenReturn(Optional.of(User.builder().id(2L).build()));
+            assertThat(cached.getCashflowSankey(2L, 30).getIncomeSources()).isEmpty();
         } finally {
-            org.springframework.context.i18n.LocaleContextHolder.resetLocaleContext();
+            LocaleContextHolder.setLocaleContext(previousLocale);
         }
     }
 

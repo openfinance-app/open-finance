@@ -5,8 +5,11 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
+import org.springframework.cache.interceptor.KeyGenerator;
+import org.springframework.cache.interceptor.SimpleKey;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 /**
  * Configuration for application-level caching using Caffeine.
@@ -40,6 +43,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @EnableCaching
 public class CacheConfig {
+
+    @Bean
+    public KeyGenerator cashflowSankeyKeyGenerator() {
+        return (target, method, params) ->
+                new SimpleKey(params[0], params[1], LocaleContextHolder.getLocale());
+    }
 
     /**
      * Configures the cache manager with custom TTL and size limits.

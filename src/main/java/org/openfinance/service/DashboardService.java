@@ -826,10 +826,7 @@ public class DashboardService {
      * @return CashflowSankeyDto with income sources, expense categories and surplus
      * @throws IllegalArgumentException if userId is null or period &lt;= 0
      */
-    @Cacheable(
-            value = "cashflowSankey",
-            key =
-                    "#userId + '_' + #period + '_' + T(org.springframework.context.i18n.LocaleContextHolder).getLocale().toLanguageTag()")
+    @Cacheable(value = "cashflowSankey", keyGenerator = "cashflowSankeyKeyGenerator")
     public CashflowSankeyDto getCashflowSankey(Long userId, int period) {
         if (userId == null) {
             throw new IllegalArgumentException("User ID cannot be null");

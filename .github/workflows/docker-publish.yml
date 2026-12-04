@@ -90,6 +90,11 @@ jobs:
           status=$(curl -so /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"username":"visitor","email":"visitor@example.org","password":"SecureDemo123!"}' http://localhost:8080/api/v1/auth/register)
           test "$status" = 403
           token=$(curl --retry 10 --retry-all-errors --retry-delay 2 -fsS -H 'Content-Type: application/json' -d '{"username":"demo","password":"demo123"}' http://localhost:8080/api/v1/auth/login | jq -er '.token')
+          for language in en fr; do
+            chart=$(curl -fsS --max-time 30 -H "Authorization: Bearer $token" -H "Accept-Language: $language" \
+              http://localhost:8080/api/v1/dashboard/cashflow-sankey)
+            jq -e '.period == 30 and (.incomeSources | type == "array") and (.expenseCategories | type == "array")' <<< "$chart"
+          done
           curl -fsS --max-time 75 -H "Authorization: Bearer $token" http://localhost:8080/api/v1/rss/finance | jq -e 'type == "array"'
           if grep -F 'Cannot capture reversible action' <(docker logs demo 2>&1); then exit 1; fi
 

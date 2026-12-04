@@ -1,5 +1,6 @@
 package org.openfinance.exception;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -8,6 +9,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
+import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -23,9 +25,11 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 /**
  * Global exception handler for REST API endpoints.
@@ -933,23 +937,22 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handles client-aborted requests (browser/proxy closed the connection before the response was
-     * fully written).
-     *
-     * <p>This commonly happens on long-running endpoints (e.g. large import confirmation) when the
-     * client times out. The server-side work has typically already completed and committed, so this
-     * is not an application error. Attempting to write an error response would fail on the already
-     * closed socket, so we return {@code null} and log at DEBUG level to avoid noise.
-     *
-     * @param ex the exception
-     * @return {@code null} (no response can be written to the closed connection)
+     * The servlet response can no longer be written. Spring may wrap a client disconnect more than
+     * once while flushing it. Keep unexpected causes visible in the error log.
      */
-    @ExceptionHandler(org.apache.catalina.connector.ClientAbortException.class)
-    public ResponseEntity<Void> handleClientAbort(
-            org.apache.catalina.connector.ClientAbortException ex) {
-        log.debug(
-                "Client aborted the connection before the response was written: {}",
-                ex.getMessage());
+    @ExceptionHandler({ClientAbortException.class, AsyncRequestNotUsableException.class})
+    public ResponseEntity<Void> handleClientAbort(IOException ex) {
+        Throwable cause = ex;
+        while (cause instanceof AsyncRequestNotUsableException && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        if (DisconnectedClientHelper.isClientDisconnectedException(cause)) {
+            log.debug(
+                    "Client connection closed before the response was written: {}",
+                    ex.getMessage());
+        } else {
+            log.error("Unable to write the HTTP response", ex);
+        }
         return null;
     }
 

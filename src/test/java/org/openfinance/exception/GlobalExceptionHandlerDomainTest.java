@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.io.IOException;
 import java.util.Locale;
 import org.apache.catalina.connector.ClientAbortException;
@@ -12,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.openfinance.exception.GlobalExceptionHandler.ErrorResponse;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.http.HttpStatus;
@@ -19,6 +24,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
 
 /**
  * Handlers not covered by the backup/contract suites: account deletion guard, file storage,
@@ -155,6 +162,34 @@ class GlobalExceptionHandlerDomainTest {
     @DisplayName("Client abort is swallowed (no response can be written to a closed socket)")
     void clientAbortReturnsNull() {
         assertThat(handler.handleClientAbort(new ClientAbortException("broken pipe"))).isNull();
+    }
+
+    @Test
+    void wrappedDisconnectSkipsTheErrorResponseAndOnlyServerWriteFailuresAreLoggedAsErrors()
+            throws ReflectiveOperationException {
+        var resolver = new ExceptionHandlerMethodResolver(GlobalExceptionHandler.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> events = new ListAppender<>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            var abort = new ClientAbortException(new IOException("Broken pipe"));
+            var closed = new AsyncRequestNotUsableException("flush failed", abort);
+            var wrapped = new AsyncRequestNotUsableException("response unavailable", closed);
+            var method = resolver.resolveMethod(wrapped);
+            assertThat(method).isNotNull();
+            assertThat(method.invoke(handler, wrapped)).isNull();
+            assertThat(events.list).noneMatch(event -> event.getLevel() == Level.ERROR);
+
+            var failure =
+                    new AsyncRequestNotUsableException(
+                            "write failed", new IOException("unexpected I/O"));
+            assertThat(method.invoke(handler, failure)).isNull();
+            assertThat(events.list).anyMatch(event -> event.getLevel() == Level.ERROR);
+        } finally {
+            logger.detachAppender(events);
+            events.stop();
+        }
     }
 
     @Test
