@@ -7,7 +7,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,8 +24,11 @@ import org.openfinance.entity.Budget;
 import org.openfinance.entity.BudgetPeriod;
 import org.openfinance.entity.Category;
 import org.openfinance.entity.Institution;
+import org.openfinance.entity.InterestPeriod;
+import org.openfinance.entity.InterestRateVariation;
 import org.openfinance.entity.Liability;
 import org.openfinance.entity.LiabilityType;
+import org.openfinance.entity.Payee;
 import org.openfinance.entity.PropertyType;
 import org.openfinance.entity.RealEstateProperty;
 import org.openfinance.entity.RecurringFrequency;
@@ -34,7 +41,9 @@ import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.BudgetRepository;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.InstitutionRepository;
+import org.openfinance.repository.InterestRateVariationRepository;
 import org.openfinance.repository.LiabilityRepository;
+import org.openfinance.repository.PayeeRepository;
 import org.openfinance.repository.RealEstateRepository;
 import org.openfinance.repository.RecurringTransactionRepository;
 import org.openfinance.repository.TransactionRepository;
@@ -85,6 +94,8 @@ public class LiveDemoData implements CommandLineRunner {
     private final TransactionRepository transactionRepository;
     private final BudgetRepository budgetRepository;
     private final InstitutionRepository institutionRepository;
+    private final PayeeRepository payeeRepository;
+    private final InterestRateVariationRepository interestRateVariationRepository;
     private final RecurringTransactionRepository recurringTransactionRepository;
     private final RealEstateRepository realEstateRepository;
 
@@ -94,6 +105,8 @@ public class LiveDemoData implements CommandLineRunner {
     private final CategorySeeder categorySeeder;
     private final JdbcTemplate jdbcTemplate;
     private final InstitutionSeeder institutionSeeder;
+    private final PayeeSeeder payeeSeeder;
+    private final LogoFetchService logoFetchService;
     private final EncryptionKeyCache encryptionKeyCache;
     private final SearchTokenService searchTokenService;
     private final DefaultCurrencyProvider defaultCurrencyProvider;
@@ -159,14 +172,17 @@ public class LiveDemoData implements CommandLineRunner {
             // ── Shared seeders ────────────────────────────────────────────
             institutionSeeder.seedDefaultInstitutions();
             categorySeeder.seedDefaultCategories(userId);
+            payeeSeeder.seedDefaultPayees(userId);
 
             // ── Domain data ───────────────────────────────────────────────
             List<Account> accounts = seedAccounts(userId);
+            seedLivretAInterest(accounts.get(1)); // index contract: 1 = Livret A
             seedAssets(userId);
             seedLiabilities(userId);
             seedRealEstate(userId);
             seedRecurringTransactions(userId, accounts);
             seedTransactions(userId, accounts);
+            seedPayeesForTransactions(userId);
             seedBudgets(userId);
 
             // ── Generate search tokens for all demo data ───────────────────
@@ -271,6 +287,28 @@ public class LiveDemoData implements CommandLineRunner {
                 buildAccount(userId, "Cash Wallet", AccountType.CASH, "350.00", "EUR", null, null));
 
         return accountRepository.saveAll(accounts);
+    }
+
+    /**
+     * Enables regulated-savings interest on the Livret A so the Estimated Interest dashboard card
+     * has an earning side: 3.0 % until the February 2025 cut, then 2.4 %.
+     */
+    private void seedLivretAInterest(Account livretA) {
+        livretA.setIsInterestEnabled(true);
+        livretA.setInterestPeriod(InterestPeriod.ANNUAL);
+        accountRepository.save(livretA);
+        interestRateVariationRepository.saveAll(
+                List.of(
+                        InterestRateVariation.builder()
+                                .accountId(livretA.getId())
+                                .rate(new BigDecimal("3.0"))
+                                .validFrom(LocalDate.of(2024, 1, 1))
+                                .build(),
+                        InterestRateVariation.builder()
+                                .accountId(livretA.getId())
+                                .rate(new BigDecimal("2.4"))
+                                .validFrom(LocalDate.of(2025, 2, 1))
+                                .build()));
     }
 
     private Account buildAccount(
@@ -498,9 +536,10 @@ public class LiveDemoData implements CommandLineRunner {
         mortgage.setOpeningPrincipal(new BigDecimal("280000.00"));
         mortgage.setOpeningBalance(new BigDecimal("241500.00"));
         mortgage.setInterestRate(enc("1.15"));
-        mortgage.setMinimumPayment(null);
+        mortgage.setMinimumPayment(enc("1050.00")); // matches the seeded recurring payment
         mortgage.setCurrency("EUR");
         mortgage.setStartDate(LocalDate.of(2020, 3, 10));
+        mortgage.setEndDate(LocalDate.of(2040, 3, 10)); // 20-year term
         liabilities.add(mortgage);
 
         // 4-year car loan — Renault Mégane E-Tech
@@ -513,9 +552,10 @@ public class LiveDemoData implements CommandLineRunner {
         carLoan.setOpeningPrincipal(new BigDecimal("18500.00"));
         carLoan.setOpeningBalance(new BigDecimal("8750.00"));
         carLoan.setInterestRate(enc("3.9"));
-        carLoan.setMinimumPayment(null);
+        carLoan.setMinimumPayment(enc("417.00")); // €18,500 annuity over 48 months at 3.9 %
         carLoan.setCurrency("EUR");
         carLoan.setStartDate(LocalDate.of(2022, 6, 1));
+        carLoan.setEndDate(LocalDate.of(2026, 6, 1)); // 4-year term
         liabilities.add(carLoan);
 
         // Revolving credit card — used for travel and online purchases
@@ -528,7 +568,7 @@ public class LiveDemoData implements CommandLineRunner {
         creditCard.setOpeningPrincipal(new BigDecimal("5000.00"));
         creditCard.setOpeningBalance(new BigDecimal("1240.50"));
         creditCard.setInterestRate(enc("18.5"));
-        creditCard.setMinimumPayment(null);
+        creditCard.setMinimumPayment(enc("50.00"));
         creditCard.setCurrency("EUR");
         creditCard.setStartDate(LocalDate.of(2019, 5, 1));
         liabilities.add(creditCard);
@@ -802,6 +842,7 @@ public class LiveDemoData implements CommandLineRunner {
                 .currency(currency)
                 .categoryId(category != null ? category.getId() : null)
                 .description(enc(description))
+                .payee(description) // so materialised occurrences resolve a payee (and its logo)
                 .frequency(frequency)
                 .nextOccurrence(nextOccurrence)
                 .isActive(true)
@@ -1562,6 +1603,79 @@ public class LiveDemoData implements CommandLineRunner {
                 .date(date)
                 .createdAt(LocalDateTime.now())
                 .build();
+    }
+
+    // ── Payees for seeded transactions ────────────────────────────────────────
+
+    /**
+     * Creates a payee (with a logo) for every distinct transaction payee string, so the transaction
+     * list can resolve and display payee logos exactly as it does for real users. Logos resolve in
+     * order: bundled brand logo, fetched favicon, generic fallback — every seeded payee ends up
+     * with a logo.
+     */
+    private void seedPayeesForTransactions(Long userId) {
+        Set<String> known =
+                payeeRepository.findAll().stream().map(Payee::getName).collect(Collectors.toSet());
+        Map<String, Long> categoryByPayee = new LinkedHashMap<>();
+        for (Transaction transaction : transactionRepository.findByUserId(userId)) {
+            String payee = transaction.getPayee();
+            if (payee != null && !payee.isBlank()) {
+                categoryByPayee.putIfAbsent(payee, transaction.getCategoryId());
+            }
+        }
+        // Recurring templates materialise future transactions — cover their payees too.
+        for (RecurringTransaction recurring : recurringTransactionRepository.findByUserId(userId)) {
+            String payee = recurring.getPayee();
+            if ((payee == null || payee.isBlank()) && recurring.getDescription() != null) {
+                payee = recurring.getDescription();
+            }
+            if (payee != null && !payee.isBlank()) {
+                categoryByPayee.putIfAbsent(payee, recurring.getCategoryId());
+            }
+        }
+
+        List<Payee> toCreate = new ArrayList<>();
+        categoryByPayee.forEach(
+                (name, categoryId) -> {
+                    if (known.contains(name)) {
+                        return;
+                    }
+                    Category category =
+                            categoryId != null
+                                    ? categoryRepository.findById(categoryId).orElse(null)
+                                    : null;
+                    toCreate.add(
+                            Payee.builder()
+                                    .name(name)
+                                    .logo(resolveDemoPayeeLogo(name))
+                                    .defaultCategory(category)
+                                    .isSystem(false)
+                                    .userId(userId)
+                                    .isActive(true)
+                                    .build());
+                });
+        payeeRepository.saveAll(toCreate);
+        log.info("Seeded {} demo payees with logos for user {}", toCreate.size(), userId);
+    }
+
+    private String resolveDemoPayeeLogo(String payeeName) {
+        String bundled = PayeeSeeder.bundledLogoFor(payeeName);
+        if (bundled != null) {
+            return bundled;
+        }
+        String brand = payeeName;
+        for (String separator : new String[] {"—", "–"}) {
+            int idx = brand.indexOf(separator);
+            if (idx > 0) {
+                brand = brand.substring(0, idx).trim();
+                break;
+            }
+        }
+        var fetched = logoFetchService.fetchLogo(brand);
+        if (fetched.isEmpty() && brand.contains(" ")) {
+            fetched = logoFetchService.fetchLogo(brand.substring(0, brand.indexOf(' ')));
+        }
+        return fetched.orElseGet(PayeeSeeder::defaultLogo);
     }
 
     // ── Budgets ───────────────────────────────────────────────────────────────

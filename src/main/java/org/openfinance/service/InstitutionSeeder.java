@@ -1,5 +1,6 @@
 package org.openfinance.service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class InstitutionSeeder implements CommandLineRunner {
 
     private final InstitutionRepository institutionRepository;
+    private final LogoFetchService logoFetchService;
 
     /** Simple SVG bank icon as default logo. Used for institutions without custom logos. */
     private static final String DEFAULT_BANK_LOGO =
@@ -181,7 +183,10 @@ public class InstitutionSeeder implements CommandLineRunner {
         // Check if already seeded
         long existingCount = institutionRepository.count();
         if (existingCount > 0) {
-            log.info("Found {} existing institutions, skipping seed", existingCount);
+            log.info(
+                    "Found {} existing institutions, skipping seed (backfilling logos)",
+                    existingCount);
+            backfillMissingLogos();
             return;
         }
 
@@ -189,6 +194,41 @@ public class InstitutionSeeder implements CommandLineRunner {
         institutionRepository.saveAll(institutions);
 
         log.info("Successfully seeded {} default EU institutions", institutions.size());
+    }
+
+    /**
+     * Fills (or upgrades from the generic icon) logos of institutions seeded by older versions.
+     * Never overwrites a real logo.
+     */
+    private void backfillMissingLogos() {
+        List<Institution> updated = new ArrayList<>();
+        for (Institution institution : institutionRepository.findAll()) {
+            String current = institution.getLogo();
+            if (current != null && !current.isBlank() && !DEFAULT_BANK_LOGO.equals(current)) {
+                continue;
+            }
+            String resolved = logoFor(institution.getName());
+            if (!resolved.equals(current)) {
+                institution.setLogo(resolved);
+                updated.add(institution);
+            }
+        }
+        if (!updated.isEmpty()) {
+            institutionRepository.saveAll(updated);
+            log.info("Backfilled logos for {} existing institutions", updated.size());
+        }
+    }
+
+    /**
+     * Logo for an institution name, in order: bundled logo file, fetched brand favicon (see {@code
+     * application.logo-fetch.domain-overrides} for non-.com brands), default bank icon.
+     */
+    String logoFor(String name) {
+        String bundled = LOGO_PATHS.get(name);
+        if (bundled != null) {
+            return bundled;
+        }
+        return logoFetchService.fetchLogo(name).orElse(DEFAULT_BANK_LOGO);
     }
 
     /**
@@ -306,18 +346,11 @@ public class InstitutionSeeder implements CommandLineRunner {
      * @return Institution entity
      */
     private Institution createInstitution(String name, String bic, String country) {
-        String logo = LOGO_PATHS.getOrDefault(name, DEFAULT_BANK_LOGO);
-
-        // If logo is explicitly set to null in the map, use default
-        if (logo == null && LOGO_PATHS.containsKey(name)) {
-            logo = DEFAULT_BANK_LOGO;
-        }
-
         return Institution.builder()
                 .name(name)
                 .bic(bic)
                 .country(country)
-                .logo(logo)
+                .logo(logoFor(name))
                 .isSystem(true)
                 .build();
     }

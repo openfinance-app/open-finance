@@ -49,6 +49,7 @@ import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.BudgetRepository;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.InstitutionRepository;
+import org.openfinance.repository.InterestRateVariationRepository;
 import org.openfinance.repository.LiabilityRepository;
 import org.openfinance.repository.PayeeRepository;
 import org.openfinance.repository.RealEstateRepository;
@@ -76,6 +77,7 @@ class DemoDataSeedingTest {
     @Mock private TransactionRepository transactionRepository;
     @Mock private BudgetRepository budgetRepository;
     @Mock private PayeeRepository payeeRepository;
+    @Mock private InterestRateVariationRepository interestRateVariationRepository;
     @Mock private InstitutionRepository institutionRepository;
     @Mock private RecurringTransactionRepository recurringTransactionRepository;
     @Mock private RealEstateRepository realEstateRepository;
@@ -83,6 +85,8 @@ class DemoDataSeedingTest {
     @Mock private KeyManagementService keyManagementService;
     @Mock private CategorySeeder categorySeeder;
     @Mock private InstitutionSeeder institutionSeeder;
+    @Mock private PayeeSeeder payeeSeeder;
+    @Mock private LogoFetchService logoFetchService;
     @Mock private EncryptionKeyCache encryptionKeyCache;
     @Mock private SearchTokenService searchTokenService;
     @Mock private DefaultCurrencyProvider defaultCurrencyProvider;
@@ -232,6 +236,35 @@ class DemoDataSeedingTest {
                             assertThat(payee.getUserId()).isEqualTo(USER_ID);
                             assertThat(payee.getDefaultCategory().getUserId()).isEqualTo(USER_ID);
                         });
+    }
+
+    @Test
+    void liveDemoSeedsPayeesWithLogosForItsTransactions() throws Exception {
+        prepareSeed();
+        ReflectionTestUtils.setField(liveDemo, "enabled", true);
+        liveDemo.run();
+
+        assertThat(payees)
+                .isNotEmpty()
+                .allSatisfy(
+                        payee -> {
+                            assertThat(payee.getLogo()).isNotBlank();
+                            assertThat(payee.getUserId()).isEqualTo(USER_ID);
+                            assertThat(payee.getIsSystem()).isFalse();
+                        });
+        assertThat(payees)
+                .extracting(Payee::getName)
+                .containsAll(
+                        transactions.stream()
+                                .map(Transaction::getPayee)
+                                .filter(p -> p != null && !p.isBlank())
+                                .distinct()
+                                .toList());
+        // Borrowing-capacity inputs: every demo liability carries a monthly payment,
+        // and loans carry an end date, so effectiveMonthlyPayment never resolves to null.
+        assertThat(liabilities)
+                .isNotEmpty()
+                .allSatisfy(liability -> assertThat(liability.getMinimumPayment()).isNotBlank());
     }
 
     @Test

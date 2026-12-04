@@ -167,7 +167,8 @@ public class PayeeSeeder {
         // Check if already seeded (system payees are shared, so check if any exist)
         long existingCount = payeeRepository.count();
         if (existingCount > 0) {
-            log.info("Found {} existing payees, skipping seed", existingCount);
+            log.info("Found {} existing payees, skipping seed (backfilling logos)", existingCount);
+            backfillMissingLogos();
             return;
         }
 
@@ -332,6 +333,65 @@ public class PayeeSeeder {
                 .isSystem(true)
                 .isActive(true)
                 .build();
+    }
+
+    /**
+     * Bundled logo path for a payee or brand name (e.g. "Netflix", "Carrefour Market Bastille"), or
+     * null when none is bundled. Matches the segment before an em/en dash first, then progressively
+     * shorter word prefixes, so location-suffixed merchants still resolve.
+     */
+    public static String bundledLogoFor(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        String candidate = name;
+        for (String separator : new String[] {"—", "–"}) {
+            int idx = candidate.indexOf(separator);
+            if (idx > 0) {
+                candidate = candidate.substring(0, idx).trim();
+                break;
+            }
+        }
+        while (!candidate.isBlank()) {
+            String logo = LOGO_PATHS.get(candidate);
+            if (logo != null) {
+                return logo;
+            }
+            int space = candidate.lastIndexOf(' ');
+            if (space < 0) {
+                return null;
+            }
+            candidate = candidate.substring(0, space).trim();
+        }
+        return null;
+    }
+
+    /** Generic fallback logo used when no brand logo is available. */
+    public static String defaultLogo() {
+        return DEFAULT_LOGO;
+    }
+
+    /** Fills logos of payees seeded before bundled logos existed. Never overwrites a logo. */
+    private void backfillMissingLogos() {
+        List<Payee> missing =
+                payeeRepository.findAll().stream()
+                        .filter(
+                                p ->
+                                        p.getLogo() == null
+                                                || p.getLogo().isBlank()
+                                                || (DEFAULT_LOGO.equals(p.getLogo())
+                                                        && bundledLogoFor(p.getName()) != null))
+                        .toList();
+        if (missing.isEmpty()) {
+            return;
+        }
+        missing.forEach(
+                p -> {
+                    String bundled = bundledLogoFor(p.getName());
+                    p.setLogo(bundled != null ? bundled : DEFAULT_LOGO);
+                });
+        payeeRepository.saveAll(missing);
+        log.info("Backfilled logos for {} existing payees", missing.size());
     }
 
     /**

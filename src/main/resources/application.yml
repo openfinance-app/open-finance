@@ -88,9 +88,24 @@ application:
     timeout-seconds: 5      # HTTP connect + read timeout per request
     min-response-bytes: 100 # reject responses smaller than this (generic/empty icons)
     default-tld: com        # TLD appended to a name-derived slug when no override matches
-    # Per-brand slug -> full-domain overrides for names whose TLD differs from default-tld, e.g.:
-    # domain-overrides:
-    #   caissedepargne: caisse-epargne.fr
+    # Per-brand slug -> full-domain overrides for names whose TLD differs from default-tld.
+    domain-overrides:
+      caissedepargne: www.caisse-epargne.fr
+      sparkasse: sparkasse.de
+      volksbank: volksbank.de
+      bancopopular: bancopopular.es
+      carige: carige.it
+      bnl: bnl.it
+      asnbank: asnbank.nl
+      regiobank: regiobank.nl
+      snsbank: snsbank.nl
+      knab: knab.nl
+      crelan: crelan.be
+      keytradebank: keytradebank.be
+      nagelmackers: nagelmackers.be
+      bankaustria: bankaustria.at
+      pskbank: bawag.at # PSK is part of BAWAG; pskbank.at serves no favicon
+      bookingcom: booking.com
   registration:
     enabled: true
   live-demo:
