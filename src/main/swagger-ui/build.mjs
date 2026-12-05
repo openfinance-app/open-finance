@@ -1,8 +1,12 @@
 import { build } from 'esbuild';
 import { copyFile, mkdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
-const [resourceRoot, swaggerVersion] = process.argv.slice(2);
+const [swaggerVersion] = process.argv.slice(2);
+const resourceRoot = process.env.SWAGGER_UI_RESOURCE_ROOT;
+if (!resourceRoot || !isAbsolute(resourceRoot)) {
+  throw new Error('SWAGGER_UI_RESOURCE_ROOT must be an absolute Maven output directory.');
+}
 const dist = 'node_modules/swagger-ui-dist';
 const sourceManifest = JSON.parse(await readFile('node_modules/swagger-ui/package.json', 'utf8'));
 const distManifest = JSON.parse(await readFile(join(dist, 'package.json'), 'utf8'));

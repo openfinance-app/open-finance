@@ -435,7 +435,10 @@
                         <id>bundle-swagger-ui</id>
                         <goals><goal>npm</goal></goals>
                         <configuration>
-                            <arguments>run build -- "${project.build.directory}/generated-swagger-ui" ${swagger-ui.version}</arguments>
+                            <arguments>run build -- ${swagger-ui.version}</arguments>
+                            <environmentVariables>
+                                <SWAGGER_UI_RESOURCE_ROOT>${project.build.directory}/generated-swagger-ui</SWAGGER_UI_RESOURCE_ROOT>
+                            </environmentVariables>
                         </configuration>
                     </execution>
                 </executions>
