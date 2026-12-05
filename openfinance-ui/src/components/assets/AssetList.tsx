@@ -1,3 +1,4 @@
+import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { Link } from 'react-router';
 import { AssetTradeActions } from '@/components/assets/AssetTradeActions';
@@ -295,16 +296,12 @@ export function AssetList({
                         <div className="flex items-center gap-3">
                           <AssetLogo asset={asset} />
                           {onView ? (
-                            <button
-                              type="button"
+                            <RecordTitleButton
+                              onActivate={() => onView(asset)}
                               className="min-w-0 text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                              onClick={event => {
-                                event.stopPropagation();
-                                onView(asset);
-                              }}
                             >
                               {asset.name}
-                            </button>
+                            </RecordTitleButton>
                           ) : (
                             asset.name
                           )}
@@ -426,16 +423,12 @@ export function AssetList({
                       <div className="min-w-0">
                         <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate">
                           {onView ? (
-                            <button
-                              type="button"
-                              className="max-w-full truncate text-left uppercase rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                              onClick={event => {
-                                event.stopPropagation();
-                                onView(asset);
-                              }}
+                            <RecordTitleButton
+                              onActivate={() => onView(asset)}
+                              className="inline-block max-w-full truncate text-left uppercase rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                               {asset.name}
-                            </button>
+                            </RecordTitleButton>
                           ) : (
                             asset.name
                           )}

@@ -16,7 +16,7 @@
     <!-- Project Metadata -->
     <groupId>org.openfinance</groupId>
     <artifactId>open-finance-backend</artifactId>
-    <version>0.5.33-beta.6</version>
+    <version>0.5.33-beta.7</version>
     <name>Open-Finance Backend</name>
     <description>Personal wealth management application backend</description>
 
@@ -35,7 +35,7 @@
         <hibernate-community-dialects.version>${hibernate.version}</hibernate-community-dialects.version>
         <jjwt.version>0.12.3</jjwt.version>
         <postgresql.version>42.7.13</postgresql.version>
-        <swagger-ui.version>5.34.1</swagger-ui.version>
+        <swagger-ui.version>5.36.0</swagger-ui.version>
         <tomcat.version>10.1.60</tomcat.version>
         <netty.version>4.1.138.Final</netty.version>
         <jackson-bom.version>2.22.2</jackson-bom.version>
@@ -116,11 +116,6 @@
                 <groupId>org.apache.opennlp</groupId>
                 <artifactId>opennlp-tools</artifactId>
                 <version>2.5.12</version>
-            </dependency>
-            <dependency>
-                <groupId>org.webjars</groupId>
-                <artifactId>swagger-ui</artifactId>
-                <version>${swagger-ui.version}</version>
             </dependency>
             <dependency>
                 <groupId>dev.langchain4j</groupId>
@@ -372,6 +367,12 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>2.8.17</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.webjars</groupId>
+                    <artifactId>swagger-ui</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- Rome for RSS formatting -->
@@ -404,9 +405,42 @@
                     <exclude>**/*.properties</exclude>
                 </excludes>
             </resource>
+            <resource>
+                <directory>${project.build.directory}/generated-swagger-ui</directory>
+                <filtering>false</filtering>
+            </resource>
         </resources>
 
         <plugins>
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>1.15.0</version>
+                <configuration>
+                    <workingDirectory>src/main/swagger-ui</workingDirectory>
+                    <installDirectory>${project.build.directory}/swagger-ui-tools</installDirectory>
+                    <nodeVersion>v24.21.0</nodeVersion>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-swagger-ui-tools</id>
+                        <goals><goal>install-node-and-npm</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>install-swagger-ui-dependencies</id>
+                        <goals><goal>npm</goal></goals>
+                        <configuration><arguments>ci --ignore-scripts --no-fund</arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>bundle-swagger-ui</id>
+                        <goals><goal>npm</goal></goals>
+                        <configuration>
+                            <arguments>run build -- "${project.build.directory}/generated-swagger-ui" ${swagger-ui.version}</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <!-- Spring Boot Maven Plugin -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
@@ -531,6 +565,16 @@
                     <!-- Official bulk feeds avoid API-key and rate-limit dependence in CI. -->
                     <nvdDatafeedUrl>https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz</nvdDatafeedUrl>
                     <skipTestScope>true</skipTestScope>
+                    <scanSet>
+                        <fileSet><directory>src/main/resources</directory></fileSet>
+                        <fileSet><directory>src/main/filters</directory></fileSet>
+                        <fileSet><directory>src/main/webapp</directory></fileSet>
+                        <fileSet><directory>target/generated-swagger-ui</directory></fileSet>
+                        <fileSet>
+                            <directory>src/main/swagger-ui</directory>
+                            <includes><include>package-lock.json</include></includes>
+                        </fileSet>
+                    </scanSet>
                     <!-- This application ships Java/JavaScript, no .NET assemblies. -->
                     <assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
                     <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>

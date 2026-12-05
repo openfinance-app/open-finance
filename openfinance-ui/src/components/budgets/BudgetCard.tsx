@@ -1,3 +1,4 @@
+import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
@@ -93,13 +94,13 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
         <div className="flex-1 min-w-0">
           <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate">
             {onViewDetail ? (
-              <button
-                type="button"
+              <RecordTitleButton
+                onActivate={() => onViewDetail(budget.budgetId)}
                 aria-label={t('card.viewHistory', { category: budget.categoryName })}
                 className="block max-w-full truncate rounded-sm text-left uppercase focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
               >
                 {budget.categoryName}
-              </button>
+              </RecordTitleButton>
             ) : (
               budget.categoryName
             )}

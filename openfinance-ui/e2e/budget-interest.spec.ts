@@ -178,10 +178,13 @@ for (const language of ['en', 'fr'] as const) {
     await expect(page.getByRole('table')).not.toBeVisible();
     await expect(page.getByText(b.detail.allowanceExplanation, { exact: true })).not.toBeVisible();
     await page.getByRole('button', { name: b.detail.allowanceExplanation, exact: true }).focus();
-    await expect(page.getByRole('tooltip')).toContainText(b.detail.allowanceExplanation);
+    const allowanceTooltip = page
+      .getByRole('tooltip')
+      .filter({ hasText: b.detail.allowanceExplanation });
+    await expect(allowanceTooltip).toBeVisible();
     await expect(breakdown).toHaveAttribute('aria-expanded', 'false');
     await breakdown.focus();
-    await expect(page.getByRole('tooltip')).not.toBeVisible();
+    await expect(allowanceTooltip).not.toBeVisible();
     // Twelve allowance bars plus spending bars for the eleven non-future periods.
     await expect(page.locator('.recharts-bar-rectangle')).toHaveCount(23);
     await expect
@@ -232,8 +235,8 @@ for (const language of ['en', 'fr'] as const) {
     await expect(tenthPeriodResult).toContainText(b.card.remaining);
     await expect(tenthPeriodResult).toContainText('€145.56');
     await page.locator('.recharts-bar-rectangle').nth(12).hover();
-    await expect(page.getByRole('tooltip')).toContainText(overBudgetPercent);
-    await expect(page.getByRole('tooltip')).toContainText('€140.35');
+    const spendingTooltip = page.getByRole('tooltip').filter({ hasText: overBudgetPercent });
+    await expect(spendingTooltip).toContainText('€140.35');
     await page.screenshot({
       path: testInfo.outputPath(`budget-overage-tooltip-${language}.png`),
       fullPage: true,

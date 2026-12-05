@@ -85,6 +85,9 @@ jobs:
             -e APPLICATION_REGISTRATION_ENABLED=false -e APPLICATION_ENCRYPTION_ENABLED=false "$IMAGE"
           trap 'docker logs --tail 150 demo; docker rm -f demo >/dev/null' EXIT
           curl --retry 40 --retry-all-errors --retry-delay 3 -fsS http://localhost:8080/api/v1/health
+          curl -fsS http://localhost:8080/swagger-ui/index.html | grep -F 'swagger-ui-bundle.js'
+          curl -fsS http://localhost:8080/swagger-ui/swagger-ui-bundle.js -o "$RUNNER_TEMP/swagger-ui-bundle.js"
+          grep -Fq SwaggerUIBundle "$RUNNER_TEMP/swagger-ui-bundle.js"
           curl -fsS http://localhost:8080/ | grep -iq '<!doctype html>'
           curl -fsS http://localhost:8080/api/v1/config/security | jq -e '.registrationEnabled == false'
           status=$(curl -so /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"username":"visitor","email":"visitor@example.org","password":"SecureDemo123!"}' http://localhost:8080/api/v1/auth/register)

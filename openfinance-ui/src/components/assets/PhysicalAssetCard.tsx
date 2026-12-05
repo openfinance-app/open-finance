@@ -1,3 +1,4 @@
+import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import type { RecordAction } from '@/components/ui/RecordActionsMenu';
 import { AssetTradeActions } from '@/components/assets/AssetTradeActions';
@@ -91,16 +92,12 @@ export function PhysicalAssetCard({
         </div>
         <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary line-clamp-2">
           {onClick ? (
-            <button
-              type="button"
+            <RecordTitleButton
+              onActivate={onClick}
               className="text-left uppercase rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              onClick={event => {
-                event.stopPropagation();
-                onClick();
-              }}
             >
               {asset.name}
-            </button>
+            </RecordTitleButton>
           ) : (
             asset.name
           )}

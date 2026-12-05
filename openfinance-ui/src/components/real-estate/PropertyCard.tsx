@@ -1,3 +1,4 @@
+import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { decimalValue } from '@/utils/exact-decimal';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
@@ -109,12 +110,12 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
                 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate"
                 title={property.name}
               >
-                <button
-                  type="button"
+                <RecordTitleButton
+                  onActivate={() => onView(property.id)}
                   className="block max-w-full truncate rounded-sm text-left uppercase focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                 >
                   {property.name}
-                </button>
+                </RecordTitleButton>
               </h3>
               {property.acquisitionType && property.acquisitionType !== 'PURCHASE' && (
                 <p className="text-xs text-text-secondary">

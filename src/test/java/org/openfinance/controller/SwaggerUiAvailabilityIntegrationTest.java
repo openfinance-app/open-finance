@@ -23,7 +23,7 @@ class SwaggerUiAvailabilityIntegrationTest {
     @Autowired private MockMvc mvc;
 
     @Test
-    void servesThePatchedSwaggerWebjarAndApiDocument() throws Exception {
+    void servesTheRebuiltSwaggerUiAndApiDocument() throws Exception {
         mvc.perform(get("/swagger-ui/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Swagger UI")));

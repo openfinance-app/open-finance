@@ -1,3 +1,4 @@
+import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { decimalValue } from '@/utils/exact-decimal';
@@ -107,13 +108,12 @@ export function AccountCard({
         <div className="min-w-0">
           <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary [overflow-wrap:anywhere]">
             {onViewDetail ? (
-              <button
-                type="button"
-                onClick={() => onViewDetail(account)}
+              <RecordTitleButton
+                onActivate={() => onViewDetail(account)}
                 className="rounded-sm text-start uppercase focus-visible:outline-2 focus-visible:outline-primary"
               >
                 {account.name}
-              </button>
+              </RecordTitleButton>
             ) : (
               account.name
             )}

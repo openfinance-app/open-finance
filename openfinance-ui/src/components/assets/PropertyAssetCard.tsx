@@ -1,3 +1,4 @@
+import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { decimalValue } from '@/utils/exact-decimal';
 import { AssetTradeActions } from '@/components/assets/AssetTradeActions';
 import { useTranslation } from 'react-i18next';
@@ -27,13 +28,12 @@ export function PropertyAssetCard({
         <Home className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h4 className="font-medium break-words">
-            <button
-              type="button"
+            <RecordTitleButton
+              onActivate={() => onView(asset)}
               className="text-start rounded-sm focus-visible:outline-primary"
-              onClick={() => onView(asset)}
             >
               {asset.name}
-            </button>
+            </RecordTitleButton>
           </h4>
           {(asset.ownershipStatus === 'CLOSED' || asset.isActive === false) && (
             <Badge variant="default" size="sm">

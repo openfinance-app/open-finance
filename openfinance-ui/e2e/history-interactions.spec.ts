@@ -125,6 +125,14 @@ test('selecting card text keeps the card closed; normal clicks still open and an
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Close modal' }).click();
   await expect(dialog).toHaveCount(0);
+
+  const title = heading.getByRole('button', { name: account.name });
+  for (const key of ['Enter', 'Space']) {
+    await title.press(key);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 test('reduced motion removes panel travel and still dismisses', async ({ page }) => {
