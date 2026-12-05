@@ -20,6 +20,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -972,6 +973,19 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "error.request.invalid", null, request);
     }
 
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex, WebRequest request) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .headers(ex.getHeaders())
+                .body(
+                        errorBody(
+                                HttpStatus.METHOD_NOT_ALLOWED,
+                                "error.request.method.not.supported",
+                                new Object[] {ex.getMethod()},
+                                request));
+    }
+
     @ExceptionHandler(ExchangeRateUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleUnavailableRate(
             ExchangeRateUnavailableException ex, WebRequest request) {
@@ -993,17 +1007,18 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> error(
             HttpStatus status, String key, Object[] arguments, WebRequest request) {
-        return ResponseEntity.status(status)
-                .body(
-                        ErrorResponse.builder()
-                                .timestamp(LocalDateTime.now())
-                                .status(status.value())
-                                .error(status.getReasonPhrase())
-                                .message(
-                                        messageSource.getMessage(
-                                                key, arguments, LocaleContextHolder.getLocale()))
-                                .path(getRequestPath(request))
-                                .build());
+        return ResponseEntity.status(status).body(errorBody(status, key, arguments, request));
+    }
+
+    private ErrorResponse errorBody(
+            HttpStatus status, String key, Object[] arguments, WebRequest request) {
+        return ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(messageSource.getMessage(key, arguments, LocaleContextHolder.getLocale()))
+                .path(getRequestPath(request))
+                .build();
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

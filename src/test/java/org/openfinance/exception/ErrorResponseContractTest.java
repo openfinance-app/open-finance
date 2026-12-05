@@ -1,6 +1,10 @@
 package org.openfinance.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -9,11 +13,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.openfinance.config.SpaController;
 import org.openfinance.exception.GlobalExceptionHandler.ErrorResponse;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.request.ServletWebRequest;
 
 @DisplayName("Domain failures retain their HTTP status and safe localized response")
@@ -44,6 +51,26 @@ class ErrorResponseContractTest {
 
     static Stream<Locale> locales() {
         return Stream.of(Locale.ENGLISH, Locale.FRENCH);
+    }
+
+    @ParameterizedTest
+    @MethodSource("locales")
+    void postToTheSpaRootReturnsTheAllowedMethodAndLocalizedError(Locale locale) throws Exception {
+        MockMvcBuilders.standaloneSetup(new SpaController())
+                .setControllerAdvice(handler)
+                .build()
+                .perform(post("/").locale(locale))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string(HttpHeaders.ALLOW, "GET"))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.path").value("/"))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        messages.getMessage(
+                                                "error.request.method.not.supported",
+                                                new Object[] {"POST"},
+                                                locale)));
     }
 
     @Test
