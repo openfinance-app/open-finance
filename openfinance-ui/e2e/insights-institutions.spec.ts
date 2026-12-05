@@ -214,7 +214,8 @@ for (const width of [1280, 390]) {
         const details = page.getByRole('dialog', { name: 'Card checking', exact: true });
         await details.getByRole('button', { name: commonEn.aria.closeModal, exact: true }).click();
         await expect(details).not.toBeVisible();
-        await page.getByRole('button', { name: 'Edit account', exact: true }).click();
+        await page.getByRole('button', { name: 'Actions for Card checking', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Edit account', exact: true }).click();
       } else {
         await page.getByRole('button', { name: 'Edit', exact: true }).click();
       }

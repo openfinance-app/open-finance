@@ -1,5 +1,6 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication, userEvent } from '@/test/test-utils';
 import { AlertSettings } from '@/components/alerts/AlertSettings';
 import type { BudgetAlert } from '@/types/alert';
@@ -238,27 +239,26 @@ describe('AlertSettings', () => {
       );
     });
 
-    it('should enter edit mode when edit button is clicked', () => {
+    it('should enter edit mode when edit button is clicked', async () => {
       mockUseAlertsByBudget.mockReturnValue({
         data: [makeAlert({ id: '1', threshold: 75 })],
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      const editBtn = screen.getByRole('button', { name: /edit threshold/i });
-      fireEvent.click(editBtn);
+      await chooseRecordAction(/edit threshold/i);
       // Should show number input and save/cancel buttons
       expect(screen.getByRole('textbox')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
     });
 
-    it('should save edited threshold', () => {
+    it('should save edited threshold', async () => {
       mockUseAlertsByBudget.mockReturnValue({
         data: [makeAlert({ id: '1', threshold: 75 })],
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      fireEvent.click(screen.getByRole('button', { name: /edit threshold/i }));
+      await chooseRecordAction(/edit threshold/i);
       const input = screen.getByRole('textbox');
       fireEvent.change(input, { target: { value: '90' } });
       fireEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -268,13 +268,13 @@ describe('AlertSettings', () => {
       );
     });
 
-    it('should cancel edit without saving', () => {
+    it('should cancel edit without saving', async () => {
       mockUseAlertsByBudget.mockReturnValue({
         data: [makeAlert({ id: '1', threshold: 75 })],
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      fireEvent.click(screen.getByRole('button', { name: /edit threshold/i }));
+      await chooseRecordAction(/edit threshold/i);
       const input = screen.getByRole('textbox');
       fireEvent.change(input, { target: { value: '99' } });
       fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
@@ -287,7 +287,7 @@ describe('AlertSettings', () => {
       const user = userEvent.setup();
       mockUseAlertsByBudget.mockReturnValue({ data: [makeAlert()], isLoading: false });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      await user.click(screen.getByRole('button', { name: /edit threshold/i }));
+      await chooseRecordAction(/edit threshold/i);
       const input = screen.getByRole('textbox', { name: 'Alert Threshold' });
       await user.clear(input);
       await user.type(input, '90-');
@@ -307,10 +307,10 @@ describe('AlertSettings', () => {
       expect(screen.queryByRole('textbox', { name: 'Alert Threshold' })).not.toBeInTheDocument();
     });
 
-    it('keeps an invalid threshold edit visible and explains the error', () => {
+    it('keeps an invalid threshold edit visible and explains the error', async () => {
       mockUseAlertsByBudget.mockReturnValue({ data: [makeAlert()], isLoading: false });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      fireEvent.click(screen.getByRole('button', { name: /edit threshold/i }));
+      await chooseRecordAction(/edit threshold/i);
       fireEvent.change(screen.getByRole('textbox', { name: 'Alert Threshold' }), {
         target: { value: '0' },
       });
@@ -323,15 +323,14 @@ describe('AlertSettings', () => {
       expect(mockUpdateAlertMutate).not.toHaveBeenCalled();
     });
 
-    it('should delete alert with confirmation', () => {
+    it('should delete alert with confirmation', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true);
       mockUseAlertsByBudget.mockReturnValue({
         data: [makeAlert({ id: '1', threshold: 75 })],
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      const deleteBtn = screen.getByRole('button', { name: /delete alert/i });
-      fireEvent.click(deleteBtn);
+      await chooseRecordAction(/delete alert/i);
       expect(mockDeleteAlertMutate).toHaveBeenCalledWith(
         '1',
         expect.objectContaining({ onError: expect.any(Function) })
@@ -339,15 +338,14 @@ describe('AlertSettings', () => {
       vi.restoreAllMocks();
     });
 
-    it('should not delete alert when confirmation is cancelled', () => {
+    it('should not delete alert when confirmation is cancelled', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(false);
       mockUseAlertsByBudget.mockReturnValue({
         data: [makeAlert({ id: '1', threshold: 75 })],
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      const deleteBtn = screen.getByRole('button', { name: /delete alert/i });
-      fireEvent.click(deleteBtn);
+      await chooseRecordAction(/delete alert/i);
       expect(mockDeleteAlertMutate).not.toHaveBeenCalled();
       vi.restoreAllMocks();
     });

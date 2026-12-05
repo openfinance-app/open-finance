@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
@@ -30,7 +31,6 @@ import {
   FileText,
   Wallet,
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { LinkedOperationHint } from '@/components/transactions/LinkedOperationHint';
@@ -309,7 +309,7 @@ function TransactionItem({
     <div
       id={`transaction-${transaction.id}`}
       className={cn(
-        'selection-item grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 p-4 bg-surface rounded-[10px] border border-border hover:bg-surface-elevated hover:border-border-strong transition-all duration-300 group relative',
+        'selection-item grid grid-cols-[auto_minmax(0,1fr)] min-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 p-4 bg-surface rounded-[10px] border border-border hover:bg-surface-elevated hover:border-border-strong transition-all duration-300 group relative',
         isHighlighted &&
           'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/5 shadow-plate-lift scale-[1.02] z-30',
         onViewDetail && 'cursor-pointer'
@@ -491,7 +491,7 @@ function TransactionItem({
       </div>
 
       {/* Amount + account name (secondary) */}
-      <div className="text-right shrink-0">
+      <div className="col-start-2 min-w-0 min-[480px]:col-start-auto min-[480px]:text-right">
         <p
           className={cn(
             'font-mono font-semibold',
@@ -507,7 +507,7 @@ function TransactionItem({
         </p>
         {/* Account (logo + name) shown below amount as tertiary info */}
         {(transaction.account?.name || transaction.accountName) && (
-          <div className="mt-0.5 flex items-center justify-end gap-1 text-xs text-text-tertiary">
+          <div className="mt-0.5 flex items-center min-[480px]:justify-end gap-1 text-xs text-text-tertiary">
             {accountObj?.institution?.logo && (
               <img
                 src={accountObj.institution.logo}
@@ -546,39 +546,33 @@ function TransactionItem({
         )}
         {/* Payment method shown under the account name */}
         {transaction.paymentMethod && paymentMethodLabel && (
-          <div className="mt-0.5 flex justify-end">
+          <div className="mt-0.5 flex min-[480px]:justify-end">
             <PaymentMethodPill method={transaction.paymentMethod} label={paymentMethodLabel} />
           </div>
         )}
       </div>
 
       {/* Action buttons */}
-      <div
-        className="selection-actions selection-actions-reveal col-span-full sm:col-span-1 flex items-center justify-end gap-1 shrink-0"
-        data-highlighted={isHighlighted}
-      >
+      <div className="selection-actions col-span-full sm:col-span-1 flex items-center justify-end gap-1 shrink-0">
         <SelectionCheckbox id={transaction.id} />
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onEdit(transaction)}
-          className="h-8 w-8 p-0"
-          aria-label={t('aria.editTransaction')}
-          title={
-            transaction.transferId ? tl('list.aria.editTransfer') : tl('list.aria.editTransaction')
-          }
-        >
-          <Edit2 className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onDelete(transaction)}
-          className="h-8 w-8 p-0 text-error hover:text-error hover:bg-error/10"
-          aria-label={t('aria.deleteTransaction')}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <RecordActionsMenu
+          name={transaction.description || transaction.payee || t('noDescription')}
+          actions={[
+            {
+              label: transaction.transferId
+                ? tl('list.aria.editTransfer')
+                : t('aria.editTransaction'),
+              icon: Edit2,
+              onSelect: () => onEdit(transaction),
+            },
+            {
+              label: t('aria.deleteTransaction'),
+              icon: Trash2,
+              onSelect: () => onDelete(transaction),
+              destructive: true,
+            },
+          ]}
+        />
       </div>
     </div>
   );

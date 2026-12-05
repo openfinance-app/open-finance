@@ -967,7 +967,7 @@ export default function DashboardPage() {
             </button>
 
             {isCardMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-surface border border-border rounded-lg shadow-lg p-3 z-50 pop-enter">
+              <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-64 bg-surface border border-border rounded-lg shadow-lg p-3 z-50 pop-enter">
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-xs uppercase tracking-wide text-text-secondary">
                     {t('showCards')}
@@ -1053,7 +1053,7 @@ export default function DashboardPage() {
       />
 
       {/* ── Summary stats strip — engraved register of the vault's contents ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] lg:grid-cols-4 gap-4 mt-6">
         <div className="min-w-0 bg-surface rounded-[var(--radius-card)] p-4 border border-border shadow-plate">
           <div className="plate-label mb-1.5">{t('stats.totalAccounts')}</div>
           <div className="text-lg sm:text-xl xl:text-2xl font-bold text-text-primary font-mono">

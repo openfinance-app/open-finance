@@ -1,3 +1,4 @@
+import { openRecordActions, recordAction, chooseRecordAction } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
@@ -37,16 +38,18 @@ describe('asset actions', () => {
         <AssetTradeActions asset={holding} />
       </div>
     );
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Sell: Bitcoin' }));
+    await chooseRecordAction('Sell');
     expect(screen.getByText('Asset sale target 1, quantity 0.00688795')).toBeInTheDocument();
     expect(onView).not.toHaveBeenCalled();
   });
-  it('offers Buy more but no Sell for an exhausted investment', () => {
+  it('offers Buy more but no Sell for an exhausted investment', async () => {
     renderWithProviders(
       <AssetTradeActions asset={{ ...holding, quantity: 0, ownershipStatus: 'CLOSED' }} />
     );
-    expect(screen.getByRole('button', { name: 'Buy more: Bitcoin' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sell: Bitcoin' })).not.toBeInTheDocument();
+    expect(await recordAction('Buy more')).toBeInTheDocument();
+    expect(
+      (await openRecordActions()).queryByRole('menuitem', { name: 'Sell' })
+    ).not.toBeInTheDocument();
   });
   it('does not offer trades on unlinked investments or disposed physical assets', () => {
     renderWithProviders(
@@ -61,11 +64,11 @@ describe('asset actions', () => {
     const complete = vi.fn();
     const plan = { ...holding, type: 'VEHICLE', acquisitionType: 'PLANNED' } as Asset;
     renderWithProviders(<AssetTradeActions asset={plan} onCompletePurchase={complete} />);
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: 'Complete purchase: Bitcoin' }));
+    await userEvent.setup().click(await recordAction('Complete purchase'));
     expect(complete).toHaveBeenCalledWith(plan);
-    expect(screen.queryByRole('button', { name: 'Sell: Bitcoin' })).not.toBeInTheDocument();
+    expect(
+      (await openRecordActions()).queryByRole('menuitem', { name: 'Sell' })
+    ).not.toBeInTheDocument();
   });
   it('uses the same backing asset sale endpoint as the property detail view', async () => {
     renderWithProviders(
@@ -73,7 +76,7 @@ describe('asset actions', () => {
         asset={{ ...holding, type: 'REAL_ESTATE', realEstateId: 42, quantity: 1 }}
       />
     );
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Sell: Bitcoin' }));
+    await chooseRecordAction('Sell');
     expect(screen.getByText('Property sale target 1, quantity 1')).toBeInTheDocument();
   });
 });

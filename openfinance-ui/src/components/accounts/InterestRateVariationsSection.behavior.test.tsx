@@ -1,3 +1,4 @@
+import { recordAction, chooseRecordAction } from '@/test/record-actions';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -120,19 +121,19 @@ describe('Interest history boundaries', () => {
 
   it.each([false, true])(
     'requires confirmation before deleting a saved rate: accepted=%s',
-    accepted => {
+    async accepted => {
       vi.spyOn(window, 'confirm').mockReturnValue(accepted);
       renderSection();
-      fireEvent.click(screen.getByRole('button', { name: 'Delete rate' }));
+      await chooseRecordAction('Delete rate');
       if (accepted) expect(state.remove).toHaveBeenCalledWith({ accountId: 12, variationId: 7 });
       else expect(state.remove).not.toHaveBeenCalled();
     }
   );
 
-  it('disables deletion while its request is pending', () => {
+  it('disables deletion while its request is pending', async () => {
     state.deletePending = true;
     renderSection();
-    expect(screen.getByRole('button', { name: 'Delete rate' })).toBeDisabled();
+    expect(await recordAction('Delete rate')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('fills legacy convention defaults and closes only after a successful update', async () => {
@@ -140,7 +141,7 @@ describe('Interest history boundaries', () => {
       callbacks.onSuccess()
     );
     renderSection();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit rate' }));
+    await chooseRecordAction('Edit rate');
     expect(screen.getByRole('textbox', { name: /Tax Rate/ })).toHaveValue('0');
     expect(screen.getByRole('combobox', { name: 'Credit value date' })).toHaveValue(
       'TRANSACTION_DATE'
@@ -164,16 +165,22 @@ describe('Interest history boundaries', () => {
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])('keeps the editor and values when saving fails: editing=%s', editing => {
-    if (editing) state.updateError = new Error('Could not update this rate');
-    else state.createError = new Error('Could not create this rate');
-    renderSection();
-    fireEvent.click(screen.getByRole('button', { name: editing ? 'Edit rate' : 'Add Rate' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      editing ? 'Could not update this rate' : 'Could not create this rate'
-    );
-    expect(screen.getByRole('textbox', { name: /Interest Rate/ })).toHaveValue(editing ? '3' : '0');
-  });
+  it.each([false, true])(
+    'keeps the editor and values when saving fails: editing=%s',
+    async editing => {
+      if (editing) state.updateError = new Error('Could not update this rate');
+      else state.createError = new Error('Could not create this rate');
+      renderSection();
+      if (editing) await chooseRecordAction('Edit rate');
+      else fireEvent.click(screen.getByRole('button', { name: 'Add Rate' }));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        editing ? 'Could not update this rate' : 'Could not create this rate'
+      );
+      expect(screen.getByRole('textbox', { name: /Interest Rate/ })).toHaveValue(
+        editing ? '3' : '0'
+      );
+    }
+  );
 
   it.each([
     ['rate', '-1', /at least 0/i],
@@ -209,9 +216,9 @@ describe('Interest history boundaries', () => {
     );
   });
 
-  it('cancels an edit without changing the server record', () => {
+  it('cancels an edit without changing the server record', async () => {
     renderSection();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit rate' }));
+    await chooseRecordAction('Edit rate');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(state.update).not.toHaveBeenCalled();

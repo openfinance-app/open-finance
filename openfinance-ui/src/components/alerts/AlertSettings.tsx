@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import React, { useState } from 'react';
 import { isAxiosError } from 'axios';
 import { useTranslation } from 'react-i18next';
@@ -366,24 +367,24 @@ function AlertSettingItem({
 
       {/* Actions */}
       {!isEditing && (
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setIsEditing(true)}
-            disabled={isUpdating || isDeleting}
-            className="p-1.5 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
-            aria-label={t('alerts.edit')}
-          >
-            <Edit2 className="w-4 h-4" />
-          </button>
-          <button
-            onClick={onDelete}
-            disabled={isUpdating || isDeleting}
-            className="p-1.5 text-text-secondary hover:text-red-400 transition-colors disabled:opacity-50"
-            aria-label={t('alerts.delete')}
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
+        <RecordActionsMenu
+          name={t('alerts.thresholdLabel', { threshold: alert.threshold })}
+          actions={[
+            {
+              label: t('alerts.edit'),
+              icon: Edit2,
+              onSelect: () => setIsEditing(true),
+              disabled: isUpdating || isDeleting,
+            },
+            {
+              label: t('alerts.delete'),
+              icon: Trash2,
+              onSelect: () => onDelete(),
+              destructive: true,
+              disabled: isUpdating || isDeleting,
+            },
+          ]}
+        />
       )}
     </div>
   );

@@ -385,7 +385,7 @@ export default function RealEstatePage() {
 
   if (error) {
     return (
-      <div className="p-4 sm:p-8">
+      <div className="xl:p-8">
         <PageHeader title={t('title')} />
         <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
           {t('loadError')}
@@ -399,40 +399,43 @@ export default function RealEstatePage() {
       resource="real-estate"
       items={properties.map(item => ({ id: item.id, label: item.name }))}
       scopeKey={JSON.stringify(apiFilters)}
-      className="p-4 sm:p-8"
+      className="xl:p-8"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <PageHeader title={t('title')} description={t('description')} />
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <FilterToggle
-            label={t('filters.label')}
-            expanded={showFilters}
-            active={canClearFilters}
-            panelId="real-estate-filters"
-            onToggle={() => setShowFilters(!showFilters)}
-          />
-          <Button variant="outline" onClick={() => navigate(ROUTES.REAL_ESTATE_TOOLS)}>
-            <Calculator className="h-4 w-4 mr-2" />
-            {t('tools')}
-          </Button>
-          {conversionEnabled && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setConversionAssetId(undefined);
-                setIsConversionOpen(true);
-              }}
-            >
-              {t('conversion.action')}
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            <FilterToggle
+              label={t('filters.label')}
+              expanded={showFilters}
+              active={canClearFilters}
+              panelId="real-estate-filters"
+              onToggle={() => setShowFilters(!showFilters)}
+            />
+            <Button variant="outline" onClick={() => navigate(ROUTES.REAL_ESTATE_TOOLS)}>
+              <Calculator className="h-4 w-4 mr-2" />
+              {t('tools')}
             </Button>
-          )}
-          <Button variant="primary" onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            {t('addProperty')}
-          </Button>
-        </div>
-      </div>
+            {conversionEnabled && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setConversionAssetId(undefined);
+                  setIsConversionOpen(true);
+                }}
+              >
+                {t('conversion.action')}
+              </Button>
+            )}
+            <Button variant="primary" onClick={handleCreate}>
+              <Plus className="h-4 w-4 mr-2" />
+              {t('addProperty')}
+            </Button>
+          </>
+        }
+      />
 
       {/* Advanced Filters Panel */}
       {showFilters && (

@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -123,7 +124,6 @@ describe('InterestRateVariationsSection', () => {
   });
 
   it('renders variation rows and deletes a variation', async () => {
-    const user = userEvent.setup();
     useInterestRateVariationsMock.mockReturnValue({
       data: [
         {
@@ -139,8 +139,7 @@ describe('InterestRateVariationsSection', () => {
     renderWithProviders(<InterestRateVariationsSection accountId={33} accountCurrency="USD" />);
 
     expect(screen.getByText('3.25%')).toBeInTheDocument();
-    const buttons = screen.getAllByRole('button');
-    await user.click(buttons[buttons.length - 1]);
+    await chooseRecordAction(/delete/i);
 
     expect(deleteMutateMock).toHaveBeenCalledWith({ accountId: 33, variationId: 9 });
   });
@@ -176,7 +175,7 @@ describe('InterestRateVariationsSection', () => {
     });
     renderWithProviders(<InterestRateVariationsSection accountId={7} />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Edit rate' }));
+    await chooseRecordAction('Edit rate');
     expect(screen.getByRole('textbox', { name: /interest rate \(%\)/i })).toHaveValue(exact);
     expect(screen.getByRole('combobox', { name: 'Credit value date' })).toHaveValue('FORTNIGHT');
     expect(screen.getByRole('combobox', { name: 'Debit value date' })).toHaveValue('DAYS_2');

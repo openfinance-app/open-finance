@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -145,20 +146,16 @@ describe('BackupPage', () => {
   });
 
   it('shows delete confirmation when delete clicked', async () => {
-    const user = userEvent.setup();
     mockData = mockBackups;
     renderWithProviders(<BackupPage />);
-    const deleteButtons = screen.getAllByTitle(/delete/i);
-    await user.click(deleteButtons[0]);
+    await chooseRecordAction(/delete/i);
     expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
   });
 
   it('shows restore confirmation when restore clicked', async () => {
-    const user = userEvent.setup();
     mockData = mockBackups;
     renderWithProviders(<BackupPage />);
-    const restoreButtons = screen.getAllByTitle(/restore/i);
-    await user.click(restoreButtons[0]);
+    await chooseRecordAction(/restore/i);
     expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
   });
 
@@ -166,18 +163,15 @@ describe('BackupPage', () => {
     const user = userEvent.setup();
     mockData = mockBackups;
     renderWithProviders(<BackupPage />);
-    const deleteButtons = screen.getAllByTitle(/delete/i);
-    await user.click(deleteButtons[0]);
+    await chooseRecordAction(/delete/i);
     await user.click(screen.getByText('Confirm'));
     expect(mockDeleteBackup).toHaveBeenCalledWith(1);
   });
 
   it('calls downloadBackup on download click', async () => {
-    const user = userEvent.setup();
     mockData = mockBackups;
     renderWithProviders(<BackupPage />);
-    const downloadButtons = screen.getAllByTitle(/download/i);
-    await user.click(downloadButtons[0]);
+    await chooseRecordAction(/download/i);
     expect(mockDownloadBackup).toHaveBeenCalledWith({
       backupId: 1,
       filename: 'backup-2024-01-01.ofbak',
@@ -279,8 +273,7 @@ describe('BackupPage', () => {
     mockData = mockBackups;
     renderWithProviders(<BackupPage />);
 
-    const restoreButtons = screen.getAllByTitle(/restore/i);
-    await user.click(restoreButtons[0]);
+    await chooseRecordAction(/restore/i);
     await user.click(screen.getByText('Confirm'));
 
     expect(mockRestoreBackup).toHaveBeenCalledWith({ backupId: 1, masterPassword: undefined });
@@ -322,7 +315,7 @@ describe('BackupPage', () => {
       );
 
       if (source === 'stored') {
-        await user.click(screen.getAllByTitle(/restore/i)[0]);
+        await chooseRecordAction(/restore/i);
         await user.click(screen.getByText('Confirm'));
       } else {
         await user.click(screen.getByRole('button', { name: /upload backup/i }));

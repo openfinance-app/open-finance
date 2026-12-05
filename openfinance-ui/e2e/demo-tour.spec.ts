@@ -51,22 +51,26 @@ async function goLink(page: Page, name: RegExp, url: RegExp, beats = 1) {
 /** Expand a collapsible sidebar group (e.g. Transactions, Tools). No-op if already open. */
 async function expandGroup(page: Page, group: RegExp) {
   const expandBtn = page.getByRole('button', { name: group });
-  if (await expandBtn.first().isVisible({ timeout: 3000 }).catch(() => false)) {
+  if (
+    await expandBtn
+      .first()
+      .isVisible({ timeout: 3000 })
+      .catch(() => false)
+  ) {
     await expandBtn.first().click();
     await page.waitForTimeout(500);
   }
 }
 
 /** Expand the parent group if needed, then navigate via its child sidebar link. */
-async function goChildLink(
-  page: Page,
-  parent: RegExp,
-  name: RegExp,
-  url: RegExp,
-  beats = 1
-) {
+async function goChildLink(page: Page, parent: RegExp, name: RegExp, url: RegExp, beats = 1) {
   const link = page.getByRole('link', { name });
-  if (await link.first().isVisible({ timeout: 3000 }).catch(() => false)) {
+  if (
+    await link
+      .first()
+      .isVisible({ timeout: 3000 })
+      .catch(() => false)
+  ) {
     await goLink(page, name, url, beats);
     return;
   }
@@ -127,7 +131,8 @@ async function showcaseDashboard(page: Page) {
 
 /** Delete the "Tour Demo" payee via its card button + confirm dialog. */
 async function deleteTourPayee(page: Page) {
-  const delBtn = page.getByRole('button', { name: new RegExp(`delete ${TOUR_PAYEE}`, 'i') });
+  await page.getByRole('button', { name: `Actions for ${TOUR_PAYEE}`, exact: true }).click();
+  const delBtn = page.getByRole('menuitem', { name: 'Delete', exact: true });
   await delBtn.first().waitFor({ state: 'visible', timeout: 15_000 });
   await delBtn.first().scrollIntoViewIfNeeded();
   await delBtn.first().click();
@@ -153,7 +158,11 @@ async function seedHistoryNetZero(page: Page) {
   await search.fill(TOUR_PAYEE);
   await page.waitForTimeout(1000);
   if (
-    await page.getByText(TOUR_PAYEE, { exact: true }).first().isVisible({ timeout: 3000 }).catch(() => false)
+    await page
+      .getByText(TOUR_PAYEE, { exact: true })
+      .first()
+      .isVisible({ timeout: 3000 })
+      .catch(() => false)
   ) {
     await deleteTourPayee(page);
   }
@@ -161,7 +170,10 @@ async function seedHistoryNetZero(page: Page) {
   await page.waitForTimeout(1000);
 
   // Create "Tour Demo" (category is optional — none needed for the tour).
-  await page.getByRole('button', { name: /^add payee$/i }).first().click();
+  await page
+    .getByRole('button', { name: /^add payee$/i })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.getByPlaceholder(/e\.g\., amazon/i).fill(TOUR_PAYEE);
@@ -180,11 +192,13 @@ async function seedHistoryNetZero(page: Page) {
   await page.waitForTimeout(1000);
   await expect(page.getByText(/no payees match/i)).toBeVisible({ timeout: 15_000 });
   if (
-    await page.getByText(TOUR_PAYEE, { exact: true }).first().isVisible({ timeout: 3000 }).catch(() => false)
+    await page
+      .getByText(TOUR_PAYEE, { exact: true })
+      .first()
+      .isVisible({ timeout: 3000 })
+      .catch(() => false)
   ) {
-    throw new Error(
-      'BLOCKED: Tour Demo payee could not be deleted — refusing to leave junk data'
-    );
+    throw new Error('BLOCKED: Tour Demo payee could not be deleted — refusing to leave junk data');
   }
   await search.fill('');
   await page.waitForTimeout(1000);
@@ -244,7 +258,10 @@ const TRANSACTION_TARGET: EntityTarget = {
 async function openFilterPanel(page: Page, target: EntityTarget) {
   const input = page.locator(target.filterSelector);
   if (await input.isVisible({ timeout: 2000 }).catch(() => false)) return;
-  await page.getByRole('button', { name: /^filters$/i }).first().click();
+  await page
+    .getByRole('button', { name: /^filters$/i })
+    .first()
+    .click();
   await expect(input).toBeVisible({ timeout: 10_000 });
 }
 
@@ -266,9 +283,8 @@ async function clearFilter(page: Page, target: EntityTarget) {
  * the confirmation dialog. Assumes the list is already filtered to its match.
  */
 async function deleteFilteredEntity(page: Page, target: EntityTarget, name: string) {
-  // Hover first so hover-revealed action buttons fade in for the recording.
-  await nameText(page, target, name).first().hover();
-  const delBtn = page.getByRole('button', { name: target.deleteAria });
+  await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
+  const delBtn = page.getByRole('menuitem', { name: target.deleteAria });
   await delBtn.first().waitFor({ state: 'visible', timeout: 15_000 });
   await delBtn.first().click();
   const dialog = page.getByRole('dialog');
@@ -281,7 +297,12 @@ async function deleteFilteredEntity(page: Page, target: EntityTarget, name: stri
 /** Remove a leftover from an interrupted run first (idempotency, still net-zero). */
 async function ensureNoLeftover(page: Page, target: EntityTarget, name: string) {
   await filterByName(page, target, name);
-  if (await nameText(page, target, name).first().isVisible({ timeout: 3000 }).catch(() => false)) {
+  if (
+    await nameText(page, target, name)
+      .first()
+      .isVisible({ timeout: 3000 })
+      .catch(() => false)
+  ) {
     await deleteFilteredEntity(page, target, name);
   }
   await clearFilter(page, target);
@@ -301,7 +322,12 @@ async function showCreatedEntity(page: Page, target: EntityTarget, name: string)
 async function verifyEntityGone(page: Page, target: EntityTarget, name: string) {
   await filterByName(page, target, name);
   await expect(page.getByText(target.noMatch)).toBeVisible({ timeout: 15_000 });
-  if (await nameText(page, target, name).first().isVisible({ timeout: 3000 }).catch(() => false)) {
+  if (
+    await nameText(page, target, name)
+      .first()
+      .isVisible({ timeout: 3000 })
+      .catch(() => false)
+  ) {
     throw new Error(`BLOCKED: "${name}" could not be deleted — refusing to leave junk data`);
   }
   await page.waitForTimeout(SECTION_PAUSE); // let viewers register the empty state
@@ -313,7 +339,10 @@ async function createAccountNetZero(page: Page) {
   await goLink(page, /^accounts$/i, /\/accounts/);
   await ensureNoLeftover(page, ACCOUNT_TARGET, TOUR_ACCOUNT);
 
-  await page.getByRole('button', { name: /^add account$/i }).first().click();
+  await page
+    .getByRole('button', { name: /^add account$/i })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.locator('select#type').selectOption('CHECKING');
@@ -334,7 +363,10 @@ async function createAssetNetZero(page: Page) {
   await goLink(page, /^assets$/i, /\/assets/);
   await ensureNoLeftover(page, ASSET_TARGET, TOUR_ASSET);
 
-  await page.getByRole('button', { name: /^add asset$/i }).first().click();
+  await page
+    .getByRole('button', { name: /^add asset$/i })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.locator('select#type').selectOption('STOCK');
@@ -357,7 +389,10 @@ async function createLiabilityNetZero(page: Page) {
   await goLink(page, /^liabilities$/i, /\/liabilities/);
   await ensureNoLeftover(page, LIABILITY_TARGET, TOUR_LIABILITY);
 
-  await page.getByRole('button', { name: /^add liability$/i }).first().click();
+  await page
+    .getByRole('button', { name: /^add liability$/i })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.locator('select#type').selectOption('LOAN');
@@ -379,7 +414,10 @@ async function createPropertyNetZero(page: Page) {
   await goLink(page, /^real estate$/i, /\/real-estate$/);
   await ensureNoLeftover(page, PROPERTY_TARGET, TOUR_PROPERTY);
 
-  await page.getByRole('button', { name: /^add property$/i }).first().click();
+  await page
+    .getByRole('button', { name: /^add property$/i })
+    .first()
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.locator('input#name').fill(TOUR_PROPERTY);

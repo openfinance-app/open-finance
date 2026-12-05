@@ -18,7 +18,7 @@ vi.mock('@/context/SidebarContext', () => ({
 
 let mockIsMobile = false;
 vi.mock('@/hooks/useBreakpoint', () => ({
-  useIsMobile: () => mockIsMobile,
+  useIsDesktop: () => !mockIsMobile,
 }));
 
 let mockIsPropertyRentalAvailable = true;

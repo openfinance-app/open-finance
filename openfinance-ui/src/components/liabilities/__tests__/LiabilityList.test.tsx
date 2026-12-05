@@ -1,3 +1,4 @@
+import { openRecordActions, recordAction, chooseRecordAction } from '@/test/record-actions';
 /**
  * Unit tests for LiabilityList component
  * Task: Test liability list display with progress bars and responsive cards
@@ -21,7 +22,8 @@ vi.mock('@/hooks/useLiabilities', async importOriginal => {
 });
 
 // Mock Lucide icons
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async importOriginal => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   Pencil: () => <div data-testid="pencil-icon" />,
   Trash2: () => <div data-testid="trash2-icon" />,
   CreditCard: () => <div data-testid="credit-card-icon" />,
@@ -42,21 +44,6 @@ vi.mock('@/components/ui/Badge', () => ({
     <span data-testid="badge" data-variant={variant} data-size={size}>
       {children}
     </span>
-  ),
-}));
-
-vi.mock('@/components/ui/Button', () => ({
-  Button: ({ children, variant, size, onClick, 'aria-label': ariaLabel, title }: any) => (
-    <button
-      data-testid="button"
-      data-variant={variant}
-      data-size={size}
-      onClick={onClick}
-      aria-label={ariaLabel}
-      title={title}
-    >
-      {children}
-    </button>
   ),
 }));
 
@@ -117,7 +104,7 @@ describe('LiabilityList', () => {
   });
 
   describe('View Details Button', () => {
-    it('renders "View Details" button when onViewDetails prop is provided', () => {
+    it('renders "View Details" button when onViewDetails prop is provided', async () => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -127,12 +114,12 @@ describe('LiabilityList', () => {
         />
       );
 
-      const viewDetailsButton = screen.getByRole('button', { name: /view liability details/i });
+      const viewDetailsButton = await recordAction(/view liability details/i);
       expect(viewDetailsButton).toBeInTheDocument();
       expect(screen.getByTestId('bar-chart-icon')).toBeInTheDocument();
     });
 
-    it('calls onViewDetails with the correct liability when "View Details" button is clicked', () => {
+    it('calls onViewDetails with the correct liability when "View Details" button is clicked', async () => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -142,20 +129,19 @@ describe('LiabilityList', () => {
         />
       );
 
-      const viewDetailsButton = screen.getByRole('button', { name: /view liability details/i });
-      fireEvent.click(viewDetailsButton);
+      await chooseRecordAction(/view liability details/i);
 
       expect(mockOnViewDetails).toHaveBeenCalledTimes(1);
       expect(mockOnViewDetails).toHaveBeenCalledWith(mockLiability);
     });
 
-    it('does NOT render "View Details" button when onViewDetails is undefined', () => {
+    it('does NOT render "View Details" button when onViewDetails is undefined', async () => {
       renderWithProviders(
         <LiabilityList liabilities={[mockLiability]} onEdit={mockOnEdit} onDelete={mockOnDelete} />
       );
 
       expect(
-        screen.queryByRole('button', { name: /view liability details/i })
+        (await openRecordActions()).queryByRole('menuitem', { name: /view liability details/i })
       ).not.toBeInTheDocument();
       expect(screen.queryByTestId('bar-chart-icon')).not.toBeInTheDocument();
     });
@@ -173,7 +159,7 @@ describe('LiabilityList', () => {
       );
 
       // Should not have any calendar or schedule related buttons
-      const buttons = screen.getAllByTestId('button');
+      const buttons = screen.getAllByRole('button');
       const hasCalendarButton = buttons.some(
         button =>
           button.textContent?.toLowerCase().includes('calendar') ||
@@ -184,7 +170,7 @@ describe('LiabilityList', () => {
   });
 
   describe('Edit and Delete Buttons', () => {
-    it('renders Edit and Delete buttons correctly', () => {
+    it('renders Edit and Delete buttons correctly', async () => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -194,13 +180,13 @@ describe('LiabilityList', () => {
         />
       );
 
-      expect(screen.getByRole('button', { name: /edit liability/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /delete liability/i })).toBeInTheDocument();
+      expect(await recordAction(/edit liability/i)).toBeInTheDocument();
+      expect(await recordAction(/delete liability/i)).toBeInTheDocument();
       expect(screen.getByTestId('pencil-icon')).toBeInTheDocument();
       expect(screen.getByTestId('trash2-icon')).toBeInTheDocument();
     });
 
-    it('calls onEdit with correct liability when Edit button is clicked', () => {
+    it('calls onEdit with correct liability when Edit button is clicked', async () => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -210,14 +196,13 @@ describe('LiabilityList', () => {
         />
       );
 
-      const editButton = screen.getByRole('button', { name: /edit liability/i });
-      fireEvent.click(editButton);
+      await chooseRecordAction(/edit liability/i);
 
       expect(mockOnEdit).toHaveBeenCalledTimes(1);
       expect(mockOnEdit).toHaveBeenCalledWith(mockLiability);
     });
 
-    it('opens delete confirmation dialog when Delete button is clicked', () => {
+    it('opens delete confirmation dialog when Delete button is clicked', async () => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -227,8 +212,7 @@ describe('LiabilityList', () => {
         />
       );
 
-      const deleteButton = screen.getByRole('button', { name: /delete liability/i });
-      fireEvent.click(deleteButton);
+      await chooseRecordAction(/delete liability/i);
 
       expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
       expect(screen.getByText('Delete Liability')).toBeInTheDocument();
@@ -545,7 +529,7 @@ describe('LiabilityList', () => {
       renderWithProviders(
         <LiabilityList liabilities={[mockLiability]} onEdit={mockOnEdit} onDelete={mockOnDelete} />
       );
-      fireEvent.click(screen.getByRole('button', { name: /delete liability/i }));
+      await chooseRecordAction(/delete liability/i);
       fireEvent.click(screen.getByText('Delete'));
       await waitFor(() =>
         expect(screen.getByRole('alert')).toHaveTextContent(/could not be deleted/i)
@@ -579,7 +563,7 @@ describe('LiabilityList', () => {
       }
     );
 
-    it('calls onDelete when confirmation is confirmed', () => {
+    it('calls onDelete when confirmation is confirmed', async () => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -589,8 +573,7 @@ describe('LiabilityList', () => {
         />
       );
 
-      const deleteButton = screen.getByRole('button', { name: /delete liability/i });
-      fireEvent.click(deleteButton);
+      await chooseRecordAction(/delete liability/i);
       expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
 
       // Click the confirm button inside the dialog
@@ -599,7 +582,7 @@ describe('LiabilityList', () => {
       expect(mockOnDelete).toHaveBeenCalledWith(1);
     });
 
-    it('closes dialog when Cancel is clicked', () => {
+    it('closes dialog when Cancel is clicked', async () => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -609,8 +592,7 @@ describe('LiabilityList', () => {
         />
       );
 
-      const deleteButton = screen.getByRole('button', { name: /delete liability/i });
-      fireEvent.click(deleteButton);
+      await chooseRecordAction(/delete liability/i);
       expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
 
       fireEvent.click(screen.getByText('Cancel'));

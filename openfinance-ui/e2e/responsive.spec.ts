@@ -92,6 +92,16 @@ test.describe('Responsive Design (Mobile)', () => {
     await expect(sidebar).toHaveClass(/-translate-x-full/, { timeout: 5_000 });
   });
 
+  test('chat opens and closes by touch in phone landscape', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/accounts');
+    await page.getByRole('button', { name: 'Open AI Assistant', exact: true }).tap();
+    const chat = page.getByRole('dialog');
+    await expect(chat).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: 'Close chat', exact: true }).tap();
+    await expect(chat).toBeHidden();
+  });
+
   // ─── Mobile sidebar navigation ────────────────────────────────────────────
 
   test('core-072: clicking a mobile sidebar link navigates to correct page', async ({ page }) => {
@@ -147,17 +157,19 @@ test.describe('Responsive Design (Mobile)', () => {
     await page.goto('/accounts');
     await page.waitForLoadState('networkidle');
 
-    const addBtn = page.getByRole('button', { name: /add account/i });
-    await expect(addBtn).toBeVisible({ timeout: 10_000 });
-
-    const box = await addBtn.boundingBox();
-    expect(box).not.toBeNull();
-    if (box) {
-      expect(box.height).toBeGreaterThanOrEqual(44);
+    const addButtons = page
+      .getByRole('main')
+      .getByRole('button', { name: 'Add Account', exact: true });
+    await expect(addButtons.first()).toBeVisible();
+    for (const button of await addButtons.all()) {
+      const box = await button.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
     }
   });
 
-  test('core-073b: Add Transaction button meets 44px touch target on transactions page', async ({ page }) => {
+  test('core-073b: Add Transaction button meets 44px touch target on transactions page', async ({
+    page,
+  }) => {
     await page.goto('/transactions');
     await page.waitForLoadState('networkidle');
 
@@ -171,3 +183,48 @@ test.describe('Responsive Design (Mobile)', () => {
     }
   });
 });
+
+for (const language of ['en', 'fr'] as const) {
+  test(`account and institution actions fit phone and tablet screens (${language})`, async ({
+    page,
+  }) => {
+    await loginAs(page);
+    // Keep this test's language independent of the shared E2E user's saved preference.
+    await page.route('**/api/v1/users/me/settings', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), language } });
+    });
+    await page.evaluate(locale => localStorage.setItem('openfinance_language', locale), language);
+    const french = language === 'fr';
+    const pages = [
+      { path: '/accounts', add: french ? 'Ajouter un compte' : 'Add Account' },
+      { path: '/institutions', add: french ? 'Ajouter une institution' : 'Add Institution' },
+    ];
+
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 768, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const { path, add } of pages) {
+        await page.goto(path);
+        const main = page.getByRole('main');
+        const action = main.getByRole('button', { name: add, exact: true }).first();
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        await expect(action).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => main.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+        await action.tap();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        const cancel = dialog.getByRole('button', {
+          name: french ? 'Annuler' : 'Cancel',
+          exact: true,
+        });
+        await cancel.scrollIntoViewIfNeeded();
+        await expect(cancel).toBeInViewport({ ratio: 1 });
+        await cancel.tap();
+        await expect(dialog).toBeHidden();
+      }
+    }
+  });
+}

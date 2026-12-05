@@ -3,7 +3,6 @@ import { AssetTradeActions } from '@/components/assets/AssetTradeActions';
 import { useTranslation } from 'react-i18next';
 import { Home } from 'lucide-react';
 import type { Asset } from '@/types/asset';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -27,7 +26,15 @@ export function PropertyAssetCard({
       <div className="flex items-start gap-3">
         <Home className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <h4 className="font-medium break-words">{asset.name}</h4>
+          <h4 className="font-medium break-words">
+            <button
+              type="button"
+              className="text-start rounded-sm focus-visible:outline-primary"
+              onClick={() => onView(asset)}
+            >
+              {asset.name}
+            </button>
+          </h4>
           {(asset.ownershipStatus === 'CLOSED' || asset.isActive === false) && (
             <Badge variant="default" size="sm">
               {t(asset.ownershipStatus === 'CLOSED' ? 'ownership.sold' : 'inactive')}
@@ -39,6 +46,11 @@ export function PropertyAssetCard({
             </Badge>
           )}
         </div>
+        <AssetTradeActions
+          asset={asset}
+          onCompletePurchase={onCompletePurchase}
+          actions={[{ label: t('manageProperty'), icon: Home, onSelect: () => onView(asset) }]}
+        />
       </div>
       <div>
         <p className="text-sm text-text-secondary">
@@ -57,12 +69,6 @@ export function PropertyAssetCard({
           isConverted={asset.isConverted}
           className="text-xl font-semibold"
         />
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <AssetTradeActions asset={asset} onCompletePurchase={onCompletePurchase} />
-        <Button variant="secondary" size="sm" onClick={() => onView(asset)}>
-          {t('manageProperty')}
-        </Button>
       </div>
     </Card>
   );

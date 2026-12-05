@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useViewState } from '@/hooks/useViewState';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import type { BulkItem } from '@/types/bulk';
@@ -20,7 +21,6 @@ import {
   Trash2,
   Tag,
   Search,
-  MoreHorizontal,
   ListFilter,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -29,12 +29,6 @@ import { Badge } from '@/components/ui/Badge';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/utils';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/DropdownMenu';
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_COLOR_FALLBACK } from '@/constants/colors';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -192,36 +186,23 @@ function TreeNode({
         </div>
         <div className="selection-actions col-start-2 row-start-1 flex items-center justify-end gap-1 justify-self-end lg:col-start-4">
           <SelectionCheckbox id={node.id} />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                className="h-11 w-11 p-0 text-text-secondary lg:h-8 lg:w-8"
-                aria-label={t('aria.categoryActions', { name: node.name })}
-              >
-                <MoreHorizontal size={18} />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="shadow-plate-lift">
-              <DropdownMenuItem
-                onSelect={() => onEdit(node)}
-                disabled={node.isSystem}
-                className="min-h-11 gap-2 lg:min-h-8"
-              >
-                <Edit2 size={15} />
-                {t('aria.editCategory')}
-              </DropdownMenuItem>
-              {!node.isSystem && (
-                <DropdownMenuItem
-                  onSelect={() => onDelete(node)}
-                  className="min-h-11 gap-2 text-error focus:text-error lg:min-h-8"
-                >
-                  <Trash2 size={15} />
-                  {t('aria.deleteCategory')}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <RecordActionsMenu
+            name={node.name}
+            actions={[
+              {
+                label: t('aria.editCategory'),
+                icon: Edit2,
+                onSelect: () => onEdit(node),
+                disabled: node.isSystem,
+              },
+              !node.isSystem && {
+                label: t('aria.deleteCategory'),
+                icon: Trash2,
+                onSelect: () => onDelete(node),
+                destructive: true,
+              },
+            ]}
+          />
         </div>
 
         {hasDirectActivity && (

@@ -18,7 +18,7 @@ export function TransactionSummaryHeader({ filters }: { filters: TransactionFilt
       ) : !data ? (
         <div className="h-12 animate-pulse rounded bg-surface-elevated" />
       ) : (
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4">
           <div>
             <dt className="plate-label">{t('summary.count')}</dt>
             <dd className="mt-1 text-xl font-mono font-semibold">{data.transactionCount}</dd>

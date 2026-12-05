@@ -249,7 +249,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
+    <div className="container mx-auto xl:px-4 xl:py-8 max-w-7xl">
       <PageHeader title={t('comparator.title')} description={t('comparator.description')} />
       {storageError && (
         <Alert variant="error" role="alert" className="mb-4">
@@ -423,7 +423,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex flex-col sm:flex-row gap-3 justify-center mb-8">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 justify-center mb-8">
         <Button
           size="lg"
           onClick={handleCalculate}

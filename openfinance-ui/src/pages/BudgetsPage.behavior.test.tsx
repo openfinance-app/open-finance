@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -323,13 +324,13 @@ describe('Budget page mutations and recovery boundaries', () => {
     }
   );
 
-  it('filters native fallback budgets and identifies the selected deletion by name', () => {
+  it('filters native fallback budgets and identifies the selected deletion by name', async () => {
     state.error = new Error('Missing FX');
     window.history.replaceState({}, '', '/budgets?alertKeyword=Category%202');
     mount();
     expect(screen.queryByRole('heading', { name: 'Category 1' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Category 2' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('common:aria.deleteBudget') }));
+    await chooseRecordAction(i18n.t('common:aria.deleteBudget'));
     expect(screen.getByRole('dialog')).toHaveTextContent('Category 2');
   });
 

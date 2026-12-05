@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue } from '@/utils/exact-decimal';
@@ -17,7 +18,7 @@ import { formatDecimal } from '@/utils/format';
  */
 import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Wand2 } from 'lucide-react';
+import { Edit2, Plus, Trash2, Wand2 } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
@@ -260,31 +261,34 @@ export default function BudgetsPage() {
           : paginatedBudgets.map(item => ({ id: item.budgetId, label: item.categoryName }))
       }
       scopeKey={JSON.stringify([filters, visiblePage, pageSize])}
-      className="p-8"
+      className="xl:p-8"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <PageHeader title={t('title')} description={t('description')} />
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {/* Filter toggle button — primary when panel is open, outline when closed */}
-          <FilterToggle
-            label={t('filters.label')}
-            expanded={showFilters}
-            active={hasActiveFilters || !!filters.keywordRegex}
-            panelId="budget-filters"
-            onToggle={() => setShowFilters(!showFilters)}
-          />
-          {/* Auto-Create button — opens BudgetWizard for analysis-driven bulk creation (TASK-8.6.11) */}
-          <Button variant="outline" onClick={() => setShowWizard(true)}>
-            <Wand2 className="h-4 w-4 mr-2" />
-            {t('autoCreate')}
-          </Button>
-          <Button variant="primary" onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            {t('addBudget')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            {/* Filter toggle button — primary when panel is open, outline when closed */}
+            <FilterToggle
+              label={t('filters.label')}
+              expanded={showFilters}
+              active={hasActiveFilters || !!filters.keywordRegex}
+              panelId="budget-filters"
+              onToggle={() => setShowFilters(!showFilters)}
+            />
+            {/* Auto-Create button — opens BudgetWizard for analysis-driven bulk creation (TASK-8.6.11) */}
+            <Button variant="outline" onClick={() => setShowWizard(true)}>
+              <Wand2 className="h-4 w-4 mr-2" />
+              {t('autoCreate')}
+            </Button>
+            <Button variant="primary" onClick={handleCreate}>
+              <Plus className="h-4 w-4 mr-2" />
+              {t('addBudget')}
+            </Button>
+          </>
+        }
+      />
 
       {/* Collapsible Filters Panel */}
       {showFilters && (
@@ -371,12 +375,22 @@ export default function BudgetsPage() {
                   />
                   <div className="selection-actions flex flex-wrap items-center gap-2">
                     <SelectionCheckbox id={budget.id} />
-                    <Button variant="outline" onClick={() => handleEdit(budget.id)}>
-                      {tc('aria.editBudget')}
-                    </Button>
-                    <Button variant="outline" onClick={() => handleDelete(budget.id)}>
-                      {tc('aria.deleteBudget')}
-                    </Button>
+                    <RecordActionsMenu
+                      name={budget.categoryName}
+                      actions={[
+                        {
+                          label: tc('aria.editBudget'),
+                          icon: Edit2,
+                          onSelect: () => handleEdit(budget.id),
+                        },
+                        {
+                          label: tc('aria.deleteBudget'),
+                          icon: Trash2,
+                          onSelect: () => handleDelete(budget.id),
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               ))}

@@ -32,17 +32,34 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+>(({ className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
   const { t } = useTranslation('common');
+  const menuTrigger = React.useRef<HTMLElement | null>(null);
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         ref={ref}
+        onOpenAutoFocus={event => {
+          const active = document.activeElement;
+          menuTrigger.current =
+            active instanceof HTMLElement && active.hasAttribute('data-record-actions')
+              ? active
+              : null;
+          onOpenAutoFocus?.(event);
+        }}
+        onCloseAutoFocus={event => {
+          onCloseAutoFocus?.(event);
+          if (!event.defaultPrevented && menuTrigger.current?.isConnected) {
+            event.preventDefault();
+            menuTrigger.current.focus();
+          }
+          menuTrigger.current = null;
+        }}
         aria-modal="true"
         aria-describedby={undefined}
         className={cn(
-          'fixed left-[50%] top-[50%] z-[51] grid w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 border border-border-strong bg-surface p-6 shadow-plate-lift duration-200',
+          'fixed left-[50%] top-[50%] z-[51] grid grid-cols-1 overflow-y-auto w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 border border-border-strong bg-surface p-6 shadow-plate-lift duration-200',
           'detail-panel',
           'rounded-[var(--radius-card)]',
           className
@@ -62,7 +79,10 @@ export const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 export const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('flex flex-col space-y-1.5 text-center sm:text-left', className)} {...props} />
+  <div
+    className={cn('flex flex-col space-y-1.5 px-4 sm:pl-0 text-center sm:text-left', className)}
+    {...props}
+  />
 );
 
 DialogHeader.displayName = 'DialogHeader';

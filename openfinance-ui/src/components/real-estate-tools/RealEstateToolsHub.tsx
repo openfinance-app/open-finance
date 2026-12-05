@@ -58,7 +58,7 @@ export const RealEstateToolsHub: React.FC = () => {
   ];
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
+    <div className="container mx-auto xl:px-4 xl:py-8 max-w-6xl">
       <PageHeader title={t('toolsHub.pageTitle')} description={t('toolsHub.pageDescription')} />
 
       {/* Tools Grid */}

@@ -238,11 +238,11 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
         <div
           ref={panelRef}
           className={cn(
-            'fixed z-[60] flex flex-col',
+            'fixed z-[60] flex flex-col overflow-y-auto overscroll-contain',
             'bg-background border border-border rounded-2xl shadow-2xl',
             'transition-all duration-200 ease-out',
             // Desktop: anchored bottom-right, fixed size
-            'bottom-24 right-6 w-[420px] h-[600px]',
+            'bottom-24 right-6 w-[420px] h-[600px] max-h-[calc(100dvh-7rem)] max-sm:max-h-none',
             // Mobile: nearly full-screen
             'max-sm:inset-x-3 max-sm:top-16 max-sm:bottom-20 max-sm:w-auto max-sm:h-auto max-sm:right-3'
           )}
@@ -250,7 +250,7 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
           aria-label={t('title', 'AI Financial Assistant')}
         >
           {/* Header */}
-          <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-border rounded-t-2xl bg-surface shadow-slot">
+          <div className="sticky top-0 z-10 flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-border rounded-t-2xl bg-surface shadow-slot">
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-primary" />
               <span className="text-sm font-semibold text-text-primary">
@@ -324,10 +324,10 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
           )}
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="min-h-24 flex-1 overflow-y-auto px-4 py-4 space-y-4">
             {messages.length === 0 ? (
               /* Empty state — welcome + prompts */
-              <div className="flex flex-col items-center justify-center h-full text-center px-2">
+              <div className="flex flex-col items-center justify-center min-h-full text-center px-2">
                 <div className="w-14 h-14 mb-4 rounded-full bg-surface border border-border-strong shadow-slot flex items-center justify-center">
                   <Sparkles className="w-7 h-7 text-primary" />
                 </div>

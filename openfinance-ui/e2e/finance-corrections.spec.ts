@@ -111,8 +111,9 @@ test('unlinked mortgage edits persist and linked mortgage deletion restores corr
   await liability(page, 'Editable loan', '1000', '500');
   await createLiability(page, 'Editable loan');
   await loanCard(page, 'Editable loan')
-    .getByRole('button', { name: 'Edit liability', exact: true })
+    .getByRole('button', { name: /^Actions for / })
     .click();
+  await page.getByRole('menuitem', { name: 'Edit liability', exact: true }).click();
   await page.getByText('Lender & notes (optional)', { exact: true }).click();
   await page.getByLabel('Notes (Optional)', { exact: true }).fill('Saved by clicking Update');
   await page.getByRole('button', { name: 'Update Liability', exact: true }).click();
@@ -137,8 +138,9 @@ test('unlinked mortgage edits persist and linked mortgage deletion restores corr
   await createProperty(page, 'Linked home');
   await visit(page, 'Liabilities');
   await loanCard(page, 'Editable loan')
-    .getByRole('button', { name: 'Delete liability', exact: true })
+    .getByRole('button', { name: /^Actions for / })
     .click();
+  await page.getByRole('menuitem', { name: 'Delete liability', exact: true }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
@@ -208,8 +210,9 @@ test('lost purchase response retries once and the complete purchase can be undon
   await visit(page, 'Liabilities');
   await expect(loanCard(page, 'Retry mortgage')).toContainText('80,000.00');
   await loanCard(page, 'Retry mortgage')
-    .getByRole('button', { name: 'Delete liability', exact: true })
+    .getByRole('button', { name: /^Actions for / })
     .click();
+  await page.getByRole('menuitem', { name: 'Delete liability', exact: true }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(/Cannot delete liability/);
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -236,8 +239,9 @@ test('dedicated drawdown form preserves a small BTC amount', async ({ page }, in
   await liability(page, 'Bitcoin loan', '1', '0', 'BTC');
   await createLiability(page, 'Bitcoin loan');
   await loanCard(page, 'Bitcoin loan')
-    .getByRole('button', { name: 'View liability details', exact: true })
+    .getByRole('button', { name: /^Actions for / })
     .click();
+  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
   await page.getByRole('button', { name: 'Staged funding', exact: true }).click();
   await page.getByRole('button', { name: 'Add tranche', exact: true }).click();
   await page.getByLabel('Planned amount *', { exact: true }).fill('0.001000000000000001');
@@ -296,8 +300,9 @@ test('payoff removes future insurance and the monthly payment from the loan card
   await createLiability(page, 'Payoff loan');
   await expect(loanCard(page, 'Payoff loan')).toContainText('10,010.00');
   await loanCard(page, 'Payoff loan')
-    .getByRole('button', { name: 'View liability details', exact: true })
+    .getByRole('button', { name: /^Actions for / })
     .click();
+  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('10,010.00');
   await evidence(page, info, 'one-payment-insurance-projection');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -325,7 +330,8 @@ test('payoff removes future insurance and the monthly payment from the loan card
   await expect(card.getByText('Monthly Payment', { exact: true }).locator('..')).toContainText(
     '€0.00'
   );
-  await card.getByRole('button', { name: 'View liability details', exact: true }).click();
+  await card.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('10,010.00');
   await expect(page.getByRole('dialog')).not.toContainText('10,130.00');
   await evidence(page, info, 'paid-loan-no-future-costs');
@@ -349,8 +355,8 @@ test('deactivating a property keeps its earlier value in the dashboard history',
   await page.getByLabel('Current Value *', { exact: true }).fill('1000');
   await page.getByLabel('Purchase Date *', { exact: true }).fill(`01/${month}/${year}`);
   await createProperty(page, 'Historical home');
-  await page.getByRole('heading', { name: 'Historical home', exact: true }).hover();
-  await page.getByRole('button', { name: 'Edit property', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Historical home', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit property', exact: true }).click();
   await page.getByLabel('Current Value *', { exact: true }).fill('1200');
   await page.getByText('Location, notes & status (optional)', { exact: true }).click();
   await page.getByLabel('Property is active', { exact: true }).uncheck();
@@ -395,8 +401,9 @@ test('interest-only payment card includes current interest without scheduled pri
     .fill('2000');
   await createLiability(page, 'Interest-only mortgage');
   await loanCard(page, 'Interest-only mortgage')
-    .getByRole('button', { name: 'View liability details', exact: true })
+    .getByRole('button', { name: /^Actions for / })
     .click();
+  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
   await page.getByRole('button', { name: 'Staged funding', exact: true }).click();
   await page.getByRole('button', { name: 'Add tranche', exact: true }).click();
   await page.getByLabel('Planned amount *', { exact: true }).fill('300000');

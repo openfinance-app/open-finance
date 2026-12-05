@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AxiosError } from 'axios';
@@ -162,7 +163,7 @@ describe('Liability payment, funding and deletion boundaries', () => {
         } as NonNullable<AxiosError['response']>;
       const onDelete = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(undefined);
       renderDebt({}, onDelete);
-      fireEvent.click(screen.getByRole('button', { name: /delete liability/i }));
+      await chooseRecordAction(/delete liability/i);
       fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         kind === 'message'
@@ -184,7 +185,7 @@ describe('Liability payment, funding and deletion boundaries', () => {
         })
     );
     renderDebt({}, onDelete);
-    fireEvent.click(screen.getByRole('button', { name: /delete liability/i }));
+    await chooseRecordAction(/delete liability/i);
     const confirm = screen.getByRole('button', { name: 'Confirm deletion' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
@@ -195,11 +196,11 @@ describe('Liability payment, funding and deletion boundaries', () => {
 
   it('cancelling a failed deletion clears the error before a later attempt', async () => {
     renderDebt({}, vi.fn().mockRejectedValue(new Error('failure')));
-    fireEvent.click(screen.getByRole('button', { name: /delete liability/i }));
+    await chooseRecordAction(/delete liability/i);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
     await screen.findByRole('alert');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel deletion' }));
-    fireEvent.click(screen.getByRole('button', { name: /delete liability/i }));
+    await chooseRecordAction(/delete liability/i);
     expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
   });
 

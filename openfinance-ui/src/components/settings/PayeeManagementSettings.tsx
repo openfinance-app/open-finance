@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { useViewState } from '@/hooks/useViewState';
 import { BulkSelection, BulkToolbar, SelectionCheckbox } from '@/components/bulk/BulkSelection';
@@ -258,9 +259,9 @@ export function PayeeManagementSettings() {
       className="space-y-6"
     >
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="plate-label ">{t('title')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_18rem]">
+          <h2 className="plate-label">{t('title')}</h2>
           <p className="text-sm text-text-secondary mt-1">{t('description')}</p>
         </div>
         <Button variant="primary" onClick={openCreateForm}>
@@ -270,8 +271,8 @@ export function PayeeManagementSettings() {
       </div>
 
       {/* Search and Filter */}
-      <div className="flex gap-4">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+        <div className="relative min-w-0 flex-[1_1_16rem]">
           <Input
             type="text"
             placeholder={t('searchPlaceholder')}
@@ -358,14 +359,14 @@ export function PayeeManagementSettings() {
           </Card>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
               {customPayees.slice(0, showAllCustom ? undefined : 12).map(payee => (
                 <Card
                   key={payee.id}
                   className={cn('selection-item p-4', !payee.isActive && 'opacity-50')}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                    <div className="flex flex-1 basis-40 min-w-0 items-start gap-3">
+                    <div className="flex flex-1 min-w-0 items-start gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                         {payee.logo ? (
                           <img
@@ -416,24 +417,22 @@ export function PayeeManagementSettings() {
                     </div>
                     <div className="selection-actions ml-auto flex shrink-0 items-center gap-1">
                       <SelectionCheckbox id={payee.id} />
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditForm(payee)}
-                        className="h-8 w-8 p-0"
-                        aria-label={t('form.editPayee', { name: payee.name })}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDeletingPayee(payee)}
-                        className="h-8 w-8 p-0 text-error hover:text-error hover:bg-error/10"
-                        aria-label={t('form.deletePayee', { name: payee.name })}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <RecordActionsMenu
+                        name={payee.name}
+                        actions={[
+                          {
+                            label: t('common:edit'),
+                            icon: Pencil,
+                            onSelect: () => openEditForm(payee),
+                          },
+                          {
+                            label: t('common:delete'),
+                            icon: Trash2,
+                            onSelect: () => setDeletingPayee(payee),
+                            destructive: true,
+                          },
+                        ]}
+                      />
                     </div>
                   </div>
                 </Card>
@@ -460,7 +459,7 @@ export function PayeeManagementSettings() {
           {t('system.title', { count: systemPayees.length })}
         </h3>
         <p className="text-sm text-text-secondary">{t('system.description')}</p>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
           {systemPayees.slice(0, showAllSystem ? undefined : 12).map(payee => (
             <Card key={payee.id} className={cn('p-4', !payee.isActive && 'opacity-50')}>
               <div className="flex items-center justify-between">
@@ -481,7 +480,7 @@ export function PayeeManagementSettings() {
                     {payee.categoryName && (
                       <p className="text-xs text-text-muted">{payee.categoryName}</p>
                     )}
-                    <div className="mt-1.5 flex gap-2">
+                    <div className="mt-1.5 flex flex-wrap gap-2">
                       <Link
                         className="text-[10px] text-text-muted hover:text-primary hover:underline focus-visible:underline"
                         to={buildTransactionsLink({ payee: payee.name, payeeExact: true })}

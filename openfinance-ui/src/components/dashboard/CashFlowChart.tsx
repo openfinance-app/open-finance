@@ -142,11 +142,11 @@ export default function CashFlowChart({
       </div>
 
       {/* Income/Expense Breakdown */}
-      <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-x-4 gap-y-1 text-sm">
         <button
           type="button"
           onClick={() => navTo('INCOME')}
-          className="flex items-center justify-between rounded px-2 py-1 hover:bg-surface-elevated transition-colors"
+          className="flex flex-wrap items-baseline justify-between gap-x-2 rounded px-2 py-1 hover:bg-surface-elevated transition-colors"
           aria-label={t('cashFlowChart.viewIncome')}
         >
           <span className="text-text-secondary">{t('cashFlowChart.income')}:</span>
@@ -161,7 +161,7 @@ export default function CashFlowChart({
         <button
           type="button"
           onClick={() => navTo('EXPENSE')}
-          className="flex items-center justify-between rounded px-2 py-1 hover:bg-surface-elevated transition-colors"
+          className="flex flex-wrap items-baseline justify-between gap-x-2 rounded px-2 py-1 hover:bg-surface-elevated transition-colors"
           aria-label={t('cashFlowChart.viewExpenses')}
         >
           <span className="text-text-secondary">{t('cashFlowChart.expenses')}:</span>

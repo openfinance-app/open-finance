@@ -191,7 +191,7 @@ export default function LiabilitiesPage() {
 
   if (error) {
     return (
-      <div className="p-4 sm:p-8">
+      <div className="xl:p-8">
         <PageHeader title={t('title')} />
         <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
           {t('loadError')}
@@ -205,30 +205,33 @@ export default function LiabilitiesPage() {
       resource="liabilities"
       items={liabilities.map(item => ({ id: item.id, label: item.name }))}
       scopeKey={JSON.stringify(filters)}
-      className="p-4 sm:p-8"
+      className="xl:p-8"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <PageHeader title={t('title')} description={t('description')} />
-        <div className="flex flex-wrap gap-2">
-          <FilterToggle
-            label={t('filters')}
-            expanded={showFilters}
-            active={getLiabilityFilterCounts(filters).activeCount > 0}
-            panelId="liability-filters"
-            onToggle={() => setShowFilters(!showFilters)}
-          />
-          {conversionEnabled && (
-            <Button variant="outline" onClick={() => setIsConversionOpen(true)}>
-              {t('conversion.action')}
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            <FilterToggle
+              label={t('filters')}
+              expanded={showFilters}
+              active={getLiabilityFilterCounts(filters).activeCount > 0}
+              panelId="liability-filters"
+              onToggle={() => setShowFilters(!showFilters)}
+            />
+            {conversionEnabled && (
+              <Button variant="outline" onClick={() => setIsConversionOpen(true)}>
+                {t('conversion.action')}
+              </Button>
+            )}
+            <Button variant="primary" onClick={handleCreate}>
+              <Plus className="h-4 w-4 mr-2" />
+              {t('addLiability')}
             </Button>
-          )}
-          <Button variant="primary" onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            {t('addLiability')}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {filters.recordId && (
         <ActiveFilterRow className="mb-4">

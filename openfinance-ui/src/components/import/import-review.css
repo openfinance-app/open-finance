@@ -97,7 +97,6 @@
   text-align: center;
 }
 .review-select-label,
-.review-action-label,
 .review-field-label {
   display: none;
 }
@@ -252,16 +251,6 @@
   .review-row .review-actions > div {
     justify-content: start;
     gap: 0.7rem;
-  }
-  .review-action:has(.review-action-label) {
-    display: inline-flex;
-    width: auto;
-    gap: 0.35rem;
-    align-items: center;
-  }
-  .review-action-label {
-    display: inline;
-    font-size: 0.75rem;
   }
 }
 

@@ -1,5 +1,7 @@
 import { type RefObject } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Search } from 'lucide-react';
+import { Link } from 'react-router';
+import { ROUTES } from '@/constants/routes';
 import { useTranslation } from 'react-i18next';
 import { NotificationBadge } from '@/components/alerts/NotificationBadge';
 import { UserDropdownMenu } from './UserDropdownMenu';
@@ -27,28 +29,35 @@ export function TopBar({ searchRef }: TopBarProps) {
     <header
       className={cn(
         'sticky top-0 z-30',
-        'h-16 flex items-center justify-between gap-4',
+        'h-16 shrink-0 flex items-center justify-between gap-4',
         'px-4 lg:px-6',
         'bg-background/95 backdrop-blur-sm border-b border-border',
         'shadow-[0_1px_0_0_rgb(255_255_255/0.03),0_8px_24px_-16px_rgb(0_0_0/0.6)]'
       )}
     >
-      {/* Left section - Page title placeholder */}
-      <div className="flex items-center gap-4 shrink-0"></div>
+      {/* Leave room for the fixed navigation drawer trigger. */}
+      <div aria-hidden="true" className="w-11 shrink-0 lg:hidden" />
 
       {/* Center section - Global Search (TASK-12.4.5) */}
-      <div className="hidden md:flex flex-1 max-w-2xl justify-center">
+      <div className="hidden md:flex min-w-0 flex-1 max-w-2xl justify-center">
         <GlobalSearch ref={searchRef} />
       </div>
 
       {/* Right section - Actions */}
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="ml-auto flex items-center gap-2 sm:gap-3 shrink-0">
+        <Link
+          to={ROUTES.SEARCH}
+          aria-label={t('common:search')}
+          className="flex size-11 items-center justify-center rounded-lg text-text-secondary hover:bg-surface md:hidden"
+        >
+          <Search size={20} />
+        </Link>
         {/* The vault lock — one mechanical control masks every amount */}
-        <div className="hidden sm:flex items-center gap-1">
+        <div className="flex items-center">
           <button
             onClick={toggleAmountsVisibility}
             className={cn(
-              'p-2 rounded-lg border transition-all duration-200',
+              'flex size-11 items-center justify-center rounded-lg border transition-all duration-200 md:size-10',
               isAmountsVisible
                 ? 'border-transparent hover:bg-surface hover:border-border-strong text-text-secondary'
                 : 'border-primary/40 bg-primary/15 text-primary shadow-[0_0_12px_-2px_rgb(197_162_84/0.4)] hover:bg-primary/20'

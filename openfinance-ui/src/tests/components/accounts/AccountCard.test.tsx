@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
-import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
+import { renderWithProviders, mockAuthentication, userEvent } from '@/test/test-utils';
 import { AccountCard } from '@/components/accounts/AccountCard';
 import type { Account } from '@/types/account';
 import { useInterestEstimate } from '@/hooks/useAccounts';
@@ -181,102 +181,83 @@ describe('AccountCard', () => {
   });
 
   describe('Actions', () => {
-    it('should call onEdit when edit button is clicked', () => {
-      renderWithProviders(
-        <AccountCard account={baseAccount} onEdit={mockOnEdit} onDelete={mockOnDelete} />
-      );
-      const editBtn = screen.getByLabelText(/edit account/i);
-      fireEvent.click(editBtn);
-      expect(mockOnEdit).toHaveBeenCalledWith(baseAccount);
-    });
-
-    it('should call onDelete when delete button is clicked', () => {
-      renderWithProviders(
-        <AccountCard account={baseAccount} onEdit={mockOnEdit} onDelete={mockOnDelete} />
-      );
-      const deleteBtn = screen.getByTitle(/delete account permanently/i);
-      fireEvent.click(deleteBtn);
-      expect(mockOnDelete).toHaveBeenCalledWith(baseAccount);
-    });
-
-    it('should call onClose when close button is clicked for active account', () => {
+    function renderCard(account: Account = baseAccount) {
       renderWithProviders(
         <AccountCard
-          account={baseAccount}
-          onEdit={mockOnEdit}
-          onDelete={mockOnDelete}
-          onClose={mockOnClose}
-        />
-      );
-      const closeBtn = screen.getByTitle(/close account/i);
-      fireEvent.click(closeBtn);
-      expect(mockOnClose).toHaveBeenCalledWith(baseAccount);
-    });
-
-    it('should call onReopen when reopen button is clicked for closed account', () => {
-      const closedAccount: Account = { ...baseAccount, isActive: false };
-      renderWithProviders(
-        <AccountCard
-          account={closedAccount}
+          account={account}
           onEdit={mockOnEdit}
           onDelete={mockOnDelete}
           onReopen={mockOnReopen}
-        />
-      );
-      const reopenBtn = screen.getByTitle(/reopen account/i);
-      fireEvent.click(reopenBtn);
-      expect(mockOnReopen).toHaveBeenCalledWith(closedAccount);
-    });
-
-    it('should call onViewDetail when card body is clicked', () => {
-      renderWithProviders(
-        <AccountCard
-          account={baseAccount}
-          onEdit={mockOnEdit}
-          onDelete={mockOnDelete}
+          onClose={mockOnClose}
           onViewDetail={mockOnViewDetail}
         />
       );
-      const nameEl = screen.getByText('Checking Account');
-      fireEvent.click(nameEl);
-      expect(mockOnViewDetail).toHaveBeenCalledWith(baseAccount);
-    });
+      return screen.getByRole('button', { name: 'Actions for Checking Account' });
+    }
 
-    it('should not call onViewDetail when action buttons are clicked', () => {
-      renderWithProviders(
-        <AccountCard
-          account={baseAccount}
-          onEdit={mockOnEdit}
-          onDelete={mockOnDelete}
-          onViewDetail={mockOnViewDetail}
-        />
-      );
-      const deleteBtn = screen.getByTitle(/delete account permanently/i);
-      fireEvent.click(deleteBtn);
+    it.each([
+      ['Edit account', mockOnEdit],
+      ['Close account', mockOnClose],
+      ['Delete account permanently', mockOnDelete],
+    ] as const)('runs %s for the chosen account without opening details', async (name, action) => {
+      const trigger = renderCard();
+      const user = userEvent.setup();
+      await user.click(trigger);
+      expect(screen.queryByRole('menuitem', { name: 'Reopen account' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('menuitem', { name }));
+      expect(action).toHaveBeenCalledWith(baseAccount);
       expect(mockOnViewDetail).not.toHaveBeenCalled();
     });
-  });
 
-  describe('Closed account', () => {
-    it('should not render close button for already closed account', () => {
-      const closedAccount: Account = { ...baseAccount, isActive: false };
-      renderWithProviders(
-        <AccountCard
-          account={closedAccount}
-          onEdit={mockOnEdit}
-          onDelete={mockOnDelete}
-          onClose={mockOnClose}
-        />
-      );
-      expect(screen.queryByTitle(/close account/i)).not.toBeInTheDocument();
+    it('offers reopen for a closed account and supports keyboard selection', async () => {
+      const account = { ...baseAccount, isActive: false };
+      const trigger = renderCard(account);
+      const user = userEvent.setup();
+      trigger.focus();
+      await user.keyboard('{ArrowDown}');
+      expect(screen.queryByRole('menuitem', { name: 'Close account' })).not.toBeInTheDocument();
+      await user.keyboard('{ArrowDown}{Enter}');
+      expect(mockOnReopen).toHaveBeenCalledWith(account);
+      expect(mockOnViewDetail).not.toHaveBeenCalled();
     });
 
-    it('should not render reopen button when onReopen is not provided', () => {
-      const closedAccount: Account = { ...baseAccount, isActive: false };
-      renderWithProviders(
-        <AccountCard account={closedAccount} onEdit={mockOnEdit} onDelete={mockOnDelete} />
+    it('keeps converted accounts read-only', async () => {
+      const user = userEvent.setup();
+      await user.click(
+        renderCard({ ...baseAccount, isActive: false, liabilityConvertedAt: '2026-01-05' })
       );
-      expect(screen.queryByTitle(/reopen account/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Edit account' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+      expect(screen.getByRole('menuitem', { name: 'Delete account permanently' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+      expect(screen.queryByRole('menuitem', { name: 'Reopen account' })).not.toBeInTheDocument();
+    });
+
+    it('omits reopen when no callback is available', async () => {
+      renderWithProviders(
+        <AccountCard
+          account={{ ...baseAccount, isActive: false }}
+          onEdit={mockOnEdit}
+          onDelete={mockOnDelete}
+        />
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Actions for Checking Account' }));
+      expect(screen.queryByRole('menuitem', { name: 'Reopen account' })).not.toBeInTheDocument();
+    });
+
+    it('opens details from the card body and the account name', async () => {
+      renderCard();
+      fireEvent.click(screen.getByText('Checking', { exact: true }));
+      const name = screen.getByRole('button', { name: 'Checking Account', exact: true });
+      name.focus();
+      await userEvent.setup().keyboard('{Enter}');
+      expect(mockOnViewDetail).toHaveBeenCalledTimes(2);
+      expect(mockOnViewDetail).toHaveBeenCalledWith(baseAccount);
     });
   });
 

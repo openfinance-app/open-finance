@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 /**
  * BackupPage Component
@@ -229,7 +230,7 @@ export default function BackupPage() {
 
   if (error) {
     return (
-      <div className="p-8">
+      <div className="xl:p-8">
         <PageHeader title={t('title')} />
         <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
           {t('loadError')}
@@ -239,21 +240,24 @@ export default function BackupPage() {
   }
 
   return (
-    <div className="p-8">
+    <div className="xl:p-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <PageHeader title={t('title')} description={t('description')} />
-        <div className="flex gap-3 shrink-0">
-          <Button variant="outline" onClick={() => setIsUploadDialogOpen(true)}>
-            <Upload className="h-4 w-4 mr-2" />
-            {t('uploadBackup')}
-          </Button>
-          <Button variant="primary" onClick={() => setIsCreateDialogOpen(true)}>
-            <Database className="h-4 w-4 mr-2" />
-            {t('createBackup')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setIsUploadDialogOpen(true)}>
+              <Upload className="h-4 w-4 mr-2" />
+              {t('uploadBackup')}
+            </Button>
+            <Button variant="primary" onClick={() => setIsCreateDialogOpen(true)}>
+              <Database className="h-4 w-4 mr-2" />
+              {t('createBackup')}
+            </Button>
+          </>
+        }
+      />
 
       {/* Loading State */}
       {isLoading && (
@@ -297,7 +301,7 @@ export default function BackupPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {t('table.status')}
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th className="sticky right-0 bg-surface-elevated px-2 py-3 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   {t('table.actions')}
                 </th>
               </tr>
@@ -332,34 +336,31 @@ export default function BackupPage() {
                   </td>
                   <td className="px-6 py-4">{getTypeBadge(backup.backupType)}</td>
                   <td className="px-6 py-4">{getStatusBadge(backup.status)}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDownloadBackup(backup)}
-                        disabled={backup.status !== 'COMPLETED'}
-                        title={t('actions.download')}
-                      >
-                        <Download className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setRestoringBackup(backup)}
-                        disabled={backup.status !== 'COMPLETED'}
-                        title={t('actions.restore')}
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDeletingBackup(backup)}
-                        title={t('actions.delete')}
-                      >
-                        <Trash2 className="h-4 w-4 text-error" />
-                      </Button>
+                  <td className="sticky right-0 bg-surface px-2 py-2 text-center">
+                    <div className="flex justify-center">
+                      <RecordActionsMenu
+                        name={backup.filename}
+                        actions={[
+                          {
+                            label: t('actions.download'),
+                            icon: Download,
+                            onSelect: () => handleDownloadBackup(backup),
+                            disabled: backup.status !== 'COMPLETED',
+                          },
+                          {
+                            label: t('actions.restore'),
+                            icon: RefreshCw,
+                            onSelect: () => setRestoringBackup(backup),
+                            disabled: backup.status !== 'COMPLETED',
+                          },
+                          {
+                            label: t('actions.delete'),
+                            icon: Trash2,
+                            onSelect: () => setDeletingBackup(backup),
+                            destructive: true,
+                          },
+                        ]}
+                      />
                     </div>
                   </td>
                 </tr>

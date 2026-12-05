@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppLogo } from '@/components/ui/AppLogo';
-import { useIsMobile } from '@/hooks/useBreakpoint';
+import { useIsDesktop } from '@/hooks/useBreakpoint';
 import { useCountryToolConfig } from '@/hooks/useCountryToolConfig';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
 
@@ -95,14 +95,14 @@ const BASE_NAV_ITEMS: NavItem[] = [
 export function Sidebar() {
   const { isCollapsed, toggleCollapsed } = useSidebar();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const isMobile = useIsMobile();
+  const showDrawer = !useIsDesktop();
   const { t } = useTranslation('navigation');
 
   const sidebarWidth = isCollapsed ? 'w-[72px]' : 'w-[240px]';
 
   // Lock body scroll when mobile sidebar is open
   useEffect(() => {
-    if (isMobile && isMobileOpen) {
+    if (showDrawer && isMobileOpen) {
       // Save original overflow style
       const originalOverflow = document.body.style.overflow;
 
@@ -114,16 +114,16 @@ export function Sidebar() {
         document.body.style.overflow = originalOverflow;
       };
     }
-  }, [isMobile, isMobileOpen]);
+  }, [showDrawer, isMobileOpen]);
 
   // Mobile overlay
-  if (isMobile) {
+  if (showDrawer) {
     return (
       <>
         {/* Mobile menu button */}
         <button
           onClick={() => setIsMobileOpen(true)}
-          className="fixed top-4 left-4 z-40 min-h-[44px] min-w-[44px] p-3 rounded-lg bg-surface border border-border hover:bg-surface-elevated lg:hidden flex items-center justify-center"
+          className="fixed top-2.5 left-4 z-40 min-h-[44px] min-w-[44px] p-3 rounded-lg bg-surface border border-border hover:bg-surface-elevated lg:hidden flex items-center justify-center"
           aria-label={t('openMenu')}
         >
           <Menu size={20} className="text-text-primary" />
@@ -139,6 +139,7 @@ export function Sidebar() {
 
         {/* Mobile sidebar */}
         <aside
+          inert={!isMobileOpen}
           className={cn(
             'fixed top-0 left-0 bottom-0 z-50',
             'w-[240px] bg-background border-r border-border',

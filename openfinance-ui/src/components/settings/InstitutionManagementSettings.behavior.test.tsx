@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
@@ -156,11 +157,7 @@ describe('Institution editing, upload boundaries and recovery', () => {
 
   it('edits optional fields that were absent in the stored institution', async () => {
     renderWithProviders(<InstitutionManagementSettings />);
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: i18n.t('form.editInstitution', { ns: 'institutions', name: custom.name }),
-      })
-    );
+    await chooseRecordAction('Edit', 0, `Actions for ${custom.name}`);
     expect(input('form.bic')).toHaveValue('');
     expect(input('form.country')).toHaveValue('');
     fireEvent.change(input('form.country'), { target: { value: 'US' } });
@@ -236,11 +233,7 @@ describe('Institution editing, upload boundaries and recovery', () => {
     state.data = [{ ...custom, logo: 'data:image/png;base64,YWJj', country: 'ZZ' }];
     renderWithProviders(<InstitutionManagementSettings />);
     expect(screen.getByText('ZZ')).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: i18n.t('form.editInstitution', { ns: 'institutions', name: custom.name }),
-      })
-    );
+    await chooseRecordAction('Edit', 0, `Actions for ${custom.name}`);
     fireEvent.click(screen.getByRole('button', { name: label('form.removeLogo') }));
     expect(screen.queryByRole('img', { name: label('form.logoPreview') })).not.toBeInTheDocument();
     submitForm();
@@ -261,11 +254,7 @@ describe('Institution editing, upload boundaries and recovery', () => {
         detail ? { response: { data: { message: 'Still has accounts' } } } : new Error('Network')
       );
       renderWithProviders(<InstitutionManagementSettings />);
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: i18n.t('form.deleteInstitution', { ns: 'institutions', name: custom.name }),
-        })
-      );
+      await chooseRecordAction('Delete', 0, `Actions for ${custom.name}`);
       fireEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', {
           name: label('deleteDialog.confirm'),

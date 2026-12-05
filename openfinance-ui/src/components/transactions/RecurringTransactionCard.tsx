@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
@@ -22,7 +23,6 @@ import {
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useAuthContext } from '@/context/AuthContext';
@@ -201,53 +201,36 @@ export function RecurringTransactionCard({
           {/* Action Buttons */}
           <div className="selection-actions flex items-center gap-1">
             <SelectionCheckbox id={recurringTransaction.id} />
-            {/* Pause/Resume Button */}
-            {!recurringTransaction.isEnded && (
-              <>
-                {recurringTransaction.isActive ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onPause?.(recurringTransaction.id)}
-                    disabled={isPausing}
-                    title={t('card.aria.pause')}
-                  >
-                    <Pause className="h-4 w-4" />
-                  </Button>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onResume?.(recurringTransaction.id)}
-                    disabled={isResuming}
-                    title={t('card.aria.resume')}
-                  >
-                    <Play className="h-4 w-4" />
-                  </Button>
-                )}
-              </>
-            )}
-
-            {/* Edit Button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onEdit?.(recurringTransaction)}
-              title={t('card.aria.edit')}
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
-
-            {/* Delete Button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onDelete?.(recurringTransaction)}
-              title={t('card.aria.delete')}
-              className="text-destructive hover:text-destructive"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <RecordActionsMenu
+              name={recurringTransaction.description}
+              actions={[
+                !recurringTransaction.isEnded &&
+                  recurringTransaction.isActive && {
+                    label: t('card.aria.pause'),
+                    icon: Pause,
+                    onSelect: () => onPause?.(recurringTransaction.id),
+                    disabled: isPausing,
+                  },
+                !recurringTransaction.isEnded &&
+                  !recurringTransaction.isActive && {
+                    label: t('card.aria.resume'),
+                    icon: Play,
+                    onSelect: () => onResume?.(recurringTransaction.id),
+                    disabled: isResuming,
+                  },
+                {
+                  label: t('card.aria.edit'),
+                  icon: Edit,
+                  onSelect: () => onEdit?.(recurringTransaction),
+                },
+                {
+                  label: t('card.aria.delete'),
+                  icon: Trash2,
+                  onSelect: () => onDelete?.(recurringTransaction),
+                  destructive: true,
+                },
+              ]}
+            />
           </div>
         </div>
       </div>

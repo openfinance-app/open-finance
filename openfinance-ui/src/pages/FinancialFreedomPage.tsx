@@ -23,7 +23,7 @@ export default function FinancialFreedomPage() {
   useDocumentTitle(t('financialFreedom.title'));
 
   return (
-    <div className="p-8">
+    <div className="xl:p-8">
       <PageHeader
         title={t('financialFreedom.title')}
         description={t('financialFreedom.description')}

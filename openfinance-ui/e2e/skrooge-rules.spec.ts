@@ -213,7 +213,11 @@ for (const language of ['en', 'fr'] as const) {
         });
       }
       await page.goto('/transaction-rules');
-      await page.getByRole('button', { name: ruleLabels.list.editRule, exact: true }).click();
+      await page
+        .getByRole('button', { name: /^Actions / })
+        .first()
+        .click();
+      await page.getByRole('menuitem', { name: ruleLabels.list.editRule, exact: true }).click();
       const dialog = page.getByRole('dialog', { name: ruleLabels.form.editTitle });
       await expect(dialog.getByRole('combobox').filter({ hasText: 'Ménage' })).toBeVisible();
       await dialog.screenshot({

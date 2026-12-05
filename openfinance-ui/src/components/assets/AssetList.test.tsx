@@ -1,3 +1,4 @@
+import { openRecordActions, chooseRecordAction } from '@/test/record-actions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { AssetList } from '@/components/assets/AssetList';
@@ -81,7 +82,7 @@ describe('Asset column labels', () => {
     expect(view).not.toHaveBeenCalled();
   });
 
-  it('routes properties to their management view without offering generic deletion', () => {
+  it('routes properties to their management view without offering generic deletion', async () => {
     const view = vi.fn();
     renderWithProviders(
       <AssetList
@@ -91,8 +92,10 @@ describe('Asset column labels', () => {
         onView={view}
       />
     );
-    expect(screen.queryByRole('button', { name: /delete asset/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /manage property/i }));
+    expect(
+      (await openRecordActions()).queryByRole('menuitem', { name: /delete asset/i })
+    ).not.toBeInTheDocument();
+    await chooseRecordAction(/manage property/i);
     expect(view).toHaveBeenCalled();
   });
 
@@ -129,7 +132,7 @@ describe('Asset column labels', () => {
       })
       .mockResolvedValue(undefined);
     renderWithProviders(<AssetList assets={[bitcoin]} onEdit={vi.fn()} onDelete={remove} />);
-    fireEvent.click(screen.getAllByRole('button', { name: /delete asset/i })[0]);
+    await chooseRecordAction(/delete asset/i, 0);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Reverse linked movements');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -186,13 +189,13 @@ describe('Asset column labels', () => {
     }
   );
 
-  it('opens details and edits without triggering each other', () => {
+  it('opens details and edits without triggering each other', async () => {
     const view = vi.fn();
     const edit = vi.fn();
     renderWithProviders(
       <AssetList assets={[bitcoin]} onEdit={edit} onDelete={vi.fn()} onView={view} />
     );
-    fireEvent.click(screen.getAllByRole('button', { name: /edit asset/i })[0]);
+    await chooseRecordAction(/edit asset/i, 0);
     expect(edit).toHaveBeenCalledWith(bitcoin);
     expect(view).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('row', { name: /Bitcoin/ }));
@@ -326,14 +329,14 @@ describe('Asset column labels', () => {
       renderWithProviders(
         <AssetList assets={[bitcoin]} onEdit={vi.fn()} onDelete={remove} onView={view} />
       );
-      fireEvent.click(screen.getAllByRole('button', { name: /delete asset/i })[1]);
+      await chooseRecordAction(/delete asset/i, 1);
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         i18n.t('deleteError', { ns: 'assets' })
       );
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      fireEvent.click(screen.getAllByRole('button', { name: /delete asset/i })[0]);
+      await chooseRecordAction(/delete asset/i, 0);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(view).not.toHaveBeenCalled();
     }
@@ -348,7 +351,7 @@ describe('Asset column labels', () => {
         })
     );
     renderWithProviders(<AssetList assets={[bitcoin]} onEdit={vi.fn()} onDelete={remove} />);
-    fireEvent.click(screen.getAllByRole('button', { name: /delete asset/i })[0]);
+    await chooseRecordAction(/delete asset/i, 0);
     const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' });
     fireEvent.click(confirm);
     expect(confirm).toBeDisabled();

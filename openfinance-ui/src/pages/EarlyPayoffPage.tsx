@@ -9,7 +9,7 @@ export default function EarlyPayoffPage() {
   useDocumentTitle(t('earlyPayoff.title'));
 
   return (
-    <div className="p-8">
+    <div className="xl:p-8">
       <PageHeader title={t('earlyPayoff.title')} description={t('earlyPayoff.description')} />
       <div className="mt-8">
         <EarlyPayoffCalculator />

@@ -110,7 +110,8 @@ test('account description links open a new tab from the card and update while ed
   expect(await tab.evaluate(() => window.opener === null)).toBe(true);
   await tab.close();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Edit account', exact: true }).click();
+  await page.getByRole('button', { name: 'Actions for Receipt account', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit account', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit Account' });
   const field = dialog.getByRole('textbox', { name: 'Description' });
   await expect(field).toHaveValue(`Statement (${receipt}).`);
@@ -253,8 +254,11 @@ test('expense editing, payee propagation, recurring processing, and history pres
   expect(transaction.movementType).toBeNull();
   expect(transaction.createdAt).toMatch(/(?:Z|[+-]\d{2}:\d{2})$/);
   await page.goto('/transactions');
-  await page.locator(`#transaction-${transaction.id}`).hover();
-  await page.getByRole('button', { name: 'Edit transaction', exact: true }).click();
+  await page
+    .locator(`#transaction-${transaction.id}`)
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit transaction', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('#amount').fill('12.49');
   await dialog.getByRole('button', { name: /update transaction/i }).click();
@@ -559,7 +563,8 @@ test('import review saves transaction tags and both split lines through confirma
     }
   }
   await page.setViewportSize({ width: 1280, height: 800 });
-  await fare.getByRole('button', { name: 'Tags and splits' }).click();
+  await fare.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Tags and splits', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Travel desk · DU 071026 TRAIN');
   await expect(dialog.getByText('Receipt', { exact: true })).toBeVisible();
@@ -595,7 +600,8 @@ test('import review saves transaction tags and both split lines through confirma
   });
   await save.click();
   await expect(page.getByRole('row', { name: /Travel desk/ })).toContainText('Reviewed');
-  await fare.getByRole('button', { name: 'Edit transaction' }).click();
+  await fare.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Edit transaction', exact: true }).click();
   const editRow = table
     .getByRole('row')
     .filter({ has: page.getByRole('button', { name: 'Save', exact: true }) });
@@ -628,7 +634,8 @@ test('import review saves transaction tags and both split lines through confirma
   await expect(amount).toHaveValue('-12.99');
   await table.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(fare).toContainText('Train fare for the work trip');
-  await fare.getByRole('button', { name: 'Tags and splits' }).click();
+  await fare.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Tags and splits', exact: true }).click();
   await dialog.getByRole('textbox', { name: 'Split 2 amount' }).fill('5.74');
   await save.click();
   await next.click();
@@ -805,7 +812,8 @@ test('multi-file review keeps the source, notes and actions readable on a narrow
     expect(
       await table.locator('..').evaluate(node => node.scrollWidth <= node.clientWidth + 1)
     ).toBe(true);
-    await row.getByRole('button', { name: 'Edit transaction' }).click();
+    await row.getByRole('button', { name: /^Actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Edit transaction', exact: true }).click();
     await expect(row.getByRole('textbox', { name: 'Notes' })).toHaveValue(reference);
     await row.getByTitle('Cancel').click();
   }
@@ -826,7 +834,8 @@ test('repairing an unbalanced QIF split in review makes the row importable', asy
   await page.locator('select').selectOption(String(account.id));
   const next = page.getByRole('button', { name: /^next$/i });
   await next.click();
-  await page.getByRole('button', { name: 'Tags and splits' }).click();
+  await page.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Tags and splits', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Split 2 amount' }).fill('5.50');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();

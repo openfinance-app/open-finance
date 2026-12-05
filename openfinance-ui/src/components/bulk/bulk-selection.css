@@ -1,6 +1,5 @@
 /* Keep control slots stable: revealing selection must never move the content. */
-.selection-checkbox,
-.selection-actions-reveal {
+.selection-checkbox {
   transition: opacity 150ms ease-out;
 }
 
@@ -11,8 +10,7 @@
 
 /* Opacity preserves keyboard access; focus on any row control reveals selection. */
 @media (hover: hover) and (pointer: fine) {
-  .selection-checkbox,
-  .selection-actions-reveal {
+  .selection-checkbox {
     opacity: 0;
     pointer-events: none;
   }
@@ -20,11 +18,7 @@
   .selection-item:hover .selection-checkbox,
   .selection-item:focus-within .selection-checkbox,
   .selection-checkbox:focus-within,
-  .selection-checkbox[data-selected='true'],
-  .selection-item:hover .selection-actions-reveal,
-  .selection-item:focus-within .selection-actions-reveal,
-  .selection-actions-reveal:has(.selection-checkbox[data-selected='true']),
-  .selection-actions-reveal[data-highlighted='true'] {
+  .selection-checkbox[data-selected='true'] {
     opacity: 1;
     pointer-events: auto;
   }
@@ -41,8 +35,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .selection-checkbox,
-  .selection-actions-reveal {
+  .selection-checkbox {
     transition: none;
   }
 }

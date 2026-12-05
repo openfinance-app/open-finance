@@ -170,8 +170,8 @@ test('property editing refreshes a warmed dashboard and the backing asset', asyn
   const { property } = await fixtures(page);
   await api(page, '/dashboard/summary');
   await page.goto('/real-estate');
-  await page.getByRole('heading', { name: 'Audit property', exact: true }).hover();
-  await page.getByRole('button', { name: /edit property/i }).click();
+  await page.getByRole('button', { name: 'Actions for Audit property', exact: true }).click();
+  await page.getByRole('menuitem', { name: /edit property/i }).click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('#currentValue').fill('1500');
   await dialog.getByRole('button', { name: /update|save/i }).click();
@@ -185,8 +185,8 @@ test('property editing refreshes a warmed dashboard and the backing asset', asyn
 test('closing an account through its action preserves earlier history', async ({ page }) => {
   await fixtures(page);
   await page.goto('/accounts');
-  await page.getByRole('heading', { name: 'Audit cash', exact: true }).hover();
-  await page.getByRole('button', { name: /close account/i }).click();
+  await page.getByRole('button', { name: 'Actions for Audit cash', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Close account', exact: true }).click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /close account/i })

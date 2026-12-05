@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import {
@@ -185,71 +186,42 @@ describe('InstitutionManagementSettings', () => {
   });
 
   it('opens edit form with pre-filled data', async () => {
-    const user = userEvent.setup();
     renderWithProviders(<InstitutionManagementSettings />);
-    // Click edit button on Chase Bank (custom institution)
-    const pencilButtons = screen
-      .getAllByRole('button')
-      .filter(
-        btn =>
-          btn.classList.contains('h-8') &&
-          btn.classList.contains('w-8') &&
-          !btn.classList.contains('text-error')
-      );
-    if (pencilButtons.length > 0) {
-      await user.click(pencilButtons[0]);
-      await waitFor(() => {
-        expect(document.querySelector('input[placeholder*="e.g"]')).toBeTruthy();
-      });
-      // Should show pre-filled name
-      expect(screen.getByDisplayValue('Chase Bank')).toBeInTheDocument();
-    }
+    await chooseRecordAction('Edit', 0, 'Actions for Chase Bank');
+    await waitFor(() => {
+      expect(document.querySelector('input[placeholder*="e.g"]')).toBeTruthy();
+    });
+    // Should show pre-filled name
+    expect(screen.getByDisplayValue('Chase Bank')).toBeInTheDocument();
   });
 
   it('opens delete confirmation dialog', async () => {
-    const user = userEvent.setup();
     renderWithProviders(<InstitutionManagementSettings />);
-    // Find delete button (has text-error class)
-    const deleteButtons = screen
-      .getAllByRole('button')
-      .filter(btn => btn.classList.contains('text-error'));
-    if (deleteButtons.length > 0) {
-      await user.click(deleteButtons[0]);
-      await waitFor(() => {
-        expect(screen.getByText(/are you sure/i)).toBeInTheDocument();
-      });
-    }
+    await chooseRecordAction('Delete', 0, 'Actions for Chase Bank');
+    await waitFor(() => {
+      expect(screen.getByText(/are you sure/i)).toBeInTheDocument();
+    });
   });
 
   it('confirms delete and calls mutation', async () => {
     const user = userEvent.setup();
     mockDeleteMutateAsync.mockResolvedValue({});
     renderWithProviders(<InstitutionManagementSettings />);
-    const deleteButtons = screen
-      .getAllByRole('button')
-      .filter(btn => btn.classList.contains('text-error'));
-    if (deleteButtons.length > 0) {
-      await user.click(deleteButtons[0]);
-      await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
-      const confirmBtn = screen.getByRole('button', { name: /^delete$/i });
-      await user.click(confirmBtn);
-      await waitFor(() => expect(mockDeleteMutateAsync).toHaveBeenCalledWith(1));
-    }
+    await chooseRecordAction('Delete', 0, 'Actions for Chase Bank');
+    await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
+    const confirmBtn = screen.getByRole('button', { name: /^delete$/i });
+    await user.click(confirmBtn);
+    await waitFor(() => expect(mockDeleteMutateAsync).toHaveBeenCalledWith(1));
   });
 
   it('cancels delete dialog', async () => {
     const user = userEvent.setup();
     renderWithProviders(<InstitutionManagementSettings />);
-    const deleteButtons = screen
-      .getAllByRole('button')
-      .filter(btn => btn.classList.contains('text-error'));
-    if (deleteButtons.length > 0) {
-      await user.click(deleteButtons[0]);
-      await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
-      const cancelBtn = screen.getByRole('button', { name: /cancel/i });
-      await user.click(cancelBtn);
-      await waitFor(() => expect(screen.queryByText(/are you sure/i)).not.toBeInTheDocument());
-    }
+    await chooseRecordAction('Delete', 0, 'Actions for Chase Bank');
+    await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
+    const cancelBtn = screen.getByRole('button', { name: /cancel/i });
+    await user.click(cancelBtn);
+    await waitFor(() => expect(screen.queryByText(/are you sure/i)).not.toBeInTheDocument());
   });
 
   it('shows no-results message when search matches nothing', async () => {
@@ -380,16 +352,7 @@ describe('InstitutionManagementSettings', () => {
     mockUpdateMutateAsync.mockResolvedValue({});
     renderWithProviders(<InstitutionManagementSettings />);
 
-    // Click edit button on Chase Bank
-    const pencilButtons = screen
-      .getAllByRole('button')
-      .filter(
-        btn =>
-          btn.classList.contains('h-8') &&
-          btn.classList.contains('w-8') &&
-          !btn.classList.contains('text-error')
-      );
-    await user.click(pencilButtons[0]);
+    await chooseRecordAction('Edit', 0, 'Actions for Chase Bank');
     await waitFor(() => {
       expect(screen.getByDisplayValue('Chase Bank')).toBeInTheDocument();
     });
@@ -524,10 +487,7 @@ describe('InstitutionManagementSettings', () => {
       response: { data: { message: 'Cannot delete' } },
     });
     renderWithProviders(<InstitutionManagementSettings />);
-    const deleteButtons = screen
-      .getAllByRole('button')
-      .filter(btn => btn.classList.contains('text-error'));
-    await user.click(deleteButtons[0]);
+    await chooseRecordAction('Delete', 0, 'Actions for Chase Bank');
     await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
     const confirmBtn = screen.getByRole('button', { name: /^delete$/i });
     await user.click(confirmBtn);

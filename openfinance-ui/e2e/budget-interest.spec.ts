@@ -350,16 +350,18 @@ for (const language of ['en', 'fr'] as const) {
       .getByRole('heading', { name: a.interest.historyTitle })
       .locator('../../..');
     await expect(interest.getByRole('combobox')).toHaveCount(0);
-    await expect(
-      interest.getByRole('button', { name: a.interest.editRate, exact: true })
-    ).toHaveCount(5);
+    await expect(interest.getByRole('button', { name: /^Actions / })).toHaveCount(5);
     const projection = interest.getByText(a.interest.projectedNet, { exact: true }).locator('..');
     const earned = interest.getByText(a.interest.earnedSoFar, { exact: true }).locator('..');
     const lifetime = interest.getByText(a.interest.totalEarned, { exact: true }).locator('..');
     await expect(projection).toContainText(expectedProjection);
     await expect(interest.getByText(flatCurrentRateProjection, { exact: true })).toHaveCount(0);
     // The previous August row is now visible in the complete rate history.
-    await interest.getByRole('button', { name: a.interest.editRate, exact: true }).nth(2).click();
+    await interest
+      .getByRole('button', { name: /^Actions / })
+      .nth(2)
+      .click();
+    await page.getByRole('menuitem', { name: a.interest.editRate, exact: true }).click();
     await page
       .getByRole('combobox', { name: a.interest.creditValueDateMode, exact: true })
       .selectOption('FORTNIGHT');
@@ -445,14 +447,22 @@ for (const language of ['en', 'fr'] as const) {
     await returnToInterest();
     await expect(earned).toContainText(money(summary.yearToDate));
     await expect(lifetime).toContainText(money(summary.historicalAccumulated));
-    await interest.getByRole('button', { name: a.interest.editRate, exact: true }).last().click();
+    await interest
+      .getByRole('button', { name: /^Actions / })
+      .last()
+      .click();
+    await page.getByRole('menuitem', { name: a.interest.editRate, exact: true }).click();
     await page.getByLabel(a.interest.addDialog.interestRate, { exact: false }).fill('2.5');
     await page.getByRole('button', { name: a.interest.addDialog.saveRate, exact: true }).click();
     await expect(projection).toContainText(projectedWithExtraRate('0.025'));
     await visitDashboard(projectedWithExtraRate('0.025'));
     await returnToInterest();
     page.once('dialog', dialog => dialog.accept());
-    await interest.getByRole('button', { name: a.interest.deleteRate, exact: true }).last().click();
+    await interest
+      .getByRole('button', { name: /^Actions / })
+      .last()
+      .click();
+    await page.getByRole('menuitem', { name: a.interest.deleteRate, exact: true }).click();
     await expect(projection).toContainText(expectedProjection);
     await visitDashboard(expectedProjection);
     await returnToInterest();

@@ -1,6 +1,6 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import type { RecurringTransaction } from '@/types/recurringTransaction';
 
@@ -82,27 +82,19 @@ describe('RecurringTransactionCard', () => {
 
   it('calls onEdit when edit button clicked', async () => {
     const onEdit = vi.fn();
-    const user = userEvent.setup();
+
     const rt = makeRecurring();
     renderWithProviders(<RecurringTransactionCard recurringTransaction={rt} onEdit={onEdit} />);
-    // Icon-only buttons use title attribute
-    const buttons = screen.getAllByRole('button');
-    // Edit is the second-to-last button
-    const editBtn = buttons.find(b => b.querySelector('.lucide-edit'));
-    if (editBtn) {
-      await user.click(editBtn);
-      expect(onEdit).toHaveBeenCalledWith(rt);
-    }
+    await chooseRecordAction(/edit recurring transaction/i);
+    expect(onEdit).toHaveBeenCalledWith(rt);
   });
 
   it('calls onDelete when delete button clicked', async () => {
     const onDelete = vi.fn();
-    const user = userEvent.setup();
+
     const rt = makeRecurring();
     renderWithProviders(<RecurringTransactionCard recurringTransaction={rt} onDelete={onDelete} />);
-    const buttons = screen.getAllByRole('button');
-    const deleteBtn = buttons[buttons.length - 1]; // Last button
-    await user.click(deleteBtn);
+    await chooseRecordAction(/delete recurring transaction/i);
     expect(onDelete).toHaveBeenCalledWith(rt);
   });
 

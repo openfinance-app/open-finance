@@ -50,7 +50,10 @@ test.describe('Account Management', () => {
     const accountName = `E2E Checking ${RUN_ID}`;
 
     // Open the create form
-    await page.getByRole('button', { name: /add account/i }).first().click();
+    await page
+      .getByRole('button', { name: /add account/i })
+      .first()
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
     // Fill in the form
@@ -85,7 +88,10 @@ test.describe('Account Management', () => {
   test('core-013: create savings account', async ({ page }) => {
     const accountName = `E2E Savings ${RUN_ID}`;
 
-    await page.getByRole('button', { name: /add account/i }).first().click();
+    await page
+      .getByRole('button', { name: /add account/i })
+      .first()
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
     const nameInput = page.locator('input#name');
@@ -117,7 +123,10 @@ test.describe('Account Management', () => {
   test('core-014: create account with zero initial balance', async ({ page }) => {
     const accountName = `E2E Zero ${RUN_ID}`;
 
-    await page.getByRole('button', { name: /add account/i }).first().click();
+    await page
+      .getByRole('button', { name: /add account/i })
+      .first()
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
     await page.locator('input#name').fill(accountName);
@@ -136,7 +145,10 @@ test.describe('Account Management', () => {
   });
 
   test('account form validates required name field', async ({ page }) => {
-    await page.getByRole('button', { name: /add account/i }).first().click();
+    await page
+      .getByRole('button', { name: /add account/i })
+      .first()
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
     // Submit without filling name
@@ -157,7 +169,10 @@ test.describe('Account Management', () => {
     const accountName = `E2E Edit ${RUN_ID}`;
 
     // Create an account so edit flow does not depend on seeded data
-    await page.getByRole('button', { name: /add account/i }).first().click();
+    await page
+      .getByRole('button', { name: /add account/i })
+      .first()
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.locator('input#name').fill(accountName);
     await page.locator('input#initialBalance').fill('100');
@@ -167,29 +182,34 @@ test.describe('Account Management', () => {
     // Use the filter to find the newly created account (list may be paginated)
     await page.getByRole('button', { name: /filter/i }).click();
     await page.locator('#keyword').fill(accountName);
+    await expect(page.getByText(/\(1 of \d+ accounts\)/).first()).toBeVisible();
 
-    // Find the created account card and click its edit action
-    const cardContainer = page.locator('.group', { hasText: accountName }).first();
-    await expect(cardContainer).toBeVisible({ timeout: 10_000 });
-    await cardContainer.hover();
+    const actions = page.getByRole('button', { name: `Actions for ${accountName}`, exact: true });
+    const dialog = page.getByRole('dialog');
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Edit account', exact: true }).click();
+    await expect(dialog.locator('#name')).toHaveValue(accountName);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#keyword')).toBeVisible();
+    await expect(actions).toBeFocused();
 
-    const editBtn = cardContainer.locator('[aria-label="Edit account"]').first();
-    await expect(editBtn).toBeVisible({ timeout: 10_000 });
-    await editBtn.click();
-
-    // Edit dialog should open
-    await expect(page.getByRole('dialog')).toBeVisible();
-
-    // Name field should be pre-filled (not empty)
-    const nameField = page.locator('input#name');
-    const currentName = await nameField.inputValue();
-    expect(currentName.length).toBeGreaterThan(0);
+    // Closing a dialog launched from a menu must release the page for the next action.
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Delete account permanently', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(actions).toBeFocused();
+    await page.getByRole('button', { name: accountName, exact: true }).click();
+    await expect(page.getByRole('dialog', { name: accountName, exact: true })).toBeVisible();
   });
 
   // ─── Cancel / Close form ────────────────────────────────────────────────────
 
   test('cancel button closes the account form without saving', async ({ page }) => {
-    await page.getByRole('button', { name: /add account/i }).first().click();
+    await page
+      .getByRole('button', { name: /add account/i })
+      .first()
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
     // Click cancel

@@ -51,7 +51,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-6">
+    <div className="min-h-screen bg-background xl:p-6">
       <div className="max-w-4xl mx-auto">
         {/* Page Header */}
         <div className="mb-8">

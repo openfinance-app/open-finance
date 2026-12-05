@@ -16,7 +16,10 @@ import { Button } from '@/components/ui/Button';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-interface ConfirmationDialogProps {
+interface ConfirmationDialogProps extends Pick<
+  React.ComponentProps<typeof DialogContent>,
+  'onCloseAutoFocus'
+> {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -41,6 +44,7 @@ export function ConfirmationDialog({
   variant = 'danger',
   loading = false,
   confirmDisabled = false,
+  onCloseAutoFocus,
   children,
 }: ConfirmationDialogProps) {
   const { t } = useTranslation('common');
@@ -57,7 +61,7 @@ export function ConfirmationDialog({
         if (!loading) onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px]" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <div className="flex items-center gap-3">
             {variant === 'danger' && (

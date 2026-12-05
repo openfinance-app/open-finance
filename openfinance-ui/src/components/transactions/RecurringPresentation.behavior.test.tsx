@@ -1,3 +1,4 @@
+import { openRecordActions, recordAction, chooseRecordAction } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -111,11 +112,11 @@ describe.each(['card', 'detail'] as const)('Recurring %s boundary behavior', kin
 describe('Recurring card actions', () => {
   it.each([true, false])(
     'pause/resume is isolated from opening the detail: active=%s',
-    isActive => {
+    async isActive => {
       const value = recurring({ isActive });
       mount('card', value);
-      fireEvent.click(
-        screen.getByTitle(isActive ? 'Pause recurring transaction' : 'Resume recurring transaction')
+      await chooseRecordAction(
+        isActive ? 'Pause recurring transaction' : 'Resume recurring transaction'
       );
       expect(isActive ? state.pause : state.resume).toHaveBeenCalledWith(14);
       expect(state.view).not.toHaveBeenCalled();
@@ -123,7 +124,7 @@ describe('Recurring card actions', () => {
       expect(state.view).toHaveBeenCalledWith(value);
     }
   );
-  it.each([true, false])('does not repeat a pending pause/resume: active=%s', isActive => {
+  it.each([true, false])('does not repeat a pending pause/resume: active=%s', async isActive => {
     renderWithProviders(
       <RecurringTransactionCard
         recurringTransaction={recurring({ isActive })}
@@ -133,22 +134,24 @@ describe('Recurring card actions', () => {
         isResuming={!isActive}
       />
     );
-    const button = screen.getByTitle(
+    const button = await recordAction(
       isActive ? 'Pause recurring transaction' : 'Resume recurring transaction'
     );
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(button);
     expect(state.pause).not.toHaveBeenCalled();
     expect(state.resume).not.toHaveBeenCalled();
   });
-  it('ended schedules expose their end date and no pause/resume action', () => {
+  it('ended schedules expose their end date and no pause/resume action', async () => {
     mount(
       'card',
       recurring({ isEnded: true, endDate: '2025-02-01', notes: 'Final payment recorded' })
     );
     expect(screen.getByText(/Ended on/)).toHaveTextContent('02/01/2025');
     expect(screen.getByText('Final payment recorded')).toBeInTheDocument();
-    expect(screen.queryByTitle('Pause recurring transaction')).not.toBeInTheDocument();
+    expect(
+      (await openRecordActions()).queryByRole('menuitem', { name: 'Pause recurring transaction' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/^Next:/)).not.toBeInTheDocument();
   });
   it('shows upcoming end dates, income signs and optional category information', () => {
@@ -157,28 +160,28 @@ describe('Recurring card actions', () => {
     expect(screen.getByText('Salary')).toBeInTheDocument();
     expect(screen.getByText('€25.00').parentElement?.parentElement).toHaveTextContent('+');
   });
-  it('edit/delete send the selected record without opening its detail', () => {
+  it('edit/delete send the selected record without opening its detail', async () => {
     const value = recurring();
     mount('card', value);
-    fireEvent.click(screen.getByTitle('Edit recurring transaction'));
-    fireEvent.click(screen.getByTitle('Delete recurring transaction'));
+    await chooseRecordAction('Edit recurring transaction');
+    await chooseRecordAction('Delete recurring transaction');
     expect(state.edit).toHaveBeenCalledWith(value);
     expect(state.remove).toHaveBeenCalledWith(value);
     expect(state.view).not.toHaveBeenCalled();
   });
-  it('unbound optional actions are safe for a read-only caller', () => {
+  it('unbound optional actions are safe for a read-only caller', async () => {
     renderWithProviders(
       <RecurringTransactionCard recurringTransaction={recurring({ isActive: false })} />
     );
-    fireEvent.click(screen.getByTitle('Resume recurring transaction'));
-    fireEvent.click(screen.getByTitle('Edit recurring transaction'));
-    fireEvent.click(screen.getByTitle('Delete recurring transaction'));
+    await chooseRecordAction('Resume recurring transaction');
+    await chooseRecordAction('Edit recurring transaction');
+    await chooseRecordAction('Delete recurring transaction');
     fireEvent.click(screen.getByRole('heading', { name: 'Water payment' }));
     expect(screen.getByText('Paused')).toBeInTheDocument();
   });
-  it('unbound pause action is safe for a read-only caller', () => {
+  it('unbound pause action is safe for a read-only caller', async () => {
     renderWithProviders(<RecurringTransactionCard recurringTransaction={recurring()} />);
-    fireEvent.click(screen.getByTitle('Pause recurring transaction'));
+    await chooseRecordAction('Pause recurring transaction');
     expect(screen.getByText('Active')).toBeInTheDocument();
   });
 });

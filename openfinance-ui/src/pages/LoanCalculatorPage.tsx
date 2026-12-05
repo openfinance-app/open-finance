@@ -9,7 +9,7 @@ export default function LoanCalculatorPage() {
   useDocumentTitle(t('loanCalculator.title', 'Loan Calculator'));
 
   return (
-    <div className="p-8">
+    <div className="xl:p-8">
       <PageHeader
         title={t('loanCalculator.title', 'Loan Calculator')}
         description={t(

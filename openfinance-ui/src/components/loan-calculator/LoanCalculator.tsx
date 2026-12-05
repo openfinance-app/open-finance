@@ -124,7 +124,7 @@ export function LoanCalculator({ className }: LoanCalculatorProps) {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-4 pt-4 border-t">
+            <div className="flex flex-wrap items-center gap-4 pt-4 border-t">
               <Button type="submit" className="flex-1 md:flex-none">
                 <Calculator className="w-4 h-4 mr-2" />
                 {t('common.calculate', 'Calculate')}

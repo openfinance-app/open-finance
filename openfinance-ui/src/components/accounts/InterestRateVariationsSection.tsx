@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal, decimalField } from '@/utils/exact-decimal';
 import { isValidDecimalString } from '@/utils/money';
@@ -226,7 +227,7 @@ export function InterestRateVariationsSection({
                 <th className="px-4 py-3 font-medium text-right">
                   {t('interest.cols.interestProduced')}
                 </th>
-                <th className="px-4 py-3 font-medium text-right w-12"></th>
+                <th className="sticky right-0 w-12 bg-surface-elevated px-1 py-3"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -281,26 +282,24 @@ export function InterestRateVariationsSection({
                       <span className="text-xs text-text-muted italic">—</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openEditor(variation)}
-                      aria-label={t('interest.editRate')}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('interest.deleteRate')}
-                      onClick={() => handleDelete(variation.id)}
-                      className="text-error hover:text-error hover:bg-error/10 h-8 w-8 p-0"
-                      disabled={deleteVariation.isPending}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                  <td className="sticky right-0 bg-surface px-1 py-2 text-center">
+                    <RecordActionsMenu
+                      name={formatDate(variation.validFrom)}
+                      actions={[
+                        {
+                          label: t('interest.editRate'),
+                          icon: Pencil,
+                          onSelect: () => openEditor(variation),
+                        },
+                        {
+                          label: t('interest.deleteRate'),
+                          icon: Trash2,
+                          onSelect: () => handleDelete(variation.id),
+                          disabled: deleteVariation.isPending,
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

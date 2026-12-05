@@ -84,7 +84,7 @@ function ScenarioCard({
   return (
     <Card className={cardClass}>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
+        <CardTitle className="text-base flex flex-wrap items-center gap-2">
           {title}
           {highlight && (
             <Badge variant="default" className="text-xs">
@@ -180,9 +180,9 @@ function ScenarioCard({
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 text-sm">
-      <span className="text-muted-foreground shrink-0">{label}</span>
-      <span className="text-right">{children}</span>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="ml-auto text-right">{children}</span>
     </div>
   );
 }
@@ -384,7 +384,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
 
             {/* Lump-sum payments */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-base font-semibold">
                   {t('earlyPayoff.fields.lumpSumPayments')}
                 </Label>
@@ -409,13 +409,13 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                   {input.lumpSumPayments.map((ls, idx) => (
                     <div
                       key={ls.id}
-                      className="flex items-end gap-3 p-3 rounded-lg border border-border bg-muted/30"
+                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-2 gap-y-3 sm:flex sm:gap-3 p-3 rounded-lg border border-border bg-muted/30"
                     >
-                      <span className="text-xs font-medium text-muted-foreground w-4 shrink-0">
+                      <span className="row-span-2 self-center text-xs font-medium text-muted-foreground w-4 shrink-0">
                         #{idx + 1}
                       </span>
 
-                      <div className="space-y-1 flex-1">
+                      <div className="col-start-2 min-w-0 space-y-1 flex-1">
                         <Label htmlFor={`ep-ls-month-${ls.id}`} className="text-xs">
                           {t('earlyPayoff.fields.paymentMonth')}
                         </Label>
@@ -433,7 +433,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         </div>
                       </div>
 
-                      <div className="space-y-1 flex-1">
+                      <div className="col-start-2 min-w-0 space-y-1 flex-1">
                         <Label htmlFor={`ep-ls-amount-${ls.id}`} className="text-xs">
                           {t('earlyPayoff.fields.paymentAmount')}
                         </Label>
@@ -456,7 +456,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive h-9 w-9 p-0 shrink-0"
+                        className="col-start-3 row-start-1 row-span-2 self-center text-destructive hover:text-destructive h-9 w-9 p-0 shrink-0"
                         onClick={() => removeLumpSum(ls.id)}
                         aria-label={t('earlyPayoff.fields.removePayment')}
                       >
@@ -492,7 +492,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-3 pt-4 border-t">
+            <div className="flex flex-wrap items-center gap-3 pt-4 border-t">
               <Button type="submit" className="flex-1 md:flex-none">
                 <Calculator className="w-4 h-4 mr-2" />
                 {t('common.calculate')}
@@ -515,7 +515,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
       {result && (
         <div className="mt-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
           {/* Scenario cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4">
             <ScenarioCard
               title={t('earlyPayoff.scenarios.base')}
               scenario={result.base}

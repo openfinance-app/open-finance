@@ -64,7 +64,7 @@ function AppLayoutInner({ children }: AppLayoutProps) {
   }
 
   return (
-    <div className="flex h-screen w-full bg-background overflow-hidden">
+    <div className="flex h-dvh w-full bg-background overflow-hidden">
       <Sidebar />
 
       {/* Main content area */}

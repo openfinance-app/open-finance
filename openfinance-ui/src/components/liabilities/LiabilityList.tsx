@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
@@ -18,7 +19,6 @@ import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import { Pencil, Trash2, CreditCard, BarChart2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
@@ -139,7 +139,7 @@ export function LiabilityList({
             >
               {/* Header */}
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
-                <div className="flex items-start gap-3 flex-1 basis-48 min-w-0">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
                   {liability.institution?.logo && (
                     <img
                       src={liability.institution.logo}
@@ -173,35 +173,28 @@ export function LiabilityList({
                 </div>
                 <div className="selection-actions flex shrink-0 items-center gap-1 ml-auto">
                   <SelectionCheckbox id={liability.id} />
-                  {/* Requirement 2.1: Single "View Details" button opens unified dialog */}
-                  {onViewDetails && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onViewDetails(liability)}
-                      aria-label={tc('aria.viewLiabilityDetails')}
-                      title={tc('aria.viewPropertyDetails')}
-                    >
-                      <BarChart2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onEdit(liability)}
-                    aria-label={tc('aria.editLiability')}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDeleteClick(liability)}
-                    disabled={liability.convertedFromAccountId != null}
-                    aria-label={tc('aria.deleteLiability')}
-                  >
-                    <Trash2 className="h-4 w-4 text-error" />
-                  </Button>
+                  <RecordActionsMenu
+                    name={liability.name}
+                    actions={[
+                      onViewDetails && {
+                        label: tc('aria.viewLiabilityDetails'),
+                        icon: BarChart2,
+                        onSelect: () => onViewDetails(liability),
+                      },
+                      {
+                        label: tc('aria.editLiability'),
+                        icon: Pencil,
+                        onSelect: () => onEdit(liability),
+                      },
+                      {
+                        label: tc('aria.deleteLiability'),
+                        icon: Trash2,
+                        onSelect: () => handleDeleteClick(liability),
+                        destructive: true,
+                        disabled: liability.convertedFromAccountId != null,
+                      },
+                    ]}
+                  />
                 </div>
               </div>
 

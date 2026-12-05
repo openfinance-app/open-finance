@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
 /**
@@ -9,10 +10,9 @@ import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
  */
 
 import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
-import { Edit2, Trash2, Calendar, TrendingDown, ChevronRight } from 'lucide-react';
+import { Edit2, Trash2, Calendar, TrendingDown } from 'lucide-react';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { formatPercentage } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
@@ -83,20 +83,26 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
   return (
     <Card
       className={cn(
-        'selection-item p-6 transition-colors duration-150 group',
-        onViewDetail ? 'hover:bg-surface-elevated cursor-pointer' : 'hover:bg-surface-elevated'
+        'selection-item p-6 transition-colors duration-150 hover:bg-surface-elevated',
+        onViewDetail && 'cursor-pointer'
       )}
       onClick={onViewDetail ? () => onViewDetail(budget.budgetId) : undefined}
-      role={onViewDetail ? 'button' : undefined}
-      aria-label={
-        onViewDetail ? t('card.viewHistory', { category: budget.categoryName }) : undefined
-      }
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
-        <div className="flex-1 basis-40 min-w-0">
+        <div className="flex-1 min-w-0">
           <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate">
-            {budget.categoryName}
+            {onViewDetail ? (
+              <button
+                type="button"
+                aria-label={t('card.viewHistory', { category: budget.categoryName })}
+                className="block max-w-full truncate rounded-sm text-left uppercase focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+              >
+                {budget.categoryName}
+              </button>
+            ) : (
+              budget.categoryName
+            )}
           </h3>
           <p className="plate-label mt-1">
             {budget.recurring === false
@@ -110,37 +116,24 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
         </div>
 
         {/* Actions */}
-        <div className="flex shrink-0 items-center gap-1 ml-auto">
-          <div className="selection-actions flex items-center gap-1">
-            <SelectionCheckbox id={budget.budgetId} />
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={e => {
-                e.stopPropagation();
-                onEdit(budget.budgetId);
-              }}
-              className="h-8 w-8 p-0"
-              aria-label={tc('aria.editBudget')}
-            >
-              <Edit2 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={e => {
-                e.stopPropagation();
-                onDelete(budget.budgetId);
-              }}
-              className="h-8 w-8 p-0 text-error hover:text-error hover:bg-error/10"
-              aria-label={tc('aria.deleteBudget')}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-          {onViewDetail && (
-            <ChevronRight className="h-4 w-4 text-text-tertiary opacity-0 group-hover:opacity-100 transition-opacity duration-150 ml-1" />
-          )}
+        <div className="selection-actions ml-auto flex shrink-0 items-center gap-1">
+          <SelectionCheckbox id={budget.budgetId} />
+          <RecordActionsMenu
+            name={budget.categoryName}
+            actions={[
+              {
+                label: tc('aria.editBudget'),
+                icon: Edit2,
+                onSelect: () => onEdit(budget.budgetId),
+              },
+              {
+                label: tc('aria.deleteBudget'),
+                icon: Trash2,
+                onSelect: () => onDelete(budget.budgetId),
+                destructive: true,
+              },
+            ]}
+          />
         </div>
       </div>
 

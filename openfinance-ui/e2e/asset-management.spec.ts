@@ -125,6 +125,15 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByRole('button', { name: 'Physical assets', exact: true })
     ).toHaveAttribute('aria-pressed', 'true');
+    const actions = page.getByRole('button', { name: 'Actions for Family car', exact: true });
+    await actions.press('ArrowDown');
+    await page.getByRole('menuitem', { name: 'Edit asset', exact: true }).click();
+    const editor = page.getByRole('dialog', { name: 'Edit Asset', exact: true });
+    await expect(editor.locator('select[name="type"]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(editor).toHaveCount(0);
+    await expect(actions).toBeFocused();
+
     await page.getByRole('button', { name: 'Add Asset', exact: true }).click();
     await page.getByRole('button', { name: /^Something I already own/ }).click();
     await expect(page.getByLabel(/Quantity/)).toHaveValue('1');

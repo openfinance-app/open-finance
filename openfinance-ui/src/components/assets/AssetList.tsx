@@ -21,9 +21,7 @@ import { useState, useEffect } from 'react';
 import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import { Pencil, Trash2, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { PhysicalAssetCard } from './PhysicalAssetCard';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -174,6 +172,16 @@ export function AssetList({
     });
   }
 
+  const assetActions = (asset: Asset) => [
+    { label: tc('aria.editAsset'), icon: Pencil, onSelect: () => onEdit(asset) },
+    {
+      label: tc('aria.deleteAsset'),
+      icon: Trash2,
+      onSelect: () => handleDeleteClick(asset),
+      destructive: true,
+    },
+  ];
+
   const thClass = (align: 'left' | 'right' = 'left') =>
     cn(
       'py-3 px-4 text-sm font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary transition-colors',
@@ -198,6 +206,7 @@ export function AssetList({
                 )}
               >
                 <PhysicalAssetCard
+                  actions={assetActions(asset)}
                   onCompletePurchase={onCompletePurchase}
                   asset={asset}
                   onClick={() => onView?.(asset)}
@@ -383,51 +392,8 @@ export function AssetList({
                           <AssetTradeActions
                             asset={asset}
                             onCompletePurchase={onCompletePurchase}
+                            actions={assetActions(asset)}
                           />
-                          {isRealEstateAsset(asset.type) ? (
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span className="inline-flex" onClick={e => e.stopPropagation()}>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => onView?.(asset)}
-                                      aria-label={t('table.manageProperty')}
-                                    >
-                                      <Pencil className="h-4 w-4" />
-                                    </Button>
-                                  </span>
-                                </TooltipTrigger>
-                                <TooltipContent>{t('table.realEstateEditHint')}</TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={e => {
-                                e.stopPropagation();
-                                onEdit(asset);
-                              }}
-                              aria-label={tc('aria.editAsset')}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {!isRealEstateAsset(asset.type) && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={e => {
-                                e.stopPropagation();
-                                handleDeleteClick(asset);
-                              }}
-                              aria-label={tc('aria.deleteAsset')}
-                            >
-                              <Trash2 className="h-4 w-4 text-error" />
-                            </Button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -454,8 +420,8 @@ export function AssetList({
                   onClick={() => onView?.(asset)}
                 >
                   {/* Header */}
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1 basis-full flex items-center gap-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1 flex items-center gap-3">
                       <AssetLogo asset={asset} />
                       <div className="min-w-0">
                         <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate">
@@ -479,6 +445,13 @@ export function AssetList({
                         )}
                       </div>
                     </div>
+                    <AssetTradeActions
+                      asset={asset}
+                      onCompletePurchase={onCompletePurchase}
+                      actions={assetActions(asset)}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={getAssetTypeBadgeVariant(asset.type)} size="sm">
                       {getAssetTypeName(asset.type)}
                     </Badge>
@@ -492,6 +465,9 @@ export function AssetList({
                         {t('form.acquisitionTypes.PLANNED')}
                       </Badge>
                     )}
+                    <div className="ml-auto">
+                      <SelectionCheckbox id={asset.id} />
+                    </div>
                   </div>
 
                   {/* Values */}
@@ -568,61 +544,6 @@ export function AssetList({
                           <span className="text-text-primary">{asset.accountName}</span>
                         )}
                       </div>
-                    )}
-                  </div>
-
-                  {/* Actions */}
-                  <div className="selection-actions flex items-center justify-end gap-1 pt-2 border-t border-border">
-                    <SelectionCheckbox id={asset.id} />
-                    <AssetTradeActions asset={asset} onCompletePurchase={onCompletePurchase} />
-                    {isRealEstateAsset(asset.type) ? (
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="inline-flex" onClick={e => e.stopPropagation()}>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onView?.(asset)}
-                                className="h-11 w-11 p-0"
-                                aria-label={t('table.manageProperty')}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent>{t('table.realEstateEditHint')}</TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={e => {
-                          e.stopPropagation();
-                          onEdit(asset);
-                        }}
-                        className="h-11 w-11 p-0"
-                        aria-label={tc('aria.editAsset')}
-                        title={tc('aria.editAsset')}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {!isRealEstateAsset(asset.type) && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={e => {
-                          e.stopPropagation();
-                          handleDeleteClick(asset);
-                        }}
-                        className="h-11 w-11 p-0 text-error"
-                        aria-label={tc('aria.deleteAsset')}
-                        title={tc('aria.deleteAsset')}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
                     )}
                   </div>
                 </div>

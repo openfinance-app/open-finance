@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -78,22 +79,22 @@ describe('backup dialog lifecycle', () => {
     }
   );
 
-  it.each(['Cancel', 'Escape'])('clears the restore password on %s', close => {
+  it.each(['Cancel', 'Escape'])('clears the restore password on %s', async close => {
     renderWithProviders(<BackupPage />);
-    fireEvent.click(screen.getByTitle('Restore from this backup'));
+    await chooseRecordAction('Restore from this backup');
     fireEvent.change(screen.getByLabelText(/Backup master password/), {
       target: { value: 'previous-secret' },
     });
     if (close === 'Cancel') fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     else fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    fireEvent.click(screen.getByTitle('Restore from this backup'));
+    await chooseRecordAction('Restore from this backup');
     expect(screen.getByLabelText(/Backup master password/)).toHaveValue('');
     expect(state.restore).not.toHaveBeenCalled();
   });
 
-  it('cancels deletion without touching the archive', () => {
+  it('cancels deletion without touching the archive', async () => {
     renderWithProviders(<BackupPage />);
-    fireEvent.click(screen.getByTitle('Delete backup'));
+    await chooseRecordAction('Delete backup');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(state.remove).not.toHaveBeenCalled();

@@ -1,4 +1,5 @@
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
+import type { RecordAction } from '@/components/ui/RecordActionsMenu';
 import { AssetTradeActions } from '@/components/assets/AssetTradeActions';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
 import { useTranslation } from 'react-i18next';
@@ -23,11 +24,17 @@ import type { Asset } from '@/types/asset';
 
 interface PhysicalAssetCardProps {
   asset: Asset;
+  actions?: RecordAction[];
   onClick?: () => void;
   onCompletePurchase?: (asset: Asset) => void;
 }
 
-export function PhysicalAssetCard({ asset, onClick, onCompletePurchase }: PhysicalAssetCardProps) {
+export function PhysicalAssetCard({
+  asset,
+  actions,
+  onClick,
+  onCompletePurchase,
+}: PhysicalAssetCardProps) {
   const { t } = useTranslation('assets');
   const { date } = useDateFormatter();
   const {
@@ -75,7 +82,11 @@ export function PhysicalAssetCard({ asset, onClick, onCompletePurchase }: Physic
               </Badge>
             )}
             <SelectionCheckbox id={asset.id} />
-            <AssetTradeActions asset={asset} onCompletePurchase={onCompletePurchase} />
+            <AssetTradeActions
+              actions={actions}
+              asset={asset}
+              onCompletePurchase={onCompletePurchase}
+            />
           </div>
         </div>
         <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary line-clamp-2">

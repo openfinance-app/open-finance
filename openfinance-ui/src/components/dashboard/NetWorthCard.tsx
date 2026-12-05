@@ -127,7 +127,7 @@ export default function NetWorthCard({
       )}
 
       {/* Asset & Liability sub-plates */}
-      <div className="relative mt-6 pt-4 border-t border-border grid grid-cols-2 gap-4">
+      <div className="relative mt-6 pt-4 border-t border-border grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-x-4 gap-y-2">
         <div>
           <div className="flex items-center gap-1 plate-label mb-1.5">
             {t('metrics.totalAssets')}

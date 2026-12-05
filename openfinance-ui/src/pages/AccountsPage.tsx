@@ -65,6 +65,8 @@ function hasActiveFilters(filters: Filters): boolean {
 
 export default function AccountsPage() {
   const { t } = useTranslation('accounts');
+  const addAccountButton = React.useRef<HTMLButtonElement>(null);
+  const dialogOpener = React.useRef<number | HTMLElement | null>(null);
   const { displayMode } = useCurrencyDisplay();
   const { baseCurrency } = useAuthContext();
   useDocumentTitle(t('title'));
@@ -124,7 +126,7 @@ export default function AccountsPage() {
   // Close filter panel on Escape key
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && showFilters) setShowFilters(false);
+      if (e.key === 'Escape' && !e.defaultPrevented && showFilters) setShowFilters(false);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -195,32 +197,24 @@ export default function AccountsPage() {
   };
 
   const handleCreate = () => {
+    dialogOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditingAccount(null);
     setSaveError(null);
     setIsFormOpen(true);
   };
 
   const handleEdit = (account: Account) => {
+    dialogOpener.current = account.id;
     setEditingAccount(account);
     setSaveError(null);
     setIsFormOpen(true);
   };
 
-  const handleDelete = (account: Account) => {
+  const confirmAccountAction = (account: Account, action: NonNullable<typeof actionType>) => {
+    dialogOpener.current = account.id;
     setActionAccount(account);
-    setActionType('permanent-delete');
-    setActionError(null);
-  };
-
-  const handleClose = (account: Account) => {
-    setActionAccount(account);
-    setActionType('close');
-    setActionError(null);
-  };
-
-  const handleReopen = (account: Account) => {
-    setActionAccount(account);
-    setActionType('reopen');
+    setActionType(action);
     setActionError(null);
   };
 
@@ -394,7 +388,7 @@ export default function AccountsPage() {
   // Early return for error states — placed AFTER all hooks to satisfy React's Rules of Hooks
   if (error) {
     return (
-      <div className="p-8">
+      <div className="xl:p-8">
         <PageHeader title={t('title')} />
         {isDecryptionError ? (
           <div className="mt-6 p-6 bg-error/10 border border-error/20 rounded-lg">
@@ -460,32 +454,46 @@ export default function AccountsPage() {
   };
 
   const dialogContent = getDialogContent();
+  const restoreDialogFocus = (event: Event) => {
+    event.preventDefault();
+    // A save or filter can remount a card while its dialog is open.
+    const origin = dialogOpener.current;
+    const opener =
+      typeof origin === 'number'
+        ? document.querySelector<HTMLButtonElement>(`[data-record-actions="account-${origin}"]`)
+        : origin;
+    (opener?.isConnected ? opener : addAccountButton.current)?.focus();
+    dialogOpener.current = null;
+  };
 
   return (
     <BulkSelection
       resource="accounts"
       items={accounts.map(item => ({ id: item.id, label: item.name }))}
       scopeKey={JSON.stringify(filters)}
-      className="p-8"
+      className="xl:p-8"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <PageHeader title={t('title')} description={t('description')} />
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Filter Toggle Button */}
-          <FilterToggle
-            label={t('common:filters')}
-            expanded={showFilters}
-            active={getAccountFilterCounts(filters).activeCount > 0}
-            panelId="account-filters"
-            onToggle={() => setShowFilters(!showFilters)}
-          />
-          <Button variant="primary" onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            {t('addAccount')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            {/* Filter Toggle Button */}
+            <FilterToggle
+              label={t('common:filters')}
+              expanded={showFilters}
+              active={getAccountFilterCounts(filters).activeCount > 0}
+              panelId="account-filters"
+              onToggle={() => setShowFilters(!showFilters)}
+            />
+            <Button ref={addAccountButton} variant="primary" onClick={handleCreate}>
+              <Plus className="h-4 w-4 mr-2" />
+              {t('addAccount')}
+            </Button>
+          </>
+        }
+      />
 
       {/* Filters Panel */}
       {showFilters ? (
@@ -619,9 +627,9 @@ export default function AccountsPage() {
                 <AccountCard
                   account={account}
                   onEdit={handleEdit}
-                  onDelete={handleDelete}
-                  onClose={handleClose}
-                  onReopen={handleReopen}
+                  onDelete={a => confirmAccountAction(a, 'permanent-delete')}
+                  onClose={a => confirmAccountAction(a, 'close')}
+                  onReopen={a => confirmAccountAction(a, 'reopen')}
                   onViewDetail={a => setDetailAccountId(a.id)}
                 />
               </div>
@@ -644,7 +652,10 @@ export default function AccountsPage() {
 
       {/* Create/Edit Dialog */}
       <FormDialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          onCloseAutoFocus={restoreDialogFocus}
+          className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto"
+        >
           <DialogHeader>
             <DialogTitle>
               {editingAccount ? t('dialogs.editTitle') : t('dialogs.createTitle')}
@@ -666,6 +677,7 @@ export default function AccountsPage() {
       {/* Action Confirmation Dialog (Close/Reopen/Delete) */}
       {dialogContent && (
         <ConfirmationDialog
+          onCloseAutoFocus={restoreDialogFocus}
           open={!!actionAccount && !!actionType}
           onOpenChange={open => {
             if (!open) {

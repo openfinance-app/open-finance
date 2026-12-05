@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { Payee } from '@/types/payee';
@@ -95,7 +96,7 @@ describe('PayeeManagementSettings', () => {
   it('uploads a logo, removes it, and saves the cleared value with the edited payee', async () => {
     const user = userEvent.setup();
     renderWithProviders(<PayeeManagementSettings />);
-    await user.click(screen.getByRole('button', { name: /edit.*amazon/i }));
+    await chooseRecordAction('Edit', 0, /actions for amazon/i);
     const fileInput = screen.getByLabelText(i18n.t('form.uploadLogo', { ns: 'payees' }));
     fireEvent.change(fileInput, {
       target: { files: [new File(['avatar'], 'logo.png', { type: 'image/png' })] },
@@ -156,7 +157,7 @@ describe('PayeeManagementSettings', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockDeleteMutateAsync.mockRejectedValue({ response: { data: { message: 'Payee is in use' } } });
     renderWithProviders(<PayeeManagementSettings />);
-    await user.click(screen.getByRole('button', { name: /delete.*amazon/i }));
+    await chooseRecordAction('Delete', 0, /actions for amazon/i);
     await user.click(screen.getByRole('button', { name: /^delete$/i }));
     await waitFor(() => expect(alert).toHaveBeenCalledWith('Payee is in use'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -247,20 +248,16 @@ describe('PayeeManagementSettings', () => {
   });
 
   it('opens edit form with pre-filled data', async () => {
-    const user = userEvent.setup();
     renderWithProviders(<PayeeManagementSettings />);
     // Find edit button for Amazon (custom payee)
-    const editBtn = screen.getByRole('button', { name: /edit.*amazon/i });
-    await user.click(editBtn);
+    await chooseRecordAction('Edit', 0, /actions for amazon/i);
     await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
     expect(screen.getByDisplayValue('Amazon')).toBeInTheDocument();
   });
 
   it('opens delete dialog', async () => {
-    const user = userEvent.setup();
     renderWithProviders(<PayeeManagementSettings />);
-    const deleteBtn = screen.getByRole('button', { name: /delete.*amazon/i });
-    await user.click(deleteBtn);
+    await chooseRecordAction('Delete', 0, /actions for amazon/i);
     await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
   });
 
@@ -268,8 +265,7 @@ describe('PayeeManagementSettings', () => {
     const user = userEvent.setup();
     mockDeleteMutateAsync.mockResolvedValue({});
     renderWithProviders(<PayeeManagementSettings />);
-    const deleteBtn = screen.getByRole('button', { name: /delete.*amazon/i });
-    await user.click(deleteBtn);
+    await chooseRecordAction('Delete', 0, /actions for amazon/i);
     await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
     const confirmBtn = screen.getByRole('button', { name: /^delete$/i });
     await user.click(confirmBtn);
@@ -460,7 +456,7 @@ describe('PayeeManagementSettings', () => {
       { ...mockPayees[0], categoryId: undefined, logo: 'data:image/png;base64,abc' },
     ];
     renderWithProviders(<PayeeManagementSettings />);
-    await userEvent.click(screen.getByRole('button', { name: /edit.*amazon/i }));
+    await chooseRecordAction('Edit', 0, /actions for amazon/i);
     expect(screen.getByAltText('Logo preview')).toHaveAttribute('src', 'data:image/png;base64,abc');
     await userEvent.click(screen.getByRole('button', { name: /^update$/i }));
     const message =

@@ -1,7 +1,9 @@
+import { recordAction, chooseRecordAction } from '@/test/record-actions';
 /**
  * Unit tests for BudgetCard component
  */
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { renderWithProviders } from '@/test/test-utils';
 import { BudgetCard } from './BudgetCard';
@@ -25,7 +27,8 @@ vi.mock('@/utils/format', () => ({
 }));
 
 // Mock lucide-react icons
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async importOriginal => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   Edit2: () => <div data-testid="edit-icon" />,
   Trash2: () => <div data-testid="trash-icon" />,
   Calendar: () => <div data-testid="calendar-icon" />,
@@ -45,19 +48,6 @@ vi.mock('@/components/ui/Card', () => ({
     >
       {children}
     </div>
-  ),
-}));
-
-vi.mock('@/components/ui/Button', () => ({
-  Button: ({ children, variant, size, onClick, className, 'aria-label': ariaLabel }: any) => (
-    <button
-      className={className}
-      onClick={onClick}
-      aria-label={ariaLabel}
-      data-testid={`button-${variant}-${size}-${ariaLabel?.replace(/\s+/g, '-').toLowerCase() || 'no-label'}`}
-    >
-      {children}
-    </button>
   ),
 }));
 
@@ -179,7 +169,7 @@ describe('BudgetCard', () => {
       });
     });
 
-    it('should render action buttons and chevron when onViewDetail is provided', () => {
+    it('shows the actions menu without a details arrow on a clickable card', () => {
       const budget = createMockBudget();
       renderWithProviders(
         <BudgetCard
@@ -190,17 +180,7 @@ describe('BudgetCard', () => {
         />
       );
 
-      expect(screen.getByTestId('button-ghost-sm-edit-budget')).toBeInTheDocument();
-      expect(screen.getByTestId('button-ghost-sm-delete-budget')).toBeInTheDocument();
-      expect(screen.getByTestId('chevron-right-icon')).toBeInTheDocument();
-    });
-
-    it('should not render chevron when onViewDetail is not provided', () => {
-      const budget = createMockBudget();
-      renderWithProviders(
-        <BudgetCard budget={budget} onEdit={mockOnEdit} onDelete={mockOnDelete} />
-      );
-
+      expect(screen.getByRole('button', { name: 'Actions for Groceries' })).toBeVisible();
       expect(screen.queryByTestId('chevron-right-icon')).not.toBeInTheDocument();
     });
   });
@@ -345,7 +325,7 @@ describe('BudgetCard', () => {
   });
 
   describe('Interactions', () => {
-    it('should call onEdit when edit button is clicked', () => {
+    it('should call onEdit when edit button is clicked', async () => {
       const budget = createMockBudget();
       renderWithProviders(
         <BudgetCard
@@ -356,14 +336,13 @@ describe('BudgetCard', () => {
         />
       );
 
-      const editButton = screen.getByLabelText('Edit budget');
-      fireEvent.click(editButton);
+      await chooseRecordAction('Edit budget');
 
       expect(mockOnEdit).toHaveBeenCalledWith(1);
       expect(mockOnEdit).toHaveBeenCalledTimes(1);
     });
 
-    it('should call onDelete when delete button is clicked', () => {
+    it('should call onDelete when delete button is clicked', async () => {
       const budget = createMockBudget();
       renderWithProviders(
         <BudgetCard
@@ -374,8 +353,7 @@ describe('BudgetCard', () => {
         />
       );
 
-      const deleteButton = screen.getByLabelText('Delete budget');
-      fireEvent.click(deleteButton);
+      await chooseRecordAction('Delete budget');
 
       expect(mockOnDelete).toHaveBeenCalledWith(1);
       expect(mockOnDelete).toHaveBeenCalledTimes(1);
@@ -411,7 +389,7 @@ describe('BudgetCard', () => {
       expect(mockOnViewDetail).not.toHaveBeenCalled();
     });
 
-    it('should prevent event propagation when action buttons are clicked', () => {
+    it('should prevent event propagation when action buttons are clicked', async () => {
       const budget = createMockBudget();
       renderWithProviders(
         <BudgetCard
@@ -422,8 +400,7 @@ describe('BudgetCard', () => {
         />
       );
 
-      const editButton = screen.getByLabelText('Edit budget');
-      fireEvent.click(editButton);
+      await chooseRecordAction('Edit budget');
 
       // onViewDetail should not be called because event propagation was stopped
       expect(mockOnViewDetail).not.toHaveBeenCalled();
@@ -431,7 +408,7 @@ describe('BudgetCard', () => {
   });
 
   describe('Accessibility', () => {
-    it('should have proper ARIA labels and roles', () => {
+    it('opens budget history from the keyboard and keeps record actions separate', async () => {
       const budget = createMockBudget();
       renderWithProviders(
         <BudgetCard
@@ -442,12 +419,14 @@ describe('BudgetCard', () => {
         />
       );
 
-      const card = screen.getByTestId('budget-card');
-      expect(card).toHaveAttribute('role', 'button');
-      expect(card).toHaveAttribute('aria-label', 'View Groceries budget history');
+      const user = userEvent.setup();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'View Groceries budget history' })).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(mockOnViewDetail).toHaveBeenCalledExactlyOnceWith(budget.budgetId);
 
-      expect(screen.getByLabelText('Edit budget')).toBeInTheDocument();
-      expect(screen.getByLabelText('Delete budget')).toBeInTheDocument();
+      expect(await recordAction('Edit budget')).toBeInTheDocument();
+      expect(await recordAction('Delete budget')).toBeInTheDocument();
     });
 
     it('should not have button role when onViewDetail is not provided', () => {
@@ -456,9 +435,9 @@ describe('BudgetCard', () => {
         <BudgetCard budget={budget} onEdit={mockOnEdit} onDelete={mockOnDelete} />
       );
 
-      const card = screen.getByTestId('budget-card');
-      expect(card).not.toHaveAttribute('role');
-      expect(card).not.toHaveAttribute('aria-label');
+      expect(
+        screen.queryByRole('button', { name: 'View Groceries budget history' })
+      ).not.toBeInTheDocument();
     });
   });
 

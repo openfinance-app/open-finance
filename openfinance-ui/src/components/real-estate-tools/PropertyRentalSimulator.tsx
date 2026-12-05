@@ -130,7 +130,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
+    <div className="container mx-auto xl:px-4 xl:py-8 max-w-7xl">
       <PageHeader
         title={t('rentalSimulator.title')}
         description={t('rentalSimulator.description')}
@@ -241,7 +241,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
       </Card>
 
       {/* Input Sections Grid — individually collapsible, synced on desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
         <PropertySection
           inputs={inputs.property}
           errors={errors.filter(e => e.field.startsWith('property.'))}
@@ -270,7 +270,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
       <TaxContextSection inputs={inputs.tax} onUpdate={updateTaxInput} />
 
       {/* Action Buttons */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 justify-center mb-8">
         <Button
           size="lg"
           onClick={handleCalculate}

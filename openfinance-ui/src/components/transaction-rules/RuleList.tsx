@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useViewState } from '@/hooks/useViewState';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
 /**
@@ -367,27 +368,24 @@ function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating }: RuleRowProps)
           />
         </button>
 
-        {/* Edit */}
-        <button
-          type="button"
-          onClick={() => onEdit(rule)}
-          disabled={isMutating}
-          className="p-1.5 rounded-lg hover:bg-surface-elevated disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label={t('list.editRule')}
-        >
-          <Edit2 size={15} className="text-text-secondary" />
-        </button>
-
-        {/* Delete */}
-        <button
-          type="button"
-          onClick={() => onDelete(rule)}
-          disabled={isMutating}
-          className="p-1.5 rounded-lg hover:bg-surface-elevated disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label={t('list.deleteRule')}
-        >
-          <Trash2 size={15} className="text-red-500" />
-        </button>
+        <RecordActionsMenu
+          name={rule.name}
+          actions={[
+            {
+              label: t('list.editRule'),
+              icon: Edit2,
+              onSelect: () => onEdit(rule),
+              disabled: isMutating,
+            },
+            {
+              label: t('list.deleteRule'),
+              icon: Trash2,
+              onSelect: () => onDelete(rule),
+              destructive: true,
+              disabled: isMutating,
+            },
+          ]}
+        />
       </div>
     </div>
   );

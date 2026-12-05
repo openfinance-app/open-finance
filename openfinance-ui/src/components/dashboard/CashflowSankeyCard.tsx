@@ -415,7 +415,7 @@ export default function CashflowSankeyCard({
       </div>
 
       {/* ── Summary pills ──────────────────────────────────────────────────── */}
-      <div className="flex gap-3 mb-3 flex-shrink-0">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2 mb-3 flex-shrink-0">
         <button
           type="button"
           onClick={() => navToType('INCOME')}
@@ -757,7 +757,7 @@ export default function CashflowSankeyCard({
         <div
           role="list"
           aria-label={t('cashflowSankey.categoryDetails')}
-          className="h-48 shrink-0 overflow-y-auto border-t border-border mt-2 pt-2 text-xs"
+          className="min-h-0 max-h-48 flex-1 overflow-y-auto border-t border-border mt-2 pt-2 text-xs"
         >
           {(['INCOME', 'EXPENSE'] as const).map(type => (
             <div key={type} role="listitem">

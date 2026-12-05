@@ -193,8 +193,8 @@ export function AccountDetailModal({
         className="detail-panel relative bg-surface border border-border-strong rounded-[var(--radius-card)] shadow-plate-lift max-w-4xl w-full max-h-[90vh] overflow-y-auto m-4"
       >
         {/* ── Header ── */}
-        <div className="sticky top-0 z-10 bg-surface border-b border-border px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="sticky top-0 z-10 bg-surface border-b border-border px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
             {account && (
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
                 {account.institution?.logo ? (
@@ -208,7 +208,7 @@ export function AccountDetailModal({
                 )}
               </div>
             )}
-            <div>
+            <div className="min-w-0 [overflow-wrap:anywhere]">
               {isLoadingAccount ? (
                 <LoadingSkeleton className="h-6 w-40" />
               ) : (
@@ -259,7 +259,7 @@ export function AccountDetailModal({
         </div>
 
         {/* ── Content ── */}
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           {isLoadingAccount ? (
             <div className="space-y-4">
               <LoadingSkeleton className="h-10 w-full" />
@@ -316,7 +316,7 @@ export function AccountDetailModal({
 
               {/* Tabs */}
               <div className="border-b border-border mb-6">
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-x-2 gap-y-1 sm:gap-x-4">
                   {tabs.map(tab => (
                     <button
                       key={tab.key}
@@ -338,10 +338,12 @@ export function AccountDetailModal({
               {activeTab === 'overview' && (
                 <div className="space-y-6">
                   {/* Balance History Chart */}
-                  <div className="bg-background border border-border rounded-lg p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-base font-semibold text-foreground">Balance History</h3>
-                      <div className="flex gap-2">
+                  <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                      <h3 className="text-base font-semibold text-foreground">
+                        {t('detail.balanceHistory')}
+                      </h3>
+                      <div className="flex flex-wrap gap-1 sm:gap-2">
                         {periodOptions.map(opt => (
                           <button
                             key={opt.value}
@@ -444,7 +446,7 @@ export function AccountDetailModal({
                   </div>
 
                   {/* Recent Transactions */}
-                  <div className="bg-background border border-border rounded-lg p-6">
+                  <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
                     <h3 className="text-base font-semibold text-foreground mb-4">
                       {t('detail.recentTransactions')}
                     </h3>
@@ -515,7 +517,7 @@ export function AccountDetailModal({
                   </div>
 
                   {/* Account Details */}
-                  <div className="bg-background border border-border rounded-lg p-6">
+                  <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
                     <h3 className="text-base font-semibold text-foreground mb-4">
                       {t('detail.details')}
                     </h3>

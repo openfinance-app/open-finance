@@ -1,10 +1,11 @@
+import { recordAction } from '@/test/record-actions';
 /**
  * Unit tests for TransactionList component
  *
  * Tests transaction list rendering, split transaction display and expansion,
  * and split-specific functionality.
  */
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { act } from 'react';
@@ -535,7 +536,7 @@ describe('TransactionList', () => {
     it('calls onEdit when edit button is clicked', async () => {
       const onEdit = vi.fn();
       renderList({ transactions: [mockRegularTransaction], onEdit });
-      const editBtn = screen.getByLabelText(/edit/i);
+      const editBtn = await recordAction(/edit/i);
       await userEvent.setup().click(editBtn);
       expect(onEdit).toHaveBeenCalledWith(mockRegularTransaction);
     });
@@ -543,7 +544,7 @@ describe('TransactionList', () => {
     it('calls onDelete when delete button is clicked', async () => {
       const onDelete = vi.fn();
       renderList({ transactions: [mockRegularTransaction], onDelete });
-      const deleteBtn = screen.getByLabelText(/delete/i);
+      const deleteBtn = await recordAction(/delete/i);
       await userEvent.setup().click(deleteBtn);
       expect(onDelete).toHaveBeenCalledWith(mockRegularTransaction);
     });
@@ -572,7 +573,7 @@ describe('TransactionList', () => {
           onViewDetail={onViewDetail}
         />
       );
-      const editBtn = screen.getByLabelText(/edit/i);
+      const editBtn = await recordAction(/edit/i);
       await userEvent.setup().click(editBtn);
       expect(onViewDetail).not.toHaveBeenCalled();
     });

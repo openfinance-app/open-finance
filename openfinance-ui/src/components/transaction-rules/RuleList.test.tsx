@@ -1,9 +1,9 @@
+import { recordAction, chooseRecordAction } from '@/test/record-actions';
 /**
  * Tests for RuleList component
  */
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
-import { act } from 'react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { RuleList } from './RuleList';
 import type { TransactionRule } from '@/types/transactionRules';
@@ -95,7 +95,7 @@ describe('RuleList', () => {
     expect(screen.getByText('Inactive')).toBeInTheDocument();
   });
 
-  it('should call onEdit when edit button is clicked', () => {
+  it('should call onEdit when edit button is clicked', async () => {
     renderWithI18n(
       <RuleList
         rules={mockRules}
@@ -106,13 +106,12 @@ describe('RuleList', () => {
       />
     );
 
-    const editButtons = screen.getAllByRole('button', { name: /edit rule/i });
-    fireEvent.click(editButtons[0]);
+    await chooseRecordAction(/edit rule/i);
 
     expect(mockOnEdit).toHaveBeenCalledWith(mockRules[0]);
   });
 
-  it('should call onDelete when delete button is clicked', () => {
+  it('should call onDelete when delete button is clicked', async () => {
     renderWithI18n(
       <RuleList
         rules={mockRules}
@@ -123,8 +122,7 @@ describe('RuleList', () => {
       />
     );
 
-    const deleteButtons = screen.getAllByRole('button', { name: /delete rule/i });
-    fireEvent.click(deleteButtons[0]);
+    await chooseRecordAction(/delete rule/i);
 
     expect(mockOnDelete).toHaveBeenCalledWith(mockRules[0]);
   });
@@ -146,7 +144,7 @@ describe('RuleList', () => {
     expect(mockOnToggle).toHaveBeenCalledWith(mockRules[0]);
   });
 
-  it('should disable buttons when isMutating is true', () => {
+  it('should disable buttons when isMutating is true', async () => {
     renderWithI18n(
       <RuleList
         rules={mockRules}
@@ -158,13 +156,10 @@ describe('RuleList', () => {
       />
     );
 
-    const editButtons = screen.getAllByRole('button', { name: /edit rule/i });
-    const deleteButtons = screen.getAllByRole('button', { name: /delete rule/i });
     const toggleSwitches = screen.getAllByRole('switch');
-
-    editButtons.forEach(button => expect(button).toBeDisabled());
-    deleteButtons.forEach(button => expect(button).toBeDisabled());
     toggleSwitches.forEach(button => expect(button).toBeDisabled());
+    expect(await recordAction(/edit rule/i)).toHaveAttribute('aria-disabled', 'true');
+    expect(await recordAction(/delete rule/i)).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('should render correct condition and action counts', () => {

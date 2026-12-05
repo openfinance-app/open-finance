@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { decimalValue } from '@/utils/exact-decimal';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
@@ -12,7 +13,6 @@ import { AccountBalanceBreakdown } from '@/components/accounts/AccountBalanceBre
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import {
   Edit2,
   Trash2,
@@ -76,9 +76,10 @@ export function AccountCard({
 
   const { data: interestData } = useInterestEstimate(account.isInterestEnabled ? account.id : null);
 
-  const handleCardClick = (e: React.MouseEvent) => {
-    // Don't trigger detail view if clicking on action buttons
-    if ((e.target as HTMLElement).closest('button')) {
+  const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Menu items render in a portal, but their clicks bubble through the React card.
+    const target = e.target as Element;
+    if (!e.currentTarget.contains(target) || target.closest('button, a, label, input')) {
       return;
     }
     onViewDetail?.(account);
@@ -89,7 +90,7 @@ export function AccountCard({
       className="selection-item p-4 sm:p-6 hover:bg-surface-elevated transition-colors duration-200 group cursor-pointer h-full flex flex-col"
       onClick={handleCardClick}
     >
-      <div className="flex items-start gap-2 sm:gap-4 pb-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 pb-4 sm:gap-x-4">
         {/* Box-door tile — machined slot with brass mechanism */}
         <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated shadow-slot text-primary transition-colors duration-200 group-hover:text-brass-bright">
           {account.institution?.logo ? (
@@ -103,184 +104,158 @@ export function AccountCard({
           )}
         </div>
 
-        {/* Info + Actions */}
-        <div className="flex-1 min-w-0">
-          <div className="flex flex-col xl:flex-row items-start justify-between gap-2">
-            <div className="min-w-0">
-              {/* Engraved nameplate */}
-              <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary break-words xl:truncate">
+        <div className="min-w-0">
+          <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary [overflow-wrap:anywhere]">
+            {onViewDetail ? (
+              <button
+                type="button"
+                onClick={() => onViewDetail(account)}
+                className="rounded-sm text-start uppercase focus-visible:outline-2 focus-visible:outline-primary"
+              >
                 {account.name}
-              </h3>
-              <p className="plate-label mt-1">{t(`form.types.${account.type}`)}</p>
-            </div>
-
-            {/* Actions */}
-            <div className="selection-actions selection-actions-reveal flex shrink-0 flex-wrap items-center gap-1">
-              <SelectionCheckbox id={account.id} />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  onEdit(account);
-                }}
-                className="h-11 w-11 p-0 sm:h-8 sm:w-8"
-                disabled={!!account.liabilityConvertedAt}
-                aria-label={tc('aria.editAccount')}
-              >
-                <Edit2 className="h-4 w-4" />
-              </Button>
-
-              {/* Show reopen button for closed accounts */}
-              {isClosed && onReopen && !account.liabilityConvertedAt && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onReopen(account);
-                  }}
-                  className="h-11 w-11 p-0 sm:h-8 sm:w-8 text-success hover:text-success hover:bg-success/10"
-                  aria-label={t('card.reopen')}
-                  title={t('card.reopen')}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </Button>
-              )}
-
-              {/* Show close button for active accounts */}
-              {!isClosed && onClose && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onClose(account);
-                  }}
-                  className="h-11 w-11 p-0 sm:h-8 sm:w-8 text-warning hover:text-warning hover:bg-warning/10"
-                  aria-label={tc('aria.closeAccount')}
-                  title={tc('aria.closeAccount')}
-                >
-                  <XCircle className="h-4 w-4" />
-                </Button>
-              )}
-
-              {/* Delete button - show for all accounts */}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={e => {
-                  e.stopPropagation();
-                  onDelete(account);
-                }}
-                className="h-11 w-11 p-0 sm:h-8 sm:w-8 text-error hover:text-error hover:bg-error/10"
-                disabled={!!account.liabilityConvertedAt}
-                aria-label={tc('aria.deleteAccount')}
-                title={tc('aria.deleteAccount')}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-
-          {account.institution && (
-            <p className="text-sm text-text-tertiary mt-1 truncate">{account.institution.name}</p>
-          )}
-
-          {account.description && (
-            <p className="text-sm text-text-tertiary mt-2 whitespace-pre-line line-clamp-2">
-              <LinkedText text={account.description} />
-            </p>
-          )}
+              </button>
+            ) : (
+              account.name
+            )}
+          </h3>
+          <p className="plate-label mt-1">{t(`form.types.${account.type}`)}</p>
         </div>
+
+        <RecordActionsMenu
+          name={account.name}
+          identifier={`account-${account.id}`}
+          actions={[
+            {
+              label: tc('aria.editAccount'),
+              icon: Edit2,
+              onSelect: () => onEdit(account),
+              disabled: !!account.liabilityConvertedAt,
+            },
+            isClosed &&
+              onReopen &&
+              !account.liabilityConvertedAt && {
+                label: t('card.reopen'),
+                icon: RotateCcw,
+                onSelect: () => onReopen(account),
+              },
+            !isClosed &&
+              onClose && {
+                label: tc('aria.closeAccount'),
+                icon: XCircle,
+                onSelect: () => onClose(account),
+              },
+            {
+              label: tc('aria.deleteAccount'),
+              icon: Trash2,
+              onSelect: () => onDelete(account),
+              destructive: true,
+              disabled: !!account.liabilityConvertedAt,
+            },
+          ]}
+        />
+        {account.institution && (
+          <p className="col-start-2 col-end-4 mt-1 truncate text-sm text-text-tertiary">
+            {account.institution.name}
+          </p>
+        )}
+        {account.description && (
+          <p className="col-start-2 col-end-4 mt-2 line-clamp-2 whitespace-pre-line text-sm text-text-tertiary">
+            <LinkedText text={account.description} />
+          </p>
+        )}
       </div>
 
-      {/* Balance + Interest in one row — pinned to the card bottom for equal-height grids */}
-      <div className="mt-auto pt-4 border-t border-border flex items-start justify-between gap-3">
-        {/* Left: balance */}
-        <div className="min-w-0">
-          <p className="plate-label mb-1.5">
-            {t(holdsInvestments(account.type) ? 'card.totalValue' : 'card.balance')}
-          </p>
-          <div
-            className={cn(
-              'text-2xl font-bold font-mono',
-              isNegative ? 'text-error' : 'text-text-primary'
-            )}
-          >
-            {/* Reference REQ-7.1, REQ-7.3: Display account balance with base and secondary currency tooltip */}
-            <ConvertedAmount
-              amount={decimalValue(account, 'balance') ?? account.balance}
-              currency={account.currency}
-              convertedAmount={
-                decimalValue(account, 'balanceInBaseCurrency') ?? account.balanceInBaseCurrency
-              }
-              baseCurrency={account.baseCurrency}
-              exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
-              isConverted={account.isConverted}
-              secondaryAmount={
-                decimalValue(account, 'balanceInSecondaryCurrency') ??
-                account.balanceInSecondaryCurrency
-              }
-              secondaryCurrency={account.secondaryCurrency}
-              animate
-            />
+      {/* Balance and interest wrap beside the independent selection control. */}
+      <div className="mt-auto pt-4 border-t border-border flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          {/* Left: balance */}
+          <div className="min-w-0">
+            <p className="plate-label mb-1.5">
+              {t(holdsInvestments(account.type) ? 'card.totalValue' : 'card.balance')}
+            </p>
+            <div
+              className={cn(
+                'text-2xl font-bold font-mono',
+                isNegative ? 'text-error' : 'text-text-primary'
+              )}
+            >
+              {/* Reference REQ-7.1, REQ-7.3: Display account balance with base and secondary currency tooltip */}
+              <ConvertedAmount
+                amount={decimalValue(account, 'balance') ?? account.balance}
+                currency={account.currency}
+                convertedAmount={
+                  decimalValue(account, 'balanceInBaseCurrency') ?? account.balanceInBaseCurrency
+                }
+                baseCurrency={account.baseCurrency}
+                exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
+                isConverted={account.isConverted}
+                secondaryAmount={
+                  decimalValue(account, 'balanceInSecondaryCurrency') ??
+                  account.balanceInSecondaryCurrency
+                }
+                secondaryCurrency={account.secondaryCurrency}
+                animate
+              />
+            </div>
+            <AccountBalanceBreakdown account={account} />
           </div>
-          <AccountBalanceBreakdown account={account} />
-        </div>
 
-        {/* Right: interest stats (only when enabled) */}
-        {account.isInterestEnabled && (
-          <div className="shrink-0 text-right space-y-1 pt-0.5">
-            {/* Lifetime interest */}
-            <div>
-              <p className="text-xs text-text-muted leading-none mb-0.5">{t('card.totalEarned')}</p>
-              <p className="text-sm font-mono font-medium text-text-secondary">
-                <CurrencyAmount
-                  amount={
-                    decimalValue(interestData, 'historicalAccumulated') ??
-                    interestData?.historicalAccumulated ??
-                    0
-                  }
-                  currency={account.currency}
-                  secondaryAmount={convert(
-                    decimalValue(interestData, 'historicalAccumulated') ??
+          {/* Right: interest stats (only when enabled) */}
+          {account.isInterestEnabled && (
+            <div className="space-y-1 pt-0.5">
+              {/* Lifetime interest */}
+              <div>
+                <p className="text-xs text-text-muted leading-none mb-0.5">
+                  {t('card.totalEarned')}
+                </p>
+                <p className="text-sm font-mono font-medium text-text-secondary">
+                  <CurrencyAmount
+                    amount={
+                      decimalValue(interestData, 'historicalAccumulated') ??
                       interestData?.historicalAccumulated ??
                       0
-                  )}
-                  secondaryCurrency={secCurrency}
-                  secondaryExchangeRate={secondaryExchangeRate}
-                  inline
-                  baseCurrency={account.baseCurrency}
-                  exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
-                  isConverted={account.isConverted}
-                />
-              </p>
+                    }
+                    currency={account.currency}
+                    secondaryAmount={convert(
+                      decimalValue(interestData, 'historicalAccumulated') ??
+                        interestData?.historicalAccumulated ??
+                        0
+                    )}
+                    secondaryCurrency={secCurrency}
+                    secondaryExchangeRate={secondaryExchangeRate}
+                    inline
+                    baseCurrency={account.baseCurrency}
+                    exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
+                    isConverted={account.isConverted}
+                  />
+                </p>
+              </div>
+              {/* Projection */}
+              <div>
+                <p className="text-xs text-text-muted leading-none mb-0.5">
+                  {t('card.projectedNet')}
+                </p>
+                <p className="text-sm font-mono font-semibold text-success flex items-center gap-1">
+                  <TrendingIcon className="h-3 w-3" />
+                  <CurrencyAmount
+                    amount={decimalValue(interestData, 'estimate') ?? interestData?.estimate ?? 0}
+                    currency={account.currency}
+                    secondaryAmount={convert(
+                      decimalValue(interestData, 'estimate') ?? interestData?.estimate ?? 0
+                    )}
+                    secondaryCurrency={secCurrency}
+                    secondaryExchangeRate={secondaryExchangeRate}
+                    inline
+                    baseCurrency={account.baseCurrency}
+                    exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
+                    isConverted={account.isConverted}
+                  />
+                </p>
+              </div>
             </div>
-            {/* Projection */}
-            <div>
-              <p className="text-xs text-text-muted leading-none mb-0.5">
-                {t('card.projectedNet')}
-              </p>
-              <p className="text-sm font-mono font-semibold text-success flex items-center justify-end gap-1">
-                <TrendingIcon className="h-3 w-3" />
-                <CurrencyAmount
-                  amount={decimalValue(interestData, 'estimate') ?? interestData?.estimate ?? 0}
-                  currency={account.currency}
-                  secondaryAmount={convert(
-                    decimalValue(interestData, 'estimate') ?? interestData?.estimate ?? 0
-                  )}
-                  secondaryCurrency={secCurrency}
-                  secondaryExchangeRate={secondaryExchangeRate}
-                  inline
-                  baseCurrency={account.baseCurrency}
-                  exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
-                  isConverted={account.isConverted}
-                />
-              </p>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
+        <SelectionCheckbox id={account.id} className="size-11" />
       </div>
 
       {/* Status indicator */}

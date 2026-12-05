@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -117,11 +118,11 @@ describe('Transaction row metadata and actions', () => {
     fireEvent.error(image!);
     expect(image).toHaveStyle({ display: 'none' });
   });
-  it('edit and delete target the selected transaction without opening detail', () => {
+  it('edit and delete target the selected transaction without opening detail', async () => {
     const row = transaction();
     mount([row]);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete transaction' }));
+    await chooseRecordAction('Edit transaction');
+    await chooseRecordAction('Delete transaction');
     expect(state.edit).toHaveBeenCalledWith(row);
     expect(state.remove).toHaveBeenCalledWith(row);
     expect(state.view).not.toHaveBeenCalled();
@@ -137,7 +138,7 @@ describe('Transaction row metadata and actions', () => {
   });
   it.each([true, false])(
     'transfer pairing is independent of response order: income first=%s',
-    incomeFirst => {
+    async incomeFirst => {
       const expense = transaction({
         description: 'Transfer out',
         type: 'EXPENSE',
@@ -150,10 +151,8 @@ describe('Transaction row metadata and actions', () => {
         transferId: 'pair',
       });
       mount(incomeFirst ? [income, expense] : [expense, income]);
-      const edits = screen.getAllByRole('button', { name: 'Edit transaction' });
-      expect(edits).toHaveLength(2);
-      fireEvent.click(edits[0]);
-      fireEvent.click(edits[1]);
+      await chooseRecordAction(/edit transfer/i, 0);
+      await chooseRecordAction(/edit transfer/i, 1);
       expect(state.edit.mock.calls.map(([row]: [Transaction]) => row.id)).toEqual([1, 2]);
     }
   );

@@ -181,21 +181,28 @@ for (const language of ['en', 'fr']) {
       const editTransaction = async (id: number) => {
         await page.goto('/transactions');
         const row = page.locator(`#transaction-${id}`);
-        await row.hover();
-        await row
-          .getByRole('button', {
-            name: french ? 'Modifier la transaction' : 'Edit transaction',
-            exact: true,
+        await row.getByRole('button', { name: /^Actions / }).click();
+        await page
+          .getByRole('menuitem', {
+            name: french
+              ? /^Modifier (?:la transaction|le virement)/
+              : /^Edit (?:transaction|transfer)/,
           })
           .click();
       };
 
       await page.goto('/accounts');
-      const card = page.getByText('Forms checking', { exact: true });
-      await card.hover();
       await page
-        .getByRole('button', { name: french ? 'Modifier le compte' : 'Edit account', exact: true })
-        .first()
+        .getByRole('button', {
+          name: french ? 'Actions pour Forms checking' : 'Actions for Forms checking',
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole('menuitem', {
+          name: french ? 'Modifier le compte' : 'Edit account',
+          exact: true,
+        })
         .click();
       await dialog.locator('#name').fill('Forms checking edited');
       await dialog.locator('#description').fill('');
@@ -208,8 +215,9 @@ for (const language of ['en', 'fr']) {
       expect(savedAccount.accountNumber || '').toBe('');
 
       await page.goto('/liabilities');
+      await page.getByRole('button', { name: /^Actions / }).click();
       await page
-        .getByRole('button', {
+        .getByRole('menuitem', {
           name: french ? 'Modifier le passif' : 'Edit liability',
           exact: true,
         })
@@ -221,8 +229,11 @@ for (const language of ['en', 'fr']) {
       expect((await api('GET', `/liabilities/${loan.id}`)).interestRate).toBeNull();
 
       await page.goto('/recurring-transactions');
+      await page.getByRole('button', { name: /^Actions / }).click();
       await page
-        .getByTitle(french ? 'Modifier la transaction récurrente' : 'Edit recurring transaction')
+        .getByRole('menuitem', {
+          name: french ? 'Modifier la transaction récurrente' : 'Edit recurring transaction',
+        })
         .click();
       await expect(dialog.locator('#currency')).toContainText('EUR');
       await dialog.locator('#description').fill('Forms recurrence edited');
@@ -235,8 +246,11 @@ for (const language of ['en', 'fr']) {
       expect(Number(savedRecurring.amount)).toBe(100);
       expect(savedRecurring.payee).toBe('Forms vendor');
       expect(savedRecurring.notes).toBeNull();
+      await page.getByRole('button', { name: /^Actions / }).click();
       await page
-        .getByTitle(french ? 'Modifier la transaction récurrente' : 'Edit recurring transaction')
+        .getByRole('menuitem', {
+          name: french ? 'Modifier la transaction récurrente' : 'Edit recurring transaction',
+        })
         .click();
       await dialog.locator('#type').selectOption('TRANSFER');
       await dialog.locator('#toAccountId').click();
@@ -299,9 +313,20 @@ for (const language of ['en', 'fr']) {
       expect(Number((await api('GET', `/transactions/${tx.id}`)).amount)).toBe(14.25);
 
       await page.goto('/institutions');
-      await page
-        .getByRole('button', { name: new RegExp(`(?:Edit|Modifier).*${institution.name}`) })
-        .click();
+      const institutionActions = page.getByRole('button', {
+        name: (french ? 'Actions pour ' : 'Actions for ') + institution.name,
+        exact: true,
+      });
+      const editInstitution = page.getByRole('menuitem', {
+        name: french ? 'Modifier' : 'Edit',
+        exact: true,
+      });
+      await institutionActions.press('ArrowDown');
+      await expect(editInstitution).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(institutionActions).toBeFocused();
+      await institutionActions.click();
+      await editInstitution.click();
       await expect(dialog.locator('#institutionCountry')).not.toContainText('France');
       await dialog.locator('input').first().fill('Forms country still unknown');
       await screenshot('institution');

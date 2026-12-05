@@ -81,7 +81,7 @@ export function Pagination({
   }
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border">
+    <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-border">
       {/* Results info */}
       <div className="text-sm text-text-secondary">
         {t('pagination.showing')}{' '}
@@ -92,7 +92,7 @@ export function Pagination({
       </div>
 
       {/* Pagination controls */}
-      <div className="flex items-center gap-2">
+      <div className="flex max-w-full flex-wrap items-center gap-2">
         {/* Page size selector */}
         <div className="flex items-center gap-2 mr-4">
           <span className="text-sm text-text-secondary">{t('pagination.show')}</span>
@@ -134,7 +134,7 @@ export function Pagination({
         </Button>
 
         {/* Page numbers */}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {pageNumbers.map((page, index) => {
             if (page === 'ellipsis') {
               return (

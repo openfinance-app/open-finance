@@ -164,8 +164,8 @@ function CalculatorInputForm({
       {userData && onUseActualData && (
         <Card className="bg-primary/5 border-primary/20">
           <CardContent className="pt-6">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="text-sm font-medium text-primary mb-1">
                   {t('financialFreedom.calculator.useActualData.title')}
                 </p>

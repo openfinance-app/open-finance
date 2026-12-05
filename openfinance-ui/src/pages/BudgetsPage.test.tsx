@@ -1,3 +1,4 @@
+import { recordAction, chooseRecordAction } from '@/test/record-actions';
 /**
  * Unit tests for BudgetsPage component
  */
@@ -905,8 +906,8 @@ describe('BudgetsPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Budget totals are unavailable');
     expect(screen.getByText('Pets')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Budget' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Delete budget' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit budget' }));
+    expect(await recordAction('Delete budget')).not.toHaveAttribute('aria-disabled');
+    await chooseRecordAction('Edit budget');
     expect(await screen.findByTestId('budget-form')).toBeInTheDocument();
     expect(mockUseBudget).toHaveBeenCalledWith(44);
     expect(screen.queryByTestId('budget-summary-card')).not.toBeInTheDocument();

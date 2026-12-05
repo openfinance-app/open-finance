@@ -9,7 +9,7 @@ export default function CompoundInterestPage() {
   useDocumentTitle(t('compoundInterest.title'));
 
   return (
-    <div className="p-8">
+    <div className="xl:p-8">
       <PageHeader
         title={t('compoundInterest.title')}
         description={t('compoundInterest.description')}

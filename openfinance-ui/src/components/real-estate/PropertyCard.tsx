@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { decimalValue } from '@/utils/exact-decimal';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
@@ -20,17 +21,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/Dialog';
-import {
-  Edit2,
-  Trash2,
-  Eye,
-  Home,
-  Building2,
-  Mountain,
-  Building,
-  Factory,
-  MapPin,
-} from 'lucide-react';
+import { Edit2, Trash2, Home, Building2, Mountain, Building, Factory, MapPin } from 'lucide-react';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
@@ -118,7 +109,12 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
                 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate"
                 title={property.name}
               >
-                {property.name}
+                <button
+                  type="button"
+                  className="block max-w-full truncate rounded-sm text-left uppercase focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                >
+                  {property.name}
+                </button>
               </h3>
               {property.acquisitionType && property.acquisitionType !== 'PURCHASE' && (
                 <p className="text-xs text-text-secondary">
@@ -138,46 +134,22 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
 
           {/* Actions */}
           <div
-            className="selection-actions selection-actions-reveal flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1 ml-auto"
+            className="selection-actions flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1 ml-auto"
             onClick={e => e.stopPropagation()}
           >
             <SelectionCheckbox id={property.id} />
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={e => {
-                e.stopPropagation();
-                onView(property.id);
-              }}
-              className="h-8 w-8 p-0"
-              aria-label={tc('aria.viewPropertyDetails')}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={e => {
-                e.stopPropagation();
-                onEdit(property);
-              }}
-              className="h-8 w-8 p-0"
-              aria-label={tc('aria.editProperty')}
-            >
-              <Edit2 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={e => {
-                e.stopPropagation();
-                setShowDeleteDialog(true);
-              }}
-              className="h-8 w-8 p-0 text-error hover:text-error hover:bg-error/10"
-              aria-label={tc('aria.deleteProperty')}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <RecordActionsMenu
+              name={property.name}
+              actions={[
+                { label: tc('aria.editProperty'), icon: Edit2, onSelect: () => onEdit(property) },
+                {
+                  label: tc('aria.deleteProperty'),
+                  icon: Trash2,
+                  onSelect: () => setShowDeleteDialog(true),
+                  destructive: true,
+                },
+              ]}
+            />
           </div>
         </div>
 

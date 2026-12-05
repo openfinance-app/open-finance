@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 /**
  * InstitutionManagementSettings component
  *
@@ -242,9 +243,9 @@ export function InstitutionManagementSettings() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="plate-label ">{t('title')}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_18rem]">
+          <h2 className="plate-label">{t('title')}</h2>
           <p className="text-sm text-text-secondary mt-1">{t('description')}</p>
         </div>
         <Button variant="primary" onClick={openCreateForm}>
@@ -286,12 +287,12 @@ export function InstitutionManagementSettings() {
             </Card>
           )
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
             {customInstitutions.map(inst => (
               <Card key={inst.id} className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-[1_1_9rem] items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                       {inst.logo ? (
                         <img
                           src={inst.logo}
@@ -302,7 +303,7 @@ export function InstitutionManagementSettings() {
                         <Building2 className="h-5 w-5 text-primary" />
                       )}
                     </div>
-                    <div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <h4 className="font-display text-base uppercase tracking-[0.06em] text-text-primary">
                         {inst.name}
                       </h4>
@@ -314,25 +315,23 @@ export function InstitutionManagementSettings() {
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('form.editInstitution', { name: inst.name })}
-                      onClick={() => openEditForm(inst)}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('form.deleteInstitution', { name: inst.name })}
-                      onClick={() => setDeletingInstitution(inst)}
-                      className="h-8 w-8 p-0 text-error hover:text-error hover:bg-error/10"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                  <div className="ml-auto flex shrink-0 gap-1">
+                    <RecordActionsMenu
+                      name={inst.name}
+                      actions={[
+                        {
+                          label: t('common:edit'),
+                          icon: Pencil,
+                          onSelect: () => openEditForm(inst),
+                        },
+                        {
+                          label: t('common:delete'),
+                          icon: Trash2,
+                          onSelect: () => setDeletingInstitution(inst),
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               </Card>
@@ -347,11 +346,11 @@ export function InstitutionManagementSettings() {
           {t('system.title', { count: systemInstitutions.length })}
         </h3>
         <p className="text-sm text-text-secondary">{t('system.description')}</p>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
           {systemInstitutions.slice(0, showAllSystem ? undefined : 12).map(inst => (
             <Card key={inst.id} className="p-4 opacity-75">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   {inst.logo ? (
                     <img
                       src={inst.logo}
@@ -362,7 +361,7 @@ export function InstitutionManagementSettings() {
                     <Building2 className="h-5 w-5 text-primary" />
                   )}
                 </div>
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <h4 className="font-medium text-text-primary">{inst.name}</h4>
                   {inst.bic && <p className="text-xs text-text-muted">{inst.bic}</p>}
                 </div>

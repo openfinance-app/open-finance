@@ -305,7 +305,7 @@ export default function TransactionsPage() {
 
   if (error) {
     return (
-      <div className="p-8">
+      <div className="xl:p-8">
         <PageHeader title={t('title')} />
         <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
           {t('loadError')}
@@ -323,25 +323,28 @@ export default function TransactionsPage() {
         transferId: item.transferId,
       }))}
       scopeKey={JSON.stringify(filters)}
-      className="p-8"
+      className="xl:p-8"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <PageHeader title={t('title')} description={t('description')} />
-        <div className="flex gap-2 shrink-0">
-          <FilterToggle
-            label={t('filters')}
-            expanded={showFilters}
-            active={getTransactionFilterCounts(filters).activeCount > 0}
-            panelId="transaction-filters"
-            onToggle={() => setShowFilters(!showFilters)}
-          />
-          <Button variant="primary" onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            {t('addTransaction')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            <FilterToggle
+              label={t('filters')}
+              expanded={showFilters}
+              active={getTransactionFilterCounts(filters).activeCount > 0}
+              panelId="transaction-filters"
+              onToggle={() => setShowFilters(!showFilters)}
+            />
+            <Button variant="primary" onClick={handleCreate}>
+              <Plus className="h-4 w-4 mr-2" />
+              {t('addTransaction')}
+            </Button>
+          </>
+        }
+      />
 
       {(editError || highlightError) && (
         <p role="alert" className="mb-4 text-error">

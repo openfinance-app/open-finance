@@ -110,8 +110,11 @@ test('form preview, saved account and dashboard share calendar compounding', asy
     description: 'Bank interest credit',
   });
   await page.goto('/transactions');
-  await page.locator(`#transaction-${credit.id}`).hover();
-  await page.getByRole('button', { name: 'Edit transaction', exact: true }).click();
+  await page
+    .locator(`#transaction-${credit.id}`)
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit transaction', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('Linked operation', { exact: true }).click();
   await dialog.getByLabel('Operation', { exact: true }).selectOption('INTEREST');

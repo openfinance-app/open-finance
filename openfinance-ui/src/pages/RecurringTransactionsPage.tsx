@@ -224,7 +224,7 @@ export default function RecurringTransactionsPage() {
 
   if (error) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto xl:px-4 xl:py-8">
         <div className="text-center text-red-500">{t('loadError', { message: error.message })}</div>
       </div>
     );
@@ -238,12 +238,12 @@ export default function RecurringTransactionsPage() {
         label: item.description || item.payee || String(item.id),
       }))}
       scopeKey={JSON.stringify(filters)}
-      className="container mx-auto px-4 py-8"
+      className="container mx-auto xl:px-4 xl:py-8"
     >
       {/* Page Header */}
       <PageHeader title={t('title')} description={t('description')} />
 
-      <div className="mt-4 flex items-center gap-3">
+      <div className="my-4 flex flex-wrap items-center gap-3">
         <Button
           variant="secondary"
           disabled={dueCount === 0 || processMutation.isPending}
@@ -263,7 +263,7 @@ export default function RecurringTransactionsPage() {
       </div>
 
       {/* Action Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         {/* Statistics */}
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="success">
@@ -291,7 +291,7 @@ export default function RecurringTransactionsPage() {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           <FilterToggle
             label={t('filters.label')}
             expanded={showFilters}

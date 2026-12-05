@@ -108,9 +108,12 @@ for (const width of [1280, 390]) {
         await route.fulfill({ json: body });
       });
       await page.goto('/transactions');
-      await page.locator('#transaction-2').hover();
       await page
-        .getByRole('button', { name: french ? 'Modifier la transaction' : 'Edit transaction' })
+        .locator('#transaction-2')
+        .getByRole('button', { name: /^Actions / })
+        .click();
+      await page
+        .getByRole('menuitem', { name: french ? /^Modifier le virement/ : /^Edit transfer/ })
         .click();
       const dialog = page.getByRole('dialog');
       const recorded = dialog

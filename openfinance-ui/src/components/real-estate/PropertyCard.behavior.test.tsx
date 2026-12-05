@@ -1,3 +1,4 @@
+import { chooseRecordAction, openRecordActions } from '@/test/record-actions';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -131,19 +132,20 @@ describe('property card decisions', () => {
     const view = vi.fn();
     const edit = vi.fn();
     card({}, view, edit);
-    await userEvent.click(screen.getByRole('button', { name: /edit property/i }));
+    const menu = await openRecordActions();
+    expect(menu.getAllByRole('menuitem')).toHaveLength(2);
+    await chooseRecordAction(/edit property/i);
     expect(edit).toHaveBeenCalledWith(property);
     expect(view).not.toHaveBeenCalled();
-    await userEvent.click(
-      screen.getByRole('button', { name: i18n.t('common:aria.viewPropertyDetails') })
-    );
+    screen.getByRole('button', { name: property.name }).focus();
+    await userEvent.keyboard('{Enter}');
     expect(view).toHaveBeenCalledExactlyOnceWith(7);
-    await userEvent.click(screen.getByRole('button', { name: /delete property/i }));
+    await chooseRecordAction(/delete property/i);
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
     );
     expect(state.remove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('heading', { name: 'Home' }));
+    await userEvent.click(screen.getByText(property.address));
     expect(view).toHaveBeenCalledTimes(2);
   });
 
@@ -153,7 +155,7 @@ describe('property card decisions', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       if (!success) state.remove.mockRejectedValue(new Error('In use'));
       card();
-      await userEvent.click(screen.getByRole('button', { name: /delete property/i }));
+      await chooseRecordAction(/delete property/i);
       await userEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete', exact: true })
       );

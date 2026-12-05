@@ -1,3 +1,4 @@
+import { chooseRecordAction } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
@@ -299,7 +300,7 @@ describe('ImportReview source categories', () => {
     expect(screen.queryByText(/RULE_CONDITION_INVALID:/)).not.toBeInTheDocument();
   });
 
-  it('uses the resolved account currency for rows and splits without a file currency', () => {
+  it('uses the resolved account currency for rows and splits without a file currency', async () => {
     renderWithProviders(
       <ImportReview
         transactions={[
@@ -329,7 +330,7 @@ describe('ImportReview source categories', () => {
     expect(screen.getByText(/-\$12\.34/)).toBeInTheDocument();
     fireEvent.click(screen.getByTitle('Expand splits'));
     expect(screen.getAllByText(/\$6\.17/)).toHaveLength(2);
-    fireEvent.click(screen.getByTitle('Edit transaction'));
+    await chooseRecordAction('Edit transaction');
     expect(screen.getByTitle('USD')).toHaveTextContent('$');
     expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveAccessibleDescription('USD');
   });
@@ -400,7 +401,7 @@ describe('ImportReview source categories', () => {
     expect(screen.queryByText('Split Lines')).not.toBeInTheDocument();
   });
 
-  it('preserves exact decimal strings when saving a category edit', () => {
+  it('preserves exact decimal strings when saving a category edit', async () => {
     const onTransactionsChange = vi.fn();
     const transaction = {
       ...transactionDefaults,
@@ -427,7 +428,7 @@ describe('ImportReview source categories', () => {
       />
     );
 
-    fireEvent.click(screen.getByTitle('Edit transaction'));
+    await chooseRecordAction('Edit transaction');
     fireEvent.click(screen.getByRole('button', { name: 'Choose existing groceries' }));
     fireEvent.click(screen.getByTitle('Save'));
 
@@ -503,7 +504,7 @@ describe('ImportReview source categories', () => {
     }
     renderWithProviders(<ReviewSession />);
     expect(screen.getByLabelText('New categories')).toHaveTextContent('Old imported category');
-    fireEvent.click(screen.getByTitle('Edit transaction'));
+    await chooseRecordAction('Edit transaction');
     fireEvent.click(screen.getByRole('button', { name: 'Choose existing groceries' }));
     fireEvent.click(screen.getByTitle('Save'));
     await waitFor(() =>

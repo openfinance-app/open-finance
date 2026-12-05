@@ -147,7 +147,7 @@ export default function AssetsPage() {
   // BUG-ASSETS-20: Escape key closes the filter panel
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && showFilters) {
+      if (e.key === 'Escape' && !e.defaultPrevented && showFilters) {
         setShowFilters(false);
       }
     };
@@ -349,7 +349,7 @@ export default function AssetsPage() {
 
   if (error) {
     return (
-      <div className="p-4 sm:p-8">
+      <div className="xl:p-8">
         <PageHeader title={t('title')} />
         <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
           {t('loadError')}
@@ -371,7 +371,7 @@ export default function AssetsPage() {
           ),
         }))}
       scopeKey={JSON.stringify(filters)}
-      className="p-4 sm:p-8"
+      className="xl:p-8"
     >
       {/* Header */}
       <div className="flex flex-col gap-4 mb-6">
@@ -734,7 +734,19 @@ export default function AssetsPage() {
       </Dialog>
       {/* Create/Edit Dialog */}
       <FormDialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto"
+          onOpenAutoFocus={event => {
+            if (!editingAsset || !(event.currentTarget instanceof HTMLElement)) return;
+            // The help button before the type field opens a tooltip when it receives focus.
+            const typeField =
+              event.currentTarget.querySelector<HTMLSelectElement>('select[name="type"]');
+            if (typeField) {
+              event.preventDefault();
+              typeField.focus({ preventScroll: true });
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>
               {editingAsset ? t('dialogs.editTitle') : t('dialogs.createTitle')}

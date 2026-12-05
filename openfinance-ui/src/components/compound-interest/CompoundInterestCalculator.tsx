@@ -214,7 +214,7 @@ export function CompoundInterestCalculator({ className }: CompoundInterestCalcul
               </div>
 
               {/* ---- Action buttons ---- */}
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={isLoading}>
                   {isLoading ? (
                     <>

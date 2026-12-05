@@ -1,3 +1,4 @@
+import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import './import-review.css';
 import { decimalField, decimalValue, equalDecimals } from '@/utils/exact-decimal';
@@ -1183,30 +1184,21 @@ export function ImportReview({
                               </form>
                             ) : (
                               <>
-                                <button
-                                  onClick={() => startEditing(idx)}
-                                  className="review-action rounded text-text-tertiary hover:text-primary hover:bg-primary/5 transition-colors"
-                                  title={t('review.actions.edit')}
-                                >
-                                  <Edit2 className="h-3.5 w-3.5" />
-                                  <span aria-hidden="true" className="review-action-label">
-                                    {t('common:edit')}
-                                  </span>
-                                </button>
-                                {!transaction.openingBalance && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setDetailRow(idx)}
-                                    className="review-action rounded text-text-secondary hover:text-primary hover:bg-primary/5"
-                                    aria-label={t('review.details.title')}
-                                    title={t('review.details.title')}
-                                  >
-                                    <ListTree className="h-4 w-4" />
-                                    <span aria-hidden="true" className="review-action-label">
-                                      {t('review.details.title')}
-                                    </span>
-                                  </button>
-                                )}
+                                <RecordActionsMenu
+                                  name={description || t('common:noDescription')}
+                                  actions={[
+                                    {
+                                      label: t('review.actions.edit'),
+                                      icon: Edit2,
+                                      onSelect: () => startEditing(idx),
+                                    },
+                                    !transaction.openingBalance && {
+                                      label: t('review.details.title'),
+                                      icon: ListTree,
+                                      onSelect: () => setDetailRow(idx),
+                                    },
+                                  ]}
+                                />
                                 {hasSplits && (
                                   <button
                                     onClick={() => toggleRowExpansion(idx)}
