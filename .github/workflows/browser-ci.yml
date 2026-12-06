@@ -14,10 +14,6 @@ jobs:
   browser:
     # Keep the runner on an OS supported by the locked Playwright version.
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -50,11 +46,11 @@ jobs:
           JS
         working-directory: openfinance-ui
       - name: Run browser tests against the packaged encrypted application
-        run: python3 scripts/run-browser-tests.py --shard=${{ matrix.shard }}/2
+        run: python3 scripts/run-browser-tests.py
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: packaged-browser-results-${{ matrix.shard }}
+          name: packaged-browser-results
           path: target/browser-tests/
