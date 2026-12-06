@@ -30,16 +30,19 @@ jobs:
         working-directory: openfinance-ui
       # The hosted Ubuntu image includes Chrome's system libraries. Install the
       # locked Playwright browser without depending on Ubuntu's package mirrors.
-      - run: npx playwright install chromium
+      - run: npx playwright install --no-shell chromium
         timeout-minutes: 5
         working-directory: openfinance-ui
       - name: Verify Chromium can launch
         run: |
           node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
           import { chromium } from '@playwright/test';
-          const browser = await chromium.launch();
+          const executablePath = chromium.executablePath();
+          const browser = await chromium.launch({ executablePath });
           console.log(`Chromium ${browser.version()} is ready`);
           await browser.close();
+          appendFileSync(process.env.GITHUB_ENV, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=${executablePath}\n`);
           JS
         working-directory: openfinance-ui
       - name: Run browser tests against the packaged encrypted application
