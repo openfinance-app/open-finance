@@ -459,7 +459,8 @@ class SkroogeJsonImportFlowE2ETest {
                                 org.openfinance.repository.ExchangeRateRepository.class),
                         currencies,
                         org.mockito.Mockito.mock(org.openfinance.provider.MarketDataProvider.class),
-                        org.mockito.Mockito.mock(CurrencyTypeResolver.class));
+                        org.mockito.Mockito.mock(CurrencyTypeResolver.class),
+                        Runnable::run);
         lenient()
                 .when(exchangeRateService.getExchangeRate(anyString(), anyString(), any()))
                 .thenAnswer(

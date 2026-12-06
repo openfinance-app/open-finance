@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -87,6 +89,7 @@ public class ExchangeRateService {
     private final CurrencyRepository currencyRepository;
     private final MarketDataProvider marketDataProvider;
     private final CurrencyTypeResolver currencyTypeResolver;
+    private final Executor quoteCacheExecutor;
 
     /**
      * Retrieves the exchange rate between two currencies for a specific date.
@@ -516,28 +519,41 @@ public class ExchangeRateService {
     private void persistFetchedRates(List<ExchangeRate> rates) {
         if (TransactionSynchronizationManager.isActualTransactionActive()
                 && TransactionSynchronizationManager.isSynchronizationActive()) {
-            List<ExchangeRate> pending = List.copyOf(rates);
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            try {
-                                storeRatesWithRetry(pending);
-                            } catch (RuntimeException failure) {
-                                log.warn(
-                                        "Unable to cache fetched exchange rates after commit",
-                                        failure);
-                            }
+                            queueCacheWrite(rates);
                         }
                     });
+        } else if (TransactionSynchronizationManager.isSynchronizationActive()
+                || !TransactionSynchronizationManager.getResourceMap().isEmpty()) {
+            // NOT_SUPPORTED scopes and request-bound entity managers can still hold a connection.
+            queueCacheWrite(rates);
         } else {
             storeRatesWithRetry(rates);
         }
     }
 
+    private void queueCacheWrite(List<ExchangeRate> rates) {
+        try {
+            quoteCacheExecutor.execute(
+                    () -> {
+                        try {
+                            storeRatesWithRetry(rates);
+                        } catch (RuntimeException failure) {
+                            log.warn("Unable to cache fetched exchange rates", failure);
+                        }
+                    });
+        } catch (RejectedExecutionException fullOrStopping) {
+            // The caller already has the quote. A later cache miss can populate the database.
+            log.debug("Skipping exchange-rate cache write because the writer is unavailable");
+        }
+    }
+
     /**
      * Retry only the fetched batch, after the repository proxy rolls back the failed attempt. Every
-     * attempt needs its own transaction, including calls from an after-commit callback.
+     * attempt needs its own transaction, including background cache writes.
      */
     private void storeRatesWithRetry(List<ExchangeRate> rates) {
         for (int attempt = 1; ; attempt++) {

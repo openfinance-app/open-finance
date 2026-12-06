@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,6 +17,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +38,7 @@ import org.openfinance.entity.ExchangeRate;
 import org.openfinance.provider.MarketDataProvider;
 import org.openfinance.repository.CurrencyRepository;
 import org.openfinance.repository.ExchangeRateRepository;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName(
@@ -44,6 +48,7 @@ class ExchangeRateBoundaryTest {
     @Mock private CurrencyRepository currencies;
     @Mock private MarketDataProvider provider;
     @Mock private CurrencyTypeResolver types;
+    @Mock private Executor quoteCacheExecutor;
     @InjectMocks private ExchangeRateService service;
     @Captor private ArgumentCaptor<List<ExchangeRate>> batches;
 
@@ -64,6 +69,45 @@ class ExchangeRateBoundaryTest {
         when(currencies.findByIsActiveTrueOrderByCodeAsc())
                 .thenReturn(
                         List.of(Currency.builder().code("EUR").type(CurrencyType.FIAT).build()));
+    }
+
+    @Test
+    void quoteInNonTransactionalDashboardScopeReturnsBeforeItsCacheWrite() {
+        knownCurrencies();
+        LocalDate date = LocalDate.now().minusDays(1);
+        when(provider.getHistoricalPrices(eq("EURUSD=X"), any(), eq(date)))
+                .thenReturn(List.of(price(date, "1.25")));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertThat(service.getExchangeRate("EUR", "USD", date)).isEqualByComparingTo("1.25");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        verify(rates, never()).upsertAllIndependently(anyList());
+        ArgumentCaptor<Runnable> write = ArgumentCaptor.forClass(Runnable.class);
+        verify(quoteCacheExecutor).execute(write.capture());
+        write.getValue().run();
+        verify(rates).upsertAllIndependently(anyList());
+    }
+
+    @Test
+    void fullCacheWriterQueueStillReturnsTheQuoteToARequestWithBoundResources() {
+        knownCurrencies();
+        LocalDate date = LocalDate.now().minusDays(1);
+        when(provider.getHistoricalPrices(eq("EURUSD=X"), any(), eq(date)))
+                .thenReturn(List.of(price(date, "1.25")));
+        doThrow(new RejectedExecutionException()).when(quoteCacheExecutor).execute(any());
+
+        Object resourceKey = new Object();
+        TransactionSynchronizationManager.bindResource(resourceKey, new Object());
+        try {
+            assertThat(service.getExchangeRate("EUR", "USD", date)).isEqualByComparingTo("1.25");
+        } finally {
+            TransactionSynchronizationManager.unbindResource(resourceKey);
+        }
+        verify(rates, never()).upsertAllIndependently(anyList());
     }
 
     @ParameterizedTest

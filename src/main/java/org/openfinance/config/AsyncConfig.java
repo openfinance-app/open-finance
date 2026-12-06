@@ -1,7 +1,11 @@
 package org.openfinance.config;
 
 import java.lang.reflect.Method;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.context.annotation.Bean;
@@ -47,6 +51,18 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @Configuration
 @EnableAsync
 public class AsyncConfig implements AsyncConfigurer {
+
+    /** A cache miss must never make a request holding a JDBC connection wait for another one. */
+    @Bean
+    public ExecutorService quoteCacheExecutor() {
+        return new ThreadPoolExecutor(
+                0,
+                1,
+                60,
+                TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(128),
+                Thread.ofPlatform().name("exchange-rate-cache-", 0).factory());
+    }
 
     /**
      * Creates a thread pool task executor for async operations.

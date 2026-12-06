@@ -1,6 +1,7 @@
 package org.openfinance.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -8,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -673,7 +675,9 @@ class FinanceManagementCorrectionsIntegrationTest {
     @Test
     void coldQuotesDoNotWriteInsideHistorySnapshots() throws Exception {
         LocalDate date = today.minusYears(21);
-        CyclicBarrier fetched = new CyclicBarrier(2);
+        // Every connection in the dashboard's five-connection pool holds a snapshot.
+        int readers = 5;
+        CyclicBarrier fetched = new CyclicBarrier(readers);
         org.mockito.Mockito.when(
                         marketDataProvider.getHistoricalPrices(
                                 org.mockito.ArgumentMatchers.eq("USDT-USD"),
@@ -695,8 +699,7 @@ class FinanceManagementCorrectionsIntegrationTest {
                     transaction.setIsolationLevel(historyStateStore.captureIsolation());
                     return transaction.execute(
                             status -> {
-                                // Establish the snapshot before either caller fetches the missing
-                                // quote.
+                                // Establish each reader's snapshot before fetching the quote.
                                 assertThat(
                                                 exchangeRates
                                                         .findByBaseCurrencyAndTargetCurrencyAndRateDate(
@@ -714,18 +717,24 @@ class FinanceManagementCorrectionsIntegrationTest {
                                 return result;
                             });
                 };
-        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            Future<BigDecimal> first = executor.submit(convert);
-            Future<BigDecimal> second = executor.submit(convert);
-            assertThat(first.get(20, TimeUnit.SECONDS)).isEqualByComparingTo("0.8");
-            assertThat(second.get(20, TimeUnit.SECONDS)).isEqualByComparingTo("0.8");
+        try (ExecutorService executor = Executors.newFixedThreadPool(readers)) {
+            for (Future<BigDecimal> result :
+                    executor.invokeAll(
+                            Collections.nCopies(readers, convert), 15, TimeUnit.SECONDS)) {
+                assertThat(result.get()).isEqualByComparingTo("0.8");
+            }
         }
-        assertThat(
-                        exchangeRates
-                                .findByBaseCurrencyAndTargetCurrencyAndRateDate("USD", "USDT", date)
-                                .orElseThrow()
-                                .getRate())
-                .isEqualByComparingTo("0.8");
+        await().atMost(10, TimeUnit.SECONDS)
+                .untilAsserted(
+                        () ->
+                                assertThat(
+                                                exchangeRates
+                                                        .findByBaseCurrencyAndTargetCurrencyAndRateDate(
+                                                                "USD", "USDT", date))
+                                        .hasValueSatisfying(
+                                                rate ->
+                                                        assertThat(rate.getRate())
+                                                                .isEqualByComparingTo("0.8")));
     }
 
     private void assertAllocation(String expected) throws Exception {
