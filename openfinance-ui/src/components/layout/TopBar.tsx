@@ -39,7 +39,7 @@ export function TopBar({ searchRef }: TopBarProps) {
       <div aria-hidden="true" className="w-11 shrink-0 lg:hidden" />
 
       {/* Center section - Global Search (TASK-12.4.5) */}
-      <div className="hidden md:flex min-w-0 flex-1 max-w-2xl justify-center">
+      <div className="hidden md:flex min-w-0 flex-1 justify-center">
         <GlobalSearch ref={searchRef} />
       </div>
 

@@ -20,6 +20,26 @@ test.describe('Navigation', () => {
     await page.waitForLoadState('networkidle');
   });
 
+  test('desktop search is centered between the sidebar and the header actions', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1824, height: 900 });
+    const header = page.getByRole('banner');
+    const search = header.getByRole('textbox');
+    await expect(search).toBeVisible();
+    const searchBox = await search.boundingBox();
+    const headerBox = await header.boundingBox();
+    const actionsBox = await header
+      .getByRole('button', { name: /^(hide|show) amounts$/i })
+      .boundingBox();
+    if (!searchBox || !headerBox || !actionsBox) throw new Error('Missing header controls');
+
+    const leftSpace = searchBox.x - headerBox.x;
+    const rightSpace = actionsBox.x - (searchBox.x + searchBox.width);
+    // The header has outer padding and a smaller gap beside the actions.
+    expect(Math.abs(leftSpace - rightSpace)).toBeLessThanOrEqual(24);
+  });
+
   // ─── Sidebar links ─────────────────────────────────────────────────────────
 
   test('core-060a: sidebar Dashboard link navigates to /dashboard', async ({ page }) => {

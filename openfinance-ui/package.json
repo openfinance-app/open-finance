@@ -1,7 +1,7 @@
 {
   "name": "openfinance-ui",
   "private": true,
-  "version": "0.5.33-beta.10",
+  "version": "0.5.33-beta.11",
   "type": "module",
   "scripts": {
     "dev": "vite",
