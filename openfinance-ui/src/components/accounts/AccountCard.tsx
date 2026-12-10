@@ -37,6 +37,8 @@ import { cn } from '@/lib/utils';
 
 interface AccountCardProps {
   account: Account;
+  className?: string;
+  style?: React.CSSProperties;
   onEdit: (account: Account) => void;
   onDelete: (account: Account) => void;
   onClose?: (account: Account) => void;
@@ -58,6 +60,8 @@ const accountTypeIcons: Record<AccountType, React.ReactNode> = {
 
 export function AccountCard({
   account,
+  className,
+  style,
   onEdit,
   onDelete,
   onClose,
@@ -88,10 +92,14 @@ export function AccountCard({
 
   return (
     <Card
-      className="selection-item p-4 sm:p-6 hover:bg-surface-elevated transition-colors duration-200 group cursor-pointer h-full flex flex-col"
+      className={cn(
+        'selection-item group grid min-w-0 cursor-pointer p-4 transition-colors duration-200 hover:bg-surface-elevated sm:p-6',
+        className
+      )}
+      style={style}
       onClick={handleCardClick}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 pb-4 sm:gap-x-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] content-start items-start gap-x-2 pb-4 sm:gap-x-4">
         {/* Box-door tile — machined slot with brass mechanism */}
         <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated shadow-slot text-primary transition-colors duration-200 group-hover:text-brass-bright">
           {account.institution?.logo ? (
@@ -121,38 +129,41 @@ export function AccountCard({
           <p className="plate-label mt-1">{t(`form.types.${account.type}`)}</p>
         </div>
 
-        <RecordActionsMenu
-          name={account.name}
-          identifier={`account-${account.id}`}
-          actions={[
-            {
-              label: tc('aria.editAccount'),
-              icon: Edit2,
-              onSelect: () => onEdit(account),
-              disabled: !!account.liabilityConvertedAt,
-            },
-            isClosed &&
-              onReopen &&
-              !account.liabilityConvertedAt && {
-                label: t('card.reopen'),
-                icon: RotateCcw,
-                onSelect: () => onReopen(account),
+        <div className="flex items-start gap-1">
+          <SelectionCheckbox id={account.id} className="size-11" />
+          <RecordActionsMenu
+            name={account.name}
+            identifier={`account-${account.id}`}
+            actions={[
+              {
+                label: tc('aria.editAccount'),
+                icon: Edit2,
+                onSelect: () => onEdit(account),
+                disabled: !!account.liabilityConvertedAt,
               },
-            !isClosed &&
-              onClose && {
-                label: tc('aria.closeAccount'),
-                icon: XCircle,
-                onSelect: () => onClose(account),
+              isClosed &&
+                onReopen &&
+                !account.liabilityConvertedAt && {
+                  label: t('card.reopen'),
+                  icon: RotateCcw,
+                  onSelect: () => onReopen(account),
+                },
+              !isClosed &&
+                onClose && {
+                  label: tc('aria.closeAccount'),
+                  icon: XCircle,
+                  onSelect: () => onClose(account),
+                },
+              {
+                label: tc('aria.deleteAccount'),
+                icon: Trash2,
+                onSelect: () => onDelete(account),
+                destructive: true,
+                disabled: !!account.liabilityConvertedAt,
               },
-            {
-              label: tc('aria.deleteAccount'),
-              icon: Trash2,
-              onSelect: () => onDelete(account),
-              destructive: true,
-              disabled: !!account.liabilityConvertedAt,
-            },
-          ]}
-        />
+            ]}
+          />
+        </div>
         {account.institution && (
           <p className="col-start-2 col-end-4 mt-1 truncate text-sm text-text-tertiary">
             {account.institution.name}
@@ -165,9 +176,8 @@ export function AccountCard({
         )}
       </div>
 
-      {/* Balance and interest wrap beside the independent selection control. */}
-      <div className="mt-auto pt-4 border-t border-border flex items-start gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div className="min-w-0 border-t border-border pt-4">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
           {/* Left: balance */}
           <div className="min-w-0">
             <p className="plate-label mb-1.5">
@@ -202,7 +212,7 @@ export function AccountCard({
 
           {/* Right: interest stats (only when enabled) */}
           {account.isInterestEnabled && (
-            <div className="space-y-1 pt-0.5">
+            <div className="ms-auto max-w-full space-y-1 pt-0.5 text-right">
               {/* Lifetime interest */}
               <div>
                 <p className="text-xs text-text-muted leading-none mb-0.5">
@@ -235,7 +245,7 @@ export function AccountCard({
                 <p className="text-xs text-text-muted leading-none mb-0.5">
                   {t('card.projectedNet')}
                 </p>
-                <p className="text-sm font-mono font-semibold text-success flex items-center gap-1">
+                <p className="text-sm font-mono font-semibold text-success flex items-center justify-end gap-1">
                   <TrendingIcon className="h-3 w-3" />
                   <CurrencyAmount
                     amount={decimalValue(interestData, 'estimate') ?? interestData?.estimate ?? 0}
@@ -255,15 +265,13 @@ export function AccountCard({
             </div>
           )}
         </div>
-        <SelectionCheckbox id={account.id} className="size-11" />
-      </div>
 
-      {/* Status indicator */}
-      {!account.isActive && (
-        <div className="mt-3 inline-flex items-center px-2 py-1 rounded-md bg-surface-elevated text-text-muted text-xs font-medium">
-          {t('card.inactive')}
-        </div>
-      )}
+        {!account.isActive && (
+          <div className="mt-3 rounded-md bg-surface-elevated px-2 py-1 text-xs font-medium text-text-muted">
+            {t('card.inactive')}
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

@@ -619,20 +619,17 @@ export default function AccountsPage() {
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
             {accounts.map((account, index) => (
-              <div
+              <AccountCard
                 key={account.id}
-                className="stagger-item"
+                className="stagger-item lg:row-span-2 lg:grid-rows-subgrid lg:gap-y-0"
                 style={{ '--stagger-index': index } as React.CSSProperties}
-              >
-                <AccountCard
-                  account={account}
-                  onEdit={handleEdit}
-                  onDelete={a => confirmAccountAction(a, 'permanent-delete')}
-                  onClose={a => confirmAccountAction(a, 'close')}
-                  onReopen={a => confirmAccountAction(a, 'reopen')}
-                  onViewDetail={a => setDetailAccountId(a.id)}
-                />
-              </div>
+                account={account}
+                onEdit={handleEdit}
+                onDelete={a => confirmAccountAction(a, 'permanent-delete')}
+                onClose={a => confirmAccountAction(a, 'close')}
+                onReopen={a => confirmAccountAction(a, 'reopen')}
+                onViewDetail={a => setDetailAccountId(a.id)}
+              />
             ))}
           </div>
 
