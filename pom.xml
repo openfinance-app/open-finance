@@ -255,6 +255,13 @@
             <artifactId>caffeine</artifactId>
         </dependency>
 
+        <!-- SimpleFIN Bridge publishes its supported institutions as HTML. -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.23.2</version>
+        </dependency>
+
         <!-- Redis — used for caching in cloud/railway deployments -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

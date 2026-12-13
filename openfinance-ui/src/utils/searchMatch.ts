@@ -1,3 +1,8 @@
+/** Accent-insensitive matching for searchable pickers. */
+export function normalizeSearchText(value: string): string {
+  return value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
 /**
  * Shared helper for optional-regex text matching used by client-side search/filter
  * features (Budgets, Categories) and by search inputs that need to preview/validate

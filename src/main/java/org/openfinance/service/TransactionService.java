@@ -134,6 +134,14 @@ public class TransactionService {
     private final AssetRepository assetRepository;
     private final RealEstateRepository realEstateRepository;
 
+    @ReversibleOperation(
+            entity = EntityType.TRANSACTION,
+            operation = OperationType.UPDATE,
+            userArgument = 0)
+    public void confirmBankSync(Long userId, List<Long> ids) {
+        transactionRepository.confirmBankSync(userId, ids);
+    }
+
     /**
      * Creates a new transaction for the specified user.
      *

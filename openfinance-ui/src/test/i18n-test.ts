@@ -16,6 +16,7 @@ import authEn from '../../public/locales/en/auth.json';
 import navigationEn from '../../public/locales/en/navigation.json';
 import dashboardEn from '../../public/locales/en/dashboard.json';
 import accountsEn from '../../public/locales/en/accounts.json';
+import bankEn from '../../public/locales/en/bank.json';
 import transactionsEn from '../../public/locales/en/transactions.json';
 import assetsEn from '../../public/locales/en/assets.json';
 import liabilitiesEn from '../../public/locales/en/liabilities.json';
@@ -41,6 +42,7 @@ import authFr from '../../public/locales/fr/auth.json';
 import navigationFr from '../../public/locales/fr/navigation.json';
 import dashboardFr from '../../public/locales/fr/dashboard.json';
 import accountsFr from '../../public/locales/fr/accounts.json';
+import bankFr from '../../public/locales/fr/bank.json';
 import transactionsFr from '../../public/locales/fr/transactions.json';
 import assetsFr from '../../public/locales/fr/assets.json';
 import liabilitiesFr from '../../public/locales/fr/liabilities.json';
@@ -74,6 +76,7 @@ i18n.use(initReactI18next).init({
     'navigation',
     'dashboard',
     'accounts',
+    'bank',
     'transactions',
     'assets',
     'liabilities',
@@ -102,6 +105,7 @@ i18n.use(initReactI18next).init({
       navigation: navigationEn,
       dashboard: dashboardEn,
       accounts: accountsEn,
+      bank: bankEn,
       transactions: transactionsEn,
       assets: assetsEn,
       liabilities: liabilitiesEn,
@@ -129,6 +133,7 @@ i18n.use(initReactI18next).init({
       navigation: navigationFr,
       dashboard: dashboardFr,
       accounts: accountsFr,
+      bank: bankFr,
       transactions: transactionsFr,
       assets: assetsFr,
       liabilities: liabilitiesFr,

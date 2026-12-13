@@ -101,7 +101,29 @@ export function TransactionFilters({ filters, onFiltersChange }: TransactionFilt
       additionalDescription={t('common:formLayout.transactionFiltersHint')}
       additional={
         <>
-          {' '}
+          <fieldset className="flex min-w-0 flex-wrap items-center gap-x-6 text-sm text-text-primary">
+            <legend className="sr-only">{t('list.badges.bankSynced')}</legend>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 rounded border-border accent-primary"
+                checked={!!filters.bankSynced}
+                onChange={event => handleChange('bankSynced', event.target.checked || undefined)}
+              />
+              {t('filterKeys.bankSynced')}
+            </label>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 rounded border-border accent-primary"
+                checked={!!filters.bankReviewPending}
+                onChange={event =>
+                  handleChange('bankReviewPending', event.target.checked || undefined)
+                }
+              />
+              {t('filterKeys.bankReviewPending')}
+            </label>
+          </fieldset>
           {/* Payee filter - using PayeeSelector */}
           <div>
             <label

@@ -26,7 +26,7 @@ public interface ImportSessionRepository extends JpaRepository<ImportSession, Lo
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.transaction.annotation.Transactional
     @Query(
-            "UPDATE ImportSession s SET s.metadata = :metadata, s.totalTransactions = :count, s.status = 'REVIEWING', s.updatedAt = :updatedAt WHERE s.id = :id AND s.userId = :userId AND s.status IN ('PARSED', 'REVIEWING') AND s.confirmationStarted = false")
+            "UPDATE ImportSession s SET s.metadata = :metadata, s.totalTransactions = :count, s.errorMessage = null, s.status = 'REVIEWING', s.updatedAt = :updatedAt WHERE s.id = :id AND s.userId = :userId AND s.status IN ('PARSED', 'REVIEWING') AND s.confirmationStarted = false")
     int saveReview(
             @Param("id") Long id,
             @Param("userId") Long userId,
@@ -54,12 +54,53 @@ public interface ImportSessionRepository extends JpaRepository<ImportSession, Lo
             nativeQuery = true)
     int claimConfirmation(@Param("id") Long id, @Param("userId") Long userId);
 
+    /** Only the worker for a still-reserved bank draft may atomically start posting it. */
+    @org.springframework.data.jpa.repository.Modifying(
+            clearAutomatically = true,
+            flushAutomatically = true)
+    @Query(
+            """
+            UPDATE ImportSession s SET s.confirmationStarted = true, s.bankPostingUntil = null
+            WHERE s.userId = :owner AND s.id = :id AND s.fileFormat = 'BANK'
+              AND s.status = 'IMPORTING' AND s.confirmationStarted = false
+              AND s.bankPostingUntil > :now
+            """)
+    int beginBankPosting(
+            @Param("id") Long id, @Param("owner") Long owner, @Param("now") LocalDateTime now);
+
+    /** A failed background job can release its draft even if the user's key has changed. */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query(
+            """
+            UPDATE ImportSession s SET s.status = 'REVIEWING', s.errorMessage = 'BANK_RETRY',
+              s.bankPostingUntil = null
+            WHERE s.userId = :owner AND s.id = :id AND s.fileFormat = 'BANK'
+              AND s.status = 'IMPORTING' AND s.confirmationStarted = false
+              AND s.bankPostingUntil IS NOT NULL
+            """)
+    void releaseBankImport(@Param("id") Long id, @Param("owner") Long owner);
+
+    boolean existsByStatusAndBankPostingUntilLessThanEqual(ImportStatus status, LocalDateTime now);
+
+    /** Recover work interrupted by a server restart, without touching manual confirmations. */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query(
+            """
+            UPDATE ImportSession s SET s.status = 'REVIEWING', s.errorMessage = 'BANK_RETRY',
+              s.bankPostingUntil = null
+            WHERE s.fileFormat = 'BANK' AND s.status = 'IMPORTING'
+              AND s.confirmationStarted = false AND s.bankPostingUntil <= :now
+            """)
+    int releaseExpiredBankImports(@Param("now") LocalDateTime now);
+
     @org.springframework.data.jpa.repository.Modifying(
             clearAutomatically = true,
             flushAutomatically = true)
     @Query(
             value =
-                    "UPDATE import_sessions SET confirmation_started = TRUE, status = 'IMPORTING' WHERE id = :id AND user_id = :userId AND confirmation_started = FALSE AND status IN ('PARSED', 'REVIEWING', 'IMPORTING')",
+                    "UPDATE import_sessions SET confirmation_started = TRUE, status = 'IMPORTING' WHERE id = :id AND user_id = :userId AND confirmation_started = FALSE AND bank_posting_until IS NULL AND status IN ('PARSED', 'REVIEWING', 'IMPORTING')",
             nativeQuery = true)
     int beginConfirmationExecution(@Param("id") Long id, @Param("userId") Long userId);
 

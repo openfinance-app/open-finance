@@ -34,6 +34,12 @@ public class TransactionResponse {
     /** Unique identifier of the transaction. */
     private Long id;
 
+    /** Persistent origin is independent of reconciliation, flags and editable tags. */
+    private boolean bankSynced;
+
+    /** Automatically posted from bank sync and awaiting optional user review. */
+    private boolean bankReviewPending;
+
     /** ID of the account this transaction belongs to. */
     private Long accountId;
 

@@ -286,6 +286,30 @@ describe('TransactionDetailModal', () => {
       expect(screen.getByText('Savings Account')).toBeInTheDocument();
     });
 
+    it('shows the bank badge on pending rows independently of reconciliation', () => {
+      renderWithProviders(
+        <TransactionDetailModal
+          transaction={{ ...reconciledTransaction, bankSynced: true, bankReviewPending: true }}
+          onClose={onClose}
+        />
+      );
+      expect(screen.getByRole('button', { name: 'Bank sync' })).toHaveTextContent(/^$/);
+      expect(screen.getByRole('button', { name: 'Confirm transaction' })).toBeVisible();
+      expect(screen.getByText('Reconciled')).toBeInTheDocument();
+    });
+
+    it('hides the badge for confirmed bank transactions without changing reconciliation', () => {
+      renderWithProviders(
+        <TransactionDetailModal
+          transaction={{ ...reconciledTransaction, bankSynced: true, bankReviewPending: false }}
+          onClose={onClose}
+        />
+      );
+      expect(screen.queryByRole('button', { name: 'Bank sync' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirm transaction' })).not.toBeInTheDocument();
+      expect(screen.getByText('Reconciled')).toBeInTheDocument();
+    });
+
     it('renders Reconciled badge when isReconciled is true', () => {
       renderWithProviders(
         <TransactionDetailModal transaction={reconciledTransaction} onClose={onClose} />

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useUserSettings } from '@/hooks/useUserSettings';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { formatIsoToDisplay, parseDisplayDate } from '@/utils/date';
 
 interface DateInputProps {
@@ -43,8 +43,7 @@ export function DateInput({
   disabled,
 }: DateInputProps) {
   const { t } = useTranslation('common');
-  const { data: settings } = useUserSettings();
-  const dateFormat = settings?.dateFormat ?? 'MM/DD/YYYY';
+  const { dateFormat } = useDateFormatter();
   const nativeRef = useRef<HTMLInputElement>(null);
   const emittedValue = useRef(value);
   const previousFormat = useRef(dateFormat);

@@ -23,6 +23,8 @@ import { Button } from '@/components/ui/Button';
 import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Pagination } from '@/components/ui/Pagination';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { BankConnectionsButton } from '@/components/bank/BankLinks';
+import { useBankConnections } from '@/hooks/useBankConnections';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { DEFAULT_PAGE_SIZE, FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
@@ -69,6 +71,7 @@ export default function AccountsPage() {
   const dialogOpener = React.useRef<number | HTMLElement | null>(null);
   const { displayMode } = useCurrencyDisplay();
   const { baseCurrency } = useAuthContext();
+  const { data: bankOverview, demo, linked } = useBankConnections();
   useDocumentTitle(t('title'));
   const [searchParams, setSearchParams] = useSearchParams();
   const recordId = selectedRecordId(searchParams);
@@ -479,6 +482,7 @@ export default function AccountsPage() {
         description={t('description')}
         actions={
           <>
+            {!demo && <BankConnectionsButton overview={bankOverview} />}
             {/* Filter Toggle Button */}
             <FilterToggle
               label={t('common:filters')}
@@ -624,6 +628,7 @@ export default function AccountsPage() {
                 className="stagger-item lg:row-span-2 lg:grid-rows-subgrid lg:gap-y-0"
                 style={{ '--stagger-index': index } as React.CSSProperties}
                 account={account}
+                bankLinked={linked.has(account.id)}
                 onEdit={handleEdit}
                 onDelete={a => confirmAccountAction(a, 'permanent-delete')}
                 onClose={a => confirmAccountAction(a, 'close')}
@@ -698,6 +703,7 @@ export default function AccountsPage() {
       {detailAccountId !== null && (
         <AccountDetailModal
           accountId={detailAccountId}
+          bankLinked={linked.has(detailAccountId)}
           onClose={() => {
             setDetailAccountId(null);
             if (highlightId) {

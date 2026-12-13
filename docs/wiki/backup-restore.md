@@ -26,6 +26,8 @@ The backup is encrypted using your **master password** — it cannot be opened o
 
 ---
 
+**Bank connections** are excluded from portable user backups. Restoring one removes that user's saved connections. After restoring, [reconnect each provider](accounts.md#bank-connections) and link it to the restored accounts. Keep the server's `BANK_SYNC_KEY`, when used, separate from full database backups.
+
 ## Backup Types
 
 | Type      | How it’s triggered                          |

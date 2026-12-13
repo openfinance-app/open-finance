@@ -69,6 +69,15 @@ describe('Institution editing, upload boundaries and recovery', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('presents the institution groups and names under the page heading', () => {
+    state.data = [custom, { id: 2, name: 'Default Bank', isSystem: true }];
+    renderWithProviders(<InstitutionManagementSettings />);
+    expect(screen.getByRole('heading', { level: 1, name: label('title') })).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
+    expect(screen.getByRole('heading', { level: 3, name: custom.name })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 3, name: 'Default Bank' })).toBeVisible();
+  });
+
   it('handles an absent response without inventing custom institutions', () => {
     state.data = undefined;
     renderWithProviders(<InstitutionManagementSettings />);

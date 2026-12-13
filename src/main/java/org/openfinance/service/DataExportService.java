@@ -283,6 +283,7 @@ public class DataExportService {
                             data.put("payee", transaction.getPayee());
                             data.put("paymentMethod", transaction.getPaymentMethod());
                             data.put("externalReference", transaction.getExternalReference());
+                            data.put("bankReviewPending", transaction.isBankReviewPending());
                             data.put("originalAmount", transaction.getOriginalAmount());
                             data.put("originalCurrency", transaction.getOriginalCurrency());
                             data.put("conversionRate", transaction.getConversionRate());

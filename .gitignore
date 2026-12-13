@@ -118,6 +118,9 @@ backups/
 .devcontainer/*.log
 scripts/download-institution-logos.sh
 scripts/download-payee-logos.sh
+scripts/bank-directory/__pycache__/
+scripts/bank-directory/exports/
+scripts/bank-directory/.cache/
 .gitignore
 src/main/resources/application-railway.yml
 src/main/resources/application-prod.yml

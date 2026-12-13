@@ -15,7 +15,8 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { useInstitutions } from '@/hooks/useInstitutions';
-import { Loader2, Search, Building2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
+import { InstitutionIcon } from '@/components/icons/financial-icons';
 import type { Institution } from '@/types/institution';
 import { cn } from '@/lib/utils';
 import { handleSelectSearchKeyDown } from '@/utils/select-keyboard';
@@ -122,7 +123,7 @@ export function InstitutionSelector({
     }
     return (
       <div className={cn('flex items-center justify-center rounded bg-primary/10', sizeClasses)}>
-        <Building2 className="h-4 w-4 text-primary" />
+        <InstitutionIcon className="size-4 text-primary" aria-hidden="true" />
       </div>
     );
   };
@@ -210,7 +211,7 @@ export function InstitutionSelector({
             <div className="flex items-center gap-2">
               {/* Logo in place of checkmark */}
               <span className="flex h-4 w-4 items-center justify-center shrink-0">
-                <Building2 className="h-4 w-4 text-text-muted" />
+                <InstitutionIcon className="size-4 text-text-muted" aria-hidden="true" />
               </span>
               <span className="text-text-muted">{t('common:none')}</span>
             </div>
@@ -246,7 +247,7 @@ export function InstitutionSelector({
                         className="h-5 w-5 rounded object-contain bg-white"
                       />
                     ) : (
-                      <Building2 className="h-4 w-4 text-primary" />
+                      <InstitutionIcon className="size-4 text-primary" aria-hidden="true" />
                     )}
                   </span>
                   <div className="flex flex-col">

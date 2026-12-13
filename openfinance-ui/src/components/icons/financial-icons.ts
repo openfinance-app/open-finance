@@ -24,6 +24,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+export { CloudSync as BankSyncIcon, Landmark as InstitutionIcon } from 'lucide-react';
+
 /**
  * Account type icon mappings
  */

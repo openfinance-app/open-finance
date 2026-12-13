@@ -2,6 +2,7 @@ package org.openfinance.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,6 +20,10 @@ public class ImportReviewRequest {
     @NotNull private Map<String, @NotNull @Positive Long> categoryMappings = new HashMap<>();
 
     private boolean skipDuplicates = true;
+
+    /** Optional override of a server-proposed opening balance, in the account currency. */
+    @Pattern(regexp = "-?\\d{1,26}(?:\\.\\d{1,18})?")
+    private String bankOpeningBalance;
 
     public List<ImportedTransaction> getTransactions() {
         return transactions == null ? null : new ArrayList<>(transactions);

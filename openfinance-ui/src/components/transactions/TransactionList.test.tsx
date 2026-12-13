@@ -9,9 +9,13 @@ import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { act } from 'react';
+import { http, HttpResponse } from 'msw';
+import { ConfirmBankSelection } from '@/components/bank/ConfirmBankSync';
+import { BulkSelection, BulkToolbar } from '@/components/bulk/BulkSelection';
 import { TransactionList } from './TransactionList';
 import * as usePayeesModule from '@/hooks/usePayees';
-import { renderWithProviders } from '@/test/test-utils';
+import { server } from '@/test/mocks/server';
+import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import type { Transaction, TransactionSplitResponse } from '@/types/transaction';
 import type { Payee } from '@/types/payee';
 import { useUserSettings } from '@/hooks/useUserSettings';
@@ -173,6 +177,64 @@ describe('TransactionList', () => {
       isLoading: false,
       isError: false,
     } as ReturnType<typeof usePayeesModule.useActivePayees>);
+  });
+
+  it('confirms only pending bank rows in a mixed selection and keeps the selection on failure', async () => {
+    mockAuthentication();
+    const user = userEvent.setup();
+    const submitted: unknown[] = [];
+    server.use(
+      http.post('/api/v1/transactions/confirm-bank-sync', async ({ request }) => {
+        submitted.push(await request.json());
+        return new HttpResponse(null, { status: submitted.length === 1 ? 409 : 204 });
+      })
+    );
+    const rows = [
+      mockRegularTransaction,
+      { ...mockSplitTransaction, bankSynced: true, bankReviewPending: false },
+      {
+        ...mockRegularTransaction,
+        id: 3,
+        description: 'Train',
+        bankSynced: true,
+        bankReviewPending: true,
+      },
+      {
+        ...mockRegularTransaction,
+        id: 4,
+        description: 'Bakery',
+        bankSynced: true,
+        bankReviewPending: true,
+      },
+    ];
+    renderWithProviders(
+      <BulkSelection
+        resource="transactions"
+        items={rows.map(row => ({ id: row.id, label: row.description ?? '' }))}
+      >
+        <BulkToolbar>
+          <ConfirmBankSelection rows={rows} />
+        </BulkToolbar>
+        <TransactionList transactions={rows} onEdit={vi.fn()} onDelete={vi.fn()} />
+      </BulkSelection>
+    );
+    const badges = screen.getAllByRole('button', { name: 'Bank sync' });
+    expect(badges).toHaveLength(2);
+    expect(badges[0]).toHaveTextContent(/^$/);
+    await user.click(screen.getByRole('checkbox', { name: 'Select Regular transaction' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Split transaction test' }));
+    expect(screen.queryByRole('button', { name: /Confirm/ })).not.toBeInTheDocument();
+
+    const train = screen.getByRole('checkbox', { name: 'Select Train' });
+    await user.click(train);
+    const confirm = screen.getByRole('button', { name: 'Confirm 1 bank transaction' });
+    await user.click(confirm);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+    expect(train).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select Bakery' })).not.toBeChecked();
+    await user.click(confirm);
+    await waitFor(() => expect(train).not.toBeChecked());
+    expect(submitted).toEqual([{ ids: [3] }, { ids: [3] }]);
   });
 
   it('includes the linked-operation hint in a transaction card', () => {

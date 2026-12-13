@@ -28,9 +28,12 @@ import {
   History,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { BankSyncIcon, InstitutionIcon } from '@/components/icons/financial-icons';
 import { AppLogo } from '@/components/ui/AppLogo';
+import { ROUTES } from '@/constants/routes';
 import { useIsDesktop } from '@/hooks/useBreakpoint';
 import { useCountryToolConfig } from '@/hooks/useCountryToolConfig';
+import { useSecurityConfig } from '@/hooks/useSecurityConfig';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
 
 interface NavItem {
@@ -44,7 +47,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { labelKey: 'dashboard', icon: LayoutGrid, href: '/dashboard' },
   {
     labelKey: 'institutions',
-    icon: Wallet,
+    icon: InstitutionIcon,
     href: '/institutions',
     children: [
       { labelKey: 'accounts', icon: Wallet, href: '/accounts' },
@@ -64,7 +67,12 @@ const BASE_NAV_ITEMS: NavItem[] = [
       { labelKey: 'rules', icon: Sliders, href: '/transaction-rules' },
     ],
   },
-  { labelKey: 'import', icon: Upload, href: '/import' },
+  {
+    labelKey: 'import',
+    icon: Upload,
+    href: ROUTES.IMPORT,
+    children: [{ labelKey: 'bankSync', icon: BankSyncIcon, href: ROUTES.BANK_CONNECTIONS }],
+  },
   { labelKey: 'budget', icon: Receipt, href: '/budget' },
   { labelKey: 'history', icon: History, href: '/history' },
   {
@@ -179,6 +187,13 @@ interface SidebarContentProps {
   showCloseButton?: boolean;
 }
 
+function activeGroup(item: NavItem, pathname: string) {
+  return (
+    (item.href === ROUTES.IMPORT && pathname === ROUTES.IMPORT) ||
+    item.children?.some(child => child.href && pathname.startsWith(child.href))
+  );
+}
+
 function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: SidebarContentProps) {
   const { t } = useTranslation('navigation');
   const { pathname } = useLocation();
@@ -186,7 +201,7 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
   const getInitialExpanded = () => {
     const expanded: Record<string, boolean> = { institutions: true, transactions: false };
     BASE_NAV_ITEMS.forEach(item => {
-      if (item.children?.some(child => child.href && pathname.startsWith(child.href))) {
+      if (activeGroup(item, pathname)) {
         expanded[item.labelKey] = true;
       }
     });
@@ -197,15 +212,17 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
 
   useEffect(() => {
     BASE_NAV_ITEMS.forEach(item => {
-      if (item.children?.some(child => child.href && pathname.startsWith(child.href))) {
+      if (activeGroup(item, pathname)) {
         setExpandedItems(prev => ({ ...prev, [item.labelKey]: true }));
       }
     });
   }, [pathname]);
 
   const { isPropertyRentalAvailable } = useCountryToolConfig();
+  const demo = useSecurityConfig().data?.liveDemoEnabled === true;
 
   const navItems = BASE_NAV_ITEMS.map(item => {
+    if (item.labelKey === 'import' && demo) return { ...item, children: [] };
     if (item.labelKey === 'tools' && item.children) {
       return {
         ...item,
@@ -243,29 +260,6 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
       <>
         <item.icon size={20} className="shrink-0" />
         {!isCollapsed && <span className={labelClasses}>{label}</span>}
-
-        {!isCollapsed && hasChildren && (
-          <button
-            type="button"
-            onClick={event => {
-              event.preventDefault();
-              event.stopPropagation();
-              toggleExpanded(item.labelKey);
-            }}
-            className="ml-auto p-1 rounded hover:bg-surface-elevated"
-            aria-label={
-              expandedItems[item.labelKey]
-                ? t('collapseItem', { item: label })
-                : t('expandItem', { item: label })
-            }
-          >
-            {expandedItems[item.labelKey] ? (
-              <ChevronDown size={16} className="text-text-secondary" />
-            ) : (
-              <ChevronRight size={16} className="text-text-secondary" />
-            )}
-          </button>
-        )}
       </>
     );
 
@@ -304,6 +298,21 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
           {label}
         </TooltipContent>
       </Tooltip>
+    ) : hasChildren ? (
+      <div className="relative">
+        {trigger}
+        <button
+          type="button"
+          onClick={() => toggleExpanded(item.labelKey)}
+          className="absolute right-0 top-1/2 -translate-y-1/2 size-11 grid place-items-center rounded-lg hover:bg-surface-elevated text-text-secondary"
+          aria-expanded={!!expandedItems[item.labelKey]}
+          aria-label={t(expandedItems[item.labelKey] ? 'collapseItem' : 'expandItem', {
+            item: label,
+          })}
+        >
+          {expandedItems[item.labelKey] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        </button>
+      </div>
     ) : (
       trigger
     );

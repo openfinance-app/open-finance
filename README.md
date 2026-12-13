@@ -23,6 +23,7 @@
 - **Assets, liabilities & real estate** — Portfolio tracking (stocks, ETFs, crypto, bonds, commodities, vehicles), loans/mortgages with amortization, and property management with investment simulations
 - **Dashboard & reporting** — Net-worth summary, cashflow and Sankey diagrams, portfolio performance, global search
 - **Operation history** — Undo/redo functionality
+- **[Bank connections](docs/wiki/accounts.md#bank-connections)** — Find your bank and compare providers before connecting. Sync Checking, Savings, Locked Capital and Other accounts through Enable Banking, Sophtron, or SimpleFIN (Lunch Flow, BankSync and SimpleFIN Bridge). Review before posting or automatically add transactions and confirm them later.
 - **Import, export & backup** — QIF/OFX/QFX/CSV/JSON import with duplicate detection
 - **File attachments** — Support for attaching files to transactions
 - **AI & intelligence** — Financial assistant with Ollama, OpenAI, or a compatible endpoint, automated financial insights, and anomaly detection

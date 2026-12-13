@@ -7,7 +7,7 @@
 import { CheckCircle2, XCircle, Loader2, ExternalLink, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
-import { readImportFiles } from '@/utils/import-files';
+import { formatBankBatchName, readImportFiles } from '@/utils/import-files';
 import { Button } from '@/components/ui/Button';
 import { SkroogeRulesNotice } from '@/components/import/SkroogeRulesNotice';
 import { SkroogeInterestNotice } from '@/components/import/SkroogeInterestNotice';
@@ -27,7 +27,7 @@ export function ImportProgress({
   onClose,
 }: ImportProgressProps) {
   const { t } = useTranslation('import');
-  const { dateTime } = useDateFormatter();
+  const { date, dateTime } = useDateFormatter();
   const isComplete = session.status === 'COMPLETED';
   const isFailed = session.status === 'FAILED';
   const isCancelled = session.status === 'CANCELLED';
@@ -101,7 +101,11 @@ export function ImportProgress({
 
         <div className="text-center" role="status" aria-live="polite">
           <h3 className="plate-label  mb-2">{getStatusMessage()}</h3>
-          <p className="break-all text-sm text-text-secondary">{session.fileName}</p>
+          <p className="break-all text-sm text-text-secondary">
+            {session.fileFormat === 'BANK'
+              ? formatBankBatchName(session.fileName, date)
+              : session.fileName}
+          </p>
         </div>
       </div>
 

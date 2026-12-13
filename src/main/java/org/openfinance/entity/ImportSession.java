@@ -127,6 +127,10 @@ public class ImportSession {
     @Column(name = "confirmation_started", nullable = false)
     private Boolean confirmationStarted = false;
 
+    /** UTC deadline for a queued automatic bank import. Cleared on claim or return to review. */
+    @Column(name = "bank_posting_until")
+    private LocalDateTime bankPostingUntil;
+
     /** Timestamp when the session was created. */
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

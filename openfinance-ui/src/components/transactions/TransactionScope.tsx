@@ -45,7 +45,9 @@ export function TransactionScope({
           onRemove={() => onChange({ ...filters, recordId: undefined })}
         />
       )}
-      {(['noCategory', 'noPayee', 'excludeTransfers'] as const).map(
+      {(
+        ['noCategory', 'noPayee', 'excludeTransfers', 'bankSynced', 'bankReviewPending'] as const
+      ).map(
         key =>
           filters[key] && (
             <FilterChip

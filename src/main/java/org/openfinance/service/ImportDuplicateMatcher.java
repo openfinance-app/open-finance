@@ -21,7 +21,9 @@ public final class ImportDuplicateMatcher {
                 && reference != null
                 && !reference.isBlank()
                 && existing.getExternalReference() != null
-                && !existing.getExternalReference().isBlank()) {
+                && !existing.getExternalReference().isBlank()
+                && org.openfinance.util.BankReference.comparable(
+                        reference, existing.getExternalReference())) {
             // Different bank-issued IDs are different movements, even with identical
             // amounts/payees.
             return reference.equals(existing.getExternalReference());

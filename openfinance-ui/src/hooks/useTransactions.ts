@@ -76,6 +76,8 @@ const normalizeTransactionsResponse = (
 function transactionSearchParams(filters?: TransactionFilters, paginated = true): URLSearchParams {
   const params = new URLSearchParams();
   if (filters?.importSessionId) params.append('importSessionId', String(filters.importSessionId));
+  if (filters?.bankSynced) params.append('bankSynced', 'true');
+  if (filters?.bankReviewPending) params.append('bankReviewPending', 'true');
   if (filters?.accountId) params.append('accountId', filters.accountId.toString());
   if (filters?.type) params.append('type', filters.type);
   if (filters?.excludeTransfers) params.append('excludeTransfers', 'true');
@@ -132,6 +134,8 @@ export function useTransactionSummary(filters?: TransactionFilters) {
 export function useTransactions(filters?: TransactionFilters) {
   return useQuery<PaginatedResponse<Transaction>>({
     queryKey: ['transactions', filters],
+    // Review must start from the latest ledger revision, including changes in another tab.
+    refetchOnMount: filters?.bankReviewPending ? 'always' : true,
     queryFn: async () => {
       const endpoint = `/transactions/search?${transactionSearchParams(filters)}`;
 
@@ -245,6 +249,7 @@ export function useUpdateTransaction() {
     },
     onSuccess: (_, variables) => {
       // Invalidate queries
+      queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transactions', variables.id] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
@@ -311,6 +316,7 @@ export function useDeleteTransaction() {
       });
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
       // Invalidate transactions and accounts queries
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });

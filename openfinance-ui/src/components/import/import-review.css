@@ -78,10 +78,19 @@
   width: 20%;
 }
 .review-ledger col.review-status {
-  width: 5.8rem;
+  width: 6.75rem;
+}
+.review-ledger col.review-status:lang(fr) {
+  width: 9.5rem;
+}
+.review-ledger[data-posted] col.review-notes {
+  width: 14%;
+}
+.review-ledger[data-posted] col.review-status {
+  width: 5.5rem;
 }
 .review-ledger col.review-actions {
-  width: 6.25rem;
+  width: 5.5rem;
 }
 .review-ledger th.review-amount {
   text-align: end;

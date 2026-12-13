@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
+import { DateInput } from '@/components/ui/DateInput';
 import { formatDate } from '@/utils/date';
 import { deviceTimezone } from '@/utils/timezone';
 import type { UserSettings } from '@/types/user';
@@ -31,6 +32,18 @@ describe('User timestamp formatting', () => {
   beforeEach(() => {
     mockAuthentication();
     settings = { dateFormat: 'YYYY-MM-DD', timezone: 'Asia/Tokyo', useDeviceTimezone: true };
+  });
+
+  it('uses the same French date order for a field and a label before preferences arrive', () => {
+    settings = {};
+    renderWithProviders(
+      <>
+        <Preview />
+        <DateInput value="2026-11-16" onChange={vi.fn()} />
+      </>
+    );
+    expect(screen.getByRole('textbox')).toHaveValue('16/11/2026');
+    expect(screen.getByLabelText('calendar date')).toHaveTextContent('16/11/2026');
   });
 
   it('uses the device by default even when an override has been saved', () => {

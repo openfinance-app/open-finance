@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.openfinance.dto.BankApi;
 import org.openfinance.dto.TransactionRequest;
 import org.openfinance.dto.TransactionResponse;
 import org.openfinance.dto.TransactionSplitResponse;
@@ -80,6 +81,15 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 public class TransactionController {
     private final TransactionService transactionService;
+
+    /** Acknowledge one or more already posted rows without changing the ledger. */
+    @PostMapping("/confirm-bank-sync")
+    public ResponseEntity<Void> confirmBankSync(
+            @Valid @RequestBody BankApi.Confirmation request, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        transactionService.confirmBankSync(user.getId(), request.ids());
+        return ResponseEntity.noContent().build();
+    }
 
     /**
      * Creates a new transaction (INCOME or EXPENSE) for the authenticated user.
@@ -681,6 +691,8 @@ public class TransactionController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long accountId,
             @RequestParam(required = false) Long importSessionId,
+            @RequestParam(required = false) Boolean bankSynced,
+            @RequestParam(required = false) Boolean bankReviewPending,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Boolean includeSubcategories,
             @RequestParam(required = false) TransactionType type,
@@ -720,6 +732,8 @@ public class TransactionController {
         org.openfinance.dto.TransactionSearchCriteria criteria =
                 org.openfinance.dto.TransactionSearchCriteria.builder()
                         .importSessionId(importSessionId)
+                        .bankSynced(bankSynced)
+                        .bankReviewPending(bankReviewPending)
                         .recordId(recordId)
                         .keyword(keyword)
                         .keywordRegex(keywordRegex)

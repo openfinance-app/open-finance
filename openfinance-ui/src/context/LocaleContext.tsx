@@ -82,6 +82,7 @@ const ALL_NAMESPACES = [
   'navigation',
   'dashboard',
   'accounts',
+  'bank',
   'transactions',
   'assets',
   'liabilities',

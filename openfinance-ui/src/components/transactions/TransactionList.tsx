@@ -32,6 +32,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { LinkedOperationHint } from '@/components/transactions/LinkedOperationHint';
 import { groupByDate } from '@/utils/date';
@@ -310,6 +311,7 @@ function TransactionItem({
       id={`transaction-${transaction.id}`}
       className={cn(
         'selection-item grid grid-cols-[auto_minmax(0,1fr)] min-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 p-4 bg-surface rounded-[10px] border border-border hover:bg-surface-elevated hover:border-border-strong transition-all duration-300 group relative',
+        transaction.bankReviewPending && 'bg-primary/5 border-primary/30',
         isHighlighted &&
           'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/5 shadow-plate-lift scale-[1.02] z-30',
         onViewDetail && 'cursor-pointer'
@@ -379,6 +381,7 @@ function TransactionItem({
           <p className="font-medium text-text-primary truncate">
             <LinkedText text={transaction.description || transaction.payee || t('noDescription')} />
           </p>
+          {transaction.bankReviewPending && <BankSyncBadge />}
           {isFutureDate(transaction.date, today) && (
             <Badge
               variant="warning"
@@ -554,7 +557,12 @@ function TransactionItem({
 
       {/* Action buttons */}
       <div className="selection-actions col-span-full sm:col-span-1 flex items-center justify-end gap-1 shrink-0">
-        <SelectionCheckbox id={transaction.id} />
+        <SelectionCheckbox
+          id={transaction.id}
+          className={
+            transaction.bankReviewPending ? 'opacity-100! pointer-events-auto!' : undefined
+          }
+        />
         <RecordActionsMenu
           name={transaction.description || transaction.payee || t('noDescription')}
           actions={[

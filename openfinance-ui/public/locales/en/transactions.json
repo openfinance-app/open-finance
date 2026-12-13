@@ -33,7 +33,9 @@
     "from": "From",
     "to": "To",
     "excludeTransfers": "Transfers excluded",
-    "includeSubcategories": "Include subcategories"
+    "bankSynced": "Synced from a bank",
+    "includeSubcategories": "Include subcategories",
+    "bankReviewPending": "Bank transactions to confirm"
   },
   "loadError": "Failed to load transactions. Please try again later.",
   "empty": {
@@ -199,6 +201,7 @@
     "noTransactions": "No transactions found",
     "badges": {
       "future": "Future",
+      "bankSynced": "Bank sync",
       "split": "Split"
     },
     "aria": {
@@ -395,5 +398,15 @@
     "tooLong": "Use up to 50 characters per tag.",
     "remove": "Remove tag {{tag}}",
     "limit": "Maximum {{count}} tags reached"
+  },
+  "bankReview": {
+    "hint": "Already in your ledger. Confirming clears the badge and leaves your balance and reconciliation unchanged.",
+    "confirm": "Confirm transaction",
+    "selection_one": "Confirm 1 bank transaction",
+    "selection_other": "Confirm {{count}} bank transactions",
+    "error": "Couldn’t confirm the selected transactions. Try again.",
+    "empty": "No bank transactions to confirm",
+    "complete": "No transactions awaiting confirmation match your current filters.",
+    "showAll": "View all transactions"
   }
 }

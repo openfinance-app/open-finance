@@ -146,8 +146,10 @@
     "stats": {
       "transactions": "transactions",
       "categorized": "categorized",
-      "duplicates": "duplicates",
-      "errors": "errors",
+      "duplicates_one": "duplicate",
+      "duplicates_other": "duplicates",
+      "errors_one": "error",
+      "errors_other": "errors",
       "transactions_one": "transaction",
       "transactions_other": "transactions"
     },

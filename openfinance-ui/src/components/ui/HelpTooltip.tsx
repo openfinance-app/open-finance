@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Info } from 'lucide-react';
+import { Info, type LucideIcon } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/utils';
 
 interface HelpTooltipProps {
   /** The help text to display in the tooltip */
   text: string;
+  /** Use a feature's own symbol when the tooltip labels a status. */
+  icon?: LucideIcon;
   /** Optional additional CSS classes for the trigger icon */
   className?: string;
   /** Tooltip positioning side (default: top) */
@@ -13,7 +15,7 @@ interface HelpTooltipProps {
 }
 
 /**
- * HelpTooltip — a small inline info icon (ⓘ) that shows contextual help text
+ * HelpTooltip — a small inline icon that shows contextual help text
  * on hover, focus, or tap.
  *
  * Usage:
@@ -26,7 +28,12 @@ interface HelpTooltipProps {
  *
  * Requirement TASK-15.2.4: Tooltips for complex features / contextual help.
  */
-export const HelpTooltip: React.FC<HelpTooltipProps> = ({ text, className, side = 'top' }) => {
+export const HelpTooltip: React.FC<HelpTooltipProps> = ({
+  text,
+  icon: Icon = Info,
+  className,
+  side = 'top',
+}) => {
   const [open, setOpen] = useState(false);
   return (
     <TooltipProvider delayDuration={200}>
@@ -41,6 +48,8 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({ text, className, side 
             }}
             onClick={event => {
               event.preventDefault();
+              // Tapping a label inside a clickable row must not open the record.
+              event.stopPropagation();
               setOpen(value => !value);
             }}
             className={cn(
@@ -48,10 +57,14 @@ export const HelpTooltip: React.FC<HelpTooltipProps> = ({ text, className, side 
               className
             )}
           >
-            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </TooltipTrigger>
-        <TooltipContent side={side} className="max-w-xs text-xs leading-relaxed">
+        <TooltipContent
+          side={side}
+          className="max-w-xs text-xs leading-relaxed"
+          onClick={event => event.stopPropagation()}
+        >
           {text}
         </TooltipContent>
       </Tooltip>

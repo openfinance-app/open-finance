@@ -28,6 +28,22 @@ public interface InstitutionRepository extends JpaRepository<Institution, Long> 
             "SELECT i FROM Institution i WHERE i.isSystem = true OR i.userId = :userId ORDER BY i.country, i.name")
     List<Institution> findAllByUser(@Param("userId") Long userId);
 
+    interface DirectoryEntry {
+        Long getId();
+
+        String getName();
+
+        String getCountry();
+    }
+
+    /** Match a connected bank without loading the entire logo collection. */
+    @Query(
+            """
+            SELECT i.id AS id, i.name AS name, i.country AS country
+            FROM Institution i WHERE i.isSystem = true OR i.userId = :userId
+            """)
+    List<DirectoryEntry> findVisibleDirectory(@Param("userId") Long userId);
+
     /** Find institutions by country code. */
     List<Institution> findByCountryOrderByNameAsc(String country);
 

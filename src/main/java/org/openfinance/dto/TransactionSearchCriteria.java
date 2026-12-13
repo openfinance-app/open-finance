@@ -66,6 +66,12 @@ public class TransactionSearchCriteria {
     /** Only postings from this import session. */
     private Long importSessionId;
 
+    /** Restrict results to transactions originating from bank sync, including confirmed ones. */
+    private Boolean bankSynced;
+
+    /** Restrict results to bank postings still awaiting review. */
+    private Boolean bankReviewPending;
+
     /**
      * Filter by specific category ID.
      *
@@ -203,6 +209,8 @@ public class TransactionSearchCriteria {
         return keyword != null
                 || accountId != null
                 || importSessionId != null
+                || Boolean.TRUE.equals(bankSynced)
+                || Boolean.TRUE.equals(bankReviewPending)
                 || categoryId != null
                 || type != null
                 || Boolean.TRUE.equals(excludeTransfers)

@@ -15,7 +15,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useBeforeUnload } from 'react-router';
 import { ROUTES } from '@/constants/routes';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { useImportCompletion } from '@/hooks/useImportCompletion';
 import { ImportFileAccounts } from '@/components/import/ImportFileAccounts';
 import { readImportFiles } from '@/utils/import-files';
 import { FileUpload } from '@/components/import/FileUpload';
@@ -101,7 +101,6 @@ const STEP_INFO: Record<
 export function ImportWizard() {
   const navigate = useNavigate();
   const { t } = useTranslation('import');
-  const queryClient = useQueryClient();
 
   const { user } = useAuthContext();
   const savedDraft = useImportDraftStore.getState();
@@ -254,32 +253,7 @@ export function ImportWizard() {
     fileAccountOverrides,
   ]);
 
-  // ── Refresh dependent data once the async import actually completes ───────
-  // Confirmation runs asynchronously on the backend, so the imported rows only
-  // exist after polling reports COMPLETED. Invalidate the affected lists once,
-  // when that transition is observed.
-  const importCompletedRef = useRef(false);
-  useEffect(() => {
-    if (session?.status === 'COMPLETED' && !importCompletedRef.current) {
-      importCompletedRef.current = true;
-      queryClient.invalidateQueries({ queryKey: ['history'] });
-      queryClient.invalidateQueries({ queryKey: ['session-history-exists'] });
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags-popular'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-rules'] });
-      queryClient.invalidateQueries({ queryKey: ['budgetAlerts'] });
-    }
-    // Reset the guard if a brand-new session begins.
-    if (session?.status && session.status !== 'COMPLETED') {
-      importCompletedRef.current = false;
-    }
-  }, [session?.status, queryClient]);
+  useImportCompletion(session);
 
   // ── Prevent accidental navigation when midway ───────────────
   const isMidway = (!!sessionId && currentStep !== 'progress') || isUploading;
@@ -401,7 +375,6 @@ export function ImportWizard() {
     setUploadedFiles([]);
     setFileAccountOverrides({});
     setUploadSelectionKey(key => key + 1);
-    importCompletedRef.current = false;
   };
 
   const handleCancel = async () => {

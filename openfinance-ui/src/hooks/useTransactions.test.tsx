@@ -95,6 +95,8 @@ describe('useTransactions', () => {
         categoryId: 7,
         includeSubcategories: true,
         tag: 'food',
+        bankSynced: true,
+        bankReviewPending: true,
         dateFrom: '2026-01-01',
         page: 1,
         size: 20,
@@ -111,11 +113,15 @@ describe('useTransactions', () => {
       );
       const summary = urls.find((url: URL) => url.pathname.endsWith('/summary'))!;
       const list = urls.find((url: URL) => url.pathname.endsWith('/search'))!;
+      expect(list.searchParams.get('bankReviewPending')).toBe('true');
+      expect(list.searchParams.get('bankSynced')).toBe('true');
       for (const key of [
         'payee',
         'payeeExact',
         'categoryId',
         'includeSubcategories',
+        'bankReviewPending',
+        'bankSynced',
         'tag',
         'dateFrom',
       ]) {

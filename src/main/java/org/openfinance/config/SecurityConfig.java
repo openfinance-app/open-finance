@@ -129,6 +129,7 @@ public class SecurityConfig {
                                 auth.requestMatchers(
                                                 "/api/v1/users/me/password",
                                                 "/api/v1/users/me/master-password",
+                                                "/api/v1/bank-connections/**",
                                                 "/api/v1/backup/**")
                                         .denyAll();
                                 auth.requestMatchers(

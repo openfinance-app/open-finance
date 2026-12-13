@@ -79,16 +79,7 @@ final class ImportSessionMetadata {
             String fileCurrency,
             Map<String, Object> extraMetadata) {
         try {
-            Map<String, Object> metadata = new HashMap<>();
-            if (extraMetadata != null && !extraMetadata.isEmpty()) {
-                metadata.putAll(extraMetadata);
-            }
-            metadata.put("transactions", transactions);
-            metadata.put("count", transactions.size());
-            metadata.put("ledgerBalance", ledgerBalance);
-            metadata.put("fileCurrency", fileCurrency);
-            metadata.put("timestamp", Instant.now().toString());
-            return objectMapper.writeValueAsString(metadata);
+            return writeTransactions(transactions, ledgerBalance, fileCurrency, extraMetadata);
         } catch (JsonProcessingException e) {
             log.error("Error serializing transactions: {}", e.getMessage(), e);
             // Fallback to simple JSON
@@ -96,6 +87,23 @@ final class ImportSessionMetadata {
                     "{\"count\": %d, \"timestamp\": \"%s\", \"error\": \"Serialization failed\"}",
                     transactions.size(), LocalDateTime.now());
         }
+    }
+
+    /** Bank feeds have no uploaded source to fall back to. Never advance on a failed write. */
+    String writeTransactions(
+            List<ImportedTransaction> transactions,
+            BigDecimal ledgerBalance,
+            String fileCurrency,
+            Map<String, Object> extraMetadata)
+            throws JsonProcessingException {
+        Map<String, Object> metadata = new HashMap<>();
+        if (extraMetadata != null) metadata.putAll(extraMetadata);
+        metadata.put("transactions", transactions);
+        metadata.put("count", transactions.size());
+        metadata.put("ledgerBalance", ledgerBalance);
+        metadata.put("fileCurrency", fileCurrency);
+        metadata.put("timestamp", Instant.now().toString());
+        return objectMapper.writeValueAsString(metadata);
     }
 
     /**

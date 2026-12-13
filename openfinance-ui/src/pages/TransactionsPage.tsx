@@ -1,4 +1,4 @@
-import { ActiveFilterRow } from '@/components/ui/FilterChip';
+import { ActiveFilterRow, FilterChip } from '@/components/ui/FilterChip';
 import { getTransactionFilterCounts, selectedRecordId } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Pagination } from '@/components/ui/Pagination';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { PendingBankReviews } from '@/components/bank/BankLinks';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { TransactionSummaryHeader } from '@/components/transactions/TransactionSummaryHeader';
@@ -28,6 +29,7 @@ import { TransactionList } from '@/components/transactions/TransactionList';
 import { TransactionForm } from '@/components/transactions/TransactionForm';
 import { TransactionFilters } from '@/components/transactions/TransactionFilters';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
+import { ConfirmBankSelection } from '@/components/bank/ConfirmBankSync';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
@@ -66,6 +68,8 @@ const DEEP_LINK_FILTER_KEYS = [
   'includeSubcategories',
   'type',
   'excludeTransfers',
+  'bankSynced',
+  'bankReviewPending',
   'dateFrom',
   'dateTo',
 ];
@@ -133,6 +137,8 @@ export default function TransactionsPage() {
       liabilityId: scopeId('liabilityId'),
       type: typeFilter,
       excludeTransfers: searchParams.get('excludeTransfers') === 'true' || undefined,
+      bankSynced: searchParams.get('bankSynced') === 'true' || undefined,
+      bankReviewPending: searchParams.get('bankReviewPending') === 'true' || undefined,
       dateFrom: dateFromFilter,
       dateTo: dateToFilter,
     },
@@ -140,7 +146,7 @@ export default function TransactionsPage() {
   );
   const [showFilters, setShowFilters] = useViewState(
     'showFilters',
-    hasFormFilters,
+    hasFormFilters && searchParams.get('bankReviewPending') !== 'true',
     hasLinkedFilters
   );
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -174,6 +180,9 @@ export default function TransactionsPage() {
   }
 
   const transactions = transactionsPage?.content || [];
+  const scopedAccount = filters.accountId
+    ? accounts.find(account => account.id === filters.accountId)
+    : undefined;
   const listedHighlight = transactions.find(transaction => transaction.id === detailId);
   const { data: fetchedHighlight, error: highlightError } = useTransaction(
     listedHighlight ? null : detailId
@@ -352,6 +361,7 @@ export default function TransactionsPage() {
         </p>
       )}
 
+      <PendingBankReviews />
       {/* Filters */}
       {showFilters ? (
         <div id="transaction-filters" className="mb-6">
@@ -359,13 +369,21 @@ export default function TransactionsPage() {
         </div>
       ) : (
         <ActiveFilterRow className="mb-4">
+          {scopedAccount && (
+            <FilterChip
+              label={scopedAccount.name}
+              onRemove={() => handleFiltersChange({ ...filters, accountId: undefined })}
+            />
+          )}
           <TransactionScope filters={filters} onChange={handleFiltersChange} />
         </ActiveFilterRow>
       )}
 
       <TransactionSummaryHeader filters={filters} />
 
-      <BulkToolbar />
+      <BulkToolbar>
+        <ConfirmBankSelection rows={transactions} />
+      </BulkToolbar>
 
       {/* Loading State */}
       {isLoading && (
@@ -377,7 +395,14 @@ export default function TransactionsPage() {
       )}
 
       {/* Empty State */}
-      {!isLoading && transactions.length === 0 && (
+      {!isLoading && transactions.length === 0 && filters.bankReviewPending && (
+        <EmptyState
+          title={t('bankReview.empty')}
+          description={t('bankReview.complete')}
+          action={{ label: t('bankReview.showAll'), onClick: () => handleFiltersChange({}) }}
+        />
+      )}
+      {!isLoading && transactions.length === 0 && !filters.bankReviewPending && (
         <EmptyState
           title={t('empty.noResults')}
           description={

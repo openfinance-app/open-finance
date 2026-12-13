@@ -41,6 +41,18 @@ public interface TransactionRepository
         extends JpaRepository<Transaction, Long>, JpaSpecificationExecutor<Transaction> {
     List<Transaction> findByUserIdAndPayeeId(Long userId, Long payeeId);
 
+    List<Transaction> findByUserIdAndIdInAndBankReviewPendingTrueAndIsDeletedFalse(
+            Long userId, List<Long> ids);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+            """
+            UPDATE Transaction t SET t.bankReviewPending = false
+            WHERE t.userId = :owner AND t.id IN :ids
+              AND t.isDeleted = false AND t.bankReviewPending = true
+            """)
+    void confirmBankSync(@Param("owner") Long owner, @Param("ids") List<Long> ids);
+
     @Query(
             """
             SELECT t FROM Transaction t WHERE t.userId = :userId AND t.isDeleted = false

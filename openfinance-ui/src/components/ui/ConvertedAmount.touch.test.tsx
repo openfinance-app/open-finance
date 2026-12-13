@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { renderWithProviders } from '@/test/test-utils';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
+import { useVisibility } from '@/context/VisibilityContext';
 
 vi.mock('@/context/CurrencyDisplayContext', () => ({
   CurrencyDisplayProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -30,6 +31,30 @@ function touchDown(target: HTMLElement) {
 }
 
 describe('Currency comparison disclosure', () => {
+  it('closes currency comparisons while amounts are hidden and waits for a new interaction', async () => {
+    function Toggle() {
+      const { toggleAmountsVisibility } = useVisibility();
+      return <button onClick={toggleAmountsVisibility}>Toggle privacy</button>;
+    }
+
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        {amount}
+        <Toggle />
+      </>
+    );
+    await user.tab();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('£411.52');
+    const toggle = screen.getByRole('button', { name: 'Toggle privacy' });
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.getByText('$617.28').closest('[tabindex]')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.getByText('$617.28').closest('[tabindex]')).not.toBeNull();
+  });
+
   it('opens on a touch tap even when focus opens Radix before click, without activating a parent', async () => {
     const navigate = vi.fn();
     renderWithProviders(<div onClick={navigate}>{amount}</div>);

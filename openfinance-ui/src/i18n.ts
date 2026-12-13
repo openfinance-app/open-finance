@@ -24,6 +24,7 @@ export const i18nReady = i18n.isInitialized
           'navigation',
           'dashboard',
           'accounts',
+          'bank',
           'transactions',
           'assets',
           'liabilities',

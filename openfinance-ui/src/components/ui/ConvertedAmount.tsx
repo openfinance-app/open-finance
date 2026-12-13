@@ -33,6 +33,7 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useCurrencyDisplay } from '@/context/CurrencyDisplayContext';
+import { useVisibility } from '@/context/VisibilityContext';
 import type { AmountDisplayMode } from '@/context/CurrencyDisplayContext';
 import { useNumberFormat } from '@/context/NumberFormatContext';
 import { useDecimalPlaces } from '@/context/DecimalPlacesContext';
@@ -423,6 +424,7 @@ function AmountDisplay({
   showComparisons = false,
 }: ConvertedAmountProps) {
   const { displayMode, secondaryCurrency: ctxSecondaryCurrency } = useCurrencyDisplay();
+  const { isAmountsVisible } = useVisibility();
   const { numberFormat } = useNumberFormat();
   const { effectiveDecimals } = useDecimalPlaces();
   const tooltipId = useId();
@@ -496,7 +498,9 @@ function AmountDisplay({
     ]
   );
 
-  const hasTooltip = tooltipLines.length > 0 && !showComparisons;
+  // The tooltip is rendered in a portal outside the masked amount.
+  const hasTooltip = isAmountsVisible && tooltipLines.length > 0 && !showComparisons;
+  if (!hasTooltip && open) setOpen(false);
 
   const content = (
     <span

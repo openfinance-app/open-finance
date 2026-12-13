@@ -181,12 +181,55 @@ describe('TransactionFilters', () => {
     );
   });
 
+  it('filters synced entries without resetting other criteria and removes the active badge', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithProviders(
+      <TransactionFilters filters={{ accountId: 7 }} onFiltersChange={mockOnFiltersChange} />
+    );
+    await user.click(screen.getByText('More filters'));
+    const synced = screen.getByRole('checkbox', { name: 'Synced from a bank' });
+    await user.click(synced);
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith({ accountId: 7, bankSynced: true });
+    rerender(
+      <TransactionFilters
+        filters={{ accountId: 7, bankSynced: true }}
+        onFiltersChange={mockOnFiltersChange}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /remove filter: synced from a bank/i }));
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith({ accountId: 7, bankSynced: undefined });
+  });
+
   it('renders date from/to inputs', () => {
     renderWithProviders(<TransactionFilters filters={{}} onFiltersChange={mockOnFiltersChange} />);
-    expect(
-      screen.getByLabelText(/from|filterKeys\.from/i, { selector: 'input' })
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText(/to|filterKeys\.to/i, { selector: 'input' })).toBeInTheDocument();
+    expect(screen.getByLabelText('From', { selector: 'input' })).toBeInTheDocument();
+    expect(screen.getByLabelText('To', { selector: 'input' })).toBeInTheDocument();
+  });
+
+  it('can filter for pending bank confirmations separately from the bank source', async () => {
+    const user = userEvent.setup();
+    const filters = { accountId: 7, bankSynced: true };
+    const { rerender } = renderWithProviders(
+      <TransactionFilters filters={filters} onFiltersChange={mockOnFiltersChange} />
+    );
+    await user.click(screen.getByText('More filters'));
+    const bankFilters = within(screen.getByRole('group', { name: 'Bank sync' }));
+    expect(bankFilters.getByRole('checkbox', { name: 'Synced from a bank' })).toBeChecked();
+    await user.click(bankFilters.getByRole('checkbox', { name: 'Bank transactions to confirm' }));
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith({ ...filters, bankReviewPending: true });
+    rerender(
+      <TransactionFilters
+        filters={{ ...filters, bankReviewPending: true }}
+        onFiltersChange={mockOnFiltersChange}
+      />
+    );
+    await user.click(
+      screen.getByRole('button', { name: /remove filter: bank transactions to confirm/i })
+    );
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith({
+      ...filters,
+      bankReviewPending: undefined,
+    });
   });
 
   it('renders account, category, payee selectors', () => {

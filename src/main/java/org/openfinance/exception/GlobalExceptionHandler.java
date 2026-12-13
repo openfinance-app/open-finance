@@ -83,6 +83,30 @@ public class GlobalExceptionHandler {
                                 .build());
     }
 
+    @ExceptionHandler(BankSyncException.class)
+    public ResponseEntity<ErrorResponse> handleBankSync(BankSyncException ex, WebRequest request) {
+        HttpStatus status =
+                switch (ex.getCode()) {
+                    case BUSY, PAUSED, REVIEW_CHANGED -> HttpStatus.CONFLICT;
+                    case RATE_LIMIT -> HttpStatus.TOO_MANY_REQUESTS;
+                    case PROVIDER, INCOMPLETE -> HttpStatus.BAD_GATEWAY;
+                    default -> HttpStatus.BAD_REQUEST;
+                };
+        return ResponseEntity.status(status)
+                .body(
+                        ErrorResponse.builder()
+                                .timestamp(LocalDateTime.now())
+                                .status(status.value())
+                                .error(ex.getCode().name())
+                                .message(
+                                        messageSource.getMessage(
+                                                "bank.sync." + ex.getCode().name(),
+                                                null,
+                                                LocaleContextHolder.getLocale()))
+                                .path(getRequestPath(request))
+                                .build());
+    }
+
     @ExceptionHandler(HistoryConflictException.class)
     public ResponseEntity<ErrorResponse> handleHistoryConflict(
             HistoryConflictException exception, WebRequest request) {

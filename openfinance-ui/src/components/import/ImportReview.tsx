@@ -18,6 +18,7 @@ import { decimalField, decimalValue, equalDecimals } from '@/utils/exact-decimal
  */
 import React, { useState, useMemo, useCallback, useEffect, useId } from 'react';
 import { Badge } from '@/components/ui/Badge';
+import { Card } from '@/components/ui/Card';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { DateInput } from '@/components/ui/DateInput';
 import { NumberInput } from '@/components/ui/NumberInput';
@@ -41,9 +42,9 @@ import {
 import { useCategories } from '@/hooks/useCategories';
 import { useActivePayees } from '@/hooks/usePayees';
 import { useToday } from '@/hooks/useReportingCalendar';
-import { useUserSettings, useBaseCurrency } from '@/hooks/useUserSettings';
+import { useBaseCurrency } from '@/hooks/useUserSettings';
 import { DEFAULT_CURRENCY, getCurrencySymbol } from '@/utils/currency';
-import { formatDate as globalFormatDate } from '@/utils/date';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { translateCategoryName } from '@/utils/categoryTranslation';
 import {
   isSplitAmountError,
@@ -64,6 +65,13 @@ import type { ImportTransactionDTO } from '@/types/import';
 // ---------------------------------------------------------------------------
 
 export interface ImportReviewProps {
+  bankSync?: boolean;
+  /** Posted rows keep their ledger identity. Only the visible or checked rows can be confirmed. */
+  postedReview?: {
+    showAccount: boolean;
+    renderActions: (indices: number[], selected: boolean) => React.ReactNode;
+  };
+  onEditingChange?: (editing: boolean) => void;
   transactions: ImportTransactionDTO[];
   sourceAccountNames?: Record<string, string>;
   onTransactionsChange: (transactions: ImportTransactionDTO[]) => void;
@@ -119,6 +127,9 @@ function autoAssignCategory(
 // ---------------------------------------------------------------------------
 
 export function ImportReview({
+  bankSync = false,
+  postedReview,
+  onEditingChange,
   transactions,
   sourceAccountNames = {},
   onTransactionsChange,
@@ -130,7 +141,10 @@ export function ImportReview({
   const { t } = useTranslation('import');
   const today = useToday();
   const editFormId = useId();
-  const showSource = transactions.some(transaction => transaction.sourceUploadId);
+  const posted = !!postedReview;
+  const showSource =
+    postedReview?.showAccount ?? transactions.some(transaction => transaction.sourceUploadId);
+  const sourceLabel = posted ? t('bank:postedReview.account') : t('review.table.source');
   const { t: tCategories } = useTranslation('categories');
 
   // Translate known backend validation error strings to the current locale
@@ -151,11 +165,16 @@ export function ImportReview({
 
   // Multi-edit state
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  const [bulkRevision, setBulkRevision] = useState(0);
+  const [bulkEditing, setBulkEditing] = useState(false);
   const [detailRow, setDetailRow] = useState<number | null>(null);
   const partners = useMemo(() => reviewTransferPartners(transactions), [transactions]);
 
   // Per-row inline editing
   const [editingRow, setEditingRow] = useState<number | null>(null);
+  useEffect(() => {
+    onEditingChange?.(editingRow !== null || bulkEditing);
+  }, [editingRow, bulkEditing, onEditingChange]);
   const [editState, setEditState] = useState<EditState>({
     transactionDate: '',
     amount: '',
@@ -186,7 +205,7 @@ export function ImportReview({
     () => new Map(payees?.map(payee => [payee.name.trim().toLowerCase(), payee.logo])),
     [payees]
   );
-  const { data: settings } = useUserSettings();
+  const { date } = useDateFormatter();
   const { data: baseCurrency = DEFAULT_CURRENCY } = useBaseCurrency();
 
   // -------------------------------------------------------------------------
@@ -213,7 +232,7 @@ export function ImportReview({
   // Auto-assign on first load
   // -------------------------------------------------------------------------
   useEffect(() => {
-    if (transactions.length === 0 || categories.length === 0) return;
+    if (posted || transactions.length === 0 || categories.length === 0) return;
 
     let changed = false;
     let count = 0;
@@ -431,7 +450,7 @@ export function ImportReview({
   // -------------------------------------------------------------------------
   const formatDate = (dateStr: string): string => {
     try {
-      return globalFormatDate(dateStr, settings?.dateFormat);
+      return date(dateStr);
     } catch {
       return dateStr;
     }
@@ -439,12 +458,12 @@ export function ImportReview({
 
   const categoryDisplayName = (name: string): string =>
     categoryPath(categories, categoryMappings[name], 'display') ||
-    translateCategoryName(tCategories, name);
+    (posted ? name : translateCategoryName(tCategories, name));
 
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
-  return (
+  const review = (
     <div className="import-review space-y-4">
       {transactions.some(transaction =>
         transaction.validationErrors?.some(error => error.startsWith('AI_UNAVAILABLE:'))
@@ -502,7 +521,7 @@ export function ImportReview({
             <>
               <span className="text-text-tertiary">·</span>
               <span className="font-semibold text-amber-600">
-                {stats.duplicates} {t('review.stats.duplicates')}
+                {stats.duplicates} {t('review.stats.duplicates', { count: stats.duplicates })}
               </span>
             </>
           )}
@@ -510,7 +529,7 @@ export function ImportReview({
             <>
               <span className="text-text-tertiary">·</span>
               <span className="font-semibold text-red-600">
-                {stats.errors} {t('review.stats.errors')}
+                {stats.errors} {t('review.stats.errors', { count: stats.errors })}
               </span>
             </>
           )}
@@ -530,7 +549,10 @@ export function ImportReview({
             return (
               <button
                 key={f}
-                onClick={() => setFilter(f)}
+                onClick={() => {
+                  if (posted && filter !== f) setSelectedRows(new Set());
+                  setFilter(f);
+                }}
                 className={`px-3 py-1 text-sm rounded-md transition-colors capitalize ${
                   filter === f
                     ? f === 'all'
@@ -559,7 +581,7 @@ export function ImportReview({
       </div>
 
       {/* ── Category mapping summary (collapsible info) ───────────────────── */}
-      {uniqueCategories.length > 0 && (
+      {!posted && uniqueCategories.length > 0 && (
         <details className="group border border-border rounded-lg overflow-hidden">
           <summary className="cursor-pointer select-none flex items-center justify-between px-4 py-3 bg-surface-elevated text-sm hover:bg-surface transition-colors">
             <span className="flex items-center space-x-2 font-medium text-text-primary">
@@ -696,6 +718,9 @@ export function ImportReview({
       {/* ── Bulk-edit toolbar ─────────────────────────────────────────────── */}
       {selectedRows.size > 0 && (
         <ImportReviewBulkEdit
+          key={bulkRevision}
+          postedCategories={posted ? categories : undefined}
+          onDraftChange={posted ? setBulkEditing : undefined}
           transactions={transactions}
           selected={selectedRows}
           partners={partners}
@@ -706,21 +731,35 @@ export function ImportReview({
             if (editingRow !== null && rows[editingRow] !== transactions[editingRow])
               setEditingRow(null);
             onTransactionsChange(rows);
-            setSelectedRows(new Set());
+            if (posted) {
+              setBulkRevision(value => value + 1);
+              setFilter('all');
+            } else setSelectedRows(new Set());
           }}
-          onRemove={() => {
-            onTransactionsChange(transactions.filter((_, idx) => !selectedRows.has(idx)));
-            setEditingRow(null);
-            setSelectedRows(new Set());
-          }}
+          onRemove={
+            posted
+              ? undefined
+              : () => {
+                  onTransactionsChange(transactions.filter((_, idx) => !selectedRows.has(idx)));
+                  setEditingRow(null);
+                  setSelectedRows(new Set());
+                }
+          }
           onClear={() => setSelectedRows(new Set())}
         />
       )}
 
       {/* ── Transactions table ────────────────────────────────────────────── */}
-      <div className="review-ledger border border-border rounded-lg">
+      <div
+        className="review-ledger border border-border rounded-lg"
+        data-posted={posted || undefined}
+      >
         <div className="review-scroll">
-          <table role="table" className="w-full table-fixed" aria-label={t('wizard.review.title')}>
+          <table
+            role="table"
+            className="w-full table-fixed"
+            aria-label={posted ? t('bank:postedReview.title') : t('wizard.review.title')}
+          >
             <colgroup>
               <col className="review-select" />
               <col className="review-date" />
@@ -773,7 +812,7 @@ export function ImportReview({
                 </th>
                 {showSource && (
                   <th role="columnheader" scope="col" className="review-source">
-                    {t('review.table.source')}
+                    {sourceLabel}
                   </th>
                 )}
                 <th role="columnheader" scope="col" className="review-status">
@@ -833,9 +872,14 @@ export function ImportReview({
                         role="row"
                         className={[
                           'review-row border-t border-border transition-colors',
+                          bankSync && !isSelected && !isDuplicate && !hasErrors
+                            ? 'bg-primary/5'
+                            : '',
                           isEditing ? 'review-row-editing' : '',
                           isSelected
-                            ? 'bg-primary/5'
+                            ? posted
+                              ? 'bg-primary/15'
+                              : 'bg-primary/5'
                             : isDuplicate
                               ? 'bg-amber-500/5 hover:bg-amber-500/10'
                               : hasErrors
@@ -967,12 +1011,14 @@ export function ImportReview({
                           <span aria-hidden="true" className="review-field-label">
                             {t('review.table.category')}
                           </span>
-                          {isEditing ? (
+                          {isEditing && !(posted && hasSplits) ? (
                             <CategoryCombobox
                               value={editState.category}
                               onValueChange={(name, id) => {
-                                setEditState(s => ({ ...s, category: name }));
-                                rememberCategorySelection(name, id);
+                                const value =
+                                  (posted && categoryPath(categories, id, 'display')) || name;
+                                setEditState(s => ({ ...s, category: value }));
+                                rememberCategorySelection(value, id);
                               }}
                               placeholder={t('review.table.noCategory')}
                               className="w-full text-sm"
@@ -1076,10 +1122,10 @@ export function ImportReview({
                         {showSource && (
                           <td role="cell" className="review-source text-text-secondary">
                             <span aria-hidden="true" className="review-field-label">
-                              {t('review.table.source')}
+                              {sourceLabel}
                             </span>
-                            <p className="break-all">{transaction.sourceFileName}</p>
-                            <p className="mt-1 text-xs">
+                            {!posted && <p className="break-all">{transaction.sourceFileName}</p>}
+                            <p className="break-words text-xs">
                               {sourceAccountNames[transaction.sourceUploadId ?? ''] ||
                                 transaction.accountName}
                             </p>
@@ -1089,6 +1135,11 @@ export function ImportReview({
                         {/* Status badges */}
                         <td role="cell" className="review-status">
                           <div className="flex flex-wrap items-center gap-1">
+                            {posted && !hasErrors && (
+                              <Badge variant="info" size="sm">
+                                {t('bank:postedReview.status')}
+                              </Badge>
+                            )}
                             {isDuplicate && (
                               <Badge variant="warning" size="sm">
                                 {t('review.labels.duplicate')}
@@ -1321,12 +1372,24 @@ export function ImportReview({
         />
       )}
       {/* ── Footer hint ───────────────────────────────────────────────────── */}
-      {stats.categorized < stats.total && (
+      {!posted && stats.categorized < stats.total && (
         <div className="flex items-start space-x-2 text-xs text-text-secondary bg-warning/5 border border-warning/30 rounded-lg px-3 py-2.5">
           <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
           <span>{t('review.categorizationHint', { count: stats.total - stats.categorized })}</span>
         </div>
       )}
     </div>
+  );
+
+  // Match the import wizard's review padding and its default card fallback.
+  if (!bankSync) return review;
+  return (
+    <>
+      <Card className="has-[.import-review]:p-3 sm:has-[.import-review]:p-5">{review}</Card>
+      {postedReview?.renderActions(
+        selectedRows.size ? [...selectedRows] : filteredTransactions.map(t => t.originalIndex),
+        selectedRows.size > 0
+      )}
+    </>
   );
 }

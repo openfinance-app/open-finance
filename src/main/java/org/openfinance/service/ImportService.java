@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -65,6 +66,7 @@ import org.openfinance.repository.PayeeRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.repository.UserSettingsRepository;
+import org.openfinance.security.EncryptionContext;
 import org.openfinance.service.history.ReversibleOperation;
 import org.openfinance.service.parser.CsvParser;
 import org.openfinance.service.parser.OfxParser;
@@ -269,6 +271,7 @@ public class ImportService {
                     file.getAccountId(),
                     categoryMappings,
                     skipDuplicates,
+                    null,
                     progress.slice(processed, session.getTotalTransactions()));
             processed += file.getTotalTransactions();
             imported += source.getImportedCount();
@@ -627,6 +630,10 @@ public class ImportService {
                         "Cannot import to inactive account: " + accountId);
             }
         }
+        if (BankImportReview.FORMAT.equals(session.getFileFormat())) {
+            BankImportReview.requireTarget(session, accountId);
+            return session;
+        }
         if (importSessionRepository.selectReviewAccount(
                         sessionId, userId, accountId, LocalDateTime.now())
                 != 1) {
@@ -708,6 +715,7 @@ public class ImportService {
             Long userId,
             ImportReviewRequest review) {
         transferImportService.resolveOfxTransfers(session, transactions);
+        BankImportReview.validate(session, transactions, objectMapper);
         // Detect duplicates with the currently selected account
         validateImportedSplitAmounts(transactions, session.getAccountId(), userId);
         detectDuplicates(transactions, session.getAccountId(), session.getFileFormat(), userId);
@@ -748,7 +756,42 @@ public class ImportService {
                             "categoryMappings", review.getCategoryMappings(),
                             "skipDuplicates", review.isSkipDuplicates()));
         }
+        if (BankImportReview.FORMAT.equals(session.getFileFormat())) {
+            if (review != null)
+                BankImportReview.saveOpeningChoice(extraMetadata, review.getBankOpeningBalance());
+            return BankImportReview.serialize(
+                    objectMapper, transactions, fileCurrency, extraMetadata);
+        }
         return serializeTransactions(transactions, ledgerBalance, fileCurrency, extraMetadata);
+    }
+
+    /** Keep rules and remote categorization outside the ledger write transaction. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<ImportedTransaction> prepareBankImport(Long sessionId, Long userId) {
+        ImportSession session = getSessionForUser(sessionId, userId);
+        BankImportReview.requireReserved(session);
+        try (ImportProgressTracker.Task progress = progressTracker.start(sessionId, userId)) {
+            return reviewFile(session, progress);
+        }
+    }
+
+    @Transactional
+    @ReversibleOperation(
+            entity = EntityType.IMPORT,
+            operation = OperationType.CREATE,
+            userArgument = 1,
+            idArgument = 0)
+    public ImportSession confirmBankImport(
+            Long sessionId, Long userId, List<ImportedTransaction> rows) {
+        if (importSessionRepository.beginBankPosting(
+                        sessionId, userId, LocalDateTime.now(ZoneOffset.UTC))
+                != 1) throw new IllegalStateException("Bank import is no longer reserved");
+        ImportSession session = getSessionForUser(sessionId, userId);
+        BankImportReview.validateAutomatic(session, rows, objectMapper);
+        try (ImportProgressTracker.Task progress = progressTracker.start(sessionId, userId)) {
+            return executeConfirmation(
+                    session, sessionId, session.getAccountId(), Map.of(), true, rows, progress);
+        }
     }
 
     /**
@@ -781,7 +824,7 @@ public class ImportService {
                         accountId,
                         categoryMappings,
                         skipDuplicates,
-                        org.openfinance.security.EncryptionContext.getKey());
+                        EncryptionContext.getKey());
         return session;
     }
 
@@ -818,6 +861,10 @@ public class ImportService {
                 .ifPresent(
                         session -> {
                             if (session.isTerminal()) return;
+                            if (BankImportReview.FORMAT.equals(session.getFileFormat())) {
+                                BankImportReview.retry(session);
+                                return;
+                            }
                             session.setStatus(ImportStatus.FAILED);
                             session.setErrorMessage(truncate(errorMessage, 1000));
                             session.setCompletedAt(LocalDateTime.now());
@@ -855,11 +902,7 @@ public class ImportService {
                 accountId,
                 skipDuplicates);
 
-        if (importSessionRepository.beginConfirmationExecution(sessionId, userId) != 1) {
-            throw new IllegalStateException(
-                    "Import has already been started or is no longer confirmable");
-        }
-        ImportSession session = getSessionForUser(sessionId, userId);
+        ImportSession session = beginConfirmation(sessionId, userId);
 
         // Accept IMPORTING as well: startConfirmImport() flips the status to IMPORTING
         // synchronously
@@ -878,9 +921,18 @@ public class ImportService {
                             accountId,
                             categoryMappings,
                             skipDuplicates,
+                            null,
                             progress)
                     : confirmFiles(session, files, categoryMappings, skipDuplicates, progress);
         }
+    }
+
+    private ImportSession beginConfirmation(Long sessionId, Long userId) {
+        if (importSessionRepository.beginConfirmationExecution(sessionId, userId) != 1) {
+            throw new IllegalStateException(
+                    "Import has already been started or is no longer confirmable");
+        }
+        return getSessionForUser(sessionId, userId);
     }
 
     private ImportSession executeConfirmation(
@@ -889,13 +941,17 @@ public class ImportService {
             Long accountId,
             Map<String, Long> categoryMappings,
             boolean skipDuplicates,
+            List<ImportedTransaction> preparedBankRows,
             ImportProgressTracker.Task progress) {
         Long sessionId = session.getId();
         Long userId = session.getUserId();
-        List<ImportedTransaction> transactions = deserializeTransactions(session.getMetadata());
+        boolean autoAdd = preparedBankRows != null;
+        List<ImportedTransaction> transactions =
+                autoAdd ? preparedBankRows : deserializeTransactions(session.getMetadata());
+        BankImportReview.requireTarget(session, accountId);
         transactions.forEach(row -> row.setImportSessionId(importSessionId));
         transferImportService.resolveOfxTransfers(session, transactions);
-        prepareUnreviewedTransactions(session, transactions, userId, progress);
+        if (!autoAdd) prepareUnreviewedTransactions(session, transactions, userId, progress);
         progress.update(Phase.PREPARING, 0, transactions.size());
         validateImportedSplitAmounts(
                 transactions, accountId != null ? accountId : session.getAccountId(), userId);
@@ -999,6 +1055,9 @@ public class ImportService {
                                         new ResourceNotFoundException(
                                                 "Account not found: " + targetAccountId));
 
+        LocalDate bankOpeningDate =
+                BankImportReview.prepareAccount(
+                        session, account, objectMapper, transactionRepository);
         if (!account.getIsActive()) {
             throw new IllegalArgumentException(
                     "Cannot import to inactive account: " + targetAccountId);
@@ -1015,6 +1074,8 @@ public class ImportService {
                     transactions.stream()
                             .filter(tx -> tx.hasErrors() && !tx.isSkippedByRule())
                             .collect(Collectors.toList());
+            if (autoAdd && !errorTxs.isEmpty())
+                throw new IllegalStateException("Bank transactions need manual review");
 
             List<ImportedTransaction> validTxs =
                     transactions.stream()
@@ -1068,6 +1129,7 @@ public class ImportService {
                     Transaction transaction =
                             convertToTransaction(
                                     importedTx, targetAccountId, userId, categoryMappings);
+                    transaction.setBankReviewPending(autoAdd);
                     List<TransactionSplitRequest> splits =
                             prepareImportedSplits(
                                     transaction, importedTx, userId, categoryMappings, Map.of());
@@ -1081,6 +1143,8 @@ public class ImportService {
                             saved, saved.getDescription(), saved.getNotes());
                     imported++;
                 } catch (Exception e) {
+                    if (BankImportReview.FORMAT.equals(session.getFileFormat()))
+                        throw new IllegalStateException("Bank transaction could not be saved", e);
                     log.error("Error saving transaction: {}", e.getMessage(), e);
                     saveFailed++;
                 } finally {
@@ -1146,7 +1210,7 @@ public class ImportService {
                     session.getErrorCount(),
                     session.getSkippedCount());
 
-            invalidateImportedSnapshots(userId, toImport);
+            invalidateImportedSnapshots(userId, toImport, bankOpeningDate);
 
             persistImportSession(session);
             if (session.getId() != null)
@@ -1264,65 +1328,11 @@ public class ImportService {
     }
 
     /**
-     * Detect duplicate transactions using a tiered strategy:
-     *
-     * <ol>
-     *   <li><strong>Tier 0 ΓÇö Intra-session reference match</strong>: If the incoming transaction
-     *       carries a non-blank {@code referenceNumber}, check whether any <em>earlier</em>
-     *       transaction in the same import batch shares the same reference for the same account.
-     *       This catches the common case of importing the same OFX/QFX file a second time before
-     *       the first import is confirmed.
-     *   <li><strong>Tier 1 ΓÇö DB exact reference match</strong>: If the incoming transaction has a
-     *       non-blank {@code referenceNumber}, look for an existing persisted transaction on the
-     *       same account with the same {@code externalReference}. A match is authoritative ΓÇö no
-     *       fuzzy fallback is needed.
-     *   <li><strong>Tier 2 ΓÇö Fuzzy date/amount/payee match</strong>: Fall back to the classic
-     *       heuristic: date ┬▒1 day, same absolute amount (using {@link BigDecimal#compareTo} to
-     *       ignore scale), and ΓëÑ85 % payee similarity via Levenshtein distance. Used for QIF
-     *       files and any file where no reference is available.
-     * </ol>
-     *
-     * <p>When a duplicate is detected the transaction is annotated with a {@code DUPLICATE:}
-     * validation message <em>and</em> the {@code potentialDuplicate} flag is set to {@code true} so
-     * that callers can inspect either surface.
-     *
-     * @param transactions the imported transactions to check
-     * @param accountId the target account (detection is skipped when {@code null})
-     * @param userId the user ID (currently reserved for future per-user scoping)
-     */
-    /**
-     * Detect duplicate transactions using a tiered strategy.
-     *
-     * <p><strong>Tier 0 and Tier 1 are only active for formats that produce globally-unique
-     * transaction IDs</strong> (currently OFX/QFX via FITID). QIF {@code N} fields are cheque
-     * numbers ΓÇö not unique IDs ΓÇö and CSV reference columns are bank-dependent and unreliable.
-     * Using them as authoritative keys would produce false positives (e.g. two different
-     * transactions sharing check number "1042") and false negatives (skipping Tier 2 for a QIF
-     * transaction that is in fact a fuzzy duplicate). See {@link
-     * #isReferenceAuthoritative(String)}.
-     *
-     * <ol>
-     *   <li><strong>Tier 0 ΓÇö Intra-session reference match</strong> (OFX/QFX only): If two
-     *       transactions in the same import batch share the same {@code referenceNumber} (FITID),
-     *       the second is a definite duplicate. Catches the "import same file twice before
-     *       confirming" case.
-     *   <li><strong>Tier 1 ΓÇö DB exact reference match</strong> (OFX/QFX only): If the incoming
-     *       transaction's FITID matches an {@code externalReference} already stored in the DB for
-     *       this account, it is a definite duplicate. No fuzzy fallback is needed.
-     *   <li><strong>Tier 2 ΓÇö Fuzzy date/amount/payee match</strong> (all formats): Date ┬▒1 day,
-     *       same absolute amount ({@link BigDecimal#compareTo} to handle scale), and ΓëÑ85 % payee
-     *       similarity via Levenshtein. Always runs for QIF and CSV; also runs for OFX/QFX
-     *       transactions that have no reference number or that survived Tier 0/1.
-     * </ol>
-     *
-     * <p>When a duplicate is detected the {@code DUPLICATE:} message is added to {@code
-     * validationErrors} <em>and</em> {@code potentialDuplicate} is set to {@code true}.
-     *
-     * @param transactions the imported transactions to check
-     * @param accountId the target account (detection is skipped when {@code null})
-     * @param fileFormat the import file format (e.g. {@code "OFX"}, {@code "QIF"}, {@code "CSV"})
-     *     ΓÇö controls whether Tier 0/1 are active
-     * @param userId the user ID (reserved for future per-user scoping)
+     * Flag duplicates for review within each destination account. OFX and QFX identify movements by
+     * FITID, while bank imports use references scoped to the provider and remote account. Distinct
+     * authoritative IDs from the same source can represent identical purchases. When comparing
+     * across sources or against manual and CSV entries, fall back to date, amount and transaction
+     * text. Recheck after edits and again at confirmation.
      */
     private void detectDuplicates(
             List<ImportedTransaction> transactions,
@@ -1420,24 +1430,11 @@ public class ImportService {
         return scopes;
     }
 
-    /**
-     * Returns {@code true} when the given file format produces account-scoped transaction IDs that
-     * are safe to use as authoritative duplicate-detection keys (Tier 0 intra-session and Tier 1 DB
-     * exact-match).
-     *
-     * <p>Only OFX and QFX qualify: their {@code FITID} field is defined by the OFX specification to
-     * be unique per financial institution and account.
-     *
-     * <p>QIF {@code N} fields are paper cheque numbers ΓÇö not unique transaction IDs. CSV
-     * reference columns vary wildly by bank export format and may be absent, a cheque number, or an
-     * actual unique ID. Neither is safe to use as an authoritative key without format-specific
-     * knowledge.
-     *
-     * @param fileFormat the import file format string (case-insensitive)
-     * @return {@code true} for OFX/QFX; {@code false} for QIF, CSV and unknown formats
-     */
+    /** QIF cheque numbers and arbitrary CSV references may be reused across transactions. */
     private boolean isReferenceAuthoritative(String fileFormat) {
-        return "OFX".equalsIgnoreCase(fileFormat) || "QFX".equalsIgnoreCase(fileFormat);
+        return BankImportReview.FORMAT.equals(fileFormat)
+                || "OFX".equalsIgnoreCase(fileFormat)
+                || "QFX".equalsIgnoreCase(fileFormat);
     }
 
     /**
@@ -1874,8 +1871,14 @@ public class ImportService {
 
     /** An imported posting affects its date and every later cached balance. */
     private void invalidateImportedSnapshots(Long userId, List<ImportedTransaction> transactions) {
-        transactions.stream()
-                .map(ImportedTransaction::getTransactionDate)
+        invalidateImportedSnapshots(userId, transactions, null);
+    }
+
+    private void invalidateImportedSnapshots(
+            Long userId, List<ImportedTransaction> transactions, LocalDate openingDate) {
+        java.util.stream.Stream.concat(
+                        java.util.stream.Stream.ofNullable(openingDate),
+                        transactions.stream().map(ImportedTransaction::getTransactionDate))
                 .filter(java.util.Objects::nonNull)
                 .min(LocalDate::compareTo)
                 .filter(date -> !date.isAfter(ReportingClock.today()))
@@ -3082,7 +3085,7 @@ public class ImportService {
      * @param userId the user who owns the categories
      * @return the resolved or created category ID, or null if path is blank
      */
-    private Long resolveOrCreateHierarchicalCategory(String categoryPath, Long userId) {
+    Long resolveOrCreateHierarchicalCategory(String categoryPath, Long userId) {
         if (categoryPath == null || categoryPath.isBlank()) {
             return null;
         }

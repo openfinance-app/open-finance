@@ -47,4 +47,9 @@ public enum AccountType {
     public String getDisplayName() {
         return displayName;
     }
+
+    /** Bank sync imports booked transactions into the cash ledger, including for locked capital. */
+    public boolean supportsBankSync() {
+        return this == CHECKING || this == SAVINGS || this == LOCKED_SAVINGS || this == OTHER;
+    }
 }

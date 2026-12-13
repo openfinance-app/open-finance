@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
+import { ConfirmBankSync } from '@/components/bank/ConfirmBankSync';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
@@ -203,7 +205,7 @@ export function TransactionDetailModal({
         {/* ── Content ── */}
         <div className="p-6">
           {/* Amount hero */}
-          <div className="mb-6 p-4 bg-background border border-border rounded-lg flex items-center justify-between">
+          <div className="mb-6 p-4 bg-background border border-border rounded-lg flex flex-wrap gap-2 items-center justify-between">
             <div>
               <p className="text-sm text-muted-foreground mb-1">{t('detail.amountLabel')}</p>
               <p className={cn('text-3xl font-bold font-mono', typeConfig.color)}>
@@ -212,6 +214,7 @@ export function TransactionDetailModal({
               </p>
             </div>
             <div className="flex gap-2 flex-wrap justify-end">
+              {transaction.bankReviewPending && <BankSyncBadge />}
               {transaction.isReconciled && (
                 <Badge variant="success">{t('detail.badges.reconciled')}</Badge>
               )}
@@ -223,6 +226,13 @@ export function TransactionDetailModal({
               )}
             </div>
           </div>
+
+          {transaction.bankReviewPending && (
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <p className="flex-[1_1_15rem] text-sm text-text-secondary">{t('bankReview.hint')}</p>
+              <ConfirmBankSync ids={[transaction.id]} onConfirmed={onClosed} />
+            </div>
+          )}
 
           {/* Tabs */}
           <div className="border-b border-border mb-6">

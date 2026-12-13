@@ -16,6 +16,8 @@ export function countActiveFilters(values: unknown[]): number {
 
 export function getTransactionFilterCounts(filters: TransactionFilters) {
   const additionalCount = countActiveFilters([
+    filters.bankSynced,
+    filters.bankReviewPending,
     filters.payee,
     filters.tag,
     filters.minAmount,

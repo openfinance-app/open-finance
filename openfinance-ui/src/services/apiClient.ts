@@ -61,6 +61,9 @@ apiClient.interceptors.response.use(
     return response;
   },
   (error: AxiosError) => {
+    // A provider setup request can contain a bank login or a one-time token.
+    const logError =
+      import.meta.env.MODE !== 'test' && !error.config?.url?.startsWith('/bank-connections');
     if (error.response) {
       // Server responded with error status
       const status = error.response.status;
@@ -102,23 +105,23 @@ apiClient.interceptors.response.use(
         // fall through and let the rejection propagate to the calling component.
       } else if (status === 403) {
         // Forbidden — silent in tests to keep vitest output minimal
-        if (import.meta.env.MODE !== 'test') {
+        if (logError) {
           console.error('Access forbidden:', error.response.data);
         }
       } else if (status >= 500) {
         // Server error — silent in tests to keep vitest output minimal
-        if (import.meta.env.MODE !== 'test') {
+        if (logError) {
           console.error('Server error:', error.response.data);
         }
       }
     } else if (error.request) {
       // Request was made but no response received — silent in tests (MSW)
-      if (import.meta.env.MODE !== 'test') {
+      if (logError) {
         console.error('No response from server:', error.request);
       }
     } else {
       // Something else happened — silent in tests
-      if (import.meta.env.MODE !== 'test') {
+      if (logError) {
         console.error('Request error:', error.message);
       }
     }

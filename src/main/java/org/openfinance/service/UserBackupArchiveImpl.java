@@ -58,6 +58,7 @@ public class UserBackupArchiveImpl implements UserBackupArchive {
                     "payees",
                     "budgets",
                     "import_sessions",
+                    "bank_sync_items",
                     "transactions",
                     "transactions_archive",
                     "transaction_splits",
@@ -80,6 +81,7 @@ public class UserBackupArchiveImpl implements UserBackupArchive {
                     "security_audit_log");
     private static final Map<String, String> CHILDREN =
             Map.of(
+                    "bank_sync_items", "account_id:accounts",
                     "transaction_splits", "transaction_id:transactions",
                     "interest_rate_variations", "account_id:accounts",
                     "budget_alerts", "budget_id:budgets",
@@ -307,6 +309,10 @@ public class UserBackupArchiveImpl implements UserBackupArchive {
                                 historyBackup.reserve(
                                         data.get("operation_history"), ids, sourceKey);
                                 assertNoForeignDependents(userId);
+                                // Portable backups never contain live bank credentials. Unlink the
+                                // replaced ledgers.
+                                jdbc.update(
+                                        "DELETE FROM bank_connections WHERE user_id = ?", userId);
                                 jdbc.update("DELETE FROM search_tokens WHERE user_id = ?", userId);
                                 List<String> reverse = new ArrayList<>(TABLES);
                                 Collections.reverse(reverse);

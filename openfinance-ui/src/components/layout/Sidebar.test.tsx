@@ -22,6 +22,11 @@ vi.mock('@/hooks/useBreakpoint', () => ({
 }));
 
 let mockIsPropertyRentalAvailable = true;
+let mockLiveDemo = false;
+vi.mock('@/hooks/useSecurityConfig', () => ({
+  useSecurityConfig: () => ({ data: { liveDemoEnabled: mockLiveDemo } }),
+}));
+
 vi.mock('@/hooks/useCountryToolConfig', () => ({
   useCountryToolConfig: () => ({
     isPropertyRentalAvailable: mockIsPropertyRentalAvailable,
@@ -41,7 +46,9 @@ describe('Sidebar', () => {
     mockIsCollapsed = false;
     mockIsMobile = false;
     mockIsPropertyRentalAvailable = true;
+    mockLiveDemo = false;
     mockHasSessionHistory = true;
+    window.history.replaceState({}, '', '/');
   });
 
   describe('Desktop', () => {
@@ -63,6 +70,34 @@ describe('Sidebar', () => {
       expect(screen.getByText('Accounts')).toBeInTheDocument();
       expect(screen.getByText('Assets')).toBeInTheDocument();
       expect(screen.getByText('Liabilities')).toBeInTheDocument();
+    });
+
+    it('keeps the file import link and exposes Bank sync under its own toggle', () => {
+      renderWithProviders(<Sidebar />);
+      expect(screen.getByRole('link', { name: 'Import' })).toHaveAttribute('href', '/import');
+      const toggle = screen.getByRole('button', { name: 'Expand Import' });
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(window.location.pathname).toBe('/');
+      const bank = screen.getByRole('link', { name: 'Bank sync' });
+      expect(bank).toHaveAttribute('href', '/bank-connections');
+      fireEvent.click(bank);
+      expect(bank).toHaveAttribute('aria-current', 'page');
+    });
+
+    it.each(['/import', '/bank-connections?review=2'])('opens Import on %s', path => {
+      window.history.replaceState({}, '', path);
+      renderWithProviders(<Sidebar />);
+      expect(screen.getByRole('link', { name: 'Bank sync' })).toBeVisible();
+    });
+
+    it('keeps bank sync out of the shared demo', () => {
+      mockLiveDemo = true;
+      window.history.replaceState({}, '', '/import');
+      renderWithProviders(<Sidebar />);
+      expect(screen.getByRole('link', { name: 'Import' })).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Bank sync' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Import/ })).not.toBeInTheDocument();
     });
 
     it('renders tools group', () => {

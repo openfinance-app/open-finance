@@ -1,6 +1,6 @@
 import { useHoldingDrilldown } from '@/components/dashboard/useHoldingDrilldown';
 import type { HoldingContributor } from '@/types/dashboard';
-import { Building2 } from 'lucide-react';
+import { InstitutionIcon } from '@/components/icons/financial-icons';
 import { useTranslation } from 'react-i18next';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useAssets } from '@/hooks/useAssets';
@@ -163,7 +163,7 @@ export default function InstitutionBreakdown({
     return (
       <div className="bg-surface rounded-lg p-6 border border-red-500/50">
         <div className="flex items-center gap-2 mb-4">
-          <Building2 className="h-5 w-5 text-red-500" />
+          <InstitutionIcon className="size-5 text-red-500" aria-hidden="true" />
           <h3 className="plate-label ">{t('institutionBreakdown.title')}</h3>
         </div>
         <p role="alert" className="text-sm text-red-500">
@@ -176,7 +176,7 @@ export default function InstitutionBreakdown({
   return (
     <div className="bg-surface rounded-lg p-6 border border-border hover:border-border/70 transition-colors h-full flex flex-col">
       <div className="flex items-center gap-2 mb-4">
-        <Building2 className="h-5 w-5 text-primary" />
+        <InstitutionIcon className="size-5 text-primary" aria-hidden="true" />
         <h3 className="plate-label ">{t('institutionBreakdown.title')}</h3>
       </div>
       {unavailable && (
@@ -220,7 +220,7 @@ export default function InstitutionBreakdown({
                         />
                       ) : (
                         <span className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
-                          <Building2 className="h-3.5 w-3.5 text-primary" />
+                          <InstitutionIcon className="size-3.5 text-primary" aria-hidden="true" />
                         </span>
                       )}
                       <span

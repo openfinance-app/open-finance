@@ -87,6 +87,27 @@ describe('RecentTransactionsCard', () => {
     expect(screen.getByText('Transactions')).toBeInTheDocument();
   });
 
+  it('labels pending bank transactions on tap without opening the transaction', async () => {
+    const user = userEvent.setup();
+    const rows = transactions.map((row, i) => ({
+      ...row,
+      bankSynced: i < 2,
+      bankReviewPending: i === 0,
+    }));
+    renderWithProviders(<RecentTransactionsCard transactions={rows} />);
+    const badge = screen.getByRole('button', { name: 'Bank sync' });
+    expect(badge).toHaveTextContent(/^$/);
+    expect(badge.querySelector('svg')).toBeInTheDocument();
+    await user.pointer({ keys: '[TouchA]', target: badge });
+    const tooltip = await screen.findByRole('tooltip', { name: 'Bank sync' });
+    expect(tooltip).toBeVisible();
+    await user.pointer({ keys: '[TouchA]', target: tooltip });
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await user.pointer({ keys: '[TouchA]', target: badge });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('renders transaction descriptions', () => {
     renderWithProviders(<RecentTransactionsCard transactions={transactions} />);
     expect(screen.getAllByText('Salary').length).toBeGreaterThanOrEqual(1);

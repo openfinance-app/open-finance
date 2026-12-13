@@ -16,7 +16,8 @@ import { decimalValue, ExactDecimal, exactSum } from '@/utils/exact-decimal';
  */
 
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
-import { Globe2, Building2, Home, Eye, EyeOff } from 'lucide-react';
+import { Globe2, Home, Eye, EyeOff } from 'lucide-react';
+import { InstitutionIcon } from '@/components/icons/financial-icons';
 import {
   ComposableMap,
   Geographies,
@@ -499,7 +500,7 @@ export default function FinancialMap({ baseCurrency = DEFAULT_CURRENCY }: Financ
         <div className="mt-4 space-y-2 w-full max-w-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-sm text-text-secondary">
-              <Building2 className="h-3.5 w-3.5" />
+              <InstitutionIcon className="size-3.5" aria-hidden="true" />
               {t('financialMap.institutions')}
               {totalAccounts > 0 && (
                 <span className="text-xs text-text-muted">({totalAccounts})</span>

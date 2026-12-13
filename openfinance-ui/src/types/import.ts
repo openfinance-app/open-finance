@@ -47,7 +47,7 @@ export type ImportSessionStatus =
 /**
  * File format types
  */
-export type FileFormat = 'QIF' | 'OFX' | 'CSV' | 'JSON' | 'BATCH';
+export type FileFormat = 'QIF' | 'OFX' | 'CSV' | 'JSON' | 'BATCH' | 'BANK';
 
 /** Live work counters; rows are committed when the import session completes. */
 export interface ImportProgressResponse {
@@ -178,6 +178,7 @@ export interface ImportConfirmRequest {
 export interface ImportReviewOptions {
   categoryMappings: Record<string, number>;
   skipDuplicates: boolean;
+  bankOpeningBalance?: string;
 }
 
 /**

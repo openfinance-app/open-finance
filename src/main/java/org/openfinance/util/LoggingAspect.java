@@ -61,11 +61,13 @@ public class LoggingAspect {
             Pattern.compile("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
 
     /** Pointcut for all methods in service layer */
-    @Pointcut("within(org.openfinance.service..*)")
+    // Bank calls carry short-lived logins, challenge answers and access URLs.
+    @Pointcut("within(org.openfinance.service..*) && !within(org.openfinance.service.bank..*)")
     public void serviceMethods() {}
 
     /** Pointcut for all methods in controller layer */
-    @Pointcut("within(org.openfinance.controller..*)")
+    @Pointcut(
+            "within(org.openfinance.controller..*) && !within(org.openfinance.controller.BankConnectionController)")
     public void controllerMethods() {}
 
     /** Pointcut for methods annotated with @Logged */

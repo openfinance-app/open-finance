@@ -49,6 +49,8 @@ import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
+import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
+import { bankConnectionPath } from '@/constants/bank';
 import { InterestRateVariationsSection } from './InterestRateVariationsSection';
 import { AccountForm } from './AccountForm';
 import { useAccount, useAccountBalanceHistory, useUpdateAccount } from '@/hooks/useAccounts';
@@ -83,6 +85,7 @@ const periodOptions = [
 
 interface AccountDetailModalProps {
   accountId: number;
+  bankLinked?: boolean;
   onClose: () => void;
   onEdit?: () => void;
 }
@@ -93,6 +96,7 @@ type Tab = 'overview' | 'interest' | 'attachments';
 
 export function AccountDetailModal({
   accountId,
+  bankLinked,
   onClose: onClosed,
   onEdit,
 }: AccountDetailModalProps) {
@@ -213,7 +217,10 @@ export function AccountDetailModal({
                 <LoadingSkeleton className="h-6 w-40" />
               ) : (
                 <>
-                  <h2 className="text-xl font-bold text-foreground">{account?.name}</h2>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className="text-xl font-bold text-foreground">{account?.name}</h2>
+                    {account && bankLinked && <BankSyncBadge />}
+                  </div>
                   <p className="text-sm text-muted-foreground">
                     {account ? t('form.types.' + account.type) : ''} · {account?.currency}
                     {account?.institution && (
@@ -225,6 +232,19 @@ export function AccountDetailModal({
                           className="rounded-sm text-primary underline underline-offset-4 hover:text-text-primary"
                         >
                           {account.institution.name}
+                        </Link>
+                      </>
+                    )}
+                    {account && bankLinked && (
+                      <>
+                        <span className="hidden sm:inline"> · </span>
+                        <Link
+                          to={bankConnectionPath(account.id)}
+                          onClick={onClose}
+                          className="flex w-fit items-center gap-1 rounded-sm text-primary underline underline-offset-4 hover:text-text-primary sm:inline-flex"
+                        >
+                          {t('bank:manageConnection')}
+                          <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
                         </Link>
                       </>
                     )}
@@ -463,9 +483,9 @@ export function AccountDetailModal({
                                 highlight: tx.id,
                               })}
                               key={tx.id}
-                              className="flex items-center justify-between gap-3 p-3 rounded-lg hover:bg-surface-elevated transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3 rounded-lg hover:bg-surface-elevated transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
-                              <div className="flex min-w-0 flex-1 items-center gap-3">
+                              <div className="flex min-w-0 flex-[1_1_9rem] items-center gap-3">
                                 <div className="w-9 h-9 rounded-full bg-surface-elevated flex items-center justify-center shrink-0">
                                   {tx.category?.icon ? (
                                     <span className="text-base">{tx.category.icon}</span>
@@ -485,7 +505,7 @@ export function AccountDetailModal({
                               </div>
                               <span
                                 className={cn(
-                                  'inline-flex shrink-0 items-baseline whitespace-nowrap font-mono font-semibold text-sm',
+                                  'ms-auto inline-flex max-w-full items-baseline font-mono font-semibold text-sm',
                                   tx.type === 'EXPENSE' ? 'text-error' : 'text-success'
                                 )}
                               >

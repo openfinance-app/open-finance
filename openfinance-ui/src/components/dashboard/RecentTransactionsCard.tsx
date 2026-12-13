@@ -7,6 +7,7 @@ import type { Transaction } from '../../types/transaction';
 import type { Payee } from '../../types/payee';
 import { formatDate } from '../../utils/date';
 import { Badge } from '@/components/ui/Badge';
+import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { useActivePayees } from '@/hooks/usePayees';
 import { useUserSettings } from '@/hooks/useUserSettings';
@@ -212,6 +213,7 @@ export default function RecentTransactionsCard({
                       }
                     />
                   </div>
+                  {transaction.bankReviewPending && <BankSyncBadge />}
                   {isFutureDate(transaction.date, today) && (
                     <Badge
                       variant="warning"

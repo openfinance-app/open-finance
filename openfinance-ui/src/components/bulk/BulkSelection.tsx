@@ -190,7 +190,13 @@ export function SelectionCheckbox({ id, className }: { id: number; className?: s
   );
 }
 
-export function BulkToolbar({ embedded = false }: { embedded?: boolean }) {
+export function BulkToolbar({
+  embedded = false,
+  children,
+}: {
+  embedded?: boolean;
+  children?: ReactNode;
+}) {
   const context = useContext(BulkContext);
   const { t } = useTranslation('common');
   if (!context || (context.selected.size === 0 && !context.result)) return null;
@@ -222,6 +228,7 @@ export function BulkToolbar({ embedded = false }: { embedded?: boolean }) {
             {t('bulk.selected', { count: selected.size })}
           </span>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            {children}
             {context.canEdit && (
               <Button
                 variant="outline"

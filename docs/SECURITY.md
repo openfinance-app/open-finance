@@ -190,6 +190,16 @@ Every authentication event is written to `security_audit_log`:
 | `Referrer-Policy`           | `strict-origin-when-cross-origin`          | Controls referrer leakage       |
 | `Permissions-Policy`        | `camera=(), microphone=(), geolocation=()` | Restricts browser APIs          |
 
+### Bank discovery
+
+The browser first searches [bank-directory.json](../openfinance-ui/public/bank-directory.json) on the current installation. It requests that file without credentials, redirects or a search term. Matching, ranking and logo selection run locally. The [release tool](../scripts/bank-directory/README.md) runs separately. The application never uses an entry from the directory as an authorization URL or institution ID.
+
+On a miss, or if the local resource fails to load, the browser waits for a pause in typing and sends the bank name and optional preferred country to the signed-in user's Open-Finance server. Enter only a bank name or BIC. The server can send the term to Lunch Flow, BankSync, SimpleFIN Bridge and a signed Sophtron search. Public Sophtron data and Enable Banking listings are filtered on the server. Enable Banking's public picker receives only the country. Public lists can be cached in memory for up to an hour. Searches and authenticated responses are never written to the release directory or shared between users.
+
+For a local match, **Check other providers** sends the selected bank's public name only to relevant providers missing from partial directories. An authenticated lookup can use the current user's most recent usable, unpaused Enable Banking or Sophtron connection. The three SimpleFIN services use public searches. Discovery never claims a setup token or reads an account. Provider endpoints are fixed in the backend, redirects are disabled and downloads are size limited. The shared demo blocks live bank requests.
+
+Enable Banking and Sophtron look up the selected bank with the user’s provider credentials during setup. Only an authenticated response supplies an institution ID. Open-Finance requires the user to confirm the selection or choose a branch before continuing. For SimpleFIN, the service issuing the one-time token determines the accounts shared with Open-Finance.
+
 ### CSRF
 
 CSRF protection is intentionally omitted. The API is stateless, uses JWT in `Authorization` headers (not cookies), and browser cross-origin requests do not automatically include JWT tokens — the CSRF attack surface does not apply.

@@ -458,6 +458,14 @@ public class Transaction {
     @Convert(converter = EncryptedStringConverter.class)
     private String externalReference;
 
+    /** Cleared by explicit review, independently of provenance and reconciliation. */
+    @Column(name = "bank_review_pending", nullable = false, updatable = false)
+    private boolean bankReviewPending;
+
+    public boolean isBankSynced() {
+        return org.openfinance.util.BankReference.isBank(externalReference);
+    }
+
     /**
      * Unique identifier linking two transactions in a transfer operation.
      *

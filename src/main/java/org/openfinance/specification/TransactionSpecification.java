@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.openfinance.dto.TransactionSearchCriteria;
+import org.openfinance.entity.ImportSession;
 import org.openfinance.entity.RealEstateProperty;
 import org.openfinance.entity.Transaction;
 import org.springframework.data.jpa.domain.Specification;
@@ -71,6 +72,20 @@ public class TransactionSpecification {
             // Always exclude soft-deleted transactions
             predicates.add(criteriaBuilder.equal(root.get("isDeleted"), false));
 
+            if (Boolean.TRUE.equals(criteria.getBankReviewPending())) {
+                predicates.add(criteriaBuilder.isTrue(root.get("bankReviewPending")));
+            }
+            if (Boolean.TRUE.equals(criteria.getBankSynced())) {
+                // externalReference is encrypted. Use the import's durable, non-sensitive origin.
+                Subquery<Long> bankSessions = query.subquery(Long.class);
+                Root<ImportSession> session = bankSessions.from(ImportSession.class);
+                bankSessions
+                        .select(session.get("id"))
+                        .where(
+                                criteriaBuilder.equal(session.get("userId"), userId),
+                                criteriaBuilder.equal(session.get("fileFormat"), "BANK"));
+                predicates.add(root.get("importSessionId").in(bankSessions));
+            }
             if (criteria.getImportSessionId() != null) {
                 predicates.add(
                         criteriaBuilder.equal(

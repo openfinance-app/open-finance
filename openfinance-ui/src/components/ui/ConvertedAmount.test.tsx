@@ -5,6 +5,10 @@ vi.mock('@/context/CurrencyDisplayContext', () => ({
   useCurrencyDisplay: vi.fn(),
 }));
 
+vi.mock('@/context/VisibilityContext', () => ({
+  useVisibility: () => ({ isAmountsVisible: true }),
+}));
+
 vi.mock('@/hooks/useSecondaryConversion', () => ({
   useSecondaryConversion: () => ({
     secondaryCurrency: 'GBP',

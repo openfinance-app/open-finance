@@ -257,7 +257,12 @@ export function useUpdateTransactions(): UseMutationResult<
     onSuccess: (data, variables) => {
       queryClient.setQueryData(['import-sessions', variables.sessionId, encryptionEnabled], data);
       queryClient.invalidateQueries({ queryKey: ['import-sessions'] });
-      queryClient.invalidateQueries({ queryKey: ['import-transactions', variables.sessionId] });
+      // Bank saves exit review or immediately confirm. A background preview can race
+      // confirmation, when the server no longer accepts requests for the draft.
+      queryClient.invalidateQueries({
+        queryKey: ['import-transactions', variables.sessionId],
+        refetchType: data.fileFormat === 'BANK' ? 'none' : 'active',
+      });
     },
   });
 }

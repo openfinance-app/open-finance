@@ -9,7 +9,9 @@ import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useState, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Building2, Plus, Pencil, Trash2, Upload, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, Upload, X } from 'lucide-react';
+import { InstitutionIcon } from '@/components/icons/financial-icons';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -218,20 +220,39 @@ export function InstitutionManagementSettings() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <LoadingSkeleton className="h-12" />
-        <LoadingSkeleton className="h-24" />
-        <LoadingSkeleton className="h-24" />
-      </div>
-    );
-  }
+  const header = (
+    <PageHeader
+      title={t('title')}
+      description={t('description')}
+      actions={
+        !error && (
+          <Button variant="primary" onClick={openCreateForm} disabled={isLoading}>
+            <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+            {t('addInstitution')}
+          </Button>
+        )
+      }
+    />
+  );
 
-  if (error) {
+  if (isLoading || error) {
     return (
-      <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-        {t('loadError')}
+      <div className="xl:p-8">
+        {header}
+        {error ? (
+          <div
+            role="alert"
+            className="p-4 bg-error/10 border border-error/20 rounded-lg text-error"
+          >
+            {t('loadError')}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <LoadingSkeleton className="h-12" />
+            <LoadingSkeleton className="h-24" />
+            <LoadingSkeleton className="h-24" />
+          </div>
+        )}
       </div>
     );
   }
@@ -241,18 +262,8 @@ export function InstitutionManagementSettings() {
   const customInstitutions = filteredInstitutions?.filter(inst => !inst.isSystem) || [];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-[1_1_18rem]">
-          <h2 className="plate-label">{t('title')}</h2>
-          <p className="text-sm text-text-secondary mt-1">{t('description')}</p>
-        </div>
-        <Button variant="primary" onClick={openCreateForm}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('addInstitution')}
-        </Button>
-      </div>
+    <div className="space-y-6 xl:p-8">
+      {header}
 
       {/* Search */}
       <div className="relative">
@@ -264,16 +275,22 @@ export function InstitutionManagementSettings() {
           onChange={e => setSearchQuery(e.target.value)}
           className="pl-10"
         />
-        <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
+        <InstitutionIcon
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-text-muted"
+          aria-hidden="true"
+        />
       </div>
 
       {/* Custom Institutions Section */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium text-text-primary">{t('custom.title')}</h3>
+        <h2 className="text-lg font-medium text-text-primary">{t('custom.title')}</h2>
         {customInstitutions.length === 0 ? (
           allCustomInstitutions.length === 0 ? (
             <Card className="p-6 text-center">
-              <Building2 className="h-12 w-12 mx-auto text-text-muted mb-3" />
+              <InstitutionIcon
+                className="size-12 mx-auto text-text-muted mb-3"
+                aria-hidden="true"
+              />
               <p className="text-text-secondary">{t('custom.empty')}</p>
               <Button variant="primary" className="mt-4" onClick={openCreateForm}>
                 <Plus className="h-4 w-4 mr-2" />
@@ -282,7 +299,10 @@ export function InstitutionManagementSettings() {
             </Card>
           ) : (
             <Card className="p-6 text-center">
-              <Building2 className="h-12 w-12 mx-auto text-text-muted mb-3" />
+              <InstitutionIcon
+                className="size-12 mx-auto text-text-muted mb-3"
+                aria-hidden="true"
+              />
               <p className="text-text-secondary">{t('custom.noResults')}</p>
             </Card>
           )
@@ -300,13 +320,13 @@ export function InstitutionManagementSettings() {
                           className="h-8 w-8 rounded object-contain bg-white"
                         />
                       ) : (
-                        <Building2 className="h-5 w-5 text-primary" />
+                        <InstitutionIcon className="size-5 text-primary" aria-hidden="true" />
                       )}
                     </div>
                     <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <h4 className="font-display text-base uppercase tracking-[0.06em] text-text-primary">
+                      <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary">
                         {inst.name}
-                      </h4>
+                      </h3>
                       {inst.bic && <p className="text-xs text-text-muted">{inst.bic}</p>}
                       {inst.country && (
                         <p className="text-xs text-text-muted">
@@ -342,9 +362,9 @@ export function InstitutionManagementSettings() {
 
       {/* System Institutions Section */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium text-text-primary">
+        <h2 className="text-lg font-medium text-text-primary">
           {t('system.title', { count: systemInstitutions.length })}
-        </h3>
+        </h2>
         <p className="text-sm text-text-secondary">{t('system.description')}</p>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
           {systemInstitutions.slice(0, showAllSystem ? undefined : 12).map(inst => (
@@ -358,11 +378,11 @@ export function InstitutionManagementSettings() {
                       className="h-8 w-8 rounded object-contain bg-white"
                     />
                   ) : (
-                    <Building2 className="h-5 w-5 text-primary" />
+                    <InstitutionIcon className="size-5 text-primary" aria-hidden="true" />
                   )}
                 </div>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <h4 className="font-medium text-text-primary">{inst.name}</h4>
+                  <h3 className="font-medium text-text-primary">{inst.name}</h3>
                   {inst.bic && <p className="text-xs text-text-muted">{inst.bic}</p>}
                 </div>
               </div>

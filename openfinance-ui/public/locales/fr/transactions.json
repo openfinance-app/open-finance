@@ -33,7 +33,9 @@
     "from": "Du",
     "to": "Au",
     "excludeTransfers": "Virements exclus",
-    "includeSubcategories": "Inclure les sous-catégories"
+    "bankSynced": "Synchronisées avec la banque",
+    "includeSubcategories": "Inclure les sous-catégories",
+    "bankReviewPending": "Opérations bancaires à confirmer"
   },
   "loadError": "Impossible de charger les transactions. Veuillez réessayer ultérieurement.",
   "empty": {
@@ -199,6 +201,7 @@
     "noTransactions": "Aucune transaction trouvée",
     "badges": {
       "future": "Futur",
+      "bankSynced": "Synchro bancaire",
       "split": "Ventilé"
     },
     "aria": {
@@ -395,5 +398,15 @@
     "tooLong": "Utilisez au maximum 50 caractères par étiquette.",
     "remove": "Supprimer l’étiquette {{tag}}",
     "limit": "Limite de {{count}} étiquettes atteinte"
+  },
+  "bankReview": {
+    "hint": "Déjà ajoutée au registre. La confirmation retire le badge sans modifier le solde ni le rapprochement.",
+    "confirm": "Confirmer l’opération",
+    "selection_one": "Confirmer 1 opération bancaire",
+    "selection_other": "Confirmer {{count}} opérations bancaires",
+    "error": "Impossible de confirmer la sélection. Réessayez.",
+    "empty": "Aucune opération bancaire à confirmer",
+    "complete": "Aucune opération à confirmer ne correspond aux filtres actuels.",
+    "showAll": "Voir toutes les opérations"
   }
 }

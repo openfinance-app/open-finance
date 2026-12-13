@@ -5,13 +5,15 @@
  * Uses the full ALL_COUNTRIES list from countryUtils so every country (including
  * Switzerland, CH) is available.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 import { useComboboxNavigation } from '@/hooks/useComboboxNavigation';
 import { ALL_COUNTRIES, countryFlagClass } from '@/utils/countryUtils';
+import { normalizeSearchText } from '@/utils/searchMatch';
 
 export { ALL_COUNTRIES } from '@/utils/countryUtils';
 
@@ -39,6 +41,7 @@ export function CountrySelector({
   className,
 }: CountrySelectorProps) {
   const { t } = useTranslation('common');
+  const { locale } = useLocale();
   const resolvedPlaceholder = placeholder ?? t('country.selectCountry');
   const resolvedSearchPlaceholder = searchPlaceholder ?? t('country.searchCountry');
   const resolvedNoMatch = noMatch ?? t('country.noMatch');
@@ -56,16 +59,23 @@ export function CountrySelector({
     }
   }, [open]);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const countries = useMemo(() => {
+    const names =
+      locale !== 'en' && Intl.DisplayNames
+        ? new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' })
+        : undefined;
+    const options = ALL_COUNTRIES.map(({ code, name }) => {
+      const label = names?.of(code) ?? name;
+      return { code, name: label, search: normalizeSearchText([code, label, name].join(' ')) };
+    });
+    return names ? options.sort((a, b) => a.name.localeCompare(b.name, locale)) : options;
+  }, [locale]);
+  const normalizedQuery = normalizeSearchText(searchQuery);
   const visibleCountries = normalizedQuery
-    ? ALL_COUNTRIES.filter(
-        c =>
-          c.name.toLowerCase().includes(normalizedQuery) ||
-          c.code.toLowerCase().includes(normalizedQuery)
-      )
-    : ALL_COUNTRIES;
+    ? countries.filter(country => country.search.includes(normalizedQuery))
+    : countries;
 
-  const selectedCountry = ALL_COUNTRIES.find(c => c.code === value);
+  const selectedCountry = countries.find(c => c.code === value);
 
   const handleSelect = (code: string) => {
     onValueChange(code);

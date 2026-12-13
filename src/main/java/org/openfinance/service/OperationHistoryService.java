@@ -431,8 +431,10 @@ public class OperationHistoryService {
                                             && change.before() != null)
                     .forEach(
                             change -> {
-                                if ("IMPORTING".equals(change.before().get("status")))
+                                if ("IMPORTING".equals(change.before().get("status"))) {
                                     change.before().put("status", "REVIEWING");
+                                    change.before().put("bank_posting_until", null);
+                                }
                             });
         }
         OperationHistory entry =

@@ -112,6 +112,8 @@ export interface TransactionSplitResponse {
 }
 
 export interface Transaction {
+  bankSynced?: boolean;
+  bankReviewPending?: boolean;
   exactValues?: Record<string, string>;
   id: number;
   userId: number;
@@ -274,6 +276,8 @@ export interface InvestmentQuote {
 }
 
 export interface TransactionFilters {
+  bankSynced?: boolean;
+  bankReviewPending?: boolean;
   recordId?: number;
   includeSubcategories?: boolean;
   payeeExact?: boolean;

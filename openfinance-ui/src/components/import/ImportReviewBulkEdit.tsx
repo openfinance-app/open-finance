@@ -1,5 +1,5 @@
 import { LinkedText } from '@/components/ui/LinkedText';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { PayeeCombobox } from '@/components/ui/PayeeSelector';
 import type { ImportTransactionDTO } from '@/types/import';
+import { categoryPath, type CategoryPathNode } from '@/utils/category-path';
 import { equalDecimals } from '@/utils/exact-decimal';
 import { getCurrencySymbol } from '@/utils/currency';
 import {
@@ -26,7 +27,9 @@ interface Props {
   onApply: (rows: ImportTransactionDTO[]) => void;
   onCategory: (name: string, id?: number) => void;
   onClear: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
+  postedCategories?: CategoryPathNode[];
+  onDraftChange?: (editing: boolean) => void;
 }
 
 interface BulkTextDraft {
@@ -88,6 +91,8 @@ export function ImportReviewBulkEdit({
   onCategory,
   onClear,
   onRemove,
+  postedCategories,
+  onDraftChange,
 }: Props) {
   const { t } = useTranslation('import');
   const id = useId();
@@ -115,6 +120,8 @@ export function ImportReviewBulkEdit({
   const invalidZero = hasTransactions && equalDecimals(amount, 0);
   const editDescription = hasTransactions && (description.clear || !!description.text.trim());
   const editNotes = hasTransactions && (notes.clear || !!notes.text.trim());
+  const hasPostedSplits = postedCategories && rows.some(row => row.splits.length);
+  const allSplit = !!hasPostedSplits && rows.every(row => row.splits.length);
   const canApply =
     !invalidZero &&
     !invalidTags &&
@@ -123,7 +130,7 @@ export function ImportReviewBulkEdit({
       amount ||
       editDescription ||
       editNotes ||
-      category.name.trim() ||
+      (!allSplit && category.name.trim()) ||
       payee.trim() ||
       tags.length
     );
@@ -131,6 +138,11 @@ export function ImportReviewBulkEdit({
     ...new Set(rows.map(row => row.currency || row.reviewCurrency || baseCurrency)),
   ];
   const hasPair = [...selected].some(index => partners.has(index));
+  const editing = canApply || invalidZero || invalidTags;
+  useEffect(() => {
+    onDraftChange?.(editing);
+    return () => onDraftChange?.(false);
+  }, [editing, onDraftChange]);
 
   function apply(): void {
     if (!canApply) return;
@@ -145,7 +157,8 @@ export function ImportReviewBulkEdit({
           : updateReviewedDateAndAmount(row, row.transactionDate, amountChange);
       return {
         ...updateReviewedDateAndAmount(row, date || row.transactionDate, amountChange),
-        ...(category.name.trim() && { category: category.name.trim() }),
+        ...(category.name.trim() &&
+          !(postedCategories && row.splits.length) && { category: category.name.trim() }),
         ...(payee.trim() && { payee: payee.trim() }),
         ...(editDescription &&
           !row.openingBalance && { description: description.clear ? '' : description.text }),
@@ -166,16 +179,18 @@ export function ImportReviewBulkEdit({
         <span id={`${id}-selected`} className="mr-auto text-sm font-semibold text-primary">
           {t('review.bulkAction.selected', { count: selected.size })}
         </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={onRemove}
-          title={t('review.actions.removeSelected')}
-          className="text-error"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        {onRemove && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={onRemove}
+            title={t('review.actions.removeSelected')}
+            className="text-error"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"
@@ -191,10 +206,19 @@ export function ImportReviewBulkEdit({
           <span className="review-bulk-label">{t('review.table.category')}</span>
           <CategoryCombobox
             value={category.name}
-            onValueChange={(name, id) => setCategory({ name, id })}
+            disabled={allSplit}
+            onValueChange={(name, id) =>
+              setCategory({
+                name: (postedCategories && categoryPath(postedCategories, id, 'display')) || name,
+                id,
+              })
+            }
             placeholder={t('review.bulkAction.setCategory')}
             className="w-full h-10"
           />
+          {hasPostedSplits && (
+            <p className="mt-1 text-xs text-text-secondary">{t('bank:postedReview.splitHint')}</p>
+          )}
         </div>
         <div>
           <span className="review-bulk-label">{t('review.table.payee')}</span>

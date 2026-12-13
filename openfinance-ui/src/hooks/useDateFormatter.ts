@@ -34,5 +34,5 @@ export function useDateFormatter() {
     },
     [date, time]
   );
-  return { date, dateTime, time, timeZone };
+  return { date, dateTime, time, timeZone, dateFormat };
 }
