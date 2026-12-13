@@ -50,18 +50,22 @@ More views — budgets, liabilities, real estate, calculators, categories, impor
 
 ## Quick Start — Docker (Recommended)
 
-Requires [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/).
+Requires [Docker](https://docs.docker.com/get-docker/), [Docker Compose](https://docs.docker.com/compose/) and OpenSSL.
 
 ```bash
 git clone https://github.com/openfinance-app/open-finance.git
 cd open-finance
 
-cp .env.example .env
-
-# Generate a secure JWT signing secret (required, min 32 chars)
-JWT=$(openssl rand -hex 32) && sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=${JWT}|" .env && rm .env.bak
-
-docker compose up -d
+# Generate separate keys for login and bank sync on the first install.
+if [ ! -e .env ]; then
+  (
+    umask 077
+    jwt=$(openssl rand -hex 32) &&
+    bank=$(openssl rand -hex 32) &&
+    sed -e "s/^JWT_SECRET=.*/JWT_SECRET=$jwt/" \
+        -e "s/^BANK_SYNC_KEY=.*/BANK_SYNC_KEY=$bank/" .env.example > .env
+  )
+fi && docker compose up -d
 # Open http://localhost:8080
 
 # demo user: demo/demo123 or register a new account
