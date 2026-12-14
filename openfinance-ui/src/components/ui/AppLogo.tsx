@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { cn } from '@/lib/utils';
 
 interface AppLogoProps {
@@ -37,7 +38,7 @@ const SPOKES = [90, 210, 330].map(deg => {
 });
 
 export function AppLogo({ size = 32, showText = true, className }: AppLogoProps) {
-  const id = 'of-logo';
+  const id = useId();
 
   return (
     <div className={cn('flex items-center gap-2.5', className)}>

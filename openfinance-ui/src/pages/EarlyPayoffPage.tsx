@@ -10,10 +10,8 @@ export default function EarlyPayoffPage() {
 
   return (
     <div className="xl:p-8">
-      <PageHeader title={t('earlyPayoff.title')} description={t('earlyPayoff.description')} />
-      <div className="mt-8">
-        <EarlyPayoffCalculator />
-      </div>
+      <PageHeader title={t('earlyPayoff.title')} help={t('earlyPayoff.description')} />
+      <EarlyPayoffCalculator />
     </div>
   );
 }

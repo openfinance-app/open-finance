@@ -191,7 +191,7 @@ export function PropertyMovementsSection({ property }: { property: RealEstatePro
       </div>
       <Link
         to={buildTransactionsLink({ realEstateId: property.id })}
-        className="inline-flex py-2 text-sm text-primary underline underline-offset-4"
+        className="text-link inline-flex py-2 text-sm"
       >
         {t('assets:costEntry.transactions')}
       </Link>

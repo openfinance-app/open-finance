@@ -1,3 +1,4 @@
+import { toLocalISODate } from '@/utils/date';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -90,13 +91,15 @@ describe('Asset price history currencies', () => {
       ['6M', 6],
       ['1Y', 12],
     ] as const) {
-      await userEvent.click(screen.getByRole('button', { name: range }));
+      const period = screen.getByRole('button', { name: range });
+      await userEvent.click(period);
+      expect(period).toHaveAttribute('aria-pressed', 'true');
       const start = new Date(end);
       start.setMonth(start.getMonth() - months);
       expect(history).toHaveBeenLastCalledWith(
         'BTC-USD',
-        start.toISOString().split('T')[0],
-        end.toISOString().split('T')[0],
+        toLocalISODate(start),
+        toLocalISODate(end),
         'EUR'
       );
     }

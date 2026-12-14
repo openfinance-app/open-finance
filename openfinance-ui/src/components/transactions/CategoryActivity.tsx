@@ -25,7 +25,7 @@ export function CategoryTransactionCount({ node, scope = 'total' }: CategoryActi
         includeSubcategories,
         excludeTransfers: true,
       })}
-      className="inline-flex min-h-11 items-center rounded-sm underline decoration-border-strong underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
+      className="text-link inline-flex min-h-11 items-center lg:min-h-8"
       aria-label={t(
         includeSubcategories ? 'aria.viewSubtreeTransactions' : 'aria.viewDirectTransactions',
         { name: node.name }

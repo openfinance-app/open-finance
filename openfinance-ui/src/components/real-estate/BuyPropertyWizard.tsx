@@ -311,9 +311,10 @@ export function BuyPropertyWizard({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-error">
-          {error}
-        </p>
+        <div role="alert" className="space-y-1 text-sm">
+          <p className="text-error">{error}</p>
+          {fundingLocked && <p className="text-text-secondary">{t('wizard.fundingLocked')}</p>}
+        </div>
       )}
 
       {/* Actions */}

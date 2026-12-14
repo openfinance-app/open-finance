@@ -1,3 +1,4 @@
+import { SortableColumn } from '@/components/ui/SortButton';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { Link } from 'react-router';
@@ -21,7 +22,7 @@ import { formatExactNumber } from '@/utils/format';
 import { useState, useEffect } from 'react';
 import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Trash2, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { PhysicalAssetCard } from './PhysicalAssetCard';
@@ -53,23 +54,6 @@ interface AssetListProps {
   onView?: (asset: Asset) => void;
   highlightedId?: number | null;
   onCompletePurchase?: (asset: Asset) => void;
-}
-
-function SortIcon({
-  columnKey,
-  sortConfig,
-}: {
-  columnKey: SortKey;
-  sortConfig: SortConfig | null;
-}) {
-  if (!sortConfig || sortConfig.key !== columnKey) {
-    return <ChevronsUpDown className="inline h-3.5 w-3.5 ml-1 text-text-tertiary" />;
-  }
-  return sortConfig.direction === 'asc' ? (
-    <ChevronUp className="inline h-3.5 w-3.5 ml-1 text-primary" />
-  ) : (
-    <ChevronDown className="inline h-3.5 w-3.5 ml-1 text-primary" />
-  );
 }
 
 export function AssetList({
@@ -183,11 +167,14 @@ export function AssetList({
     },
   ];
 
-  const thClass = (align: 'left' | 'right' = 'left') =>
-    cn(
-      'py-3 px-4 text-sm font-medium text-text-secondary cursor-pointer select-none hover:text-text-primary transition-colors',
-      align === 'right' ? 'text-right' : 'text-left'
-    );
+  const sortColumn = (key: SortKey, label: string, align: 'left' | 'right' = 'left') => (
+    <SortableColumn
+      label={label}
+      align={align}
+      direction={sortConfig?.key === key ? sortConfig.direction : undefined}
+      onSort={() => handleSort(key)}
+    />
+  );
 
   return (
     <>
@@ -246,30 +233,17 @@ export function AssetList({
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
-                  <th className={thClass()} onClick={() => handleSort('name')}>
-                    {t('table.name')} <SortIcon columnKey="name" sortConfig={sortConfig} />
-                  </th>
-                  <th className={thClass()} onClick={() => handleSort('type')}>
-                    {t('table.type')} <SortIcon columnKey="type" sortConfig={sortConfig} />
-                  </th>
+                  {sortColumn('name', t('table.name'))}
+                  {sortColumn('type', t('table.type'))}
                   <th className="text-left py-3 px-4 text-sm font-medium text-text-secondary">
                     {t('table.symbol')}
                   </th>
                   <th className="text-right py-3 px-4 text-sm font-medium text-text-secondary">
                     {t('table.quantity')}
                   </th>
-                  <th className={thClass('right')} onClick={() => handleSort('totalValue')}>
-                    {t('table.currentValue')}{' '}
-                    <SortIcon columnKey="totalValue" sortConfig={sortConfig} />
-                  </th>
-                  <th className={thClass('right')} onClick={() => handleSort('totalCost')}>
-                    {t('table.costBasis')}{' '}
-                    <SortIcon columnKey="totalCost" sortConfig={sortConfig} />
-                  </th>
-                  <th className={thClass('right')} onClick={() => handleSort('gainPercentage')}>
-                    {t('table.gainLoss')}{' '}
-                    <SortIcon columnKey="gainPercentage" sortConfig={sortConfig} />
-                  </th>
+                  {sortColumn('totalValue', t('table.currentValue'), 'right')}
+                  {sortColumn('totalCost', t('table.costBasis'), 'right')}
+                  {sortColumn('gainPercentage', t('table.gainLoss'), 'right')}
                   <th className="text-left py-3 px-4 text-sm font-medium text-text-secondary">
                     {t('table.account')}
                   </th>
@@ -375,7 +349,7 @@ export function AssetList({
                           <Link
                             to={`/accounts?highlight=${asset.accountId}`}
                             onClick={event => event.stopPropagation()}
-                            className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                            className="text-link"
                           >
                             {asset.accountName}
                           </Link>
@@ -529,7 +503,7 @@ export function AssetList({
                           <Link
                             to={`/accounts?highlight=${asset.accountId}`}
                             onClick={event => event.stopPropagation()}
-                            className="min-w-0 break-words text-right text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                            className="text-link min-w-0 text-right"
                           >
                             {asset.accountName}
                           </Link>

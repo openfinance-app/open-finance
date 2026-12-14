@@ -114,7 +114,10 @@ describe('Imported liability conversion', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: /00000000001/ }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByLabelText('Agreed principal (EUR)')).toHaveValue('800');
+    expect(screen.getByLabelText(/Agreed principal/i)).toHaveValue('800');
+    expect(screen.getByRole('button', { name: 'About Loan terms' })).toHaveAccessibleDescription(
+      /Review the agreed principal and the total already borrowed/
+    );
     expect(screen.getByLabelText('Liability type')).toHaveValue('LOAN');
     expect(
       screen.getByLabelText('Monthly payment, excluding insurance (optional) (EUR)')
@@ -417,7 +420,7 @@ it.each([
     { target: { value } }
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review existing payments' }));
-  expect(await screen.findByText(error)).toBeVisible();
+  expect(await screen.findByText(error, { selector: '[role="alert"]' })).toBeVisible();
   expect(state.mutateAsync).not.toHaveBeenCalled();
 });
 

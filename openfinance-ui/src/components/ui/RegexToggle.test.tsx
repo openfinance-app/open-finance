@@ -30,6 +30,9 @@ describe('RegexToggle', () => {
 
   it('applies a highlighted style when enabled', () => {
     renderWithProviders(<RegexToggle enabled={true} onChange={vi.fn()} />);
-    expect(screen.getByRole('button').className).toContain('bg-primary/20');
+    expect(screen.getByRole('button', { pressed: true })).toHaveClass(
+      'aria-pressed:bg-primary/10',
+      'aria-pressed:text-primary-strong'
+    );
   });
 });

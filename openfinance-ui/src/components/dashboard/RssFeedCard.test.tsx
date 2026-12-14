@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import RssFeedCard from './RssFeedCard';
+import RssFeedCard from '@/components/dashboard/RssFeedCard';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 
 const useFinanceNewsMock = vi.fn();
@@ -88,8 +88,14 @@ describe('RssFeedCard', () => {
 
     renderWithProviders(<RssFeedCard />);
 
-    const discardButtons = screen.getAllByTitle('Discard this feed item');
-    fireEvent.click(discardButtons[0]);
+    screen.getByRole('button', { name: 'Market updates today' }).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Some details');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const discardButtons = screen.getAllByRole('button', { name: 'Discard this feed item' });
+    await user.click(discardButtons[0]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText('Market updates today')).not.toBeInTheDocument();
   });
 });

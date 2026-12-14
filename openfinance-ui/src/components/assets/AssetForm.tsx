@@ -319,6 +319,11 @@ export function AssetForm({
         }
       >
         <FormSection title={t('common:formLayout.assetIdentity')}>
+          {asset?.investmentTracked && (
+            <p id="investment-ledger-hint" className="text-sm text-text-secondary">
+              {t('form.investmentTracked')}
+            </p>
+          )}
           {/* Top Row: Type and Account */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Asset Type */}
@@ -369,7 +374,7 @@ export function AssetForm({
                     <label htmlFor="accountId" className="text-sm font-medium text-text-primary">
                       {t('form.account')}
                     </label>
-                    <HelpTooltip text={t('form.accountHint')} />
+                    {!asset?.investmentTracked && <HelpTooltip text={t('form.accountHint')} />}
                   </div>
                   <Controller
                     name="accountId"
@@ -454,21 +459,22 @@ export function AssetForm({
           <div className="grid grid-cols-1 md:grid-cols-3 items-end gap-4">
             {/* Quantity */}
             <div>
-              <div className="mb-1.5 flex items-center gap-1.5">
-                <label htmlFor="quantity" className="text-sm font-medium text-text-primary">
-                  {t('form.quantity')}
-                  {'\u00a0*'}
-                </label>
-                {asset?.investmentTracked && (
-                  <HelpTooltip text={t('form.investmentTracked')} className="shrink-0" />
-                )}
-              </div>
+              <label
+                htmlFor="quantity"
+                className="mb-1.5 block text-sm font-medium text-text-primary"
+              >
+                {t('form.quantity')}
+                {'\u00a0*'}
+              </label>
               <Controller
                 name="quantity"
                 control={control}
                 render={({ field }) => (
                   <NumberInput
                     id="quantity"
+                    aria-describedby={
+                      asset?.investmentTracked ? 'investment-ledger-hint' : undefined
+                    }
                     readOnly={asset?.investmentTracked}
                     value={field.value}
                     onChange={field.onChange}

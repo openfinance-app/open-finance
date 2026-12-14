@@ -75,7 +75,7 @@ function AppLayoutInner({ children }: AppLayoutProps) {
         <main
           ref={scrollRef}
           className={cn(
-            'flex-1 overflow-y-auto overflow-x-hidden',
+            'flex-1 overflow-y-auto overflow-x-hidden scroll-pb-20 md:scroll-pb-24',
             'bg-background',
             isMobile ? 'p-4 pb-28' : 'p-6 lg:p-8'
           )}

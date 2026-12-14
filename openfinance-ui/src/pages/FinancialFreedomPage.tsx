@@ -24,13 +24,8 @@ export default function FinancialFreedomPage() {
 
   return (
     <div className="xl:p-8">
-      <PageHeader
-        title={t('financialFreedom.title')}
-        description={t('financialFreedom.description')}
-      />
-      <div className="mt-8">
-        <FinancialFreedomCalculator />
-      </div>
+      <PageHeader title={t('financialFreedom.title')} help={t('financialFreedom.description')} />
+      <FinancialFreedomCalculator />
     </div>
   );
 }

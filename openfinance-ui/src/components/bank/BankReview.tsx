@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useBeforeUnload, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { BankSyncIcon } from '@/components/icons/financial-icons';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { BankOpeningReview } from '@/components/bank/BankOpeningReview';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -144,6 +143,7 @@ export function BankReview({
     <div className="xl:p-8">
       <PageHeader
         title={t(balanceOnly ? 'opening.review' : 'review.title')}
+        help={inReview && !balanceOnly ? t('review.explain') : undefined}
         description={accountName}
         actions={
           <>
@@ -192,12 +192,6 @@ export function BankReview({
               />
             </form>
           )}
-          {!balanceOnly && (
-            <div className="flex items-start gap-3 mb-4 text-sm bg-primary/5 border border-primary/30 rounded-lg px-4 py-3">
-              <BankSyncIcon className="size-4 shrink-0 text-primary mt-0.5" aria-hidden="true" />
-              <p>{t('review.explain')}</p>
-            </div>
-          )}
           {session.errorMessage === 'BANK_RETRY' && (
             <p role="alert" className="text-error text-sm mb-3">
               {t('review.retryApproval')} {opening && t('opening.retry')}
@@ -220,7 +214,6 @@ export function BankReview({
               <label className="flex items-center gap-2 min-h-11 cursor-pointer text-sm grow">
                 <input
                   type="checkbox"
-                  className="size-4 accent-primary"
                   checked={skipDuplicates}
                   onChange={event => setSkip(event.target.checked)}
                 />
@@ -238,7 +231,6 @@ export function BankReview({
               {t('review.save')}
             </Button>
             <Button
-              className="bg-primary bg-linear-to-b"
               onClick={() => {
                 if (checkOpening()) setDialog('approve');
               }}

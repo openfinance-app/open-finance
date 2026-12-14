@@ -9,23 +9,21 @@
  *
  * Requirements: REQ-2.1.3, REQ-2.1.4 (User Login & Authentication)
  */
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ROUTES } from '@/constants/routes';
-import { Lock, User, Shield, Eye, EyeOff, AlertCircle, AlertTriangle } from 'lucide-react';
+import { Lock, User, Shield, AlertCircle, AlertTriangle } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { AppLogo } from '@/components/ui/AppLogo';
+import { AuthHeader } from '@/components/layout/AuthHeader';
 import { createLoginSchema, type LoginFormData } from '@/validators/authSchemas';
 import { useLogin } from '@/hooks/useAuth';
 import { resolveEncryptionEnabled, useSecurityConfig } from '@/hooks/useSecurityConfig';
-import { LanguageSelector } from '@/components/settings/LanguageSelector';
-
-const passwordRevealButtonClass =
-  'absolute right-0 top-7 h-10 w-10 inline-flex items-center justify-center text-text-muted hover:text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 /**
  * LoginPage component
@@ -172,28 +170,21 @@ export default function LoginPage() {
   const liveDemo = securityConfig.data?.liveDemoEnabled === true;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 relative overflow-hidden">
+    <div className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-4 sm:py-8">
       {/* Guilloché medallion field behind the vault door */}
       <div
         aria-hidden="true"
-        className="bg-guilloche pointer-events-none absolute left-1/2 top-1/2 h-[880px] w-[880px] -translate-x-1/2 -translate-y-1/2 [mask-image:radial-gradient(closest-side,black_20%,transparent_72%)]"
+        className="bg-guilloche pointer-events-none absolute -z-10 left-1/2 top-1/2 h-[880px] w-[880px] -translate-x-1/2 -translate-y-1/2 [mask-image:radial-gradient(closest-side,black_20%,transparent_72%)]"
       />
-      <div className="absolute top-4 right-4 z-10" role="region" aria-label="Language selection">
-        <LanguageSelector />
-      </div>
-      <div className="w-full max-w-md relative">
-        {/* Header — the bank's engraved sign */}
-        <div className="text-center mb-8 flex flex-col items-center">
-          <AppLogo size={44} showText={false} className="mb-5" />
-          <h1 className="font-display text-[32px] leading-9 uppercase tracking-[0.08em] text-text-primary mb-2">
-            {securityConfig.isLoading
+      <div className="w-full max-w-md">
+        <AuthHeader
+          title={
+            securityConfig.isLoading
               ? 'OpenFinance'
-              : t(liveDemo ? 'login.demoTitle' : 'login.title')}
-          </h1>
-          {!securityConfig.isLoading && !liveDemo && (
-            <p className="text-text-secondary">{t('login.subtitle')}</p>
-          )}
-        </div>
+              : t(liveDemo ? 'login.demoTitle' : 'login.title')
+          }
+          subtitle={!securityConfig.isLoading && !liveDemo ? t('login.subtitle') : undefined}
+        />
 
         {/* Login Form — the vault door plate */}
         {securityConfig.isLoading ? (
@@ -205,7 +196,7 @@ export default function LoginPage() {
             className={
               liveDemo
                 ? 'space-y-4'
-                : 'space-y-4 bg-surface rounded-[var(--radius-card)] p-6 border border-border shadow-plate-lift'
+                : 'space-y-4 bg-surface rounded-[var(--radius-card)] p-4 sm:p-6 border border-border shadow-plate-lift'
             }
           >
             {/* Success Message (e.g., after registration) */}
@@ -266,100 +257,69 @@ export default function LoginPage() {
 
                 {/* Password Field */}
                 <div>
-                  <div className="relative">
-                    <Input
-                      id="password"
-                      {...register('password')}
-                      label={t('login.password.label')}
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      icon={<Lock className="h-5 w-5" />}
-                      className="pr-10"
-                      error={errors.password?.message ? t(errors.password.message) : undefined}
-                      autoComplete="current-password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className={passwordRevealButtonClass}
-                      aria-label={
-                        showPassword ? t('login.password.hide') : t('login.password.show')
-                      }
-                      aria-pressed={showPassword}
-                    >
-                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
-                  </div>
+                  <PasswordInput
+                    id="password"
+                    {...register('password')}
+                    label={t('login.password.label')}
+                    visible={showPassword}
+                    onToggle={() => setShowPassword(current => !current)}
+                    toggleLabel={showPassword ? t('login.password.hide') : t('login.password.show')}
+                    placeholder="••••••••"
+                    icon={<Lock className="h-5 w-5" />}
+                    error={errors.password?.message ? t(errors.password.message) : undefined}
+                    autoComplete="current-password"
+                  />
                 </div>
 
                 {/* Master Password Field */}
                 {encryptionEnabled && (
                   <div>
-                    <div className="relative">
-                      <Shield
-                        className="absolute left-3 top-10 h-5 w-5 text-primary"
-                        aria-hidden="true"
-                      />
-                      <Input
-                        id="masterPassword"
-                        {...register('masterPassword')}
-                        label={t('login.masterPassword.label')}
-                        type={showMasterPassword ? 'text' : 'password'}
-                        placeholder="••••••••••••"
-                        className="pl-10 pr-10"
-                        error={
-                          errors.masterPassword?.message
-                            ? t(errors.masterPassword.message)
-                            : undefined
-                        }
-                        autoComplete="current-password"
-                        helperText={t('login.masterPassword.helper')}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowMasterPassword(!showMasterPassword)}
-                        className={passwordRevealButtonClass}
-                        aria-label={
-                          showMasterPassword
-                            ? t('login.masterPassword.hide')
-                            : t('login.masterPassword.show')
-                        }
-                        aria-pressed={showMasterPassword}
-                      >
-                        {showMasterPassword ? (
-                          <EyeOff className="h-5 w-5" />
-                        ) : (
-                          <Eye className="h-5 w-5" />
-                        )}
-                      </button>
-                    </div>
+                    <PasswordInput
+                      id="masterPassword"
+                      {...register('masterPassword')}
+                      label={t('login.masterPassword.label')}
+                      visible={showMasterPassword}
+                      onToggle={() => setShowMasterPassword(current => !current)}
+                      toggleLabel={
+                        showMasterPassword
+                          ? t('login.masterPassword.hide')
+                          : t('login.masterPassword.show')
+                      }
+                      placeholder="••••••••••••"
+                      icon={<Shield className="size-5 text-primary" aria-hidden="true" />}
+                      error={
+                        errors.masterPassword?.message
+                          ? t(errors.masterPassword.message)
+                          : undefined
+                      }
+                      autoComplete="current-password"
+                      help={t('login.masterPassword.helper')}
+                    />
                   </div>
                 )}
 
                 {/* Remember Me Checkbox */}
-                <div className="flex items-start space-x-2">
-                  <input
-                    {...register('rememberMe')}
-                    type="checkbox"
-                    id="remember-me"
-                    data-testid="remember-me-checkbox"
-                    className="h-4 w-4 mt-0.5 rounded border-border bg-surface text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface cursor-pointer"
-                  />
-                  <div className="flex-1">
-                    <label
-                      htmlFor="remember-me"
-                      className="text-sm text-text-primary cursor-pointer select-none"
-                    >
-                      {t('login.rememberMe.label')}
-                    </label>
-                    <p className="text-xs text-text-secondary mt-0.5 flex items-start gap-1.5">
-                      <AlertTriangle
-                        className="h-3.5 w-3.5 mt-px shrink-0 text-warning"
-                        aria-hidden="true"
-                      />
-                      <span>{t('login.rememberMe.warning')}</span>
-                    </p>
-                  </div>
+                <div>
+                  <label className="flex items-center gap-2 text-sm text-text-primary select-none">
+                    <input
+                      {...register('rememberMe')}
+                      type="checkbox"
+                      id="remember-me"
+                      aria-describedby="remember-me-warning"
+                      data-testid="remember-me-checkbox"
+                    />
+                    {t('login.rememberMe.label')}
+                  </label>
+                  <p
+                    id="remember-me-warning"
+                    className="ml-6 flex items-start gap-1.5 text-xs text-text-secondary"
+                  >
+                    <AlertTriangle
+                      className="h-3.5 w-3.5 mt-px shrink-0 text-warning"
+                      aria-hidden="true"
+                    />
+                    <span>{t('login.rememberMe.warning')}</span>
+                  </p>
                 </div>
 
                 {/* Submit Button */}
@@ -382,10 +342,7 @@ export default function LoginPage() {
               <div className="mt-5 text-center">
                 <p className="text-text-secondary text-sm">
                   {t('login.noAccount')}{' '}
-                  <Link
-                    to={ROUTES.REGISTER}
-                    className="text-primary hover:text-primary/90 font-medium transition-colors"
-                  >
+                  <Link to={ROUTES.REGISTER} className="text-link inline-block font-medium">
                     {t('login.createAccount')}
                   </Link>
                 </p>
@@ -396,16 +353,10 @@ export default function LoginPage() {
 
         {/* Security Notice */}
         {!securityConfig.isLoading && !liveDemo && encryptionEnabled && (
-          <div className="mt-5 bg-surface-elevated/50 rounded-lg p-4 border border-border/50">
-            <div className="flex gap-3">
-              <Shield className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="text-sm text-text-primary font-medium mb-1">
-                  {t('login.secureLogin.title')}
-                </p>
-                <p className="text-xs text-text-secondary">{t('login.secureLogin.description')}</p>
-              </div>
-            </div>
+          <div className="mt-4 flex items-center justify-center gap-1.5 text-sm text-text-secondary">
+            <Shield className="size-4 text-primary" aria-hidden="true" />
+            {t('login.secureLogin.title')}
+            <HelpTooltip text={t('login.secureLogin.description')} />
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { SortableColumn } from '@/components/ui/SortButton';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { AssetReturn } from '@/components/assets/AssetReturn';
 /**
@@ -7,13 +8,13 @@ import { AssetReturn } from '@/components/assets/AssetReturn';
  * Sortable table displaying asset performance with gain/loss details
  */
 import { useState, useMemo } from 'react';
-import { ArrowUpDown, ArrowUp, ArrowDown, TrendingUp, TrendingDown } from 'lucide-react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Asset } from '@/types/asset';
 import { getGainLossColor, getAssetTypeLabel } from '@/utils/portfolio';
-import { LastUpdatedIndicator } from './LastUpdatedIndicator';
+import { LastUpdatedIndicator } from '@/components/assets/LastUpdatedIndicator';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 interface AssetPerformanceTableProps {
   assets: Asset[];
@@ -81,16 +82,14 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
     }));
   };
 
-  const getSortIcon = (field: SortField) => {
-    if (sortConfig.field !== field) {
-      return <ArrowUpDown className="h-4 w-4 text-muted-foreground" />;
-    }
-    return sortConfig.direction === 'asc' ? (
-      <ArrowUp className="h-4 w-4 text-primary" />
-    ) : (
-      <ArrowDown className="h-4 w-4 text-primary" />
-    );
-  };
+  const sortColumn = (field: SortField, label: string, align: 'left' | 'right' = 'left') => (
+    <SortableColumn
+      label={label}
+      align={align}
+      direction={sortConfig.field === field ? sortConfig.direction : undefined}
+      onSort={() => handleSort(field)}
+    />
+  );
 
   const handleRowClick = (assetId: number) => {
     navigate(`/assets/${assetId}`);
@@ -111,60 +110,12 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
       <table className="hidden md:table w-full">
         <thead className="border-b border-border">
           <tr>
-            <th className="text-left py-3 px-4">
-              <button
-                onClick={() => handleSort('name')}
-                className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {t('table.name')}
-                {getSortIcon('name')}
-              </button>
-            </th>
-            <th className="text-left py-3 px-4">
-              <button
-                onClick={() => handleSort('type')}
-                className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {t('table.type')}
-                {getSortIcon('type')}
-              </button>
-            </th>
-            <th className="text-right py-3 px-4">
-              <button
-                onClick={() => handleSort('totalCost')}
-                className="flex items-center justify-end gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors ml-auto"
-              >
-                {t('table.costBasis')}
-                {getSortIcon('totalCost')}
-              </button>
-            </th>
-            <th className="text-right py-3 px-4">
-              <button
-                onClick={() => handleSort('totalValue')}
-                className="flex items-center justify-end gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors ml-auto"
-              >
-                {t('table.currentValue')}
-                {getSortIcon('totalValue')}
-              </button>
-            </th>
-            <th className="text-right py-3 px-4">
-              <button
-                onClick={() => handleSort('unrealizedGain')}
-                className="flex items-center justify-end gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors ml-auto"
-              >
-                {t('table.gainLoss')}
-                {getSortIcon('unrealizedGain')}
-              </button>
-            </th>
-            <th className="text-right py-3 px-4">
-              <button
-                onClick={() => handleSort('gainPercentage')}
-                className="flex items-center justify-end gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors ml-auto"
-              >
-                {t('table.return')}
-                {getSortIcon('gainPercentage')}
-              </button>
-            </th>
+            {sortColumn('name', t('table.name'))}
+            {sortColumn('type', t('table.type'))}
+            {sortColumn('totalCost', t('table.costBasis'), 'right')}
+            {sortColumn('totalValue', t('table.currentValue'), 'right')}
+            {sortColumn('unrealizedGain', t('table.gainLoss'), 'right')}
+            {sortColumn('gainPercentage', t('table.return'), 'right')}
           </tr>
         </thead>
         <tbody>
@@ -176,7 +127,13 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
             >
               <td className="py-3 px-4">
                 <div>
-                  <p className="text-sm font-medium text-foreground">{asset.name}</p>
+                  <Link
+                    className="text-link text-sm font-medium"
+                    to={`/assets/${asset.id}`}
+                    onClick={event => event.stopPropagation()}
+                  >
+                    {asset.name}
+                  </Link>
                   {asset.symbol ? (
                     <p className="text-xs text-muted-foreground">{asset.symbol}</p>
                   ) : (
@@ -305,7 +262,13 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
           >
             <div className="flex items-start justify-between mb-3">
               <div>
-                <p className="text-sm font-medium text-foreground">{asset.name}</p>
+                <Link
+                  className="text-link text-sm font-medium"
+                  to={`/assets/${asset.id}`}
+                  onClick={event => event.stopPropagation()}
+                >
+                  {asset.name}
+                </Link>
                 <p className="text-xs text-muted-foreground">
                   {asset.symbol || getAssetTypeLabel(asset.type)}
                 </p>

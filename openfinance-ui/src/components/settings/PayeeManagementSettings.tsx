@@ -1,3 +1,5 @@
+import { LogoUploadField } from '@/components/settings/LogoUploadField';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { useViewState } from '@/hooks/useViewState';
@@ -18,8 +20,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Upload,
-  X,
   Eye,
   EyeOff,
   FolderOpen,
@@ -141,7 +141,7 @@ export function PayeeManagementSettings() {
     reader.onload = () => {
       const base64 = reader.result as string;
       setLogoPreview(base64);
-      setFormData({ ...formData, logo: base64 });
+      setFormData(prev => ({ ...prev, logo: base64 }));
     };
     reader.onerror = () => {
       setLogoError(t('form.logoReadError'));
@@ -151,7 +151,8 @@ export function PayeeManagementSettings() {
 
   const handleRemoveLogo = () => {
     setLogoPreview(null);
-    setFormData({ ...formData, logo: '' });
+    setLogoError(null);
+    setFormData(prev => ({ ...prev, logo: '' }));
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -259,16 +260,16 @@ export function PayeeManagementSettings() {
       className="space-y-6"
     >
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-[1_1_18rem]">
-          <h2 className="plate-label">{t('title')}</h2>
-          <p className="text-sm text-text-secondary mt-1">{t('description')}</p>
-        </div>
-        <Button variant="primary" onClick={openCreateForm}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('addPayee')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t('title')}
+        help={t('description')}
+        actions={
+          <Button variant="primary" onClick={openCreateForm}>
+            <Plus className="h-4 w-4 mr-2" />
+            {t('addPayee')}
+          </Button>
+        }
+      />
 
       {/* Search and Filter */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-4">
@@ -350,7 +351,7 @@ export function PayeeManagementSettings() {
             ) : (
               <>
                 <p className="text-text-secondary">{t('custom.empty')}</p>
-                <Button variant="primary" className="mt-4" onClick={openCreateForm}>
+                <Button variant="secondary" className="mt-4" onClick={openCreateForm}>
                   <Plus className="h-4 w-4 mr-2" />
                   {t('custom.addFirst')}
                 </Button>
@@ -391,7 +392,7 @@ export function PayeeManagementSettings() {
 
                         <div className="mt-2 flex flex-wrap gap-2">
                           <Link
-                            className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-elevated text-text-secondary border border-border hover:text-primary hover:underline focus-visible:underline"
+                            className="text-link inline-flex min-h-6 items-center text-xs"
                             to={buildTransactionsLink({ payee: payee.name, payeeExact: true })}
                             aria-label={t('viewTransactions', { name: payee.name })}
                           >
@@ -439,15 +440,18 @@ export function PayeeManagementSettings() {
               ))}
             </div>
             {customPayees.length > 12 && (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full text-primary"
+                aria-expanded={showAllCustom}
                 type="button"
                 onClick={() => setShowAllCustom(prev => !prev)}
-                className="w-full text-sm text-primary hover:text-primary/80 text-center py-2 transition-colors"
               >
                 {showAllCustom
                   ? t('custom.showFewer')
                   : t('custom.andMore', { count: customPayees.length - 12 })}
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -455,10 +459,12 @@ export function PayeeManagementSettings() {
 
       {/* System Payees Section */}
       <div className="space-y-4">
-        <h3 className="text-lg font-medium text-text-primary">
-          {t('system.title', { count: systemPayees.length })}
-        </h3>
-        <p className="text-sm text-text-secondary">{t('system.description')}</p>
+        <div className="flex items-center gap-1">
+          <h3 className="text-lg font-medium text-text-primary">
+            {t('system.title', { count: systemPayees.length })}
+          </h3>
+          <HelpTooltip text={t('system.description')} />
+        </div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
           {systemPayees.slice(0, showAllSystem ? undefined : 12).map(payee => (
             <Card key={payee.id} className={cn('p-4', !payee.isActive && 'opacity-50')}>
@@ -482,7 +488,7 @@ export function PayeeManagementSettings() {
                     )}
                     <div className="mt-1.5 flex flex-wrap gap-2">
                       <Link
-                        className="text-[10px] text-text-muted hover:text-primary hover:underline focus-visible:underline"
+                        className="text-link inline-flex min-h-6 items-center text-xs"
                         to={buildTransactionsLink({ payee: payee.name, payeeExact: true })}
                         aria-label={t('viewTransactions', { name: payee.name })}
                       >
@@ -506,9 +512,9 @@ export function PayeeManagementSettings() {
                 </div>
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="icon-sm"
                   onClick={() => handleToggleActive(payee)}
-                  className="h-8 w-8 p-0"
+                  aria-label={payee.isActive ? t('system.hidePayee') : t('system.showPayee')}
                   title={payee.isActive ? t('system.hidePayee') : t('system.showPayee')}
                 >
                   {payee.isActive ? (
@@ -522,15 +528,18 @@ export function PayeeManagementSettings() {
           ))}
         </div>
         {systemPayees.length > 12 && (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full text-primary"
+            aria-expanded={showAllSystem}
             type="button"
             onClick={() => setShowAllSystem(prev => !prev)}
-            className="w-full text-sm text-primary hover:text-primary/80 text-center py-2 transition-colors"
           >
             {showAllSystem
               ? t('system.showFewer')
               : t('system.andMore', { count: systemPayees.length - 12 })}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -583,71 +592,16 @@ export function PayeeManagementSettings() {
               />
             </div>
 
-            {/* Logo Upload */}
-            <div>
-              <label className="block text-sm font-medium text-text-primary mb-1.5">
-                {t('form.logo')}
-              </label>
-              <div className="space-y-3">
-                {/* Logo Preview */}
-                {logoPreview && (
-                  <div className="relative inline-block">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-border bg-surface overflow-hidden">
-                      <img
-                        src={logoPreview}
-                        alt={t('form.logoPreview')}
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleRemoveLogo}
-                      className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-error text-white flex items-center justify-center hover:bg-error/80"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                )}
-
-                {/* Upload Button */}
-                <div className="flex items-center gap-3">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ALLOWED_TYPES.join(',')}
-                    onChange={handleLogoUpload}
-                    className="hidden"
-                    id="logo-upload-payee"
-                  />
-                  <label
-                    htmlFor="logo-upload-payee"
-                    className={cn(
-                      'flex items-center gap-2 px-4 py-2 rounded-lg border border-border',
-                      'text-sm font-medium text-text-secondary cursor-pointer',
-                      'hover:bg-surface-elevated hover:text-text-primary transition-colors'
-                    )}
-                  >
-                    <Upload className="h-4 w-4" />
-                    {logoPreview ? t('form.changeLogo') : t('form.uploadLogo')}
-                  </label>
-                  {logoPreview && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveLogo}
-                      className="text-sm text-error hover:text-error/80"
-                    >
-                      {t('form.removeLogo')}
-                    </button>
-                  )}
-                </div>
-
-                {/* Error Message */}
-                {logoError && <p className="text-xs text-error">{logoError}</p>}
-
-                {/* Help Text */}
-                {!logoPreview && <p className="text-xs text-text-muted">{t('form.logoHelp')}</p>}
-              </div>
-            </div>
+            <LogoUploadField
+              namespace="payees"
+              id="logo-upload-payee"
+              inputRef={fileInputRef}
+              accept={ALLOWED_TYPES.join(',')}
+              preview={logoPreview}
+              error={logoError}
+              onUpload={handleLogoUpload}
+              onRemove={handleRemoveLogo}
+            />
 
             <div className="flex justify-end gap-3 pt-4">
               {formError && <p className="flex-1 text-sm text-error self-center">{formError}</p>}

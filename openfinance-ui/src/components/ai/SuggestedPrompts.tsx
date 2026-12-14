@@ -6,6 +6,7 @@
  *
  * @since Sprint 11 - AI Assistant Integration
  */
+import { Button } from '@/components/ui/Button';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -72,22 +73,25 @@ export const SuggestedPrompts: React.FC<SuggestedPromptsProps> = ({
           const Icon = ICON_MAP[prompt.icon || 'Lightbulb'];
 
           return (
-            <button
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               key={prompt.key}
               onClick={() => onSelectPrompt(t(`prompts.${prompt.key}.question`))}
               disabled={disabled}
-              className="flex items-center gap-3 p-4 bg-surface border border-border rounded-lg hover:border-blue-500 hover:shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-border text-left"
+              className="min-w-0 justify-start gap-3 p-3 text-left hover:border-primary"
             >
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                <Icon className="w-5 h-5 text-blue-600" />
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                <Icon className="w-5 h-5 text-primary" />
               </div>
 
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-text-primary truncate">
+                <p className="text-sm font-medium text-text-primary">
                   {t(`prompts.${prompt.key}.label`)}
                 </p>
               </div>
-            </button>
+            </Button>
           );
         })}
       </div>

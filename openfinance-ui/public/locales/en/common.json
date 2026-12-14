@@ -10,6 +10,7 @@
   "search": "Search",
   "filter": "Filter",
   "filters": "Filters",
+  "aboutSection": "About {{title}}",
   "opensInNewTab": "Opens in a new tab",
   "regexSearch": {
     "toggleLabel": "Regex",
@@ -239,7 +240,10 @@
     "daysAgo_one": "{{count}} day ago",
     "daysAgo_other": "{{count}} days ago",
     "ratesUpdated": "Exchange rates updated successfully! ✓",
-    "budgetThreshold": "Budget exceeded {{threshold}}% threshold"
+    "budgetThreshold": "Budget exceeded {{threshold}}% threshold",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark read",
+    "budgetUnread": "Budget Alerts ({{count}} unread)"
   },
   "aria": {
     "editAccount": "Edit account",
@@ -279,7 +283,8 @@
     "errorTooLarge": "File is too large. Maximum size is {{maxSize}}",
     "errorInvalidType": "File type not allowed. Allowed types: PDF, images, Word, Excel",
     "errorTooManyFiles": "Maximum {{count}} files allowed",
-    "errorUploadFailed": "Upload failed. Please try again."
+    "errorUploadFailed": "Upload failed. Please try again.",
+    "removeFile": "Remove {{name}}"
   },
   "saveSearchDialog": {
     "title": "Save Search",
@@ -314,7 +319,7 @@
     "result": "{{succeeded}} completed · {{failed}} failed",
     "retryHint": "Records that failed remain selected. Review the reasons below, adjust the selection or values, then retry.",
     "requestFailed": "The request failed. Check your connection and try again.",
-    "tagsHint": "Separate tags with commas. This replaces the existing tags.",
+    "tagsHint": "Separate tags with commas.",
     "transactionHint": "Category changes cannot be applied to transfers or split transactions. Those records stay unchanged if category is included in this edit.",
     "payeeHint": "This changes the default category for future transactions. Existing transactions keep their categories.",
     "fields": {
@@ -350,7 +355,8 @@
     "apply_one": "Apply to {{count}} record",
     "apply_other": "Apply to {{count}} records",
     "editShort": "Edit",
-    "deleteShort": "Delete ({{count}})"
+    "deleteShort": "Delete ({{count}})",
+    "replaceTags": "This replaces the existing tags."
   },
   "amountFilter": {
     "compareIn": "Compare amounts in",
@@ -414,5 +420,42 @@
     "fewerTags": "Show fewer tags",
     "financedItem": "Financed property or asset",
     "financedItemHint": "Link this loan to the item it finances"
+  },
+  "savedSearches": {
+    "title": "Saved Searches",
+    "help": "Select a saved search to load its filters.",
+    "remove": "Delete saved search",
+    "confirmTitle": "Delete Saved Search",
+    "confirmDescription": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
+  },
+  "attachments": {
+    "title": "Attachments ({{count}})",
+    "preview": "Preview {{name}}",
+    "download": "Download {{name}}",
+    "delete": "Delete {{name}}",
+    "deleteTitle": "Delete attachment",
+    "deleteConfirmation": "Delete “{{name}}”? This action cannot be undone.",
+    "position": "{{index}} of {{count}}",
+    "zoomIn": "Zoom in (+)",
+    "zoomOut": "Zoom out (-)",
+    "rotate": "Rotate (R)",
+    "shortcuts": "Use ← → to navigate, + or − to zoom, R to rotate and Esc to close.",
+    "loadingImage": "Loading image...",
+    "loadError": "Failed to load image. Please try again.",
+    "close": "Close (Esc)",
+    "retry": "Retry"
+  },
+  "exchangeRate": {
+    "title": "Exchange Rate",
+    "refresh": "Refresh exchange rate",
+    "same": "Same currency",
+    "loading": "Loading exchange rate...",
+    "error": "Unable to load exchange rate",
+    "retry": "Retry",
+    "pair": "Rate ({{from}} → {{to}}):",
+    "updated": "Updated: {{date}}",
+    "source": "Source: {{source}}",
+    "loadingShort": "Loading rate...",
+    "unavailable": "Rate unavailable"
   }
 }

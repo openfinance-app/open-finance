@@ -10,6 +10,7 @@
  * - Loading and empty states
  */
 
+import { Button } from '@/components/ui/Button';
 import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { SEARCH_BLUR_DELAY_MS } from '@/constants/timing';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -198,7 +199,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
             setTimeout(() => setIsFocused(false), SEARCH_BLUR_DELAY_MS);
           }}
           onKeyDown={handleKeyDown}
-          className="w-full pl-10 pr-16 py-2 border border-border rounded-lg 
+          className="w-full pl-10 pr-20 py-2 border border-border rounded-lg
                      bg-background/60 shadow-slot text-text-primary
                      focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
                      placeholder:text-text-muted"
@@ -206,19 +207,22 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
         <RegexToggle
           enabled={isRegex}
           onChange={setIsRegex}
-          className="absolute right-9 top-1/2 -translate-y-1/2"
+          className="absolute right-11 top-1/2 md:right-9 -translate-y-1/2"
         />
         {(isDebouncing || searchResult.isLoading) && (
           <Loader className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-muted animate-spin" />
         )}
         {!isDebouncing && !searchResult.isLoading && query && (
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={handleClear}
             aria-label={t('common:clear')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary"
+            className="absolute right-0 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary md:right-1"
           >
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -248,7 +252,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
                   key={index}
                   onClick={() => handleRecentSearchClick(recentQuery)}
                   className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-left ${
-                    index === selectedIndex ? 'bg-blue-50' : 'hover:bg-surface-elevated'
+                    index === selectedIndex ? 'bg-primary/10' : 'hover:bg-surface-elevated'
                   }`}
                 >
                   <Clock className="h-4 w-4 text-text-muted flex-shrink-0" />
@@ -278,7 +282,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
                         key={`${result.resultType}-${result.id}`}
                         onClick={() => handleResultClick(result)}
                         className={`w-full flex items-start gap-3 px-3 py-2 rounded-md text-left transition-colors group ${
-                          isSelected ? 'bg-blue-50' : 'hover:bg-surface-elevated'
+                          isSelected ? 'bg-primary/10' : 'hover:bg-surface-elevated'
                         }`}
                       >
                         <div
@@ -309,7 +313,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
                             </div>
                           )}
                         </div>
-                        <ArrowRight className="h-4 w-4 text-text-muted group-hover:text-blue-500 flex-shrink-0 self-center opacity-0 group-hover:opacity-100 transition-opacity" />
+                        <ArrowRight className="h-4 w-4 text-text-muted group-hover:text-primary flex-shrink-0 self-center opacity-0 group-hover:opacity-100 transition-opacity" />
                       </button>
                     );
                   })}
@@ -318,13 +322,16 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
 
               {/* View All Results Button */}
               <div className="p-2 border-t border-border">
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleViewAllResults}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-600 hover:bg-surface-elevated rounded-md"
+                  className="w-full gap-2 text-primary"
                 >
                   <TrendingUp className="h-4 w-4" />
                   {t('search.viewAllResults', { count: searchResult.data?.totalResults })}
-                </button>
+                </Button>
               </div>
             </>
           )}

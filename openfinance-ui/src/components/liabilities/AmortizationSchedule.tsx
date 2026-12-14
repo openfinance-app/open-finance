@@ -1,3 +1,5 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { FilterChoice } from '@/components/ui/FilterChoice';
 import { decimalValue, decimalField, exactSum } from '@/utils/exact-decimal';
 import { Fragment, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Download } from 'lucide-react';
@@ -139,7 +141,7 @@ export function AmortizationSchedule({
           liabilityId: schedule.liabilityId,
           highlight: payment.transactionId,
         })}
-        className="text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-primary"
+        className="text-link"
       >
         {formatDate(payment.paymentDate)}
       </Link>
@@ -270,15 +272,13 @@ export function AmortizationSchedule({
           className="flex flex-wrap gap-1 rounded-lg border border-border p-1"
         >
           {(['all', 'paid', 'remaining'] as const).map(option => (
-            <button
+            <FilterChoice
               key={option}
-              type="button"
-              aria-pressed={filter === option}
+              selected={filter === option}
               onClick={() => {
                 setFilter(option);
                 setPage(0);
               }}
-              className={`rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${filter === option ? 'bg-primary/15 text-primary' : 'text-text-secondary hover:bg-surface-elevated'}`}
             >
               {t(`amortization.${option === 'all' ? 'filterAll' : option}`)}{' '}
               <span className="ml-1 tabular-nums">
@@ -288,8 +288,13 @@ export function AmortizationSchedule({
                     ? history.length
                     : forecast.length}
               </span>
-            </button>
+            </FilterChoice>
           ))}
+          <HelpTooltip
+            text={
+              t('amortization.col.remainingBalance') + ' — ' + t('amortization.closingBalanceHint')
+            }
+          />
         </div>
         <Button
           variant="secondary"
@@ -378,7 +383,7 @@ export function AmortizationSchedule({
                         scope="col"
                         key={column.key}
                         className="text-right px-3 py-3 font-medium"
-                        title={
+                        aria-description={
                           column.key === 'remainingBalance'
                             ? t('amortization.closingBalanceHint')
                             : undefined

@@ -6,9 +6,10 @@
  * matching. Meant to be placed absolutely inside the same relative container as
  * the search `Input` (to the left of any existing clear/spinner icon).
  */
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { Button } from '@/components/ui/Button';
 import { Regex } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/lib/utils';
 
 export interface RegexToggleProps {
   /** Whether regex mode is currently enabled. */
@@ -23,21 +24,20 @@ export function RegexToggle({ enabled, onChange, className }: RegexToggleProps) 
   const { t } = useTranslation('common');
 
   return (
-    <button
-      type="button"
-      aria-pressed={enabled}
-      aria-label={t('regexSearch.toggleLabel')}
-      title={enabled ? t('regexSearch.enabledTooltip') : t('regexSearch.disabledTooltip')}
-      onClick={() => onChange(!enabled)}
-      className={cn(
-        'flex items-center justify-center h-6 w-6 rounded transition-colors',
-        enabled
-          ? 'bg-primary/20 text-primary'
-          : 'text-text-tertiary hover:text-text-primary hover:bg-surface-elevated',
-        className
-      )}
+    <HelpTooltip
+      text={enabled ? t('regexSearch.enabledTooltip') : t('regexSearch.disabledTooltip')}
     >
-      <Regex className="h-4 w-4" />
-    </button>
+      <Button
+        variant="choice"
+        size="inline-icon"
+        type="button"
+        aria-pressed={enabled}
+        aria-label={t('regexSearch.toggleLabel')}
+        onClick={() => onChange(!enabled)}
+        className={className}
+      >
+        <Regex className="h-4 w-4" />
+      </Button>
+    </HelpTooltip>
   );
 }

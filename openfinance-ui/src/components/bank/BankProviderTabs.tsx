@@ -61,8 +61,8 @@ export function BankProviderTabs({
               className={cn(
                 'flex flex-col sm:flex-row flex-1 sm:flex-none items-center justify-start sm:justify-center gap-1.5 sm:gap-2.5 px-1 sm:px-4 py-3 -mb-px text-center text-xs sm:text-sm font-medium border-b-2 transition-colors focus-visible:outline-2 focus-visible:outline-primary',
                 chosen
-                  ? 'border-b-primary! text-text-primary'
-                  : 'border-b-transparent! text-text-secondary hover:bg-surface hover:text-text-primary'
+                  ? 'border-b-primary text-primary'
+                  : 'border-b-transparent text-text-secondary hover:bg-surface hover:text-text-primary'
               )}
               onClick={() => onSelect(provider)}
               onKeyDown={event => {

@@ -179,6 +179,7 @@ describe('BuyPropertyWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
     fireEvent.click(screen.getByRole('button', { name: /confirm/i }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Connection lost'));
+    expect(screen.getByText(/retry the same purchase/i)).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /back/i })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /confirm/i }));

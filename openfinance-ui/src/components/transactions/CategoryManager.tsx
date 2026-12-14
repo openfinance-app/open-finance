@@ -4,6 +4,7 @@
  *
  * Modal for managing shared transaction categories
  */
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Plus, Trash2, FolderOpen } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +21,7 @@ interface CategoryManagerProps {
 }
 
 export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
+  const { t } = useTranslation('categories');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
 
@@ -46,17 +48,18 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>Manage Categories</DialogTitle>
+            <DialogTitle>{t('title')}</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             {/* Create new category */}
             <div className="flex gap-2">
               <Input
-                placeholder="New category..."
+                placeholder={t('select.createNew')}
+                aria-label={t('form.name')}
                 value={newCategoryName}
                 onChange={e => setNewCategoryName(e.target.value)}
-                onKeyPress={e => {
+                onKeyDown={e => {
                   if (e.key === 'Enter') {
                     handleCreateCategory();
                   }
@@ -64,6 +67,9 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
               />
               <Button
                 variant="primary"
+                type="button"
+                size="icon"
+                aria-label={t('addCategory')}
                 onClick={handleCreateCategory}
                 disabled={!newCategoryName.trim() || createCategory.isPending}
               >
@@ -76,8 +82,8 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
               {filteredCategories.length === 0 && (
                 <div className="text-center py-8 text-text-secondary">
                   <FolderOpen className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>No categories yet</p>
-                  <p className="text-sm">Create your first category above</p>
+                  <p>{t('empty.noCategories')}</p>
+                  <p className="text-sm">{t('empty.addFirst')}</p>
                 </div>
               )}
 
@@ -86,21 +92,23 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
                   key={category.id}
                   className="flex items-center justify-between p-3 bg-surface rounded-lg hover:bg-surface-elevated transition-colors"
                 >
-                  <div className="flex items-center gap-3 flex-1">
-                    <span className="text-text-primary">{category.name}</span>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+                    <span className="text-text-primary [overflow-wrap:anywhere]">
+                      {category.name}
+                    </span>
                     {category.parentId && (
                       <Badge variant="default" size="sm">
-                        Subcategory
+                        {t('badges.subcategory')}
                       </Badge>
                     )}
                   </div>
 
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="danger-ghost"
+                    size="icon-sm"
                     onClick={() => setDeletingCategory(category)}
-                    className="h-8 w-8 p-0 text-error hover:text-error hover:bg-error/10"
-                    aria-label="Delete category"
+                    type="button"
+                    aria-label={t('aria.deleteNamed', { name: category.name })}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -111,8 +119,8 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
 
           {/* Close button */}
           <div className="flex justify-end pt-4">
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Close
+            <Button variant="ghost" type="button" onClick={() => onOpenChange(false)}>
+              {t('common:close')}
             </Button>
           </div>
         </DialogContent>

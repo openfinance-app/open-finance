@@ -53,7 +53,7 @@
     "viewAllResults_other": "Voir les {{count}} résultats",
     "noResults": "Aucun résultat trouvé pour \"{{query}}\"",
     "advancedFilters": "Filtres avancés",
-    "filtersSubtitle": "Affinez votre recherche avec des filtres",
+    "filtersSubtitle": "Combinez comptes, catégories, étiquettes, montants et dates pour affiner les résultats.",
     "filtersActive": "{{count}} filtre actif",
     "filtersActive_one": "{{count}} filtre actif",
     "filtersActive_other": "{{count}} filtres actifs",

@@ -13,7 +13,9 @@ import { multiply } from '@/utils/money';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 
 interface ExchangeRateDisplayProps {
   /** Source currency code (e.g., "USD") */
@@ -63,6 +65,7 @@ export function ExchangeRateDisplay({
   compact = false,
   className = '',
 }: ExchangeRateDisplayProps) {
+  const { t } = useTranslation('common');
   const { date: formatDate } = useDateFormatter();
   const [refreshKey, setRefreshKey] = useState(0);
   const {
@@ -75,7 +78,7 @@ export function ExchangeRateDisplay({
 
   // Handle same currency
   if (from === to) {
-    return <div className={`text-sm text-text-muted ${className}`}>Same currency</div>;
+    return <div className={`text-sm text-text-muted ${className}`}>{t('exchangeRate.same')}</div>;
   }
 
   // Loading state
@@ -83,7 +86,7 @@ export function ExchangeRateDisplay({
     return (
       <div className={`flex items-center gap-2 text-sm text-text-muted ${className}`}>
         <RefreshCw className="h-3 w-3 animate-spin" />
-        <span>Loading exchange rate...</span>
+        <span>{t('exchangeRate.loading')}</span>
       </div>
     );
   }
@@ -93,10 +96,16 @@ export function ExchangeRateDisplay({
     return (
       <div className={`flex items-center gap-2 text-sm text-error ${className}`}>
         <TrendingDown className="h-3 w-3" />
-        <span>Unable to load exchange rate</span>
+        <span>{t('exchangeRate.error')}</span>
         {showRefresh && (
-          <Button variant="ghost" size="sm" onClick={() => refetch()} className="h-6 px-2">
-            Retry
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => refetch()}
+            className="gap-1"
+          >
+            {t('exchangeRate.retry')}
           </Button>
         )}
       </div>
@@ -120,7 +129,7 @@ export function ExchangeRateDisplay({
   // Compact mode - single line
   if (compact) {
     return (
-      <div className={`flex items-center gap-2 text-sm ${className}`}>
+      <div className={`flex flex-wrap items-center gap-2 text-sm ${className}`}>
         {amount !== undefined && convertedAmount !== undefined ? (
           <>
             <span className="text-text-secondary">
@@ -146,12 +155,13 @@ export function ExchangeRateDisplay({
         )}
         {showRefresh && (
           <Button
+            type="button"
             variant="ghost"
-            size="sm"
+            size="icon-sm"
             onClick={handleRefresh}
             disabled={isFetching}
-            className="h-6 w-6 p-0"
-            title="Refresh exchange rate"
+            aria-label={t('exchangeRate.refresh')}
+            title={t('exchangeRate.refresh')}
           >
             <RefreshCw className={`h-3 w-3 ${isFetching ? 'animate-spin' : ''}`} />
           </Button>
@@ -164,21 +174,22 @@ export function ExchangeRateDisplay({
   return (
     <div className={`rounded-lg border border-border bg-surface p-3 ${className}`}>
       {/* Header with title and refresh button */}
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium text-text-primary">Exchange Rate</span>
+          <span className="text-sm font-medium text-text-primary">{t('exchangeRate.title')}</span>
         </div>
         {showRefresh && (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             onClick={handleRefresh}
             disabled={isFetching}
-            className="h-7 px-2"
+            className="gap-1"
           >
             <RefreshCw className={`h-3 w-3 ${isFetching ? 'animate-spin' : ''}`} />
-            <span className="ml-1 text-xs">Refresh</span>
+            {t('refresh')}
           </Button>
         )}
       </div>
@@ -202,23 +213,19 @@ export function ExchangeRateDisplay({
       {/* Rate information */}
       <div className="space-y-1 text-sm">
         <div className="flex items-center justify-between">
-          <span className="text-text-muted">
-            Rate ({from} → {to}):
-          </span>
+          <span className="text-text-muted">{t('exchangeRate.pair', { from, to })}</span>
           <span className="font-mono text-text-primary">{formatExchangeRate(rate)}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-text-muted">
-            Rate ({to} → {from}):
-          </span>
+          <span className="text-text-muted">{t('exchangeRate.pair', { from: to, to: from })}</span>
           <span className="font-mono text-text-primary">{formatExchangeRate(inverseRate)}</span>
         </div>
       </div>
 
       {/* Metadata */}
       <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-xs text-text-muted">
-        <span>Updated: {formattedDate}</span>
-        <span>Source: {source}</span>
+        <span>{t('exchangeRate.updated', { date: formattedDate })}</span>
+        <span>{t('exchangeRate.source', { source })}</span>
       </div>
     </div>
   );
@@ -243,9 +250,11 @@ export function ExchangeRateInline({
   rate?: number | string;
   /** Disable independent fetching when the caller supplies a dated or booked rate. */
   fetchRate?: boolean;
-  /** Optional muted suffix, e.g. "(rate at time of transaction)". */
+  /** Additional context for the quoted rate, e.g. "(rate at time of transaction)". */
   hint?: string;
 }) {
+  const { t } = useTranslation('common');
+  const hintId = useId();
   const hasFixedRate = rate !== undefined;
   const {
     data: exchangeRate,
@@ -258,16 +267,24 @@ export function ExchangeRateInline({
   const effectiveRate = hasFixedRate ? rate : fetchRate ? exchangeRate?.rate : undefined;
 
   if (fetchRate && !hasFixedRate && isLoading) {
-    return <span className={`text-xs text-text-muted ${className}`}>Loading rate...</span>;
+    return (
+      <span className={`text-xs text-text-muted ${className}`}>
+        {t('exchangeRate.loadingShort')}
+      </span>
+    );
   }
   if (effectiveRate === undefined || (fetchRate && !hasFixedRate && isError)) {
-    return <span className={`text-xs text-error ${className}`}>Rate unavailable</span>;
+    return (
+      <span className={`text-xs text-error ${className}`}>{t('exchangeRate.unavailable')}</span>
+    );
   }
 
   return (
     <span className={`text-xs text-text-muted ${className}`}>
-      1 {from} = {formatExchangeRate(effectiveRate)} {to}
-      {hint ? <span className="ml-1 text-text-tertiary">({hint})</span> : null}
+      <span aria-describedby={hint ? hintId : undefined}>
+        1 {from} = {formatExchangeRate(effectiveRate)} {to}
+      </span>
+      {hint && <HelpTooltip text={hint} descriptionId={hintId} className="ml-1" />}
     </span>
   );
 }

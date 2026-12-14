@@ -7,8 +7,9 @@ import { decimalValue } from '@/utils/exact-decimal';
  */
 
 import React from 'react';
-import { Building2, Sofa, ChevronDown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Building2, Sofa } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/Card';
+import { ParameterSection } from '@/components/real-estate-tools/ParameterSection';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Label } from '@/components/ui/Label';
 import {
@@ -57,24 +58,14 @@ export const PropertySection: React.FC<PropertySectionProps> = ({
   ];
 
   return (
-    <Card className="h-full">
-      <CardHeader className="bg-primary/10 cursor-pointer select-none pb-4" onClick={onToggle}>
-        <CardTitle className="flex items-center justify-between text-lg">
-          <span className="flex items-center gap-2">
-            <Building2 className="h-5 w-5" />
-            {t('propertySection.title')}
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-          />
-        </CardTitle>
-      </CardHeader>
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-in-out ${
-          isOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'
-        }`}
+    <Card padding="sm" className="min-w-0">
+      <ParameterSection
+        icon={Building2}
+        title={t('propertySection.title')}
+        isOpen={isOpen}
+        onToggle={onToggle}
       >
-        <CardContent className="p-4 space-y-4">
+        <CardContent className="space-y-4">
           {/* Total Price */}
           <div className="space-y-2">
             <Label htmlFor="totalPrice">{t('propertySection.totalPrice')}</Label>
@@ -129,13 +120,14 @@ export const PropertySection: React.FC<PropertySectionProps> = ({
             <NumberInput
               calculable
               id="furnitureValue"
+              aria-describedby="furnitureValue-help"
               value={String(inputs.furnitureValue)}
               onChange={value => onUpdate('furnitureValue', parseFloat(value) || 0)}
               min={0}
               readOnly={inputs.furnishingType !== 'unfurnished'}
               className={inputs.furnishingType !== 'unfurnished' ? 'bg-muted' : ''}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-secondary" id="furnitureValue-help">
               {inputs.furnishingType === 'unfurnished'
                 ? t('propertySection.freeInputUnfurnished')
                 : t('propertySection.autoCalculated')}
@@ -154,7 +146,7 @@ export const PropertySection: React.FC<PropertySectionProps> = ({
             </p>
           </div>
         </CardContent>
-      </div>
+      </ParameterSection>
     </Card>
   );
 };

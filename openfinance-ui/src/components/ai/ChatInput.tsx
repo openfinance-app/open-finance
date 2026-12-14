@@ -11,8 +11,10 @@
  *
  * @since Sprint 11 - AI Assistant Integration
  */
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { Button } from '@/components/ui/Button';
 import React, { useRef, useEffect } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Send, Loader2 } from 'lucide-react';
 
 interface ChatInputProps {
@@ -51,6 +53,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   maxLength = 2000,
 }) => {
   const { t } = useTranslation('ai');
+  const helpId = React.useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isFocused, setIsFocused] = React.useState(false);
 
@@ -103,6 +106,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         {/* Textarea */}
         <textarea
           ref={textareaRef}
+          aria-label={placeholder ?? t('inputPlaceholder')}
+          aria-describedby={helpId}
           value={value}
           onChange={e => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -112,39 +117,31 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           placeholder={placeholder ?? t('inputPlaceholder')}
           maxLength={maxLength}
           rows={1}
-          className="flex-1 resize-none bg-transparent px-4 py-3 text-text-primary placeholder:text-text-muted focus:outline-none min-h-[48px] max-h-[200px]"
+          className="min-w-0 flex-1 resize-none bg-transparent pl-3 pr-1 py-3 text-text-primary placeholder:text-text-muted focus:outline-none min-h-[48px] max-h-[200px]"
           style={{ scrollbarWidth: 'thin' }}
         />
 
+        <HelpTooltip text={t('input.help')} descriptionId={helpId} className="mb-3" />
         {/* Send button */}
-        <button
+        <Button
+          size="icon"
           type="submit"
           disabled={!value.trim() || isLoading || disabled || isOverLimit}
-          className="flex-shrink-0 mr-2 mb-2 p-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:bg-surface-elevated disabled:cursor-not-allowed transition-colors"
+          className="mr-1 mb-0.5 md:mb-1"
           title={t(isOverLimit ? 'input.tooLong' : 'input.send')}
           aria-label={t('input.send')}
         >
           {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
-        </button>
+        </Button>
       </div>
 
-      {/* Footer with character count and help text */}
-      <div className="flex items-center justify-between text-xs text-text-secondary px-1">
-        <span>
-          <Trans
-            t={t}
-            i18nKey="input.help"
-            components={{ key: <kbd className="px-1.5 py-0.5 bg-surface-elevated rounded" /> }}
-          />
+      {isNearLimit && (
+        <span
+          className={`self-end text-xs font-medium tabular-nums ${isOverLimit ? 'text-error' : 'text-warning'}`}
+        >
+          {value.length}/{maxLength}
         </span>
-
-        {/* Character count */}
-        {isNearLimit && (
-          <span className={`font-medium ${isOverLimit ? 'text-red-600' : 'text-amber-600'}`}>
-            {value.length}/{maxLength}
-          </span>
-        )}
-      </div>
+      )}
     </form>
   );
 };

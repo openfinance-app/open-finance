@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import InsightsCard from '@/components/dashboard/InsightsCard';
-import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
+import { renderWithProviders, mockAuthentication, userEvent } from '@/test/test-utils';
 import i18n from '@/test/i18n-test';
 import { InsightType, InsightPriority, type Insight } from '@/types/insight';
 
@@ -292,10 +292,12 @@ describe('InsightsCard', () => {
     expect(dismissBtns.length).toBeGreaterThan(0);
   });
 
-  it('clicking insight opens detail modal', () => {
+  it('opens the insight from its title with the keyboard', async () => {
+    const user = userEvent.setup();
     renderWithProviders(<InsightsCard />);
-    const insightTitle = screen.getByText('High spending in Restaurants');
-    fireEvent.click(insightTitle);
+    const insightTitle = screen.getByRole('button', { name: 'High spending in Restaurants' });
+    insightTitle.focus();
+    await user.keyboard(' ');
     // Modal should show description
     expect(screen.getByText('You spent 40% more than usual this week.')).toBeInTheDocument();
   });

@@ -48,7 +48,7 @@ export function ConvertPropertyWizard(props: Props) {
     <FormDialog open onOpenChange={open => !open && props.onClose()}>
       <DialogContent className="sm:max-w-[640px] max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('conversion.title')}</DialogTitle>
+          <DialogTitle className="break-words">{t('conversion.title')}</DialogTitle>
           <DialogDescription>{t('conversion.description')}</DialogDescription>
         </DialogHeader>
         <ConversionFlow {...props} />

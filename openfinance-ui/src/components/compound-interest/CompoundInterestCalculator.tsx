@@ -12,23 +12,21 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import {
-  Calculator,
-  RefreshCw,
-  AlertCircle,
-  TrendingUp,
-  PiggyBank,
-  Percent,
-  DollarSign,
-} from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
+import { AlertCircle, TrendingUp, PiggyBank, Percent, DollarSign } from 'lucide-react';
+import { CalculatorActions } from '@/components/ui/CalculatorActions';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { NumberInput } from '@/components/ui/NumberInput';
-import { Label } from '../ui/Label';
-import { Button } from '../ui/Button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/Select';
-import { Switch } from '../ui/Switch';
+import { Label } from '@/components/ui/Label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/Select';
+import { Switch } from '@/components/ui/Switch';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
-import { useCompoundInterest } from '../../hooks/useCompoundInterest';
+import { useCompoundInterest } from '@/hooks/useCompoundInterest';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useAuthContext } from '@/context/AuthContext';
 import type {
@@ -69,15 +67,9 @@ export function CompoundInterestCalculator({ className }: CompoundInterestCalcul
 
   return (
     <div className={className}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calculator className="h-5 w-5" />
-            {t('compoundInterest.calculator.title')}
-          </CardTitle>
-        </CardHeader>
+      <Card className="p-4 sm:p-6">
         <CardContent>
-          <div className="mt-4 space-y-6">
+          <div className="space-y-6">
             {/* ---- Error ---- */}
             {error && (
               <div
@@ -91,50 +83,58 @@ export function CompoundInterestCalculator({ className }: CompoundInterestCalcul
 
             {/* ---- Input form ---- */}
             <form
+              aria-label={t('compoundInterest.calculator.title')}
               onSubmit={e => {
                 e.preventDefault();
                 handleCalculate();
               }}
               className="space-y-6"
             >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                 {/* Principal */}
                 <div className="space-y-1">
-                  <Label htmlFor="ci-principal">
+                  <Label
+                    help={t('compoundInterest.calculator.fields.principal.description')}
+                    descriptionId="ci-principal-help"
+                    htmlFor="ci-principal"
+                  >
                     {t('compoundInterest.calculator.fields.principal.label')}
                   </Label>
                   <NumberInput
                     calculable
                     id="ci-principal"
+                    aria-describedby="ci-principal-help"
                     min={0}
                     value={String(input.principal)}
                     onChange={val => updateInput('principal', val || '0')}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {t('compoundInterest.calculator.fields.principal.description')}
-                  </p>
                 </div>
 
                 {/* Annual rate */}
                 <div className="space-y-1">
-                  <Label htmlFor="ci-rate">
+                  <Label htmlFor="ci-rate" className="flex min-h-6 items-center">
                     {t('compoundInterest.calculator.fields.annualRate.label')}
                   </Label>
                   <NumberInput
                     id="ci-rate"
+                    aria-describedby="ci-rate-help"
                     min={0}
                     max={100}
                     value={String(input.annualRate)}
                     onChange={val => updateInput('annualRate', Number(val))}
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-secondary" id="ci-rate-help">
                     {t('compoundInterest.calculator.fields.annualRate.description')}
                   </p>
                 </div>
 
                 {/* Compounding frequency */}
                 <div className="space-y-1">
-                  <Label htmlFor="ci-frequency">
+                  <Label
+                    help={t('compoundInterest.calculator.fields.frequency.description')}
+                    descriptionId="ci-frequency-help"
+                    htmlFor="ci-frequency"
+                  >
                     {t('compoundInterest.calculator.fields.frequency.label')}
                   </Label>
                   <Select
@@ -143,7 +143,7 @@ export function CompoundInterestCalculator({ className }: CompoundInterestCalcul
                       updateInput('compoundingFrequency', Number(v) as CompoundingFrequency)
                     }
                   >
-                    <SelectTrigger id="ci-frequency">
+                    <SelectTrigger id="ci-frequency" aria-describedby="ci-frequency-help">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -156,80 +156,69 @@ export function CompoundInterestCalculator({ className }: CompoundInterestCalcul
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
-                    {t('compoundInterest.calculator.fields.frequency.description')}
-                  </p>
                 </div>
 
                 {/* Duration */}
                 <div className="space-y-1">
-                  <Label htmlFor="ci-years">
+                  <Label htmlFor="ci-years" className="flex min-h-6 items-center">
                     {t('compoundInterest.calculator.fields.years.label')}
                   </Label>
                   <NumberInput
                     id="ci-years"
+                    aria-describedby="ci-years-help"
                     min={1}
                     max={100}
                     value={String(input.years)}
                     onChange={val => updateInput('years', Number(val))}
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-secondary" id="ci-years-help">
                     {t('compoundInterest.calculator.fields.years.description')}
                   </p>
                 </div>
 
                 {/* Regular contribution */}
                 <div className="space-y-1">
-                  <Label htmlFor="ci-contribution">
+                  <Label htmlFor="ci-contribution" className="flex min-h-6 items-center">
                     {t('compoundInterest.calculator.fields.contribution.label')}
                   </Label>
                   <NumberInput
                     calculable
                     id="ci-contribution"
+                    aria-describedby="ci-contribution-help"
                     min={0}
                     value={String(input.regularContribution)}
                     onChange={val => updateInput('regularContribution', val || '0')}
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-secondary" id="ci-contribution-help">
                     {t('compoundInterest.calculator.fields.contribution.description')}
                   </p>
                 </div>
 
                 {/* Contribution timing */}
-                <div className="flex flex-col justify-center space-y-3 pt-4">
+                <div className="flex flex-col justify-center md:pt-7">
                   <div className="flex items-center gap-3">
                     <Switch
                       id="ci-timing"
+                      aria-describedby="ci-timing-help"
                       checked={input.contributionAtBeginning}
                       onCheckedChange={v => updateInput('contributionAtBeginning', v)}
                     />
-                    <Label htmlFor="ci-timing" className="cursor-pointer">
+                    <Label
+                      help={t('compoundInterest.calculator.fields.contributionTimingDescription')}
+                      descriptionId="ci-timing-help"
+                      htmlFor="ci-timing"
+                      className="cursor-pointer"
+                    >
                       {t('compoundInterest.calculator.fields.contributionTiming')}
                     </Label>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t('compoundInterest.calculator.fields.contributionTimingDescription')}
-                  </p>
                 </div>
               </div>
 
-              {/* ---- Action buttons ---- */}
-              <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? (
-                    <>
-                      <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                      {t('compoundInterest.calculator.calculating')}
-                    </>
-                  ) : (
-                    t('compoundInterest.calculator.calculate')
-                  )}
-                </Button>
-                <Button type="button" variant="outline" onClick={resetInputs} disabled={isLoading}>
-                  <RefreshCw className="mr-2 h-4 w-4" />
-                  {t('compoundInterest.calculator.reset')}
-                </Button>
-              </div>
+              <CalculatorActions
+                onReset={resetInputs}
+                loadingLabel={isLoading ? t('compoundInterest.calculator.calculating') : undefined}
+              />
             </form>
 
             {/* ---- Results ---- */}

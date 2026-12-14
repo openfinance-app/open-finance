@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { ChevronDown } from 'lucide-react';
 
@@ -42,24 +43,27 @@ const Accordion = React.forwardRef<
 });
 Accordion.displayName = 'Accordion';
 
+const ItemContext = React.createContext<{
+  panelId: string;
+  isOpen: boolean;
+  onToggle: () => void;
+} | null>(null);
+
 const AccordionItem = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { value: string }
 >(({ className, value, children, ...props }, ref) => {
-  const context = React.useContext(AccordionContext);
-  const isOpen = context.value === value;
+  const { value: current, onValueChange } = React.useContext(AccordionContext);
+  const panelId = React.useId();
+  const isOpen = current === value;
 
   return (
     <div ref={ref} className={cn('border-b border-border', className)} {...props}>
-      {React.Children.map(children, child => {
-        if (React.isValidElement(child)) {
-          return React.cloneElement(child, {
-            isOpen,
-            onToggle: () => context.onValueChange?.(context.value === value ? '' : value),
-          } as any);
-        }
-        return child;
-      })}
+      <ItemContext.Provider
+        value={{ panelId, isOpen, onToggle: () => onValueChange?.(isOpen ? '' : value) }}
+      >
+        {children}
+      </ItemContext.Provider>
     </div>
   );
 });
@@ -67,50 +71,65 @@ AccordionItem.displayName = 'AccordionItem';
 
 const AccordionTrigger = React.forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onToggle'> & {
     isOpen?: boolean;
     onToggle?: () => void;
   }
->(({ className, children, isOpen, onToggle, ...props }, ref) => (
-  <div className="flex">
-    <button
+>(({ className, children, isOpen, onToggle, ...props }, ref) => {
+  const item = React.useContext(ItemContext);
+  const expanded = isOpen ?? item?.isOpen ?? false;
+  return (
+    <Button
       ref={ref}
       type="button"
+      variant="ghost"
+      size="sm"
       className={cn(
-        'flex flex-1 items-center justify-between py-4 font-medium transition-all hover:underline',
+        'w-full justify-between gap-2 px-2 py-2 text-left focus-visible:-outline-offset-2 md:min-h-10',
         className
       )}
-      onClick={onToggle}
+      aria-expanded={expanded}
+      aria-controls={item?.panelId}
+      onClick={onToggle ?? item?.onToggle}
       {...props}
     >
       {children}
       <ChevronDown
+        aria-hidden="true"
         className={cn(
-          'h-4 w-4 shrink-0 transition-transform duration-200',
-          isOpen ? 'rotate-180' : ''
+          'size-4 transition-transform duration-200 motion-reduce:transition-none',
+          expanded && 'rotate-180'
         )}
       />
-    </button>
-  </div>
-));
+    </Button>
+  );
+});
 AccordionTrigger.displayName = 'AccordionTrigger';
 
 const AccordionContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { isOpen?: boolean }
->(({ className, children, isOpen, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      'overflow-hidden text-sm transition-all duration-300 ease-in-out',
-      isOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0',
-      className
-    )}
-    {...props}
-  >
-    <div className="pb-4 pt-0">{children}</div>
-  </div>
-));
+>(({ className, children, isOpen, ...props }, ref) => {
+  const item = React.useContext(ItemContext);
+  const expanded = isOpen ?? item?.isOpen ?? false;
+  return (
+    <div
+      ref={ref}
+      id={item?.panelId}
+      inert={!expanded}
+      aria-hidden={!expanded}
+      className={cn(
+        'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+        expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+      )}
+      {...props}
+    >
+      <div className="min-w-0 overflow-hidden">
+        <div className={cn('p-1 pb-4', className)}>{children}</div>
+      </div>
+    </div>
+  );
+});
 AccordionContent.displayName = 'AccordionContent';
 
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent };

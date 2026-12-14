@@ -84,6 +84,8 @@ async function fixture(page: Page): Promise<void> {
     if (path.endsWith('/history/1/details')) data = paged(records);
     if (path.endsWith('/accounts')) data = [account];
     if (path.endsWith('/accounts/search')) data = paged([account]);
+    if (path.endsWith('/bank-connections'))
+      data = { configured: false, connections: [], reviews: [], unconfirmedByAccount: {} };
     if (path.endsWith('/accounts/1')) data = account;
     if (path.endsWith('/accounts/1/balance-history'))
       data = [{ date: '2026-11-01', balance: 1200, currency: 'EUR' }];

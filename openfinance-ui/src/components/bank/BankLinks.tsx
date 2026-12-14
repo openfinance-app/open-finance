@@ -19,7 +19,7 @@ export function AccountDetailsLink({
   return (
     <Link
       to={ROUTES.ACCOUNTS + '?highlight=' + accountId}
-      className="inline-flex max-w-full items-baseline gap-1 rounded-sm text-primary hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
+      className="text-link inline-flex max-w-full items-baseline gap-1"
     >
       <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
       <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 self-center" />

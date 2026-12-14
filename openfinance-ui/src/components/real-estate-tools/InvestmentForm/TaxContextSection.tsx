@@ -25,9 +25,9 @@ export function TaxContextSection({ inputs, onUpdate }: TaxContextSectionProps) 
     <Card className="mb-6">
       <CardHeader>
         <CardTitle>{t('taxContext.title')}</CardTitle>
+        <p className="text-sm text-text-secondary">{t('taxContext.scope')}</p>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{t('taxContext.scope')}</p>
         <p className="text-sm">
           {t('taxContext.rates', {
             year: tax.incomeYear,
@@ -49,10 +49,19 @@ export function TaxContextSection({ inputs, onUpdate }: TaxContextSectionProps) 
           </div>
           {amountFields.map(field => (
             <div className="space-y-2" key={field}>
-              <Label htmlFor={`rental-tax-${field}`}>{t(`taxContext.${field}`)}</Label>
+              <Label
+                htmlFor={`rental-tax-${field}`}
+                help={field === 'otherHouseholdIncome' ? t('taxContext.incomeHelp') : undefined}
+                descriptionId="rental-income-help"
+              >
+                {t(`taxContext.${field}`)}
+              </Label>
               <NumberInput
                 calculable
                 id={`rental-tax-${field}`}
+                aria-describedby={
+                  field === 'otherHouseholdIncome' ? 'rental-income-help' : undefined
+                }
                 maxFractionDigits={2}
                 min={0}
                 value={tax[field] ?? ''}
@@ -63,15 +72,12 @@ export function TaxContextSection({ inputs, onUpdate }: TaxContextSectionProps) 
                   )
                 }
               />
-              {field === 'otherHouseholdIncome' && (
-                <p className="text-xs text-muted-foreground">{t('taxContext.incomeHelp')}</p>
-              )}
             </div>
           ))}
         </div>
         <p className="text-xs text-muted-foreground">{t('taxContext.assumptions')}</p>
         <a
-          className="text-sm underline"
+          className="text-link text-sm"
           href="https://www.impots.gouv.fr/particulier/location-meublee"
           target="_blank"
           rel="noreferrer"

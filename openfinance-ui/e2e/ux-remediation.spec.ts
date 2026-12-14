@@ -711,21 +711,24 @@ test('list filter buttons stay highlighted when a filtered view is collapsed', a
       await page.goto(path);
       const toggle = page.getByRole('button', { name: 'Filters', exact: true });
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      const neutral = await toggle.evaluate(button => getComputedStyle(button).backgroundImage);
+      const neutral = await toggle.evaluate(button => getComputedStyle(button).borderTopColor);
       await toggle.click();
-      const highlighted = await toggle.evaluate(button => getComputedStyle(button).backgroundImage);
+      const highlighted = await toggle.evaluate(async button => {
+        await Promise.all(button.getAnimations().map(animation => animation.finished));
+        return getComputedStyle(button).borderTopColor;
+      });
       expect(highlighted).not.toBe(neutral);
       const panelId = await toggle.getAttribute('aria-controls');
       const keyword = page.locator(`#${panelId} ${field}`);
       await keyword.fill('example');
       await expect(toggle).toHaveAccessibleDescription('Active filters');
       await toggle.click();
-      await expect(toggle).toHaveCSS('background-image', highlighted);
+      await expect(toggle).toHaveCSS('border-top-color', highlighted);
       await toggle.click();
       await keyword.fill('');
       await expect(toggle).toHaveAccessibleDescription('');
       await toggle.click();
-      await expect(toggle).toHaveCSS('background-image', neutral);
+      await expect(toggle).toHaveCSS('border-top-color', neutral);
     });
   }
 });
@@ -949,6 +952,11 @@ test('minor fixes persist category icons and notification acknowledgement with a
   await page.goto('/categories');
   await page.getByRole('button', { name: 'Add Category', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
+  const colorChoices = dialog.getByRole('group', { name: 'Color' });
+  const blue = colorChoices.getByRole('button', { name: 'Blue', exact: true });
+  await blue.press('Space');
+  await expect(blue).toHaveAttribute('aria-pressed', 'true');
+  await expect(colorChoices.getByRole('button', { pressed: true })).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Choose icon 🏋️' }).click();
   await expect(dialog.getByRole('button', { name: 'Choose icon 🏋️' })).toHaveAttribute(
     'aria-pressed',

@@ -9,6 +9,7 @@
  *  - A stale-rate warning when the last update is older than 24 hours
  *  - A "Refresh rates" button to trigger an immediate rate update
  */
+import { Button } from '@/components/ui/Button';
 import { AlertTriangle, RefreshCw, Check } from 'lucide-react';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useLatestExchangeRate, useUpdateExchangeRates } from '@/hooks/useCurrency';
@@ -81,15 +82,13 @@ function RateSummary({ fromCurrency, baseCurrency, convertedCount }: RateSummary
       )}
 
       {/* REQ-12.2: Refresh button */}
-      <button
+      <Button
+        variant="outline"
+        size="sm"
         type="button"
         onClick={handleRefresh}
         disabled={updateRates.isPending}
-        className={cn(
-          'ml-auto flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors',
-          'border border-current/30 hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-          updateRates.isPending && 'opacity-50 cursor-not-allowed'
-        )}
+        className="ml-auto gap-1.5 text-xs"
         aria-label="Refresh exchange rates"
       >
         <RefreshCw
@@ -97,7 +96,7 @@ function RateSummary({ fromCurrency, baseCurrency, convertedCount }: RateSummary
           aria-hidden="true"
         />
         {updateRates.isPending ? 'Refreshing…' : 'Refresh rates'}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -81,16 +81,7 @@ describe('CategoryManager', () => {
     renderWithProviders(<CategoryManager open={true} onOpenChange={vi.fn()} />);
     const input = screen.getByRole('textbox');
     await user.type(input, 'Groceries');
-    const addButton = screen
-      .getAllByRole('button')
-      .find(
-        btn =>
-          !btn.textContent?.includes('Expenses') &&
-          !btn.textContent?.includes('Income') &&
-          !btn.textContent?.includes('Close') &&
-          !btn.textContent?.includes('Delete')
-      );
-    await user.click(addButton!);
+    await user.click(screen.getByRole('button', { name: 'Add Category' }));
     expect(mockCreateMutateAsync).toHaveBeenCalledWith({ name: 'Groceries' });
   });
 
@@ -113,16 +104,14 @@ describe('CategoryManager', () => {
   it('opens delete confirmation when clicking delete button', async () => {
     const user = userEvent.setup();
     renderWithProviders(<CategoryManager open={true} onOpenChange={vi.fn()} />);
-    const deleteButtons = screen.getAllByLabelText('Delete category');
-    await user.click(deleteButtons[0]);
+    await user.click(screen.getByRole('button', { name: 'Delete category Salary' }));
     expect(screen.getByTestId('confirm-dialog')).toBeInTheDocument();
   });
 
   it('deletes category when confirming deletion', async () => {
     const user = userEvent.setup();
     renderWithProviders(<CategoryManager open={true} onOpenChange={vi.fn()} />);
-    const deleteButtons = screen.getAllByLabelText('Delete category');
-    await user.click(deleteButtons[0]);
+    await user.click(screen.getByRole('button', { name: 'Delete category Salary' }));
     const confirmBtn = screen.getByText('Confirm');
     fireEvent.click(confirmBtn);
     expect(mockDeleteMutateAsync).toHaveBeenCalledWith(1);

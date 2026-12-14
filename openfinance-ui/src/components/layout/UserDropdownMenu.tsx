@@ -5,6 +5,7 @@
  * Provides user menu with profile, settings, help, and logout options.
  * Displays the user's profile image (if uploaded) or their initials as a fallback.
  */
+import { Button } from '@/components/ui/Button';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { ROUTES } from '@/constants/routes';
@@ -130,9 +131,11 @@ export function UserDropdownMenu() {
   return (
     <div className="relative" ref={dropdownRef}>
       {/* User button */}
-      <button
+      <Button
+        type="button"
+        variant="ghost"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-surface transition-colors"
+        className="gap-2 px-2"
         aria-label={t('userMenu')}
         aria-expanded={isOpen}
         aria-haspopup="true"
@@ -146,7 +149,7 @@ export function UserDropdownMenu() {
             isOpen && 'rotate-180'
           )}
         />
-      </button>
+      </Button>
 
       {/* Dropdown menu */}
       {isOpen && (
@@ -176,10 +179,10 @@ export function UserDropdownMenu() {
                   key={item.label}
                   onClick={item.onClick}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-2.5',
+                    'w-full min-h-11 flex items-center gap-3 px-4 py-2.5',
                     'text-sm transition-colors',
                     item.danger
-                      ? 'text-red-500 hover:bg-red-500/10'
+                      ? 'text-error hover:bg-error/10'
                       : 'text-text-primary hover:bg-surface-elevated'
                   )}
                 >

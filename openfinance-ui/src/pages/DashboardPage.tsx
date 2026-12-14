@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
@@ -780,7 +781,7 @@ export default function DashboardPage() {
       {
         id: 'financeNews',
         label: 'Finance News',
-        description: 'Latest finance news from top sources',
+        description: t('cards.rssFeed.description'),
         isAvailable: true,
         render: () => <RssFeedCard />,
       },
@@ -914,16 +915,17 @@ export default function DashboardPage() {
             {t('errors.cannotDecrypt.title')}
           </h3>
           <p className="text-text-secondary mb-4">{t('errors.cannotDecrypt.description')}</p>
-          <button
+          <Button
+            type="button"
+            variant="danger"
             onClick={() => {
               sessionStorage.clear();
               localStorage.clear();
               window.location.href = '/login';
             }}
-            className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-semibold"
           >
             {t('logoutAndTryAgain', { ns: 'common' })}
-          </button>
+          </Button>
         </div>
       );
     }
@@ -953,67 +955,67 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-3">
           {/* Cards visibility menu */}
           <div className="relative" ref={cardMenuRef}>
-            <button
+            <Button
+              type="button"
+              variant="secondary"
               onClick={() => setIsCardMenuOpen(prev => !prev)}
               aria-label={t('cardsButton')}
               aria-expanded={isCardMenuOpen}
-              className="px-3 py-2 bg-surface-elevated text-text-secondary rounded-lg hover:bg-surface-elevated/80 transition-colors flex items-center gap-2"
+              className="gap-2 px-3"
             >
               <SlidersHorizontal className="h-4 w-4" />
               <span className="hidden sm:inline text-sm">{t('cardsButton')}</span>
               <ChevronDown
                 className={cn('h-4 w-4 transition-transform', isCardMenuOpen && 'rotate-180')}
               />
-            </button>
+            </Button>
 
             {isCardMenuOpen && (
-              <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-64 bg-surface border border-border rounded-lg shadow-lg p-3 z-50 pop-enter">
-                <div className="flex items-center justify-between mb-3">
+              <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-lg shadow-plate-lift p-3 z-50 pop-enter">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <p className="text-xs uppercase tracking-wide text-text-secondary">
                     {t('showCards')}
                   </p>
                   <button
                     onClick={handleResetLayout}
-                    className="text-xs text-primary hover:underline"
+                    type="button"
+                    className="text-link min-h-6 text-xs"
                   >
                     {t('resetLayout')}
                   </button>
                 </div>
-                <div className="space-y-2 max-h-64 overflow-y-auto scrollbar-thin pr-1">
+                <div className="space-y-0.5 max-h-64 overflow-y-auto scrollbar-thin pr-1">
                   {dashboardCards.map(card => (
-                    <label
-                      key={card.id}
-                      className={cn(
-                        'flex items-start gap-2 rounded-md px-2 py-1.5',
-                        card.isAvailable
-                          ? 'cursor-pointer hover:bg-surface-elevated'
-                          : 'cursor-not-allowed opacity-60'
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1 accent-primary"
-                        checked={cardVisibility[card.id]}
-                        onChange={() => {
-                          setCardVisibility(prev => {
-                            const next = { ...prev, [card.id]: !prev[card.id] };
-                            localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(next));
-                            return next;
-                          });
-                          setTimeout(
-                            () => window.dispatchEvent(new Event('resize')),
-                            RESIZE_EVENT_DELAY_MS
-                          );
-                        }}
-                        disabled={!card.isAvailable}
-                      />
-                      <span className="flex-1">
-                        <span className="block text-sm text-text-primary">{card.label}</span>
-                        <span className="block text-xs text-text-secondary">
-                          {card.description}
-                        </span>
-                      </span>
-                    </label>
+                    <div key={card.id} className="flex items-center gap-1">
+                      <label
+                        className={cn(
+                          'flex flex-1 items-center gap-2 rounded-lg px-2 py-1.5 min-h-11 md:min-h-8',
+                          card.isAvailable
+                            ? 'cursor-pointer hover:bg-surface-elevated'
+                            : 'cursor-not-allowed opacity-60'
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-describedby={`card-help-${card.id}`}
+                          checked={cardVisibility[card.id]}
+                          onChange={() => {
+                            setCardVisibility(prev => {
+                              const next = { ...prev, [card.id]: !prev[card.id] };
+                              localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(next));
+                              return next;
+                            });
+                            setTimeout(
+                              () => window.dispatchEvent(new Event('resize')),
+                              RESIZE_EVENT_DELAY_MS
+                            );
+                          }}
+                          disabled={!card.isAvailable}
+                        />
+                        <span className="text-sm text-text-primary">{card.label}</span>
+                      </label>
+                      <HelpTooltip descriptionId={`card-help-${card.id}`} text={card.description} />
+                    </div>
                   ))}
                 </div>
               </div>

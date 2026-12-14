@@ -362,13 +362,13 @@ describe('AssetsPage', () => {
       fireEvent.click(screen.getByRole('button', { name: i18n.t('assets:addAsset') }));
       fireEvent.click(
         screen.getByRole('button', {
-          name: new RegExp(i18n.t(`assets:ownership.intents.${intent}`)),
+          name: i18n.t(`assets:ownership.intents.${intent}`),
         })
       );
       expect(screen.getByText('Form kind physical')).toBeInTheDocument();
       expect(screen.getByText(`Acquisition ${intent}`)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: i18n.t('assets:createChoice.back') }));
-      expect(screen.getByText(i18n.t('assets:createChoice.intro'))).toBeInTheDocument();
+      expect(screen.getByText(i18n.t('assets:createChoice.intro'))).toBeVisible();
     }
   );
 
@@ -385,7 +385,10 @@ describe('AssetsPage', () => {
     renderWithProviders(<AssetsPage />);
     fireEvent.click(screen.getByRole('button', { name: i18n.t('assets:addAsset') }));
     fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(i18n.t('assets:ownership.intentHints.BUY')) })
+      screen.getByRole('button', {
+        name: i18n.t('assets:ownership.intents.BUY'),
+        description: i18n.t('assets:ownership.intentHints.BUY'),
+      })
     );
     expect(screen.getByRole('region', { name: 'Purchase flow' })).toHaveTextContent('Plan new');
     fireEvent.click(screen.getByRole('button', { name: 'Finish purchase' }));

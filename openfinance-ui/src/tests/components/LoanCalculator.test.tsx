@@ -80,10 +80,10 @@ describe('LoanCalculator', () => {
   // Rendering
   // -------------------------------------------------------------------------
   describe('initial render', () => {
-    it('renders the card title', () => {
+    it('names the calculator form', () => {
       renderWithProviders(<LoanCalculator />);
 
-      expect(screen.getByText(/Loan Calculator/i)).toBeInTheDocument();
+      expect(screen.getByRole('form', { name: 'Loan Calculator' })).toBeInTheDocument();
     });
 
     it('renders the Loan Amount input', () => {

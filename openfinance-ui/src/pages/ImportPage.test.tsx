@@ -6,16 +6,19 @@ import {
   clearAuthentication,
   userEvent,
 } from '@/test/test-utils';
+import { fetchImportConfig } from '@/services/importConfigService';
 import ImportPage from '@/pages/ImportPage';
 
 vi.mock('@/components/import/ImportWizard', () => ({
   ImportWizard: () => <div data-testid="import-wizard">Import Wizard</div>,
 }));
+vi.mock('@/services/importConfigService', () => ({ fetchImportConfig: vi.fn() }));
 
 describe('ImportPage', () => {
   beforeEach(() => {
     clearAuthentication();
     mockAuthentication();
+    vi.mocked(fetchImportConfig).mockResolvedValue({ skroogeJsonEnabled: true });
   });
 
   it('renders the page heading', () => {
@@ -28,10 +31,16 @@ describe('ImportPage', () => {
     expect(screen.getByTestId('import-wizard')).toBeInTheDocument();
   });
 
-  it('shows supported formats section', () => {
+  it.each([true, false])('lists the supported formats in help with Skrooge %s', async enabled => {
+    vi.mocked(fetchImportConfig).mockResolvedValue({ skroogeJsonEnabled: enabled });
     renderWithProviders(<ImportPage />);
-    // The page lists QIF, OFX, CSV, JSON formats
-    const body = document.body.textContent;
-    expect(body).toBeTruthy();
+    const help = screen.getByRole('button', { name: 'About Supported File Formats' });
+    expect(help).toHaveAccessibleDescription(/QIF.*OFX.*CSV/s);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await userEvent.hover(help);
+    const formats = await screen.findByRole('tooltip');
+    expect(formats).toHaveTextContent(/QIF.*OFX.*CSV/);
+    if (enabled) expect(formats).toHaveTextContent('JSON');
+    else expect(formats).not.toHaveTextContent('JSON');
   });
 });

@@ -1,9 +1,10 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useReportingCalendar } from '@/hooks/useReportingCalendar';
 import { addMonths, addYears, format, isSameMonth, isSameYear, startOfMonth } from 'date-fns';
 import { enUS, fr } from 'date-fns/locale';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import DailyCashFlowGrid from '@/components/dashboard/DailyCashFlowGrid';
@@ -58,14 +59,12 @@ export default function CashFlowCalendar({
   return (
     <Card className={cn('flex h-full min-h-0 flex-col bg-surface shadow-sm border', className)}>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-        <div>
+        <div className="flex items-center gap-1">
           <CardTitle className="flex items-center gap-2 text-base font-semibold text-text-primary">
             <Calendar className="h-4 w-4 text-primary" />
             {t('calendar.title')}
           </CardTitle>
-          <CardDescription className="text-xs text-text-secondary">
-            {t(`calendar.subtitles.${granularity}`)}
-          </CardDescription>
+          <HelpTooltip text={t(`calendar.subtitles.${granularity}`)} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -83,8 +82,8 @@ export default function CashFlowCalendar({
           <div className="flex items-center gap-1">
             <Button
               variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-text-secondary"
+              size="icon-sm"
+              className="text-text-secondary"
               aria-label={t(`calendar.previous.${granularity}`)}
               disabled={year <= (granularity === 'YEAR' ? 19 : 1)}
               onClick={() => navigatePeriod(-1)}
@@ -102,8 +101,8 @@ export default function CashFlowCalendar({
             </span>
             <Button
               variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-text-secondary"
+              size="icon-sm"
+              className="text-text-secondary"
               aria-label={t(`calendar.next.${granularity}`)}
               disabled={year >= (granularity === 'YEAR' ? 9990 : 9999)}
               onClick={() => navigatePeriod(1)}
@@ -114,7 +113,7 @@ export default function CashFlowCalendar({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 text-xs text-primary"
+                className="px-2 text-xs text-primary"
                 onClick={() => setCurrentDate(startOfMonth(today))}
               >
                 {t('calendar.today')}

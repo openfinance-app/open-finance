@@ -11,9 +11,15 @@ import { decimalField, decimalValue } from '@/utils/exact-decimal';
  * REQ-2.9.1.5: Automatic budget creation from transaction history analysis
  */
 import { useRef, useState } from 'react';
-import { CheckSquare, Square, Wand2, AlertTriangle } from 'lucide-react';
+import { Wand2, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { NumberInput } from '@/components/ui/NumberInput';
@@ -206,13 +212,14 @@ export function BudgetWizard({ open, onClose }: BudgetWizardProps) {
     <Dialog open={open} onOpenChange={isOpen => !isOpen && handleClose()}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex flex-wrap items-center gap-2">
             <Wand2 className="h-5 w-5 text-primary" />
             {t('wizard.title')}
             <span className="ml-auto text-xs font-normal text-text-secondary">
               {t('wizard.step', { step, total: 3 })}
             </span>
           </DialogTitle>
+          {step === 1 && <DialogDescription>{t('wizard.step1.description')}</DialogDescription>}
         </DialogHeader>
 
         {/* ── Step indicator ───────────────────────────────────────────────── */}
@@ -230,8 +237,6 @@ export function BudgetWizard({ open, onClose }: BudgetWizardProps) {
         {/* ── Step 1 — Configure ───────────────────────────────────────────── */}
         {step === 1 && (
           <div className="space-y-5">
-            <p className="text-sm text-text-secondary">{t('wizard.step1.description')}</p>
-
             <div className="grid grid-cols-2 gap-4">
               {/* Period */}
               <div>
@@ -323,25 +328,21 @@ export function BudgetWizard({ open, onClose }: BudgetWizardProps) {
             ) : (
               <>
                 {/* Select-all / deselect-all */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-text-secondary">
                     {t('wizard.step2.suggestionsFound', { count: suggestions.length })} —{' '}
                     <span className="text-text-primary font-medium">
                       {t('wizard.step2.selected', { count: selectedCount })}
                     </span>
                   </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className="text-xs text-primary underline hover:no-underline"
-                      onClick={selectAll}
-                    >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className="text-link min-h-6 text-xs" onClick={selectAll}>
                       {t('wizard.step2.selectAll')}
                     </button>
                     <span className="text-text-tertiary">·</span>
                     <button
                       type="button"
-                      className="text-xs text-primary underline hover:no-underline"
+                      className="text-link min-h-6 text-xs"
                       onClick={deselectAll}
                     >
                       {t('wizard.step2.deselectAll')}
@@ -356,49 +357,47 @@ export function BudgetWizard({ open, onClose }: BudgetWizardProps) {
                     return (
                       <div
                         key={s.categoryId}
-                        onClick={() => toggleSelect(s.categoryId)}
-                        className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                        className={`flex flex-wrap items-center gap-3 p-3 rounded-lg border transition-colors ${
                           isSelected
                             ? 'border-primary bg-primary/5'
                             : 'border-border bg-surface hover:border-border/70'
                         }`}
                       >
-                        {/* Checkbox */}
-                        <div className="mt-0.5 text-primary flex-shrink-0">
-                          {isSelected ? (
-                            <CheckSquare className="h-4 w-4" />
-                          ) : (
-                            <Square className="h-4 w-4 text-text-tertiary" />
-                          )}
-                        </div>
-
-                        {/* Category info */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-medium text-text-primary truncate">
-                              {s.categoryName}
-                            </span>
-                            {s.hasExistingBudget && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-warning/15 text-warning border border-warning/30">
-                                <AlertTriangle className="h-3 w-3" />
-                                {t('wizard.step2.budgetExists')}
+                        <label className="flex min-w-0 flex-[1_1_12rem] cursor-pointer items-start gap-3">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5"
+                            checked={isSelected}
+                            aria-label={s.categoryName}
+                            disabled={bulkCreateMutation.isPending}
+                            onChange={() => toggleSelect(s.categoryId)}
+                          />
+                          <span className="min-w-0">
+                            <span className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-medium text-text-primary truncate">
+                                {s.categoryName}
                               </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-text-secondary mt-0.5">
-                            {t('wizard.step2.avg')}{' '}
-                            <ConvertedAmount
-                              amount={decimalValue(s, 'averageSpent') ?? s.averageSpent}
-                              currency={s.currency}
-                              inline
-                            />{' '}
-                            / {s.period.toLowerCase()} ·{' '}
-                            {t('wizard.step2.transactions', { count: s.transactionCount })}
-                          </p>
-                        </div>
-
+                              {s.hasExistingBudget && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-warning/15 text-warning border border-warning/30">
+                                  <AlertTriangle className="h-3 w-3" />
+                                  {t('wizard.step2.budgetExists')}
+                                </span>
+                              )}
+                            </span>
+                            <span className="block text-xs text-text-secondary mt-0.5">
+                              {t('wizard.step2.avg')}{' '}
+                              <ConvertedAmount
+                                amount={decimalValue(s, 'averageSpent') ?? s.averageSpent}
+                                currency={s.currency}
+                                inline
+                              />{' '}
+                              / {s.period.toLowerCase()} ·{' '}
+                              {t('wizard.step2.transactions', { count: s.transactionCount })}
+                            </span>
+                          </span>
+                        </label>
                         {/* Editable suggested amount */}
-                        <div className="flex-shrink-0" onClick={e => e.stopPropagation()}>
+                        <div className="ml-auto shrink-0">
                           <div className="flex items-center gap-1">
                             <span className="text-xs text-text-tertiary">{s.currency}</span>
                             <NumberInput
@@ -440,7 +439,7 @@ export function BudgetWizard({ open, onClose }: BudgetWizardProps) {
                 )}
 
                 {/* Actions */}
-                <div className="flex justify-between gap-2 pt-2">
+                <div className="flex flex-wrap justify-between gap-2 pt-2">
                   <Button
                     type="button"
                     variant="ghost"
@@ -449,7 +448,7 @@ export function BudgetWizard({ open, onClose }: BudgetWizardProps) {
                   >
                     {t('wizard.back')}
                   </Button>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="ghost" onClick={handleClose}>
                       {t('wizard.cancel')}
                     </Button>

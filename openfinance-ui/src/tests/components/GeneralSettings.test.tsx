@@ -359,13 +359,8 @@ describe('GeneralSettings', () => {
 
       renderWithProviders(<GeneralSettings />);
 
-      expect(screen.getByText(/amounts will show/i)).toBeInTheDocument();
-      // The hint span shows the secondary currency code — use getAllByText since
-      // mock Select also renders EUR as button text
-      const eurInstances = screen.getAllByText('EUR');
-      expect(eurInstances.length).toBeGreaterThanOrEqual(1);
-      // Verify the specific hint span with the styled currency code is present
-      expect(screen.getByText(/equivalents in tooltips/i)).toBeInTheDocument();
+      expect(screen.getByText(/amounts will show EUR equivalents in tooltips/i)).toBeVisible();
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
     it('should NOT show a hint when secondary currency is null', () => {

@@ -35,7 +35,7 @@ export function FilterChip({
   const { t } = useTranslation('common');
   const removeLabel = t('formLayout.removeFilter', { name: label });
   const chip =
-    'inline-flex min-h-11 max-w-full items-center rounded-md border border-primary/50 bg-primary/10 text-sm font-medium text-primary md:min-h-9';
+    'inline-flex min-h-11 max-w-full items-center rounded-md border border-primary/50 bg-primary/10 text-sm font-medium text-primary-strong md:min-h-9';
   const focus =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background';
   const icon = <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;

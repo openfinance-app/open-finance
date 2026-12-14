@@ -137,7 +137,9 @@ describe('Linked operation display', () => {
 
   it('keeps a different quote date alongside the unit price', () => {
     renderDetails({ ...investment, investmentPriceDate: '2026-06-23' });
-    expect(screen.getByTitle('Price date')).toHaveTextContent('06/23/2026');
+    expect(screen.getByRole('button', { name: /06\/23\/2026/ })).toHaveAccessibleDescription(
+      'Price date'
+    );
   });
 
   it('shows added units for an acquisition without inventing a market quote', () => {

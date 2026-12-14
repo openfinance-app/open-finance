@@ -48,7 +48,7 @@ function ProviderHelp({ provider, service }: { provider: BankProvider; service?:
       {docs.map(({ name: title, setup: url }) => (
         <a
           key={url}
-          className="inline-flex items-center gap-1 text-primary underline underline-offset-4 hover:no-underline"
+          className="text-link inline-flex items-center gap-1"
           href={url}
           target="_blank"
           rel="noopener noreferrer"
@@ -213,7 +213,6 @@ export function BankSetupForm({
               <label className="flex gap-2 items-center text-sm min-h-11">
                 <input
                   type="checkbox"
-                  className="size-4 accent-primary"
                   checked={changeCredentials}
                   onChange={event => {
                     // reset() can reset the native checkbox along with the credential fields.
@@ -327,7 +326,7 @@ export function BankSetupForm({
                       <Input
                         id={id + '-search'}
                         label={t('setup.search')}
-                        helperText={t('setup.searchHelp')}
+                        help={t('setup.searchHelp')}
                         required
                         maxLength={120}
                         {...register('search')}

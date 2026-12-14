@@ -11,6 +11,8 @@
  *
  * Requirement: REQ-TR-6.3, REQ-TR-6.4
  */
+import { FilterChoice } from '@/components/ui/FilterChoice';
+import { Switch } from '@/components/ui/Switch';
 import { useState, useLayoutEffect } from 'react';
 import Decimal from 'decimal.js';
 import { AlertCircle } from 'lucide-react';
@@ -275,31 +277,15 @@ export function RuleForm({
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium text-text-primary">{t('form.enabled')}</label>
+              <label htmlFor="rule-enabled" className="text-sm font-medium text-text-primary">
+                {t('form.enabled')}
+              </label>
               <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={formState.isEnabled}
-                  onClick={() =>
-                    setFormState(prev => ({
-                      ...prev,
-                      isEnabled: !prev.isEnabled,
-                    }))
-                  }
-                  className={`
-                    relative inline-flex h-6 w-11 items-center rounded-full transition-colors
-                    focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2
-                    ${formState.isEnabled ? 'bg-primary' : 'bg-border'}
-                  `}
-                >
-                  <span
-                    className={`
-                      inline-block h-4 w-4 transform rounded-full bg-white transition-transform
-                      ${formState.isEnabled ? 'translate-x-6' : 'translate-x-1'}
-                    `}
-                  />
-                </button>
+                <Switch
+                  id="rule-enabled"
+                  checked={formState.isEnabled}
+                  onCheckedChange={isEnabled => setFormState(prev => ({ ...prev, isEnabled }))}
+                />
                 <span className="text-sm text-text-secondary">
                   {formState.isEnabled ? t('form.active') : t('form.inactive')}
                 </span>
@@ -309,7 +295,7 @@ export function RuleForm({
 
           {/* Conditions */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1">
                 <h3 className="text-sm font-medium text-text-primary">
                   {t('form.conditionsLabel')} <span className="text-red-500">*</span>
@@ -323,29 +309,19 @@ export function RuleForm({
                   side="right"
                 />
               </div>
-              <div className="flex items-center gap-1 rounded-md border border-border p-0.5">
-                <button
-                  type="button"
+              <div className="flex flex-wrap items-center gap-1">
+                <FilterChoice
+                  selected={formState.conditionMatch === 'AND'}
                   onClick={() => setFormState(prev => ({ ...prev, conditionMatch: 'AND' }))}
-                  className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                    formState.conditionMatch === 'AND'
-                      ? 'bg-primary text-white'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
                 >
                   {t('form.conditionMatchAnd', 'ALL (AND)')}
-                </button>
-                <button
-                  type="button"
+                </FilterChoice>
+                <FilterChoice
+                  selected={formState.conditionMatch === 'OR'}
                   onClick={() => setFormState(prev => ({ ...prev, conditionMatch: 'OR' }))}
-                  className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                    formState.conditionMatch === 'OR'
-                      ? 'bg-primary text-white'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
                 >
                   {t('form.conditionMatchOr', 'ANY (OR)')}
-                </button>
+                </FilterChoice>
               </div>
             </div>
             <RuleConditionBuilder

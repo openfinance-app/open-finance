@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { decimalValue, ExactDecimal, exactSum } from '@/utils/exact-decimal';
 /**
  * FinancialMap – Dashboard card showing a world map of where the user's finances
@@ -312,16 +313,18 @@ export default function FinancialMap({ baseCurrency = DEFAULT_CURRENCY }: Financ
         <Globe2 className="h-5 w-5 text-primary" />
         <h3 className="plate-label ">{t('financialMap.title')}</h3>
         {hasData && (
-          <button
+          <Button
+            variant="ghost"
+            size="icon-sm"
             type="button"
             onClick={() => setShowLegend(v => !v)}
             aria-pressed={showLegend}
             title={t('financialMap.toggleLegend')}
-            className="inline-flex items-center justify-center rounded-md p-1 text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors"
+            className="text-text-secondary hover:text-text-primary aria-pressed:text-primary"
           >
             {showLegend ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             <span className="sr-only">{t('financialMap.toggleLegend')}</span>
-          </button>
+          </Button>
         )}
       </div>
 

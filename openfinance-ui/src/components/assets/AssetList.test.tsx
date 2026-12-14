@@ -181,9 +181,12 @@ describe('Asset column labels', () => {
       const header = screen.getByRole('columnheader', {
         name: i18n.t(`table.${column}`, { ns: 'assets' }),
       });
-      fireEvent.click(header);
+      const sort = within(header).getByRole('button');
+      fireEvent.click(sort);
+      expect(header).toHaveAttribute('aria-sort', 'ascending');
       expect(screen.getAllByRole('row')[1]).toHaveTextContent('Alpha');
-      fireEvent.click(header);
+      fireEvent.click(sort);
+      expect(header).toHaveAttribute('aria-sort', 'descending');
       expect(screen.getAllByRole('row')[1]).toHaveTextContent('Zulu');
       expect(assets).toEqual([second, first]);
     }
@@ -234,9 +237,9 @@ describe('Asset column labels', () => {
       const header = screen.getByRole('columnheader', {
         name: i18n.t(`table.${column}`, { ns: 'assets' }),
       });
-      fireEvent.click(header);
+      fireEvent.click(within(header).getByRole('button'));
       expect(screen.getAllByRole('row')[1]).toHaveTextContent('Lower');
-      fireEvent.click(header);
+      fireEvent.click(within(header).getByRole('button'));
       expect(screen.getAllByRole('row')[1]).toHaveTextContent('Higher');
     }
   );
@@ -280,7 +283,7 @@ describe('Asset column labels', () => {
     ];
     renderWithProviders(<AssetList assets={assets} onEdit={vi.fn()} onDelete={vi.fn()} />);
     fireEvent.click(
-      screen.getByRole('columnheader', { name: i18n.t('table.gainLoss', { ns: 'assets' }) })
+      screen.getByRole('button', { name: i18n.t('table.gainLoss', { ns: 'assets' }) })
     );
     const names = () =>
       screen
@@ -289,7 +292,7 @@ describe('Asset column labels', () => {
         .map(row => row.querySelector('td')?.textContent);
     expect(names()).toEqual(['Unknown first', 'Unknown second', 'Known first', 'Known second']);
     fireEvent.click(
-      screen.getByRole('columnheader', { name: i18n.t('table.gainLoss', { ns: 'assets' }) })
+      screen.getByRole('button', { name: i18n.t('table.gainLoss', { ns: 'assets' }) })
     );
     expect(names()).toEqual(['Known first', 'Known second', 'Unknown first', 'Unknown second']);
   });

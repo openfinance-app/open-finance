@@ -86,18 +86,24 @@ describe('purchase inputs', () => {
     const onUpdate = vi.fn();
     const onToggle = vi.fn();
     const user = userEvent.setup();
-    renderWithProviders(
+    const section = (open: boolean) => (
       <PurchaseSection
         inputs={DEFAULT_BUY_RENT_INPUTS.purchase}
         derivedValues={derived}
         errors={[]}
         onUpdate={onUpdate}
-        isOpen={false}
+        isOpen={open}
         onToggle={onToggle}
       />
     );
-    await user.click(screen.getByText('Purchase Parameters'));
+    const { rerender } = renderWithProviders(section(false));
+    const trigger = screen.getByRole('button', { name: 'Purchase Parameters', expanded: false });
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    trigger.focus();
+    await user.keyboard('{Enter}');
     expect(onToggle).toHaveBeenCalledOnce();
+    rerender(section(true));
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await user.click(
       screen.getByRole('switch', { name: 'New property (2-year property tax exemption)' })
     );

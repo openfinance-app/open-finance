@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -210,7 +211,7 @@ function CategoryPill({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium leading-none cursor-pointer transition-opacity hover:opacity-80"
+      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium leading-none [overflow-wrap:anywhere] hover:underline underline-offset-2"
       style={{
         backgroundColor: `color-mix(in srgb, ${dotColor} 10%, transparent)`,
         color: `color-mix(in srgb, ${dotColor} 72%, var(--color-text-secondary))`,
@@ -394,22 +395,23 @@ function TransactionItem({
           )}
           {/* REQ-SPL-4.1: "Split" badge when transaction.hasSplits is true */}
           {transaction.hasSplits && (
-            <button
-              type="button"
-              onClick={() => setSplitsExpanded(prev => !prev)}
-              aria-expanded={splitsExpanded}
-              aria-label={t('aria.toggleSplitDetails')}
-              title="This transaction is split across multiple categories"
-              className="shrink-0 inline-flex items-center gap-1 cursor-pointer select-none rounded-full bg-accent-blue/10 text-accent-blue border border-accent-blue/20 px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-colors hover:bg-accent-blue/20"
-            >
-              <Scissors className="h-3 w-3" />
-              <span className="text-xs">{tl('list.badges.split')}</span>
-              {splitsExpanded ? (
-                <ChevronUp className="h-3 w-3" />
-              ) : (
-                <ChevronDown className="h-3 w-3" />
-              )}
-            </button>
+            <HelpTooltip text={tl('list.badges.splitHint')}>
+              <button
+                type="button"
+                onClick={() => setSplitsExpanded(prev => !prev)}
+                aria-expanded={splitsExpanded}
+                aria-label={t('aria.toggleSplitDetails')}
+                className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-accent-blue/30 bg-accent-blue/10 px-2 py-1 text-xs font-medium whitespace-nowrap text-text-primary transition-colors select-none hover:bg-accent-blue/20"
+              >
+                <Scissors aria-hidden="true" className="size-3 text-accent-blue" />
+                <span className="text-xs">{tl('list.badges.split')}</span>
+                {splitsExpanded ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </button>
+            </HelpTooltip>
           )}
         </div>
 
@@ -532,7 +534,7 @@ function TransactionItem({
                     transaction.accountName ||
                     `Account #${transaction.accountId}`,
                 })}
-                className="truncate max-w-32 cursor-pointer hover:text-text-secondary hover:underline"
+                className="text-link min-h-6 max-w-32 truncate"
               >
                 {transaction.account?.name ||
                   transaction.accountName ||

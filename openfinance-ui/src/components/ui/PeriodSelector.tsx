@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { useState } from 'react';
 import { parseISO } from 'date-fns';
@@ -24,16 +25,7 @@ interface PeriodSelectorProps {
   className?: string;
 }
 
-const PRESETS: PresetPeriod[] = ['1D', '7D', '30D', 'MTD', 'YTD', '365D'];
-
-function buttonClass(active: boolean): string {
-  return cn(
-    'px-3 min-h-9 rounded-md text-sm font-medium transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap hover:bg-surface-elevated',
-    active
-      ? 'bg-gradient-to-b from-brass-bright to-primary text-primary-foreground font-semibold shadow-[inset_0_1px_0_0_rgb(255_255_255/0.28)]'
-      : 'text-text-secondary hover:text-text-primary'
-  );
-}
+const PRESETS: PresetPeriod[] = ['1D', '7D', '30D', 'MTD', 'YTD', '365D', 'ALL'];
 
 /** Rolling and to-date presets plus an exact custom range. */
 export function PeriodSelector({
@@ -81,38 +73,33 @@ export function PeriodSelector({
       )}
     >
       {PRESETS.map(period => (
-        <button
+        <Button
+          variant={selection.period === period ? 'primary' : 'ghost'}
+          size="sm"
           key={period}
           type="button"
           onClick={() => choosePreset(period)}
           aria-pressed={selection.period === period}
-          className={buttonClass(selection.period === period)}
+          className="px-2 tabular-nums aria-[pressed=false]:text-text-secondary"
         >
           {t(`periodSelector.presets.${period}`)}
-        </button>
+        </Button>
       ))}
-
-      <button
-        type="button"
-        onClick={() => choosePreset('ALL')}
-        aria-pressed={selection.period === 'ALL'}
-        className={buttonClass(selection.period === 'ALL')}
-      >
-        {t('periodSelector.presets.ALL')}
-      </button>
 
       <Popover open={customOpen} onOpenChange={openCustom}>
         <PopoverTrigger asChild>
-          <button
+          <Button
+            variant={customActive ? 'primary' : 'ghost'}
+            size="sm"
             type="button"
             aria-label={customLabel}
             aria-pressed={customActive}
-            className={buttonClass(customActive)}
+            className="gap-1.5 px-2 tabular-nums aria-[pressed=false]:text-text-secondary"
           >
             <Calendar className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">{customLabel}</span>
             <ChevronDown className="h-3 w-3 shrink-0" />
-          </button>
+          </Button>
         </PopoverTrigger>
         <PopoverContent
           align="start"

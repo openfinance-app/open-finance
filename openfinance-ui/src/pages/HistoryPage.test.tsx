@@ -218,7 +218,7 @@ describe('HistoryPage', () => {
       renderWithProviders(<HistoryPage />);
       await screen.findByText('Weekly groceries');
 
-      const undoButtons = screen.getAllByRole('button', { name: /undo/i });
+      const undoButtons = screen.getAllByRole('button', { name: i18n.t('history:undo') });
       expect(undoButtons.length).toBeGreaterThan(0);
     });
 
@@ -226,7 +226,9 @@ describe('HistoryPage', () => {
       renderWithProviders(<HistoryPage />);
       await screen.findByText('Weekly groceries');
 
-      expect(screen.queryByRole('button', { name: /redo/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: i18n.t('history:redo') })
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -253,7 +255,7 @@ describe('HistoryPage', () => {
     const user = userEvent.setup();
     renderWithProviders(<HistoryPage />);
     await screen.findByText('Weekly groceries');
-    await user.click(screen.getAllByRole('button', { name: /undo/i })[0]);
+    await user.click(screen.getAllByRole('button', { name: i18n.t('history:undo') })[0]);
     expect(await screen.findByRole('alert')).toHaveTextContent('Undo the later payment first.');
     expect(screen.getByText('Weekly groceries')).toBeInTheDocument();
   });
@@ -269,7 +271,7 @@ describe('HistoryPage', () => {
     const user = userEvent.setup();
     renderWithProviders(<HistoryPage />);
     await screen.findByText('Weekly groceries');
-    await user.click(screen.getByRole('button', { name: /redo/i }));
+    await user.click(screen.getByRole('button', { name: i18n.t('history:redo') }));
     await waitFor(() => expect(historyService.redo).toHaveBeenCalledWith(1));
   });
 
@@ -357,7 +359,7 @@ describe('HistoryPage', () => {
       renderWithProviders(<HistoryPage />);
       await screen.findByText('Weekly groceries');
 
-      const undoButtons = screen.getAllByRole('button', { name: /undo/i });
+      const undoButtons = screen.getAllByRole('button', { name: i18n.t('history:undo') });
       await user.click(undoButtons[0]);
       expect(historyService.undo).toHaveBeenCalledWith(1);
     });
@@ -388,7 +390,12 @@ describe('HistoryPage', () => {
       renderWithProviders(<HistoryPage />);
       await screen.findByText('Undone item');
 
-      expect(screen.getByRole('button', { name: /redo/i })).toBeDisabled();
+      const redo = screen.getByRole('button', { name: i18n.t('history:redo') });
+      expect(redo).toBeDisabled();
+      const reason = i18n.t('history:unavailable');
+      expect(redo).toHaveAccessibleDescription(reason);
+      await user.hover(screen.getByRole('button', { name: reason }));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(reason);
       expect(historyService.redo).not.toHaveBeenCalled();
     });
   });
@@ -452,9 +459,9 @@ describe('HistoryPage', () => {
       .mockRejectedValueOnce(error);
     renderWithProviders(<HistoryPage />);
     await screen.findByText('Weekly groceries');
-    fireEvent.click(screen.getAllByRole('button', { name: /undo/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: i18n.t('history:undo') })[0]);
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('history:actionError'));
     expect(screen.getByText('Weekly groceries')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /undo/i })[0]).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: i18n.t('history:undo') })[0]).toBeEnabled();
   });
 });

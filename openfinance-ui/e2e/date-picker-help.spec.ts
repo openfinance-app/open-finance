@@ -6,8 +6,14 @@ import budgetEn from '../public/locales/en/budgets.json' with { type: 'json' };
 import budgetFr from '../public/locales/fr/budgets.json' with { type: 'json' };
 import categoryEn from '../public/locales/en/categories.json' with { type: 'json' };
 import categoryFr from '../public/locales/fr/categories.json' with { type: 'json' };
+import importEn from '../public/locales/en/import.json' with { type: 'json' };
+import importFr from '../public/locales/fr/import.json' with { type: 'json' };
 import commonEn from '../public/locales/en/common.json' with { type: 'json' };
 import commonFr from '../public/locales/fr/common.json' with { type: 'json' };
+import toolsEn from '../public/locales/en/tools.json' with { type: 'json' };
+import toolsFr from '../public/locales/fr/tools.json' with { type: 'json' };
+import aiEn from '../public/locales/en/ai.json' with { type: 'json' };
+import aiFr from '../public/locales/fr/ai.json' with { type: 'json' };
 
 async function api<T>(page: Page, path: string, body: unknown, method = 'POST'): Promise<T> {
   return page.evaluate(
@@ -59,6 +65,53 @@ async function checkHelp(page: Page, text: string, screenshotPath: string): Prom
   await page.screenshot({ path: screenshotPath, animations: 'disabled' });
   await page.keyboard.press('Tab');
   await expect(tooltip).not.toBeVisible();
+}
+
+async function checkCalculatorHelp(page: Page, language: 'en' | 'fr'): Promise<void> {
+  const { common, compoundInterest } = language === 'fr' ? toolsFr : toolsEn;
+  const { openChat } = language === 'fr' ? aiFr : aiEn;
+  const fields = compoundInterest.calculator.fields;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/tools/compound-interest');
+
+  await expect(page.getByText(fields.annualRate.description)).toBeVisible();
+  await expect(page.getByText(fields.contribution.description)).toBeVisible();
+  const frequency = page.getByRole('combobox', { name: fields.frequency.label });
+  await expect(frequency).toHaveAccessibleDescription(fields.frequency.description);
+  const tooltip = page.getByRole('tooltip', { name: fields.frequency.description });
+  const help = page.getByRole('button', { name: fields.frequency.description });
+  await expect(tooltip).toBeHidden();
+  await help.focus();
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+
+  const calculate = page.getByRole('button', { name: common.calculate, exact: true });
+  const reset = page.getByRole('button', { name: common.reset, exact: true });
+  await expect(calculate).toBeInViewport({ ratio: 1 });
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  const bounds = await reset.boundingBox();
+  const chat = await page.getByRole('button', { name: openChat }).boundingBox();
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(chat!.y);
+  await calculate.click();
+  const balance = page.getByText(compoundInterest.results.finalBalance, { exact: true });
+  await expect(balance).toBeVisible();
+  await reset.click();
+  await expect(balance).toBeHidden();
+
+  // Tab scrolls the next trigger into view. Only a later scroll should dismiss it.
+  await page.setViewportSize({ width: 698, height: 320 });
+  const main = page.getByRole('main');
+  await main.evaluate(el => el.scrollTo(0, 0));
+  await page.getByLabel(fields.annualRate.label).evaluate(el => el.focus({ preventScroll: true }));
+  await expect(help).not.toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await expect(help).toBeInViewport();
+  await expect(tooltip.locator('..')).toHaveCSS('opacity', '1');
+  await main.evaluate(el => el.scrollBy(0, 80));
+  await expect(tooltip).toBeHidden();
 }
 
 for (const language of ['en', 'fr'] as const) {
@@ -175,5 +228,22 @@ for (const language of ['en', 'fr'] as const) {
       page.getByRole('textbox', { name: a.interest.addDialog.effectiveDate, exact: false }),
       c.dateRange.openPicker
     );
+
+    // The longest format list needs room on both sides of the focused trigger in landscape.
+    await page.setViewportSize({ width: 698, height: 320 });
+    await page.route('**/api/v1/config/import', route =>
+      route.fulfill({ json: { skroogeJsonEnabled: true } })
+    );
+    await page.goto('/import');
+    const { supportedFormats } = language === 'fr' ? importFr : importEn;
+    const formats = page.getByRole('button', { name: supportedFormats.title });
+    await expect(formats).toHaveAccessibleDescription(/QIF.*OFX.*CSV.*JSON/);
+    await formats.focus();
+    const panel = page.getByRole('tooltip').locator('..');
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    expect(await panel.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await checkCalculatorHelp(page, language);
   });
 }

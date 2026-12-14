@@ -131,7 +131,7 @@ describe('EarlyPayoffCalculator', () => {
 
   it('adding a prepayment edits the plan without submitting the calculator', () => {
     renderWithProviders(<EarlyPayoffCalculator />);
-    fireEvent.click(screen.getByRole('button', { name: /Add.*payment/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Payment' }));
     expect(defaultHookState.addLumpSum).toHaveBeenCalledOnce();
     expect(defaultHookState.calculate).not.toHaveBeenCalled();
   });

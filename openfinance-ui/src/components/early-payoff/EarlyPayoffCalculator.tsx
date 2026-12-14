@@ -1,9 +1,8 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { decimalValue } from '@/utils/exact-decimal';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Calculator,
-  RefreshCw,
   DollarSign,
   Percent,
   Calendar,
@@ -14,12 +13,13 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
+import { CalculatorActions } from '@/components/ui/CalculatorActions';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { NumberInput } from '@/components/ui/NumberInput';
-import { Label } from '../ui/Label';
-import { Button } from '../ui/Button';
-import { Badge } from '../ui/Badge';
-import { useEarlyPayoffCalculator } from '../../hooks/useEarlyPayoffCalculator';
+import { Label } from '@/components/ui/Label';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { useEarlyPayoffCalculator } from '@/hooks/useEarlyPayoffCalculator';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useAuthContext } from '@/context/AuthContext';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -272,13 +272,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
   return (
     <div className={className}>
       {/* ── Input card ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calculator className="h-5 w-5" />
-            {t('earlyPayoff.title')}
-          </CardTitle>
-        </CardHeader>
+      <Card className="p-4 sm:p-6">
         <CardContent>
           {error && (
             <p role="alert" className="text-sm text-error">
@@ -286,6 +280,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
             </p>
           )}
           <form
+            aria-label={t('earlyPayoff.title')}
             className="space-y-6"
             onSubmit={e => {
               e.preventDefault();
@@ -369,16 +364,13 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
 
             {/* IRA notice — shown automatically when country config includes penalty rules */}
             {hasIRA && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 p-4 space-y-1 text-sm">
-                <p className="font-semibold text-amber-900 dark:text-amber-200">
-                  {t('earlyPayoff.iraInfo.title')}
-                </p>
-                <p className="text-amber-800 dark:text-amber-300">
-                  {t('earlyPayoff.iraInfo.body')}
-                </p>
-                <p className="text-amber-700 dark:text-amber-400 italic">
-                  {t('earlyPayoff.iraInfo.waiver')}
-                </p>
+              <div className="flex items-center gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+                <span className="font-semibold">{t('earlyPayoff.iraInfo.title')}</span>
+                <HelpTooltip
+                  text={[t('earlyPayoff.iraInfo.body'), t('earlyPayoff.iraInfo.waiver')].join(
+                    '\n\n'
+                  )}
+                />
               </div>
             )}
 
@@ -454,9 +446,9 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
 
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="col-start-3 row-start-1 row-span-2 self-center text-destructive hover:text-destructive h-9 w-9 p-0 shrink-0"
+                        variant="danger-ghost"
+                        size="icon-sm"
+                        className="col-start-3 row-start-1 row-span-2 self-center"
                         onClick={() => removeLumpSum(ls.id)}
                         aria-label={t('earlyPayoff.fields.removePayment')}
                       >
@@ -470,7 +462,11 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
 
             {/* Extra monthly payment */}
             <div className="space-y-1">
-              <Label htmlFor="ep-monthly-extra">
+              <Label
+                help={t('earlyPayoff.fields.monthlyExtraPaymentDescription')}
+                descriptionId="ep-monthly-extra-help"
+                htmlFor="ep-monthly-extra"
+              >
                 {t('earlyPayoff.fields.monthlyExtraPayment')}
               </Label>
               <div className="relative">
@@ -480,33 +476,16 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                 <NumberInput
                   calculable
                   id="ep-monthly-extra"
+                  aria-describedby="ep-monthly-extra-help"
                   min={0}
                   className="pl-10"
                   value={input.monthlyExtraPayment ? String(input.monthlyExtraPayment) : ''}
                   onChange={val => updateInput('monthlyExtraPayment', val || '0')}
                 />
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t('earlyPayoff.fields.monthlyExtraPaymentDescription')}
-              </p>
             </div>
 
-            {/* Actions */}
-            <div className="flex flex-wrap items-center gap-3 pt-4 border-t">
-              <Button type="submit" className="flex-1 md:flex-none">
-                <Calculator className="w-4 h-4 mr-2" />
-                {t('common.calculate')}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={resetInputs}
-                className="flex-1 md:flex-none"
-              >
-                <RefreshCw className="w-4 h-4 mr-2" />
-                {t('common.reset')}
-              </Button>
-            </div>
+            <CalculatorActions onReset={resetInputs} />
           </form>
         </CardContent>
       </Card>
@@ -888,7 +867,8 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                 {(['base', 'reduceDuration', 'reducePayment'] as const).map(key => (
                   <Button
                     key={key}
-                    variant={showSchedule === key ? 'default' : 'outline'}
+                    variant="outline"
+                    aria-expanded={showSchedule === key}
                     size="sm"
                     onClick={() => setShowSchedule(prev => (prev === key ? null : key))}
                     className="gap-1"

@@ -1,3 +1,6 @@
+import { SortButton } from '@/components/ui/SortButton';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { Switch } from '@/components/ui/Switch';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useViewState } from '@/hooks/useViewState';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
@@ -11,11 +14,10 @@ import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
  *
  * Requirement: REQ-TR-6.2, REQ-TR-6.6
  */
-import { Edit2, Trash2, Sliders, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { Edit2, Trash2, Sliders } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/layout/EmptyState';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
 import type {
   TransactionRule,
   RuleConditionField,
@@ -73,60 +75,6 @@ interface RuleListProps {
   isMutating?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Sort header button
-// ---------------------------------------------------------------------------
-
-interface SortHeaderProps {
-  label: string;
-  sortKey: SortKey;
-  currentKey: SortKey | null;
-  currentDir: SortDir;
-  onSort: (key: SortKey) => void;
-  className?: string;
-}
-
-function SortHeader({
-  label,
-  sortKey,
-  currentKey,
-  currentDir,
-  onSort,
-  className,
-}: SortHeaderProps) {
-  const { t } = useTranslation('rules');
-  const isActive = currentKey === sortKey;
-  const ariaLabel = isActive
-    ? currentDir === 'asc'
-      ? t('list.sortDesc')
-      : t('list.sortAsc')
-    : t('list.sortAsc');
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSort(sortKey)}
-      aria-label={ariaLabel}
-      className={`flex items-center gap-1 hover:text-text-primary transition-colors ${className ?? ''}`}
-    >
-      <span>{label}</span>
-      {isActive ? (
-        currentDir === 'asc' ? (
-          <ChevronUp size={12} />
-        ) : (
-          <ChevronDown size={12} />
-        )
-      ) : (
-        <ChevronsUpDown size={12} className="opacity-40" />
-      )}
-    </button>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 /**
  * Table displaying all transaction rules with management controls.
  * Requirement: REQ-TR-6.2, REQ-TR-6.6
@@ -169,67 +117,36 @@ export function RuleList({
   const sorted = sortKey ? sortRules(rules, sortKey, sortDir) : rules;
 
   return (
-    <TooltipProvider>
-      <div className="bg-surface rounded-xl border border-border overflow-hidden">
-        {/* Table header */}
-        <div className="hidden lg:grid grid-cols-[minmax(100px,1fr)_80px_80px_70px_70px_180px] items-center gap-4 px-4 py-3 border-b border-border text-xs font-medium text-text-secondary uppercase tracking-wide">
-          <SortHeader
-            label={t('list.name')}
-            sortKey="name"
-            currentKey={sortKey}
-            currentDir={sortDir}
-            onSort={handleSort}
+    <div className="bg-surface rounded-xl border border-border overflow-hidden">
+      {/* Table header */}
+      <div className="hidden lg:grid grid-cols-[minmax(100px,1fr)_80px_80px_100px_80px_140px] items-center gap-4 px-4 py-1 border-b border-border text-xs font-medium text-text-secondary uppercase tracking-wide">
+        {(['name', 'priority', 'status', 'conditions', 'actions'] as const).map(key => (
+          <SortButton
+            key={key}
+            label={t(`list.${key}`)}
+            direction={sortKey === key ? sortDir : undefined}
+            description={t(sortKey === key && sortDir === 'asc' ? 'list.sortDesc' : 'list.sortAsc')}
+            onSort={() => handleSort(key)}
+            className={key === 'name' ? 'px-0 text-xs' : 'px-0 text-xs justify-center text-center'}
           />
-          <SortHeader
-            label={t('list.priority')}
-            sortKey="priority"
-            currentKey={sortKey}
-            currentDir={sortDir}
-            onSort={handleSort}
-            className="justify-center"
-          />
-          <SortHeader
-            label={t('list.status')}
-            sortKey="status"
-            currentKey={sortKey}
-            currentDir={sortDir}
-            onSort={handleSort}
-            className="justify-center"
-          />
-          <SortHeader
-            label={t('list.conditions')}
-            sortKey="conditions"
-            currentKey={sortKey}
-            currentDir={sortDir}
-            onSort={handleSort}
-            className="justify-center"
-          />
-          <SortHeader
-            label={t('list.actions')}
-            sortKey="actions"
-            currentKey={sortKey}
-            currentDir={sortDir}
-            onSort={handleSort}
-            className="justify-center"
-          />
-          <span className="text-right">{t('list.controls')}</span>
-        </div>
-
-        {/* Table rows */}
-        <div className="divide-y divide-border">
-          {sorted.map(rule => (
-            <RuleRow
-              key={rule.id}
-              rule={rule}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onToggle={onToggle}
-              isMutating={isMutating}
-            />
-          ))}
-        </div>
+        ))}
+        <span className="text-right">{t('list.controls')}</span>
       </div>
-    </TooltipProvider>
+
+      {/* Table rows */}
+      <div className="divide-y divide-border">
+        {sorted.map(rule => (
+          <RuleRow
+            key={rule.id}
+            rule={rule}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onToggle={onToggle}
+            isMutating={isMutating}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -290,7 +207,7 @@ function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating }: RuleRowProps)
     .join('\n');
 
   return (
-    <div className="selection-item grid grid-cols-2 lg:grid-cols-[minmax(100px,1fr)_80px_80px_70px_70px_180px] items-center gap-3 lg:gap-4 px-4 py-3 hover:bg-background/50 transition-colors group">
+    <div className="selection-item grid grid-cols-2 lg:grid-cols-[minmax(100px,1fr)_80px_80px_100px_80px_140px] items-center gap-3 lg:gap-4 px-4 py-3 hover:bg-background/50 transition-colors group">
       {/* Name */}
       <div className="min-w-0 col-span-2 lg:col-span-1">
         <p className="text-sm font-medium text-text-primary break-words lg:truncate">{rule.name}</p>
@@ -306,7 +223,7 @@ function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating }: RuleRowProps)
       <div className="flex justify-end lg:justify-center">
         <Badge
           variant={rule.isEnabled ? 'default' : 'outline'}
-          className={rule.isEnabled ? 'bg-green-500/10 text-green-600' : ''}
+          className={rule.isEnabled ? 'bg-success/10 text-success' : ''}
         >
           {rule.isEnabled ? t('list.active') : t('list.inactive')}
         </Badge>
@@ -315,58 +232,27 @@ function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating }: RuleRowProps)
       {/* Condition count with tooltip */}
       <div className="flex items-center gap-2 lg:justify-center">
         <span className="text-xs text-text-secondary lg:hidden">{t('list.conditions')}</span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="text-sm text-text-secondary cursor-default tabular-nums underline decoration-dotted underline-offset-2">
-              {rule.conditions.length}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="whitespace-pre text-xs max-w-[260px]">
-            {conditionTooltip || '—'}
-          </TooltipContent>
-        </Tooltip>
+        <span className="text-sm text-text-secondary tabular-nums">{rule.conditions.length}</span>
+        {conditionTooltip && <HelpTooltip text={conditionTooltip} />}
       </div>
 
       {/* Action count with tooltip */}
       <div className="flex items-center justify-end gap-2 lg:justify-center">
         <span className="text-xs text-text-secondary lg:hidden">{t('list.actions')}</span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="text-sm text-text-secondary cursor-default tabular-nums underline decoration-dotted underline-offset-2">
-              {rule.actions.length}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="whitespace-pre text-xs max-w-[260px]">
-            {actionTooltip || '—'}
-          </TooltipContent>
-        </Tooltip>
+        <span className="text-sm text-text-secondary tabular-nums">{rule.actions.length}</span>
+        {actionTooltip && <HelpTooltip text={actionTooltip} />}
       </div>
 
       {/* Controls */}
       <div className="selection-actions col-span-2 lg:col-span-1 flex flex-wrap items-center justify-start lg:justify-end gap-3 lg:gap-1">
         <SelectionCheckbox id={rule.id} />
         {/* Toggle enabled */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={rule.isEnabled}
+        <Switch
+          checked={rule.isEnabled}
           aria-label={rule.isEnabled ? t('list.disableRule') : t('list.enableRule')}
           disabled={isMutating}
-          onClick={() => onToggle(rule)}
-          className={`
-            relative inline-flex h-5 w-9 items-center rounded-full transition-colors
-            disabled:opacity-50 disabled:cursor-not-allowed
-            focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1
-            ${rule.isEnabled ? 'bg-primary' : 'bg-border'}
-          `}
-        >
-          <span
-            className={`
-              inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform
-              ${rule.isEnabled ? 'translate-x-4' : 'translate-x-0.5'}
-            `}
-          />
-        </button>
+          onCheckedChange={() => onToggle(rule)}
+        />
 
         <RecordActionsMenu
           name={rule.name}

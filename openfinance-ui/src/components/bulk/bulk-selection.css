@@ -3,11 +3,6 @@
   transition: opacity 150ms ease-out;
 }
 
-/* The document defaults to dark native controls, so follow the app's light theme. */
-:root.light .selection-input {
-  color-scheme: light;
-}
-
 /* Opacity preserves keyboard access; focus on any row control reveals selection. */
 @media (hover: hover) and (pointer: fine) {
   .selection-checkbox {

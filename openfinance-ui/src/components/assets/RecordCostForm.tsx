@@ -231,7 +231,7 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
           {!accounts.isLoading && !accounts.isError && eligibleAccounts.length === 0 && (
             <p role="status" className="mt-1 text-sm text-text-secondary">
               {t('costEntry.noAccount', { currency: target.currency })}{' '}
-              <Link to="/accounts" className="text-primary underline">
+              <Link to="/accounts" className="text-link">
                 {t('costEntry.manageAccounts')}
               </Link>
             </p>
@@ -252,17 +252,17 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
             )}
           />
         )}
-        <div className="flex items-center gap-2 text-xs">
+        <p className="text-xs text-text-secondary">
+          {t('costEntry.existingHint')}{' '}
           <Link
             to={buildTransactionsLink(
               target.kind === 'property' ? { realEstateId: target.id } : { assetId: target.id }
             )}
-            className="text-primary underline"
+            className="text-link"
           >
             {t('costEntry.transactions')}
           </Link>
-          <HelpTooltip text={t('costEntry.existingHint')} />
-        </div>
+        </p>
       </fieldset>
       {create.error && (
         <p role="alert" className="text-sm text-error">

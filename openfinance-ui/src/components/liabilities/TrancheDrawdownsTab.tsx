@@ -101,21 +101,15 @@ function AddTrancheForm({ liability, onDone }: { liability: Liability; onDone: (
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
-        <div className="flex items-center gap-2">
+        <label className="flex items-center gap-2 text-sm text-text-primary">
           <input
             id="tranche-interest-only"
             type="checkbox"
             checked={interestOnly}
             onChange={e => setInterestOnly(e.target.checked)}
-            className="h-4 w-4 rounded border-border bg-surface text-primary focus:ring-2 focus:ring-primary"
           />
-          <label
-            htmlFor="tranche-interest-only"
-            className="text-sm text-text-primary cursor-pointer"
-          >
-            {t('drawdowns.add.interestOnly')}
-          </label>
-        </div>
+          {t('drawdowns.add.interestOnly')}
+        </label>
         <div>
           <label htmlFor="tranche-interest-only-until" className="block text-sm font-medium mb-1.5">
             {t('drawdowns.add.interestOnlyUntil')}

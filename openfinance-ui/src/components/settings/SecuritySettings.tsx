@@ -8,13 +8,16 @@
  *
  * Requirements: REQ-6.3 (User Settings & Preferences)
  */
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { Button } from '@/components/ui/Button';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { STORAGE_KEYS } from '@/constants/storage';
 import { useState } from 'react';
 import { SECURITY_EXTENDED_MESSAGE_DURATION_MS } from '@/constants/timing';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Lock, Shield, AlertTriangle, Smartphone, Eye, EyeOff, Search } from 'lucide-react';
+import { Lock, Shield, AlertTriangle, Smartphone, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/services/apiClient';
 import { useAuthContext } from '@/context/AuthContext';
@@ -88,7 +91,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
         ))}
       </div>
       <p
-        className={`text-xs ${score <= 1 ? 'text-red-400' : score === 2 ? 'text-yellow-400' : score === 3 ? 'text-blue-400' : 'text-green-400'}`}
+        className={`text-xs ${score <= 1 ? 'text-error' : score === 2 ? 'text-warning' : score === 3 ? 'text-blue-400' : 'text-success'}`}
       >
         {label}
       </p>
@@ -201,14 +204,14 @@ export function SecuritySettings() {
     <div className="space-y-6">
       {/* Section Header */}
       <div>
-        <h2 className="plate-label  mb-2">{t('security.title')}</h2>
-        <p className="text-text-secondary text-sm">{t('security.description')}</p>
+        <h2 className="plate-label">{t('security.title')}</h2>
+        <p className="mt-1 text-sm text-text-secondary">{t('security.description')}</p>
       </div>
 
       {/* Success Message */}
       {successMessage && (
         <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4">
-          <p className="text-green-400 text-sm flex items-center gap-2">
+          <p className="text-success text-sm flex items-center gap-2">
             <Shield className="h-4 w-4" />
             {successMessage}
           </p>
@@ -217,8 +220,8 @@ export function SecuritySettings() {
 
       {/* Error Message */}
       {errorMessage && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
-          <p className="text-red-400 text-sm flex items-center gap-2">
+        <div className="bg-error/10 border border-error/20 rounded-lg p-4">
+          <p className="text-error text-sm flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             {errorMessage}
           </p>
@@ -227,17 +230,21 @@ export function SecuritySettings() {
 
       {/* Change Login Password */}
       <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h3 className="plate-label  flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-[1_1_15rem]">
+            <h3 className="plate-label flex items-center gap-2">
               <Lock className="h-5 w-5 text-primary" />
               {t('security.loginPassword.title')}
             </h3>
-            <p className="text-sm text-text-secondary mt-1">
+            <p className="mt-1 text-sm text-text-secondary">
               {t('security.loginPassword.description')}
             </p>
           </div>
-          <button
+          <Button
+            type="button"
+            size="sm"
+            variant={showPasswordForm ? 'ghost' : 'outline'}
+            aria-expanded={showPasswordForm}
             onClick={() => {
               setShowPasswordForm(!showPasswordForm);
               if (showPasswordForm) {
@@ -245,12 +252,11 @@ export function SecuritySettings() {
                 setErrorMessage(null);
               }
             }}
-            className="text-primary hover:text-primary/80 text-sm font-medium transition-colors"
           >
             {showPasswordForm
               ? t('security.loginPassword.cancel')
               : t('security.loginPassword.change')}
-          </button>
+          </Button>
         </div>
 
         {showPasswordForm && (
@@ -260,103 +266,73 @@ export function SecuritySettings() {
           >
             {/* Current Password */}
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                {t('security.loginPassword.currentPassword')}
-              </label>
-              <div className="relative">
-                <input
-                  type={showCurrentPw ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  {...registerPassword('currentPassword')}
-                  className="w-full px-4 py-2 pr-10 bg-surface-elevated border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  placeholder={t('security.loginPassword.currentPasswordPlaceholder')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCurrentPw(v => !v)}
-                  className="absolute inset-y-0 right-3 flex items-center text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showCurrentPw ? 'Hide password' : 'Show password'}
-                >
-                  {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {passwordErrors.currentPassword && (
-                <p className="text-red-400 text-sm mt-1">
-                  {t(passwordErrors.currentPassword.message!)}
-                </p>
-              )}
+              <PasswordInput
+                id="settings-currentPassword"
+                {...registerPassword('currentPassword')}
+                label={t('security.loginPassword.currentPassword')}
+                placeholder={t('security.loginPassword.currentPasswordPlaceholder')}
+                visible={showCurrentPw}
+                onToggle={() => setShowCurrentPw(v => !v)}
+                toggleLabel={t(
+                  showCurrentPw ? 'auth:login.password.hide' : 'auth:login.password.show'
+                )}
+                autoComplete="current-password"
+                error={
+                  passwordErrors.currentPassword?.message
+                    ? t(passwordErrors.currentPassword.message)
+                    : undefined
+                }
+              />
             </div>
 
             {/* New Password */}
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                {t('security.loginPassword.newPassword')}
-              </label>
-              <div className="relative">
-                <input
-                  type={showNewPw ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  {...registerPassword('newPassword')}
-                  className="w-full px-4 py-2 pr-10 bg-surface-elevated border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  placeholder={t('security.loginPassword.newPasswordPlaceholder')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPw(v => !v)}
-                  className="absolute inset-y-0 right-3 flex items-center text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showNewPw ? 'Hide password' : 'Show password'}
-                >
-                  {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
+              <PasswordInput
+                id="settings-newPassword"
+                {...registerPassword('newPassword')}
+                label={t('security.loginPassword.newPassword')}
+                placeholder={t('security.loginPassword.newPasswordPlaceholder')}
+                visible={showNewPw}
+                onToggle={() => setShowNewPw(v => !v)}
+                toggleLabel={t(showNewPw ? 'auth:login.password.hide' : 'auth:login.password.show')}
+                autoComplete="new-password"
+                error={
+                  passwordErrors.newPassword?.message
+                    ? t(passwordErrors.newPassword.message)
+                    : undefined
+                }
+              />
               <PasswordStrengthBar password={newPasswordValue} />
-              {passwordErrors.newPassword && (
-                <p className="text-red-400 text-sm mt-1">
-                  {t(passwordErrors.newPassword.message!)}
-                </p>
-              )}
             </div>
 
             {/* Confirm New Password */}
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                {t('security.loginPassword.confirmPassword')}
-              </label>
-              <div className="relative">
-                <input
-                  type={showConfirmPw ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  {...registerPassword('confirmPassword')}
-                  className="w-full px-4 py-2 pr-10 bg-surface-elevated border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  placeholder={t('security.loginPassword.confirmPasswordPlaceholder')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPw(v => !v)}
-                  className="absolute inset-y-0 right-3 flex items-center text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showConfirmPw ? 'Hide password' : 'Show password'}
-                >
-                  {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {passwordErrors.confirmPassword && (
-                <p className="text-red-400 text-sm mt-1">
-                  {t(passwordErrors.confirmPassword.message!)}
-                </p>
-              )}
+              <PasswordInput
+                id="settings-confirmPassword"
+                {...registerPassword('confirmPassword')}
+                label={t('security.loginPassword.confirmPassword')}
+                placeholder={t('security.loginPassword.confirmPasswordPlaceholder')}
+                visible={showConfirmPw}
+                onToggle={() => setShowConfirmPw(v => !v)}
+                toggleLabel={t(
+                  showConfirmPw ? 'auth:login.password.hide' : 'auth:login.password.show'
+                )}
+                autoComplete="new-password"
+                error={
+                  passwordErrors.confirmPassword?.message
+                    ? t(passwordErrors.confirmPassword.message)
+                    : undefined
+                }
+              />
             </div>
 
             {/* Submit Button */}
             <div className="flex justify-end pt-2">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-6 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
+              <Button type="submit" isLoading={isSubmitting}>
                 {isSubmitting
                   ? t('security.loginPassword.submitting')
                   : t('security.loginPassword.submit')}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -364,17 +340,21 @@ export function SecuritySettings() {
 
       {/* Change Master Password */}
       <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h3 className="plate-label  flex items-center gap-2">
-              <Shield className="h-5 w-5 text-red-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-[1_1_15rem]">
+            <h3 className="plate-label flex items-center gap-2">
+              <Shield className="h-5 w-5 text-error" />
               {t('security.masterPassword.title')}
             </h3>
-            <p className="text-sm text-text-secondary mt-1">
+            <p className="mt-1 text-sm text-text-secondary">
               {t('security.masterPassword.description')}
             </p>
           </div>
-          <button
+          <Button
+            type="button"
+            size="sm"
+            variant={showMasterPasswordForm ? 'ghost' : 'outline'}
+            aria-expanded={showMasterPasswordForm}
             onClick={() => {
               setShowMasterPasswordForm(!showMasterPasswordForm);
               if (showMasterPasswordForm) {
@@ -382,23 +362,22 @@ export function SecuritySettings() {
                 setErrorMessage(null);
               }
             }}
-            className="text-primary hover:text-primary/80 text-sm font-medium transition-colors"
           >
             {showMasterPasswordForm
               ? t('security.masterPassword.cancel')
               : t('security.masterPassword.change')}
-          </button>
+          </Button>
         </div>
 
         {/* Warning Box - Always Visible */}
-        <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4 mb-4">
+        <div className="bg-error/10 border border-error/20 rounded-lg p-4 mt-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="h-5 w-5 text-error flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-red-400 font-semibold text-sm mb-1">
+              <p className="text-error font-semibold text-sm mb-1">
                 {t('security.masterPassword.criticalWarningTitle')}
               </p>
-              <p className="text-red-300 text-sm">
+              <p className="text-text-primary text-sm">
                 {t('security.masterPassword.criticalWarningBody')}
               </p>
             </div>
@@ -408,129 +387,93 @@ export function SecuritySettings() {
         {showMasterPasswordForm && (
           <form
             onSubmit={handleSubmitMasterPassword(handleMasterPasswordChange)}
-            className="space-y-4 pt-4 border-t border-border"
+            className="mt-4 space-y-4 pt-4 border-t border-border"
           >
             {/* Current Master Password */}
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                {t('security.masterPassword.currentMasterPassword')}
-              </label>
-              <div className="relative">
-                <input
-                  type={showCurrentMasterPw ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  {...registerMasterPassword('currentMasterPassword')}
-                  className="w-full px-4 py-2 pr-10 bg-surface-elevated border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  placeholder={t('security.masterPassword.currentMasterPasswordPlaceholder')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCurrentMasterPw(v => !v)}
-                  className="absolute inset-y-0 right-3 flex items-center text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showCurrentMasterPw ? 'Hide password' : 'Show password'}
-                >
-                  {showCurrentMasterPw ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              {masterPasswordErrors.currentMasterPassword && (
-                <p className="text-red-400 text-sm mt-1">
-                  {t(masterPasswordErrors.currentMasterPassword.message!)}
-                </p>
-              )}
+              <PasswordInput
+                id="settings-currentMasterPassword"
+                {...registerMasterPassword('currentMasterPassword')}
+                label={t('security.masterPassword.currentMasterPassword')}
+                placeholder={t('security.masterPassword.currentMasterPasswordPlaceholder')}
+                visible={showCurrentMasterPw}
+                onToggle={() => setShowCurrentMasterPw(v => !v)}
+                toggleLabel={t(
+                  showCurrentMasterPw ? 'auth:login.password.hide' : 'auth:login.password.show'
+                )}
+                autoComplete="current-password"
+                error={
+                  masterPasswordErrors.currentMasterPassword?.message
+                    ? t(masterPasswordErrors.currentMasterPassword.message)
+                    : undefined
+                }
+              />
             </div>
 
             {/* New Master Password */}
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                {t('security.masterPassword.newMasterPassword')}
-              </label>
-              <div className="relative">
-                <input
-                  type={showNewMasterPw ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  {...registerMasterPassword('newMasterPassword')}
-                  className="w-full px-4 py-2 pr-10 bg-surface-elevated border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  placeholder={t('security.masterPassword.newMasterPasswordPlaceholder')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewMasterPw(v => !v)}
-                  className="absolute inset-y-0 right-3 flex items-center text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showNewMasterPw ? 'Hide password' : 'Show password'}
-                >
-                  {showNewMasterPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
+              <PasswordInput
+                id="settings-newMasterPassword"
+                {...registerMasterPassword('newMasterPassword')}
+                label={t('security.masterPassword.newMasterPassword')}
+                placeholder={t('security.masterPassword.newMasterPasswordPlaceholder')}
+                visible={showNewMasterPw}
+                onToggle={() => setShowNewMasterPw(v => !v)}
+                toggleLabel={t(
+                  showNewMasterPw ? 'auth:login.password.hide' : 'auth:login.password.show'
+                )}
+                autoComplete="new-password"
+                error={
+                  masterPasswordErrors.newMasterPassword?.message
+                    ? t(masterPasswordErrors.newMasterPassword.message)
+                    : undefined
+                }
+              />
               <PasswordStrengthBar password={newMasterPasswordValue} />
-              {masterPasswordErrors.newMasterPassword && (
-                <p className="text-red-400 text-sm mt-1">
-                  {t(masterPasswordErrors.newMasterPassword.message!)}
-                </p>
-              )}
             </div>
 
             {/* Confirm New Master Password */}
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-2">
-                {t('security.masterPassword.confirmMasterPassword')}
-              </label>
-              <div className="relative">
-                <input
-                  type={showConfirmMasterPw ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  {...registerMasterPassword('confirmMasterPassword')}
-                  className="w-full px-4 py-2 pr-10 bg-surface-elevated border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  placeholder={t('security.masterPassword.confirmMasterPasswordPlaceholder')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmMasterPw(v => !v)}
-                  className="absolute inset-y-0 right-3 flex items-center text-text-muted hover:text-text-primary transition-colors"
-                  aria-label={showConfirmMasterPw ? 'Hide password' : 'Show password'}
-                >
-                  {showConfirmMasterPw ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              {masterPasswordErrors.confirmMasterPassword && (
-                <p className="text-red-400 text-sm mt-1">
-                  {t(masterPasswordErrors.confirmMasterPassword.message!)}
-                </p>
-              )}
+              <PasswordInput
+                id="settings-confirmMasterPassword"
+                {...registerMasterPassword('confirmMasterPassword')}
+                label={t('security.masterPassword.confirmMasterPassword')}
+                placeholder={t('security.masterPassword.confirmMasterPasswordPlaceholder')}
+                visible={showConfirmMasterPw}
+                onToggle={() => setShowConfirmMasterPw(v => !v)}
+                toggleLabel={t(
+                  showConfirmMasterPw ? 'auth:login.password.hide' : 'auth:login.password.show'
+                )}
+                autoComplete="new-password"
+                error={
+                  masterPasswordErrors.confirmMasterPassword?.message
+                    ? t(masterPasswordErrors.confirmMasterPassword.message)
+                    : undefined
+                }
+              />
             </div>
 
             {/* Additional Warning */}
             <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
-              <p className="text-yellow-400 text-xs">
+              <p className="text-warning text-xs">
                 <strong>Important:</strong> {t('security.masterPassword.rememberNote')}
               </p>
             </div>
 
             {/* Submit Button */}
             <div className="flex justify-end pt-2">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-6 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
+              <Button type="submit" variant="danger" isLoading={isSubmitting}>
                 {isSubmitting
                   ? t('security.masterPassword.submitting')
                   : t('security.masterPassword.submit')}
-              </button>
+              </Button>
             </div>
           </form>
         )}
       </div>
 
       <section className="bg-surface rounded-lg p-6 border border-border">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center justify-between gap-4">
           <h3 className="plate-label">
             <label htmlFor="review-web-searches" className="flex items-center gap-2 cursor-pointer">
               <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
@@ -545,7 +488,8 @@ export function SecuritySettings() {
             onCheckedChange={checked => updateSettings.mutate({ reviewWebSearches: checked })}
           />
         </div>
-        <p id="review-web-searches-hint" className="mt-1 max-w-prose text-sm text-text-secondary">
+
+        <p className="mt-2 text-sm text-text-secondary" id="review-web-searches-hint">
           {t('security.webSearch.hint')}
         </p>
         {(settingsLoadFailed || updateSettings.isError) && (
@@ -556,28 +500,19 @@ export function SecuritySettings() {
       </section>
 
       {/* Two-Factor Authentication (Future) */}
-      <div className="bg-surface rounded-lg p-6 border border-border opacity-60">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="plate-label  flex items-center gap-2">
-              <Smartphone className="h-5 w-5 text-text-muted" />
-              {t('security.twoFactor.title')}
-            </h3>
-            <p className="text-sm text-text-secondary mt-1">
-              {t('security.twoFactor.description')}
-            </p>
-          </div>
-          <div className="text-text-muted text-sm font-medium">
-            {t('security.twoFactor.comingSoon')}
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-6">
+        <div className="flex items-center gap-1">
+          <h3 className="plate-label flex items-center gap-2">
+            <Smartphone className="size-5 shrink-0 text-text-secondary" />
+            {t('security.twoFactor.title')}
+          </h3>
+          <HelpTooltip
+            text={`${t('security.twoFactor.description')}. ${t('security.twoFactor.comingSoonNote')}`}
+          />
         </div>
-
-        <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-          <p className="text-xs text-blue-400">
-            <span className="font-semibold">{t('security.twoFactor.comingSoon')}:</span>{' '}
-            {t('security.twoFactor.comingSoonNote')}
-          </p>
-        </div>
+        <span className="text-sm font-medium text-text-secondary">
+          {t('security.twoFactor.comingSoon')}
+        </span>
       </div>
     </div>
   );

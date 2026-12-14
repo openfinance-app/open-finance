@@ -17,12 +17,13 @@ import { useAuthContext } from '@/context/AuthContext';
 import apiClient from '@/services/apiClient';
 import type { User, UserSettings } from '@/types/user';
 import { Button } from '@/components/ui/Button';
+import { buttonStyles } from '@/components/ui/button-styles';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
@@ -69,18 +70,15 @@ export default function BackupPage() {
 
   const passwordField = (
     <div className="space-y-2 py-3">
-      <label htmlFor="backup-master-password" className="text-sm font-medium">
-        {t('masterPassword.label')}
-      </label>
-      <input
+      <Input
         id="backup-master-password"
+        label={t('masterPassword.label')}
+        helperText={t('masterPassword.help')}
         type="password"
         autoComplete="off"
-        className="w-full rounded-md border border-input bg-background p-2"
         value={masterPassword}
         onChange={event => setMasterPassword(event.target.value)}
       />
-      <p className="text-xs text-muted-foreground">{t('masterPassword.help')}</p>
     </div>
   );
 
@@ -377,7 +375,7 @@ export default function BackupPage() {
             <DialogTitle>{t('createDialog.title')}</DialogTitle>
             <DialogDescription>{t('createDialog.description')}</DialogDescription>
           </DialogHeader>
-          <div className="py-4">
+          <div>
             <Input
               label={t('createDialog.descriptionLabel')}
               value={backupDescription}
@@ -416,24 +414,33 @@ export default function BackupPage() {
             <DialogTitle>{t('uploadDialog.title')}</DialogTitle>
             <DialogDescription>{t('uploadDialog.description')}</DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <div className="border-2 border-dashed border-border rounded-lg p-6 text-center">
+          <div>
+            <div>
               <input
                 type="file"
                 accept=".ofbak"
                 onChange={handleFileSelect}
-                className="hidden"
+                className="peer sr-only"
+                aria-labelledby="backup-file-name"
+                aria-describedby="backup-file-restriction"
                 id="backup-file-input"
               />
               <label
                 htmlFor="backup-file-input"
-                className="cursor-pointer flex flex-col items-center gap-2"
+                className={buttonStyles({
+                  variant: 'outline',
+                  className:
+                    'w-full cursor-pointer flex-col gap-2 border-dashed p-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary',
+                })}
               >
-                <Upload className="h-8 w-8 text-muted-foreground" />
-                <span className="text-sm text-foreground">
+                <Upload className="size-6 text-text-secondary" aria-hidden="true" />
+                <span id="backup-file-name" className="max-w-full text-sm text-foreground">
                   {selectedFile ? selectedFile.name : t('uploadDialog.selectFile')}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span
+                  id="backup-file-restriction"
+                  className="text-xs font-normal text-text-secondary"
+                >
                   {t('uploadDialog.fileRestriction')}
                 </span>
               </label>
@@ -441,7 +448,9 @@ export default function BackupPage() {
             <div className="mt-4 p-3 bg-warning/10 border border-warning/20 rounded-lg">
               <div className="flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
-                <p className="text-xs text-warning">{t('uploadDialog.warning')}</p>
+                <p id="backup-restore-warning" className="text-xs text-warning">
+                  {t('uploadDialog.warning')}
+                </p>
               </div>
             </div>
           </div>
@@ -455,7 +464,8 @@ export default function BackupPage() {
               {t('uploadDialog.cancel')}
             </Button>
             <Button
-              variant="primary"
+              variant="danger"
+              aria-describedby="backup-restore-warning"
               onClick={handleUploadAndRestore}
               disabled={!selectedFile || uploadAndRestore.isPending}
             >
@@ -480,7 +490,7 @@ export default function BackupPage() {
           date: restoringBackup ? formatDate(restoringBackup.createdAt) : '',
         })}
         confirmText={t('restoreDialog.confirmText')}
-        variant="warning"
+        variant="danger"
         loading={restoreBackup.isPending}
       >
         {passwordField}

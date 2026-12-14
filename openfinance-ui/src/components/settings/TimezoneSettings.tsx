@@ -1,3 +1,4 @@
+import { Label } from '@/components/ui/Label';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SimpleSelect } from '@/components/ui/SimpleSelect';
@@ -26,19 +27,16 @@ export function TimezoneSettings() {
 
   return (
     <div className="bg-surface rounded-lg p-6 border border-border min-w-0">
-      <label htmlFor={id} className="block text-sm font-medium text-text-secondary mb-2">
+      <Label htmlFor={id} help={t('display.timezone.description')} descriptionId={`${id}-help`}>
         {t('display.timezone.label')}
-      </label>
-      <p id={`${id}-help`} className="text-xs text-text-muted mb-4">
-        {t('display.timezone.description')}
-      </p>
+      </Label>
       <SimpleSelect
         id={id}
         value={value}
         onChange={event => changeTimezone(event.target.value)}
         disabled={updateSettings.isPending}
         aria-describedby={`${id}-help ${id}-zone`}
-        className="min-h-11 max-w-full text-base"
+        className="mt-1 min-h-11 max-w-full text-base"
       >
         <option value="__device__">{t('display.timezone.device')}</option>
         {zones.map(zone => (

@@ -62,8 +62,7 @@ describe('dashboard budget health', () => {
     state.query.mockReturnValue({ data: undefined, isLoading: false, isError });
     renderWithProviders(<BudgetProgressCard />);
     expect(screen.getByText(isError ? /Failed to load/i : /No budgets/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button'));
-    expect(state.navigate).toHaveBeenCalledWith('/budget');
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/budget');
   });
 
   it('excludes expired and future budgets and offers the first-budget action', () => {
@@ -71,8 +70,7 @@ describe('dashboard budget health', () => {
     renderWithProviders(<BudgetProgressCard />);
     expect(screen.queryByText('Category 1')).not.toBeInTheDocument();
     expect(screen.queryByText('Category 2')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button'));
-    expect(state.navigate).toHaveBeenCalledWith('/budget');
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/budget');
   });
 
   it('prioritizes overspending, then warnings, then healthy budgets without changing cached order', () => {
@@ -99,10 +97,8 @@ describe('dashboard budget health', () => {
     expect(budgets.map(b => b.budgetId)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     fireEvent.click(rows[0]);
     expect(state.navigate).toHaveBeenLastCalledWith('/budget?open=4');
-    fireEvent.click(screen.getByRole('button', { name: /2 more/i }));
-    expect(state.navigate).toHaveBeenLastCalledWith('/budget');
-    fireEvent.click(screen.getByRole('button', { name: /View all/i }));
-    expect(state.navigate).toHaveBeenLastCalledWith('/budget');
+    expect(screen.getByRole('link', { name: /2 more/i })).toHaveAttribute('href', '/budget');
+    expect(screen.getByRole('link', { name: /View all/i })).toHaveAttribute('href', '/budget');
   });
 
   it.each([0, 50, 75, 100, 125])('shows the correct aggregate for %s percent spent', spent => {

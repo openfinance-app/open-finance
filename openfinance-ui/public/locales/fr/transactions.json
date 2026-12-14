@@ -76,6 +76,8 @@
     "selectCategory": "Sélectionner une catégorie...",
     "splitTransaction": "Diviser la transaction",
     "removeSplit": "Supprimer la division",
+    "splitHint": "Répartir cette transaction entre plusieurs catégories",
+    "removeSplitHint": "Revenir à une seule catégorie",
     "description": "Description",
     "descriptionPlaceholder": "Brève description...",
     "tags": "Étiquettes (Facultatif)",
@@ -202,7 +204,8 @@
     "badges": {
       "future": "Futur",
       "bankSynced": "Synchro bancaire",
-      "split": "Ventilé"
+      "split": "Ventilé",
+      "splitHint": "Cette opération est répartie entre plusieurs catégories."
     },
     "aria": {
       "editTransfer": "Modifier le virement (les deux côtés seront mis à jour)",

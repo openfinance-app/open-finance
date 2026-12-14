@@ -1,3 +1,5 @@
+import { FilterChoice } from '@/components/ui/FilterChoice';
+import { CreationOption } from '@/components/assets/CreationOption';
 import { getAssetFilterCounts } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { decimalValue } from '@/utils/exact-decimal';
@@ -417,11 +419,9 @@ export default function AssetsPage() {
 
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t('groups.label')}>
         {(['ALL', 'PHYSICAL', 'FINANCIAL'] as const).map(group => (
-          <Button
+          <FilterChoice
             key={group}
-            size="sm"
-            variant={(filters.group ?? 'ALL') === group ? 'primary' : 'outline'}
-            aria-pressed={(filters.group ?? 'ALL') === group}
+            selected={(filters.group ?? 'ALL') === group}
             onClick={() => {
               setFilters(prev => ({
                 ...prev,
@@ -432,7 +432,7 @@ export default function AssetsPage() {
             }}
           >
             {t(`groups.${group}`)}
-          </Button>
+          </FilterChoice>
         ))}
       </div>
       {/* Filters Panel */}
@@ -753,7 +753,7 @@ export default function AssetsPage() {
             </DialogTitle>
           </DialogHeader>
           {!editingAsset && !creationType ? (
-            <div className="space-y-3">
+            <div className="space-y-2">
               <p className="text-sm text-text-secondary">{t('createChoice.intro')}</p>
               {(
                 [
@@ -766,20 +766,13 @@ export default function AssetsPage() {
                   },
                 ] as const
               ).map(({ key, icon: Icon, select }) => (
-                <button
+                <CreationOption
                   key={key}
-                  type="button"
-                  onClick={select}
-                  className="flex w-full items-center gap-4 rounded-xl border border-border bg-surface p-4 text-left hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <Icon className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-                  <span>
-                    <span className="block font-semibold">{t(`createChoice.${key}`)}</span>
-                    <span className="mt-1 block text-sm text-text-secondary">
-                      {t(`createChoice.${key}Hint`)}
-                    </span>
-                  </span>
-                </button>
+                  icon={Icon}
+                  label={t(`createChoice.${key}`)}
+                  description={t(`createChoice.${key}Hint`)}
+                  onSelect={select}
+                />
               ))}
             </div>
           ) : !editingAsset && creationType === 'VEHICLE' && !creationIntent ? (

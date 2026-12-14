@@ -30,7 +30,9 @@ vi.mock('@/hooks/useTransactionTags', () => ({
   }),
 }));
 
-import { AdvancedFilterPanel } from './AdvancedFilterPanel';
+import userEvent from '@testing-library/user-event';
+import i18n from '@/test/i18n-test';
+import { AdvancedFilterPanel } from '@/components/search/AdvancedFilterPanel';
 
 describe('AdvancedFilterPanel', () => {
   const defaultProps = {
@@ -46,27 +48,27 @@ describe('AdvancedFilterPanel', () => {
 
   it('renders the filter toggle button', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    const btn = screen.getByRole('button', { name: /filters/i });
+    const btn = screen.getByRole('button', { name: /advanced filters/i });
     expect(btn).toBeInTheDocument();
   });
 
   it('expands on toggle click', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     // After expanding, should show apply button
     expect(screen.getByText(/apply/i)).toBeInTheDocument();
   });
 
   it('shows entity type badges when expanded', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getAllByText(/TRANSACTION/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/ACCOUNT/i).length).toBeGreaterThan(0);
   });
 
   it('shows amount range inputs when expanded', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByLabelText(/minimum/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/maximum/i)).toBeInTheDocument();
   });
@@ -76,7 +78,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.change(screen.getByLabelText(/minimum/i), { target: { value: '100' } });
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ minAmount: '100' }));
   });
@@ -84,7 +86,7 @@ describe('AdvancedFilterPanel', () => {
   it('calls onApply when apply button clicked', () => {
     const onApply = vi.fn();
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} onApply={onApply} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.click(screen.getByText(/apply/i));
     expect(onApply).toHaveBeenCalled();
   });
@@ -116,7 +118,7 @@ describe('AdvancedFilterPanel', () => {
         onApply={onApply}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     const clearButton = screen.getByText(/clear/i);
     fireEvent.click(clearButton);
     expect(onFiltersChange).toHaveBeenCalledWith({ query: 'test' });
@@ -125,7 +127,7 @@ describe('AdvancedFilterPanel', () => {
 
   it('shows date preset buttons when expanded', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByText(/today/i)).toBeInTheDocument();
   });
 
@@ -134,13 +136,13 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} filters={filtersWithValues} onSaveSearch={vi.fn()} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByText(/Save Search/i)).toBeInTheDocument();
   });
 
   it('shows transaction type filters when expanded', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByText(/INCOME/i)).toBeInTheDocument();
     expect(screen.getByText(/EXPENSE/i)).toBeInTheDocument();
   });
@@ -150,7 +152,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.change(screen.getByLabelText(/maximum/i), { target: { value: '500' } });
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ maxAmount: '500' }));
   });
@@ -164,7 +166,7 @@ describe('AdvancedFilterPanel', () => {
         onFiltersChange={onFiltersChange}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.change(screen.getByLabelText(/minimum/i), { target: { value: '' } });
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ minAmount: undefined }));
   });
@@ -174,7 +176,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     // Entity types are translated - ASSET becomes 'Assets'
     fireEvent.click(screen.getByText('Assets'));
     expect(onFiltersChange).toHaveBeenCalledWith(
@@ -191,7 +193,7 @@ describe('AdvancedFilterPanel', () => {
         onFiltersChange={onFiltersChange}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     const selected = screen.getByRole('button', { name: 'Transactions', pressed: true });
     fireEvent.click(selected);
     expect(onFiltersChange).toHaveBeenCalledWith(
@@ -204,7 +206,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.click(screen.getByText(/today/i));
     expect(onFiltersChange).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -219,7 +221,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.change(screen.getByLabelText(/from/i), { target: { value: '2024-01-01' } });
     expect(onFiltersChange).toHaveBeenCalledWith(
       expect.objectContaining({ dateFrom: '2024-01-01' })
@@ -231,14 +233,14 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.change(screen.getByLabelText(/^to$/i), { target: { value: '2024-12-31' } });
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ dateTo: '2024-12-31' }));
   });
 
   it('shows account filter badges', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByText('Checking')).toBeInTheDocument();
     expect(screen.getByText('Savings')).toBeInTheDocument();
   });
@@ -248,14 +250,14 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.click(screen.getByText('Checking'));
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ accountIds: [1] }));
   });
 
   it('shows category filter badges', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByText('Food')).toBeInTheDocument();
     expect(screen.getByText('Transport')).toBeInTheDocument();
   });
@@ -265,14 +267,14 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.click(screen.getByText('Food'));
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ categoryIds: [10] }));
   });
 
   it('shows tag filter badges', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByText(/groceries/)).toBeInTheDocument();
     expect(screen.getByText(/fuel/)).toBeInTheDocument();
   });
@@ -282,7 +284,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.click(screen.getByText(/groceries/));
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ tags: ['groceries'] }));
   });
@@ -292,7 +294,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     const typeSelect = document.querySelector('#transactionType') as HTMLSelectElement;
     fireEvent.change(typeSelect, { target: { value: 'INCOME' } });
     expect(onFiltersChange).toHaveBeenCalledWith(
@@ -305,7 +307,7 @@ describe('AdvancedFilterPanel', () => {
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     const reconciledSelect = document.querySelector('#isReconciled') as HTMLSelectElement;
     fireEvent.change(reconciledSelect, { target: { value: 'true' } });
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ isReconciled: true }));
@@ -320,7 +322,7 @@ describe('AdvancedFilterPanel', () => {
         onFiltersChange={onFiltersChange}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     const reconciledSelect = document.querySelector('#isReconciled') as HTMLSelectElement;
     fireEvent.change(reconciledSelect, { target: { value: '' } });
     expect(onFiltersChange).toHaveBeenCalledWith(
@@ -338,14 +340,14 @@ describe('AdvancedFilterPanel', () => {
         onSaveSearch={onSaveSearch}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     fireEvent.click(screen.getByText(/Save Search/i));
     expect(onSaveSearch).toHaveBeenCalledTimes(1);
   });
 
   it('shows loading state on apply button', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} isLoading={true} />);
-    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
     expect(screen.getByText(/searching/i)).toBeInTheDocument();
   });
 
@@ -358,10 +360,16 @@ describe('AdvancedFilterPanel', () => {
     expect(screen.queryByLabelText(/minimum/i)).not.toBeInTheDocument();
   });
 
-  it('shows subtitle text for no active filters', () => {
+  it('explains the filters without expanding the panel', async () => {
+    const user = userEvent.setup();
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
-    // Should show subtitle for no filters active
-    const body = document.body.textContent || '';
-    expect(body.length).toBeGreaterThan(0);
+    const description = i18n.t('navigation:search.filtersSubtitle');
+    const toggle = screen.getByRole('button', {
+      name: i18n.t('navigation:search.advancedFilters'),
+    });
+    expect(toggle).toHaveAccessibleDescription(description);
+    await user.click(screen.getByRole('button', { name: description }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(description);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { decimalValue, decimalField, ExactDecimal } from '@/utils/exact-decimal';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { formatDecimal } from '@/utils/format';
@@ -343,13 +344,16 @@ export function BudgetDetailModal({ budgetId, onClose: onClosed }: BudgetDetailM
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-background transition-colors"
+              className="text-text-secondary hover:text-text-primary"
               aria-label={tc('aria.closeModal')}
             >
-              <X className="h-5 w-5 text-muted-foreground" />
-            </button>
+              <X className="size-5" />
+            </Button>
           </div>
         </div>
 

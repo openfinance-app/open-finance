@@ -9,24 +9,21 @@
  *
  * Requirements: REQ-2.1.1, REQ-2.1.2 (User Registration)
  */
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Navigate } from 'react-router';
 import { ROUTES } from '@/constants/routes';
-import { Lock, Mail, User, Shield, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, User, Shield } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { AppLogo } from '@/components/ui/AppLogo';
+import { AuthHeader } from '@/components/layout/AuthHeader';
 import { Input } from '@/components/ui/Input';
 import { PasswordStrength } from '@/components/PasswordStrength';
 import { createRegisterSchema, type RegisterFormData } from '@/validators/authSchemas';
 import { useRegister } from '@/hooks/useAuth';
 import { resolveEncryptionEnabled, useSecurityConfig } from '@/hooks/useSecurityConfig';
-import { LanguageSelector } from '@/components/settings/LanguageSelector';
-
-const passwordRevealButtonClass =
-  'absolute right-0 top-7 h-10 w-10 inline-flex items-center justify-center text-text-muted hover:text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 /**
  * RegisterPage component
@@ -91,27 +88,17 @@ export default function RegisterPage() {
   const errorMessage = getErrorMessage();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 relative py-12 overflow-hidden">
+    <div className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-4 sm:py-8">
       {/* Guilloché medallion field behind the vault door */}
       <div
         aria-hidden="true"
-        className="bg-guilloche pointer-events-none absolute left-1/2 top-1/2 h-[880px] w-[880px] -translate-x-1/2 -translate-y-1/2 [mask-image:radial-gradient(closest-side,black_20%,transparent_72%)]"
+        className="bg-guilloche pointer-events-none absolute -z-10 left-1/2 top-1/2 h-[880px] w-[880px] -translate-x-1/2 -translate-y-1/2 [mask-image:radial-gradient(closest-side,black_20%,transparent_72%)]"
       />
-      <div className="absolute top-4 right-4 z-10" role="region" aria-label="Language selection">
-        <LanguageSelector />
-      </div>
-      <div className="w-full max-w-lg relative">
-        {/* Header — the bank's engraved sign */}
-        <div className="text-center mb-8 flex flex-col items-center">
-          <AppLogo size={44} showText={false} className="mb-5" />
-          <h1 className="font-display text-[32px] leading-9 uppercase tracking-[0.08em] text-text-primary mb-2">
-            {t('register.title')}
-          </h1>
-          <p className="text-text-secondary">{t('register.subtitle')}</p>
-        </div>
+      <div className="w-full max-w-lg">
+        <AuthHeader title={t('register.title')} subtitle={t('register.subtitle')} />
 
         {/* Registration Form */}
-        <div className="bg-surface rounded-[var(--radius-card)] p-6 border border-border shadow-plate-lift">
+        <div className="bg-surface rounded-[var(--radius-card)] p-4 sm:p-6 border border-border shadow-plate-lift">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {/* Global Error Message */}
             {errorMessage && (
@@ -152,30 +139,20 @@ export default function RegisterPage() {
             {/* Password Fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
               <div>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    {...register('password')}
-                    label={t('register.password.label')}
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    icon={<Lock className="h-5 w-5" />}
-                    className="pr-10"
-                    error={errors.password?.message ? t(errors.password.message) : undefined}
-                    autoComplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className={passwordRevealButtonClass}
-                    aria-label={
-                      showPassword ? t('register.password.hide') : t('register.password.show')
-                    }
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="password"
+                  {...register('password')}
+                  label={t('register.password.label')}
+                  visible={showPassword}
+                  onToggle={() => setShowPassword(current => !current)}
+                  toggleLabel={
+                    showPassword ? t('register.password.hide') : t('register.password.show')
+                  }
+                  placeholder="••••••••"
+                  icon={<Lock className="h-5 w-5" />}
+                  error={errors.password?.message ? t(errors.password.message) : undefined}
+                  autoComplete="new-password"
+                />
                 <PasswordStrength password={password || ''} />
               </div>
 
@@ -201,40 +178,26 @@ export default function RegisterPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                   <div>
-                    <div className="relative">
-                      <Input
-                        id="masterPassword"
-                        {...register('masterPassword')}
-                        label={t('register.masterPassword.label')}
-                        type={showMasterPassword ? 'text' : 'password'}
-                        placeholder="••••••••••••"
-                        icon={<Shield className="h-5 w-5 text-primary" />}
-                        className="pr-10"
-                        error={
-                          errors.masterPassword?.message
-                            ? t(errors.masterPassword.message)
-                            : undefined
-                        }
-                        autoComplete="new-password"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowMasterPassword(!showMasterPassword)}
-                        className={passwordRevealButtonClass}
-                        aria-label={
-                          showMasterPassword
-                            ? t('register.masterPassword.hide')
-                            : t('register.masterPassword.show')
-                        }
-                        aria-pressed={showMasterPassword}
-                      >
-                        {showMasterPassword ? (
-                          <EyeOff className="h-5 w-5" />
-                        ) : (
-                          <Eye className="h-5 w-5" />
-                        )}
-                      </button>
-                    </div>
+                    <PasswordInput
+                      id="masterPassword"
+                      {...register('masterPassword')}
+                      label={t('register.masterPassword.label')}
+                      visible={showMasterPassword}
+                      onToggle={() => setShowMasterPassword(current => !current)}
+                      toggleLabel={
+                        showMasterPassword
+                          ? t('register.masterPassword.hide')
+                          : t('register.masterPassword.show')
+                      }
+                      placeholder="••••••••••••"
+                      icon={<Shield className="h-5 w-5 text-primary" />}
+                      error={
+                        errors.masterPassword?.message
+                          ? t(errors.masterPassword.message)
+                          : undefined
+                      }
+                      autoComplete="new-password"
+                    />
                     <PasswordStrength password={masterPassword || ''} />
                   </div>
 
@@ -282,10 +245,7 @@ export default function RegisterPage() {
           <div className="mt-5 text-center">
             <p className="text-text-secondary text-sm">
               {t('register.hasAccount')}{' '}
-              <Link
-                to={ROUTES.LOGIN}
-                className="text-primary hover:text-primary/90 font-medium transition-colors"
-              >
+              <Link to={ROUTES.LOGIN} className="text-link inline-block font-medium">
                 {t('register.signIn')}
               </Link>
             </p>

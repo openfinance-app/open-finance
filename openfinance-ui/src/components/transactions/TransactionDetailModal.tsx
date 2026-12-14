@@ -1,3 +1,4 @@
+import { SectionTab } from '@/components/ui/SectionTab';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { useViewState } from '@/hooks/useViewState';
@@ -186,19 +187,22 @@ export function TransactionDetailModal({
                   onClose();
                   onEdit(transaction);
                 }}
-                className="h-11 w-11 shrink-0 p-0 sm:h-8 sm:w-auto sm:px-3"
+                className="w-11 shrink-0 px-0 sm:w-auto sm:px-3"
               >
                 <Pencil className="h-4 w-4 sm:mr-1.5" />
                 <span className="hidden sm:inline">{t('detail.edit')}</span>
               </Button>
             )}
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-background transition-colors"
+              className="text-text-secondary hover:text-text-primary"
               aria-label={tc('aria.closeModal')}
             >
-              <X className="h-5 w-5 text-muted-foreground" />
-            </button>
+              <X className="size-5" />
+            </Button>
           </div>
         </div>
 
@@ -238,15 +242,10 @@ export function TransactionDetailModal({
           <div className="border-b border-border mb-6">
             <div className="flex gap-4">
               {tabs.map(tab => (
-                <button
+                <SectionTab
                   key={tab.key}
+                  selected={activeTab === tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={cn(
-                    'px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                    activeTab === tab.key
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-muted-foreground hover:text-foreground'
-                  )}
                 >
                   {tab.key === 'attachments' ? (
                     <span className="inline-flex items-center gap-1.5">
@@ -256,7 +255,7 @@ export function TransactionDetailModal({
                   ) : (
                     tab.label
                   )}
-                </button>
+                </SectionTab>
               ))}
             </div>
           </div>
@@ -294,7 +293,7 @@ export function TransactionDetailModal({
                       <button
                         type="button"
                         onClick={handleAccountClick}
-                        className="text-primary hover:underline focus:outline-none"
+                        className="text-link"
                         aria-label={t('detail.aria.viewAccount')}
                       >
                         {transaction.account?.name ||

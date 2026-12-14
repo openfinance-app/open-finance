@@ -1,3 +1,4 @@
+import { SectionTab } from '@/components/ui/SectionTab';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
@@ -193,13 +194,16 @@ export function RecurringTransactionDetailModal({
                 {tr('detail.edit')}
               </Button>
             )}
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-background transition-colors"
+              className="text-text-secondary hover:text-text-primary"
               aria-label={t('aria.closeModal')}
             >
-              <X className="h-5 w-5 text-muted-foreground" />
-            </button>
+              <X className="size-5" />
+            </Button>
           </div>
         </div>
 
@@ -242,15 +246,10 @@ export function RecurringTransactionDetailModal({
           <div className="border-b border-border mb-6">
             <div className="flex gap-4">
               {tabs.map(tab => (
-                <button
+                <SectionTab
                   key={tab.key}
+                  selected={activeTab === tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={cn(
-                    'px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                    activeTab === tab.key
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-muted-foreground hover:text-foreground'
-                  )}
                 >
                   {tab.key === 'attachments' ? (
                     <span className="inline-flex items-center gap-1.5">
@@ -260,7 +259,7 @@ export function RecurringTransactionDetailModal({
                   ) : (
                     tab.label
                   )}
-                </button>
+                </SectionTab>
               ))}
             </div>
           </div>

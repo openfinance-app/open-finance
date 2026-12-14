@@ -83,12 +83,15 @@ export function LiabilityConversionPayments({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-text-secondary">{t('conversion.payments.hint')}</p>
+      <p className="text-sm text-text-secondary" id="conversion-payment-hint">
+        {t('conversion.payments.hint')}
+      </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
           <Input
             id="conversion-payment-search"
             label={t('conversion.payments.search')}
+            aria-describedby="conversion-payment-hint"
             value={input}
             onChange={event => setInput(event.target.value)}
             onKeyDown={event => {
@@ -219,7 +222,7 @@ function PaymentRow({
           checked={!!selected}
           onChange={event => onToggle(event.target.checked)}
           aria-label={t('conversion.payments.select', { description, date: date(candidate.date) })}
-          className="mt-1 h-5 w-5 shrink-0 accent-primary"
+          className="mt-1"
         />
         <span className="min-w-0 flex-1">
           <span className="block break-words font-medium">{description}</span>

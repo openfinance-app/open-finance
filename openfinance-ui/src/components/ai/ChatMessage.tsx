@@ -10,6 +10,7 @@
  *
  * @since Sprint 11 - AI Assistant Integration
  */
+import { Button } from '@/components/ui/Button';
 import React from 'react';
 import { useVisibility } from '@/context/VisibilityContext';
 import { useTranslation } from 'react-i18next';
@@ -60,17 +61,21 @@ export const ChatMessage = React.memo(function ChatMessage({
       {/* Avatar */}
       <div
         className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-          isUser ? 'bg-blue-600' : 'bg-emerald-600'
+          isUser ? 'bg-primary' : 'bg-surface-elevated'
         }`}
       >
-        {isUser ? <User className="w-5 h-5 text-white" /> : <Bot className="w-5 h-5 text-white" />}
+        {isUser ? (
+          <User className="w-5 h-5 text-primary-foreground" />
+        ) : (
+          <Bot className="w-5 h-5 text-primary" />
+        )}
       </div>
 
       {/* Message Content */}
       <div className={`min-w-0 flex-1 max-w-3xl ${isUser ? 'flex justify-end' : ''}`}>
         <div
           className={`min-w-0 max-w-full rounded-2xl px-4 py-3 [overflow-wrap:anywhere] ${
-            isUser ? 'bg-blue-600 text-white' : 'bg-surface-elevated text-text-primary'
+            isUser ? 'bg-primary/10 text-text-primary' : 'bg-surface-elevated text-text-primary'
           }`}
         >
           {!isUser && isAmountsVisible && !!message.activity?.length && (
@@ -115,33 +120,32 @@ export const ChatMessage = React.memo(function ChatMessage({
           )}
 
           {/* Timestamp and actions */}
-          <div
-            className={`flex items-center gap-2 mt-2 text-xs ${
-              isUser ? 'text-blue-100' : 'text-text-secondary'
-            }`}
-          >
+          <div className="flex items-center gap-2 mt-2 text-xs text-text-secondary">
             <span>{formattedTime}</span>
 
             {isAmountsVisible && !isUser && !isStreaming && !message.search_review && (
               <>
                 <span className="text-text-muted">•</span>
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleCopy}
-                  className="hover:text-text-primary transition-colors flex items-center gap-1"
-                  title="Copy to clipboard"
+                  className="gap-1 px-2 text-xs text-text-secondary"
+                  title={t('copyTitle')}
                 >
                   {copied ? (
                     <>
                       <Check className="w-3 h-3" />
-                      <span>Copied</span>
+                      <span>{t('copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3 h-3" />
-                      <span>Copy</span>
+                      <span>{t('copy')}</span>
                     </>
                   )}
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -181,28 +185,26 @@ function SearchReviewForm({
         />
       </label>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={!query}
-          className="rounded bg-primary px-3 py-1 text-primary-foreground disabled:opacity-50"
-        >
+        <Button size="sm" type="submit" disabled={!query}>
           {t('searchReview.acceptOnce')}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           disabled={!query}
           onClick={() => onDecision({ id: review.id, query, scope: 'session' })}
-          className="rounded border border-border px-3 py-1 disabled:opacity-50"
         >
           {t('searchReview.acceptQuestion')}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           onClick={() => onDecision({ id: review.id, query: null })}
-          className="rounded border border-border px-3 py-1"
         >
           {t('searchReview.skip')}
-        </button>
+        </Button>
       </div>
     </form>
   );

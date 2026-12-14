@@ -82,6 +82,7 @@ describe('backup dialog lifecycle', () => {
   it.each(['Cancel', 'Escape'])('clears the restore password on %s', async close => {
     renderWithProviders(<BackupPage />);
     await chooseRecordAction('Restore from this backup');
+    expect(screen.getByLabelText(/Backup master password/)).toHaveFocus();
     fireEvent.change(screen.getByLabelText(/Backup master password/), {
       target: { value: 'previous-secret' },
     });

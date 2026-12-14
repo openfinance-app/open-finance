@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useBeforeUnload, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check } from 'lucide-react';
-import { BankSyncIcon } from '@/components/icons/financial-icons';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { ImportReview } from '@/components/import/ImportReview';
@@ -198,7 +197,7 @@ export function PostedBankReview({ accountId }: { accountId?: number }) {
             <span className="hidden md:inline">{t('postedReview.save')}</span>
           </Button>
           <Button
-            className="bg-primary bg-linear-to-b max-md:grow max-md:px-2 max-md:text-sm"
+            className="max-md:grow max-md:px-2 max-md:text-sm"
             aria-label={confirmLabel}
             disabled={blocked || !indices.length}
             onClick={() => setDialog({ kind: 'confirm', indices, selected })}
@@ -225,6 +224,7 @@ export function PostedBankReview({ accountId }: { accountId?: number }) {
     <div className="xl:p-8">
       <PageHeader
         title={t('postedReview.title')}
+        help={rows.length ? t('postedHint') : undefined}
         description={description.filter(Boolean).join(' · ')}
         actions={
           <Button
@@ -269,10 +269,6 @@ export function PostedBankReview({ accountId }: { accountId?: number }) {
         </div>
       ) : (
         <div inert={busy} aria-busy={busy}>
-          <div className="flex items-start gap-3 mb-4 text-sm bg-primary/5 border border-primary/30 rounded-lg px-4 py-3">
-            <BankSyncIcon className="size-4 shrink-0 text-primary mt-0.5" aria-hidden="true" />
-            <p>{t('postedHint')}</p>
-          </div>
           <ImportReview
             key={revision}
             bankSync

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -129,13 +130,16 @@ export function Sidebar() {
     return (
       <>
         {/* Mobile menu button */}
-        <button
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
           onClick={() => setIsMobileOpen(true)}
-          className="fixed top-2.5 left-4 z-40 min-h-[44px] min-w-[44px] p-3 rounded-lg bg-surface border border-border hover:bg-surface-elevated lg:hidden flex items-center justify-center"
+          className="fixed top-2.5 left-4 z-40 bg-surface hover:bg-surface-elevated md:size-11 lg:hidden"
           aria-label={t('openMenu')}
         >
           <Menu size={20} className="text-text-primary" />
-        </button>
+        </Button>
 
         {/* Mobile overlay backdrop */}
         {isMobileOpen && (
@@ -352,13 +356,16 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
 
         {/* Close button (mobile) */}
         {showCloseButton && (
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] p-3 rounded hover:bg-surface-elevated flex items-center justify-center"
+            className="md:size-11"
             aria-label={t('closeMenu')}
           >
             <X size={20} className="text-text-secondary" />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -371,20 +378,22 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
 
       {/* Collapse toggle (desktop) */}
       {onToggle && (
-        <button
+        <Button
+          type="button"
+          variant="ghost"
           onClick={onToggle}
-          className="mx-3 mt-4 min-h-[44px] p-3 rounded-lg hover:bg-surface transition-colors flex items-center justify-center"
+          className="mx-3 mt-4 px-3 text-text-secondary md:min-h-11"
           aria-label={isCollapsed ? t('expandSidebar') : t('collapseSidebar')}
         >
           {isCollapsed ? (
             <ChevronRight size={20} className="text-text-secondary" />
           ) : (
-            <div className="flex items-center gap-2 w-full">
-              <ChevronLeft size={20} className="text-text-secondary" />
-              <span className="text-sm text-text-secondary">{t('collapse')}</span>
-            </div>
+            <span className="flex items-center gap-2 w-full text-sm">
+              <ChevronLeft size={20} />
+              {t('collapse')}
+            </span>
           )}
-        </button>
+        </Button>
       )}
     </div>
   );

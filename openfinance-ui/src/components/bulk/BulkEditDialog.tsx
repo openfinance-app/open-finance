@@ -1,3 +1,4 @@
+import { Label } from '@/components/ui/Label';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { ACCOUNT_TYPES } from '@/types/account';
 import { useId } from 'react';
@@ -8,8 +9,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/Dialog';
@@ -170,16 +171,36 @@ export function BulkEditDialog({
               const label = t(`bulk.fields.${field.name}`);
               const id = `${formId}-${field.name}`;
               const error = errors.changes?.[field.name]?.value?.message;
+              const help =
+                field.name === 'tags'
+                  ? t('bulk.tagsHint')
+                  : field.kind === 'category' && resource === 'transactions'
+                    ? t('bulk.transactionHint')
+                    : field.kind === 'category' && resource === 'payees'
+                      ? t('bulk.payeeHint')
+                      : undefined;
+              const changingCategory =
+                field.kind === 'category' && changes[field.name]?.mode !== 'unchanged';
+              const helpId =
+                help && (field.name === 'tags' || changingCategory) ? id + '-help' : undefined;
+              const valueDescription =
+                field.name === 'tags' ? id + '-help ' + id + '-warning' : helpId;
               return (
                 <div key={field.name} className="space-y-2">
                   <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_12rem]">
-                    <label htmlFor={`${id}-mode`} className="text-sm font-medium text-text-primary">
+                    <Label
+                      htmlFor={`${id}-mode`}
+                      help={field.name === 'tags' ? help : undefined}
+                      descriptionId={helpId}
+                      className="text-text-primary"
+                    >
                       {label}
-                    </label>
+                    </Label>
                     <select
                       id={`${id}-mode`}
                       className={controlClass}
                       aria-label={t('bulk.fieldAction', { field: label })}
+                      aria-describedby={helpId}
                       {...register(`changes.${field.name}.mode`)}
                     >
                       <option value="unchanged">{t('bulk.unchanged')}</option>
@@ -187,6 +208,11 @@ export function BulkEditDialog({
                       {field.clearable && <option value="clear">{t('bulk.clearValue')}</option>}
                     </select>
                   </div>
+                  {changingCategory && help && (
+                    <p className="text-sm text-text-secondary" id={helpId}>
+                      {help}
+                    </p>
+                  )}
                   {changes[field.name]?.mode === 'set' && (
                     <>
                       {field.kind === 'textarea' ? (
@@ -194,7 +220,7 @@ export function BulkEditDialog({
                           id={id}
                           aria-label={label}
                           aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : undefined}
+                          aria-describedby={error ? `${id}-error` : valueDescription}
                           rows={3}
                           className={controlClass}
                           maxLength={field.maxLength}
@@ -205,7 +231,7 @@ export function BulkEditDialog({
                           id={id}
                           aria-label={label}
                           aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : undefined}
+                          aria-describedby={error ? `${id}-error` : valueDescription}
                           className={controlClass}
                           maxLength={field.maxLength}
                           {...register(`changes.${field.name}.value`)}
@@ -218,7 +244,7 @@ export function BulkEditDialog({
                           id={id}
                           aria-label={label}
                           aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : undefined}
+                          aria-describedby={error ? `${id}-error` : valueDescription}
                           className={controlClass}
                           {...register(`changes.${field.name}.value`)}
                         />
@@ -227,7 +253,7 @@ export function BulkEditDialog({
                           id={id}
                           aria-label={label}
                           aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : undefined}
+                          aria-describedby={error ? `${id}-error` : valueDescription}
                           className={controlClass}
                           {...register(`changes.${field.name}.value`)}
                         >
@@ -236,7 +262,9 @@ export function BulkEditDialog({
                         </select>
                       )}
                       {field.name === 'tags' && (
-                        <p className="text-xs text-text-secondary">{t('bulk.tagsHint')}</p>
+                        <p id={id + '-warning'} className="text-xs text-warning">
+                          {t('bulk.replaceTags')}
+                        </p>
                       )}
                       {(field.name === 'notes' || field.name === 'description') && (
                         <LinkedText text={changes[field.name]?.value} linksOnly />
@@ -252,12 +280,6 @@ export function BulkEditDialog({
               );
             })}
           </fieldset>
-          {resource === 'transactions' && (
-            <p className="text-sm text-text-secondary">{t('bulk.transactionHint')}</p>
-          )}
-          {resource === 'payees' && (
-            <p className="text-sm text-text-secondary">{t('bulk.payeeHint')}</p>
-          )}
           {busy && (
             <p role="status" className="text-sm text-text-secondary">
               {t('bulk.progress', { completed: progress, count: items.length })}

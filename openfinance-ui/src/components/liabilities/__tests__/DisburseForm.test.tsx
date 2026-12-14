@@ -78,6 +78,8 @@ describe('DisburseForm', () => {
         name: 'Also increase the property value by this amount',
       });
       expect(valueChoice).not.toBeChecked();
+      expect(valueChoice).toHaveAccessibleDescription(/leave unchecked/i);
+      expect(screen.getByText(/leave unchecked/i)).toBeVisible();
       if (increaseValue) fireEvent.click(valueChoice);
       fireEvent.click(screen.getByRole('button', { name: 'Confirm disbursement' }));
       await waitFor(() =>

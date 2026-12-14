@@ -4,6 +4,7 @@
  *
  * Provides a drag-and-drop file upload interface for importing transactions
  */
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import React, { useState, useRef, useCallback } from 'react';
 import { Upload, X, File, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { useFileUpload } from '@/hooks/useFileUpload';
@@ -195,7 +196,7 @@ export function FileUpload({
         onDragOver={handleDragOver}
         onDrop={handleDrop}
         className={`
-          relative border-2 border-dashed rounded-lg p-8 text-center transition-all
+          relative border-2 border-dashed rounded-lg p-4 sm:p-8 text-center transition-all
           ${
             isDragging
               ? 'border-primary bg-primary/5'
@@ -238,12 +239,10 @@ export function FileUpload({
 
         {selectedFile && uploadStatus === 'idle' && (
           <div className="space-y-4">
-            <p className="text-sm text-text-secondary">
-              {t('upload.selected', { count: selectedFiles.length })}
-            </p>
-            {selectedFiles.length > 1 && (
-              <p className="text-sm text-text-secondary">{t('upload.batchHint')}</p>
-            )}
+            <div className="flex items-center justify-center gap-1 text-sm text-text-secondary">
+              <span>{t('upload.selected', { count: selectedFiles.length })}</span>
+              {selectedFiles.length > 1 && <HelpTooltip text={t('upload.batchHint')} />}
+            </div>
             {errorMessage && (
               <p role="alert" className="whitespace-pre-line break-words text-sm text-error">
                 {errorMessage}

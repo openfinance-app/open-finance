@@ -161,13 +161,11 @@ describe('RegisterPage', () => {
     expect(masterPasswordToggle).toBeTruthy();
 
     for (const toggle of [passwordToggle!, masterPasswordToggle!]) {
-      expect(toggle).toHaveClass('h-10', 'w-10', 'inline-flex', 'items-center', 'justify-center');
+      expect(toggle).toHaveClass('size-10', 'inline-flex', 'items-center', 'justify-center');
       expect(toggle).toHaveClass(
-        'focus-visible:outline-none',
-        'focus-visible:ring-2',
-        'focus-visible:ring-primary',
-        'focus-visible:ring-offset-2',
-        'focus-visible:ring-offset-surface'
+        'focus-visible:outline-2',
+        'focus-visible:outline-primary',
+        'focus-visible:outline-offset-2'
       );
       expect(toggle).toHaveAttribute('aria-pressed', 'false');
     }

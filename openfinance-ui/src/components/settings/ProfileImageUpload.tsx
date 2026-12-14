@@ -2,10 +2,8 @@
  * ProfileImageUpload Component
  *
  * Provides a clean, accessible profile image uploader for the Profile Settings page.
- * The camera badge and "Upload photo" button are both <label> elements wired to the
- * file input via htmlFor — this guarantees the native file picker opens on click
- * regardless of browser security restrictions on programmatic .click() calls.
  */
+import { Button } from '@/components/ui/Button';
 import { useState, type ChangeEvent } from 'react';
 import { PROFILE_IMAGE_SUCCESS_MESSAGE_DURATION_MS } from '@/constants/timing';
 import { Camera, Trash2, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
@@ -53,7 +51,12 @@ function FilePickerButton({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn('relative overflow-hidden', className)}>
+    <div
+      className={cn(
+        'relative overflow-hidden focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary',
+        className
+      )}
+    >
       {children}
       <input
         type="file"
@@ -66,6 +69,7 @@ function FilePickerButton({
           (e.target as HTMLInputElement).value = '';
         }}
         aria-label={ariaLabel}
+        aria-describedby="profile-photo-requirements"
       />
     </div>
   );
@@ -155,7 +159,7 @@ export function ProfileImageUpload({ currentImage, username }: ProfileImageUploa
   return (
     <div className="space-y-4">
       {/* ── Avatar + controls row ──────────────────────────────────────────── */}
-      <div className="flex items-start gap-6">
+      <div className="flex items-center gap-5">
         {/* Avatar with camera badge */}
         <div className="relative flex-shrink-0">
           <div
@@ -191,41 +195,38 @@ export function ProfileImageUpload({ currentImage, username }: ProfileImageUploa
             ariaLabel={t('profile.chooseProfilePhoto')}
             className={cn(
               'absolute bottom-0 right-0',
-              'w-8 h-8 rounded-full',
-              'bg-primary hover:bg-primary-hover',
+              'size-11 rounded-full md:size-8',
+              'bg-primary hover:brightness-105',
               'flex items-center justify-center',
               'ring-2 ring-offset-1 ring-offset-background ring-primary',
               'transition-colors duration-150',
               isLoading && 'opacity-50 pointer-events-none'
             )}
           >
-            <Camera size={14} className="text-background pointer-events-none" />
+            <Camera aria-hidden="true" size={16} className="text-background pointer-events-none" />
           </FilePickerButton>
         </div>
 
         {/* Right-side info + action buttons */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-text-primary mb-1">{t('profile.photoSection')}</p>
-          <p className="text-xs text-text-secondary leading-relaxed mb-3">
+          <div className="text-sm font-medium text-text-primary">{t('profile.photoSection')}</div>
+          <p id="profile-photo-requirements" className="mt-1 mb-2 text-xs text-text-secondary">
             {t('profile.uploadHint')}
           </p>
 
           <div className="flex flex-wrap gap-2">
             {(displayImage || currentImage) && (
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleDelete}
                 disabled={isLoading}
-                className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium',
-                  'border border-border text-text-secondary hover:text-error hover:border-error',
-                  'transition-colors duration-150',
-                  'disabled:opacity-50 disabled:cursor-not-allowed'
-                )}
+                className="gap-1.5 hover:text-error hover:border-error"
               >
                 <Trash2 size={14} />
                 {deleteMutation.isPending ? t('profile.removing') : t('profile.removePhoto')}
-              </button>
+              </Button>
             )}
           </div>
         </div>

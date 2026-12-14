@@ -300,6 +300,9 @@ describe('ExchangeRateInline', () => {
       <ExchangeRateInline from="USD" to="EUR" rate={0.9} hint="rate at time of transaction" />
     );
     expect(screen.getByText(/1\s*USD\s*=\s*0\.9000\s*EUR/)).toBeInTheDocument();
-    expect(screen.getByText(/rate at time of transaction/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'rate at time of transaction' })).toBeVisible();
+    expect(screen.getByText('1 USD = 0.9000 EUR')).toHaveAccessibleDescription(
+      'rate at time of transaction'
+    );
   });
 });

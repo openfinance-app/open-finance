@@ -4,8 +4,8 @@
  *
  * Drag-and-drop file upload component with preview and progress tracking
  */
-import { useCallback, useState } from 'react';
-import { useDropzone } from 'react-dropzone';
+import { useCallback, useId, useState } from 'react';
+import { useDropzone, type FileRejection } from 'react-dropzone';
 import { Upload, X, FileText, Image as ImageIcon, File, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -43,9 +43,10 @@ export function AttachmentUpload({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { mutateAsync: uploadFile, isPending, uploadProgress } = useUploadAttachment();
   const { t } = useTranslation('common');
+  const helpId = useId();
 
   const onDrop = useCallback(
-    (acceptedFiles: File[], rejectedFiles: any[]) => {
+    (acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
       setUploadError(null);
 
       // Handle rejected files
@@ -81,7 +82,7 @@ export function AttachmentUpload({
 
       setFiles(prev => [...prev, ...newFiles]);
     },
-    [files, maxFiles]
+    [files, maxFiles, t]
   );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -89,6 +90,7 @@ export function AttachmentUpload({
     accept: ALLOWED_FILE_TYPES,
     maxSize: MAX_FILE_SIZE,
     multiple: true,
+    disabled: isPending,
   });
 
   const removeFile = (fileToRemove: FileWithPreview) => {
@@ -120,8 +122,10 @@ export function AttachmentUpload({
 
       setFiles([]);
       onUploadComplete?.();
-    } catch (error: any) {
-      setUploadError(error.message || t('attachmentUpload.errorUploadFailed'));
+    } catch (error) {
+      setUploadError(
+        (error instanceof Error && error.message) || t('attachmentUpload.errorUploadFailed')
+      );
     }
   };
 
@@ -134,32 +138,30 @@ export function AttachmentUpload({
   return (
     <div className={className}>
       <div className="space-y-4">
-        {/* Dropzone */}
-        <div
-          {...getRootProps()}
-          className={cn(
-            'border-2 border-dashed rounded-lg p-6 py-8 text-center cursor-pointer transition-colors',
-            isDragActive ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50',
-            isPending && 'pointer-events-none opacity-50'
-          )}
-        >
-          <input {...getInputProps()} />
-          <Upload className="mx-auto h-8 w-8 text-text-muted mb-3" />
-          {isDragActive ? (
-            <p className="text-sm font-medium">{t('attachmentUpload.dragging')}</p>
-          ) : (
-            <>
-              <p className="text-sm font-medium mb-1.5 text-text-primary">
-                {t('attachmentUpload.dragDrop')}
-              </p>
-              <p className="text-xs text-text-secondary">
-                {t('attachmentUpload.fileTypes', { maxSize: formatFileSize(MAX_FILE_SIZE) })}
-              </p>
-              <p className="text-[10px] text-text-tertiary mt-1">
-                {t('attachmentUpload.maxFiles', { count: maxFiles })}
-              </p>
-            </>
-          )}
+        <div>
+          <div
+            {...getRootProps({
+              role: 'button',
+              'aria-describedby': helpId,
+              'aria-disabled': isPending,
+            })}
+            className={cn(
+              'flex min-h-20 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-4 text-center text-sm font-medium text-text-primary transition-colors',
+              isDragActive
+                ? 'border-primary bg-primary/5'
+                : 'border-border-strong hover:border-primary',
+              isPending && 'pointer-events-none opacity-50'
+            )}
+          >
+            <input {...getInputProps()} />
+            <Upload className="size-6 text-text-secondary" aria-hidden="true" />
+            {t(isDragActive ? 'attachmentUpload.dragging' : 'attachmentUpload.dragDrop')}
+          </div>
+          <p id={helpId} className="mt-1.5 text-center text-xs text-text-secondary">
+            {t('attachmentUpload.fileTypes', { maxSize: formatFileSize(MAX_FILE_SIZE) })}
+            {' · '}
+            {t('attachmentUpload.maxFiles', { count: maxFiles })}
+          </p>
         </div>
 
         {/* Error message */}
@@ -206,7 +208,9 @@ export function AttachmentUpload({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="icon-sm"
+                        className="text-text-secondary hover:text-error"
+                        aria-label={t('attachmentUpload.removeFile', { name: file.name })}
                         onClick={() => removeFile(file)}
                       >
                         <X className="h-4 w-4" />
@@ -234,7 +238,12 @@ export function AttachmentUpload({
 
             {/* Upload button */}
             {!isPending && (
-              <Button onClick={handleUpload} disabled={files.length === 0} className="w-full">
+              <Button
+                type="button"
+                onClick={handleUpload}
+                disabled={files.length === 0}
+                className="w-full"
+              >
                 <Upload className="mr-2 h-4 w-4" />
                 {t('attachmentUpload.uploadFiles', { count: files.length })}
               </Button>

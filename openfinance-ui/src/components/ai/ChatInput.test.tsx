@@ -42,14 +42,14 @@ describe('ChatInput', () => {
     render(<ChatInput {...defaultProps} value="hello" />);
     expect(screen.getByRole('textbox')).toHaveFocus();
     fireEvent.blur(screen.getByRole('textbox'));
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
     expect(defaultProps.onSubmit).toHaveBeenCalledOnce();
     expect(screen.getByRole('textbox')).toHaveValue('hello');
   });
   it('keeps over-limit drafts visible but cannot send them', () => {
     render(<ChatInput {...defaultProps} value="12345678901" maxLength={10} />);
     expect(screen.getByText('11/10')).toBeVisible();
-    expect(screen.getByRole('button')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /send message/i })).toBeDisabled();
   });
 
   it('renders a textarea', () => {
@@ -70,7 +70,7 @@ describe('ChatInput', () => {
 
   it('shows send button', () => {
     render(<ChatInput {...defaultProps} value="test" />);
-    const sendBtn = screen.getByRole('button');
+    const sendBtn = screen.getByRole('button', { name: /send message/i });
     expect(sendBtn).toBeInTheDocument();
   });
 

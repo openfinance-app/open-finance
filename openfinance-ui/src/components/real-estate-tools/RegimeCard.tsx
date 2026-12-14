@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
 import { formatDecimal } from '@/utils/format';
 /**
@@ -9,7 +10,7 @@ import { formatDecimal } from '@/utils/format';
 
 import React from 'react';
 import { AlertTriangle, TrendingUp, Wallet, Percent, Building, ChevronDown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/Table';
@@ -34,6 +35,7 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
   isOpen,
   onToggle,
 }) => {
+  const id = React.useId();
   const baseCurrency = RENTAL_SIMULATION_CURRENCY;
   const { t } = useTranslation('realEstate');
   const isEligible = result.eligible;
@@ -45,15 +47,29 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
       className={`h-full ${isRecommended ? 'border-success border-2' : ''} ${!isEligible ? 'opacity-75' : ''}`}
     >
       <CardHeader
-        className={`${isRecommended ? 'bg-success/10' : 'bg-muted/50'} pb-4 cursor-pointer select-none`}
-        onClick={onToggle}
+        className={`${isRecommended ? 'bg-success/10' : 'bg-muted/50'} relative pb-4 select-none`}
       >
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Building className="h-5 w-5" />
-            {getRegimeDisplayName(regime)}
-          </CardTitle>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <CardTitle className="text-lg">
+              <CardAction
+                onClick={onToggle}
+                aria-expanded={isOpen}
+                aria-controls={id}
+                aria-describedby={id + '-help'}
+                className="flex min-h-9 items-center gap-2"
+              >
+                <Building className="size-5 shrink-0" aria-hidden="true" />
+                {getRegimeDisplayName(regime)}
+              </CardAction>
+            </CardTitle>
+            <HelpTooltip
+              text={getRegimeDescription(regime)}
+              descriptionId={id + '-help'}
+              className="relative z-10"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {isRecommended && <Badge variant="success">{t('regimeCard.recommended')}</Badge>}
             {isEligible ? (
               <Badge variant="default">{t('regimeCard.eligible')}</Badge>
@@ -69,10 +85,11 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
             />
           </div>
         </div>
-        <p className="text-sm text-muted-foreground mt-2">{getRegimeDescription(regime)}</p>
       </CardHeader>
 
       <div
+        id={id}
+        inert={!isOpen}
         className={`overflow-hidden transition-all duration-300 ease-in-out ${
           isOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'
         }`}

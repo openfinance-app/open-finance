@@ -404,12 +404,12 @@ export function LiabilityForm({
               />
             </div>
             <div>
-              <div className="mb-1.5 flex items-center gap-2">
-                <label htmlFor="representedByAccountId">{t('form.accountSource')}</label>
-                <HelpTooltip text={t('form.accountSourceHint')} />
-              </div>
+              <label htmlFor="representedByAccountId" className="mb-1.5 block text-sm font-medium">
+                {t('form.accountSource')}
+              </label>
               <select
                 id="representedByAccountId"
+                aria-describedby="account-source-hint"
                 {...register('representedByAccountId')}
                 disabled={isEditing}
                 onChange={e => {
@@ -442,11 +442,19 @@ export function LiabilityForm({
                     </option>
                   ))}
               </select>
+              <p id="account-source-hint" className="mt-1 text-xs text-text-secondary">
+                {t('form.accountSourceHint')}
+              </p>
             </div>
           </div>
         )}
       </FormSection>
       <FormSection title={t('common:formLayout.liabilityBalance')}>
+        {liability?.balanceLocked && (
+          <p id="balance-locked-hint" className="text-sm text-text-secondary">
+            {t('form.balanceLocked')}
+          </p>
+        )}
         {/* Principal, Balance, and Currency Row */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
           {/* Principal Amount */}
@@ -482,11 +490,7 @@ export function LiabilityForm({
                 <label htmlFor="currentBalance" className="text-sm font-medium text-text-primary">
                   {t('form.currentBalance')} *
                 </label>
-                <HelpTooltip
-                  text={t(
-                    liability?.balanceLocked ? 'form.balanceLocked' : 'form.currentBalanceHint'
-                  )}
-                />
+                {!liability?.balanceLocked && <HelpTooltip text={t('form.currentBalanceHint')} />}
               </div>
               <Controller
                 name="currentBalance"
@@ -495,6 +499,7 @@ export function LiabilityForm({
                   <NumberInput
                     calculable
                     id="currentBalance"
+                    aria-describedby={liability?.balanceLocked ? 'balance-locked-hint' : undefined}
                     value={field.value}
                     onChange={field.onChange}
                     onBlur={field.onBlur}

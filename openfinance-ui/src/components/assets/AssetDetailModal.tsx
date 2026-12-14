@@ -1,3 +1,5 @@
+import { FilterChoice } from '@/components/ui/FilterChoice';
+import { SectionTab } from '@/components/ui/SectionTab';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { toLocalISODate } from '@/utils/date';
 import { useReportingCalendar } from '@/hooks/useReportingCalendar';
@@ -47,14 +49,7 @@ import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { LastUpdatedIndicator } from './LastUpdatedIndicator';
 import { Button } from '@/components/ui/Button';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
-import {
-  Tooltip as UITooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/Tooltip';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
-import { cn } from '@/lib/utils';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
 import { AssetGallery } from './AssetGallery';
@@ -224,13 +219,16 @@ export function AssetDetailModal({
             )}
             {asset.symbol && <p className="text-sm text-muted-foreground">{asset.symbol}</p>}
           </div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-background transition-colors"
+            className="text-text-secondary hover:text-text-primary"
             aria-label={tc('aria.closeModal')}
           >
-            <X className="h-5 w-5 text-muted-foreground" />
-          </button>
+            <X className="size-5" />
+          </Button>
         </div>
 
         {/* Content */}
@@ -243,20 +241,16 @@ export function AssetDetailModal({
               {(['overview', 'costs', 'financing', 'gallery', 'attachments'] as const)
                 .filter(tab => tab !== 'financing' || asset.isPhysical)
                 .map(tab => (
-                  <button
+                  <SectionTab
                     key={tab}
-                    type="button"
-                    aria-pressed={activeTab === tab}
+                    help={
+                      tab === 'gallery' && activeTab === tab ? t('detail.gallery.hint') : undefined
+                    }
+                    selected={activeTab === tab}
                     onClick={() => setActiveTab(tab)}
-                    className={cn(
-                      'whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium',
-                      activeTab === tab
-                        ? 'border-primary text-primary'
-                        : 'border-transparent text-text-secondary hover:text-text-primary'
-                    )}
                   >
                     {t(`detail.tabs.${tab === 'costs' && !asset.isPhysical ? 'operations' : tab}`)}
-                  </button>
+                  </SectionTab>
                 ))}
             </nav>
 
@@ -415,17 +409,13 @@ export function AssetDetailModal({
                         </h3>
                         <div className="flex gap-2">
                           {(['1M', '3M', '6M', '1Y'] as const).map(range => (
-                            <button
+                            <FilterChoice
                               key={range}
+                              selected={timeRange === range}
                               onClick={() => setTimeRange(range)}
-                              className={`px-3 py-1 rounded text-sm transition-colors ${
-                                timeRange === range
-                                  ? 'bg-primary text-background font-medium'
-                                  : 'bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-elevated'
-                              }`}
                             >
                               {range}
-                            </button>
+                            </FilterChoice>
                           ))}
                         </div>
                       </div>
@@ -615,19 +605,13 @@ export function AssetDetailModal({
               {onEdit &&
                 asset.ownershipStatus !== 'CLOSED' &&
                 (asset.type === 'REAL_ESTATE' ? (
-                  <TooltipProvider>
-                    <UITooltip>
-                      <TooltipTrigger asChild>
-                        <span className="inline-flex">
-                          <Button variant="primary" disabled>
-                            <Edit className="h-4 w-4 mr-2" />
-                            {t('detail.actions.edit')}
-                          </Button>
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>{t('table.realEstateEditHint')}</TooltipContent>
-                    </UITooltip>
-                  </TooltipProvider>
+                  <div className="flex items-center gap-1">
+                    <Button variant="primary" disabled>
+                      <Edit className="h-4 w-4 mr-2" />
+                      {t('detail.actions.edit')}
+                    </Button>
+                    <HelpTooltip text={t('table.realEstateEditHint')} />
+                  </div>
                 ) : (
                   <Button variant="primary" onClick={handleEdit}>
                     <Edit className="h-4 w-4 mr-2" />

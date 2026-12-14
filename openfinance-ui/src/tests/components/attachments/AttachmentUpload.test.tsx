@@ -6,7 +6,8 @@ import { AttachmentUpload } from '@/components/attachments/AttachmentUpload';
 // ---------------------------------------------------------------------------
 // Mock react-dropzone
 // ---------------------------------------------------------------------------
-const mockGetRootProps = vi.fn(() => ({ onClick: vi.fn() }));
+const mockOpen = vi.fn();
+const mockGetRootProps = vi.fn(props => ({ ...props, onClick: mockOpen }));
 const mockGetInputProps = vi.fn(() => ({}));
 let capturedOnDrop: ((accepted: File[], rejected: any[]) => void) | undefined;
 
@@ -53,6 +54,14 @@ describe('AttachmentUpload', () => {
   });
 
   describe('Rendering', () => {
+    it('shows file limits before opening the file picker', () => {
+      renderWithProviders(<AttachmentUpload entityType="TRANSACTION" entityId={10} />);
+      const drop = screen.getByRole('button', { name: /drag & drop/i });
+      expect(drop).toHaveAccessibleDescription(/PDF.*Maximum 5 files/s);
+      expect(screen.getByText(/Maximum 5 files/)).toBeVisible();
+      expect(mockOpen).not.toHaveBeenCalled();
+    });
+
     it('should render the dropzone area', () => {
       renderWithProviders(<AttachmentUpload entityType="TRANSACTION" entityId={10} />);
       // The dropzone renders a hidden <input> for file selection
@@ -180,7 +189,7 @@ describe('AttachmentUpload', () => {
         expect(screen.getByText('test.pdf')).toBeInTheDocument();
       });
 
-      const removeButton = screen.getByRole('button', { name: '' }); // X button
+      const removeButton = screen.getByRole('button', { name: 'Remove test.pdf' });
       fireEvent.click(removeButton);
 
       await waitFor(() => {

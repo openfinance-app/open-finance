@@ -88,6 +88,8 @@ for (const width of [1280, 390]) {
             amountDisplayMode: 'base',
           };
         else if (path === '/config/security') body = { encryptionEnabled: false };
+        else if (path === '/bank-connections')
+          body = { configured: false, connections: [], reviews: [], unconfirmedByAccount: {} };
         else if (path === '/accounts')
           body = [source.accountName, source.toAccountName].map((name, index) => ({
             id: index + 1,

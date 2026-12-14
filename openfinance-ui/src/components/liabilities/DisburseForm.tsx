@@ -264,7 +264,7 @@ export function DisburseForm({ liability, tranche, onDone }: DisburseFormProps) 
       {directPropertyId != null ? (
         <div className="space-y-3 border-t border-border pt-3">
           <div>
-            <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
+            <label className="flex items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
                 checked={capitalizePropertyCost}
@@ -273,7 +273,6 @@ export function DisburseForm({ liability, tranche, onDone }: DisburseFormProps) 
                   setIncreasePropertyValue(false);
                 }}
                 aria-describedby="disburse-capitalized-help"
-                className="h-4 w-4 shrink-0 accent-primary"
               />
               {t('drawdowns.disburseForm.capitalizeCost')}
             </label>
@@ -283,13 +282,12 @@ export function DisburseForm({ liability, tranche, onDone }: DisburseFormProps) 
           </div>
           {capitalizePropertyCost && (
             <div className="pl-6">
-              <label className="flex min-h-10 items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={increasePropertyValue}
                   onChange={event => setIncreasePropertyValue(event.target.checked)}
                   aria-describedby="disburse-value-help"
-                  className="h-4 w-4 shrink-0 accent-primary"
                 />
                 {t('drawdowns.disburseForm.increaseValue')}
               </label>

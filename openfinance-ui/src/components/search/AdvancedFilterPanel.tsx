@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useToday } from '@/hooks/useReportingCalendar';
 /**
  * AdvancedFilterPanel Component
@@ -129,40 +130,39 @@ export function AdvancedFilterPanel({
 
   return (
     <Card className="mb-6">
-      {/* Header - Always visible */}
-      <button
-        type="button"
-        aria-expanded={isExpanded}
-        aria-controls={isExpanded ? 'advanced-search-filters' : undefined}
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-surface-elevated transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <Filter className="h-5 w-5 text-primary" />
-          <div>
-            <h3 className="font-semibold text-text-primary">
-              {t('navigation:search.advancedFilters')}
-            </h3>
-            <p className="text-sm text-text-secondary mt-0.5">
-              {activeFilterCount > 0
-                ? t('navigation:search.filtersActive', { count: activeFilterCount })
-                : t('navigation:search.filtersSubtitle')}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {activeFilterCount > 0 && (
-            <span className="mr-2 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium tabular-nums text-primary">
-              {activeFilterCount}
-            </span>
-          )}
-          {isExpanded ? (
-            <ChevronUp className="h-5 w-5 text-text-tertiary" />
-          ) : (
-            <ChevronDown className="h-5 w-5 text-text-tertiary" />
-          )}
-        </div>
-      </button>
+      <div className="flex items-center gap-1 px-2 py-1 md:px-4 md:py-2">
+        <h3 className="min-w-0 flex-1">
+          <Button
+            type="button"
+            variant="ghost"
+            aria-expanded={isExpanded}
+            aria-controls={isExpanded ? 'advanced-search-filters' : undefined}
+            aria-describedby="advanced-search-help"
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="w-full justify-start gap-2 px-2 text-left font-semibold"
+          >
+            <Filter className="size-5 text-primary" aria-hidden="true" />
+            <span className="flex-1">{t('navigation:search.advancedFilters')}</span>
+            {activeFilterCount > 0 && (
+              <span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-medium tabular-nums text-primary">
+                <span aria-hidden="true">{activeFilterCount}</span>
+                <span className="sr-only">
+                  {t('navigation:search.filtersActive', { count: activeFilterCount })}
+                </span>
+              </span>
+            )}
+            {isExpanded ? (
+              <ChevronUp className="size-5 text-text-secondary" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="size-5 text-text-secondary" aria-hidden="true" />
+            )}
+          </Button>
+        </h3>
+        <HelpTooltip
+          descriptionId="advanced-search-help"
+          text={t('navigation:search.filtersSubtitle')}
+        />
+      </div>
 
       {/* Filters - Shown when expanded */}
       {isExpanded && (
@@ -384,27 +384,34 @@ export function AdvancedFilterPanel({
                 size="sm"
                 onClick={clearFilters}
                 disabled={activeFilterCount === 0}
-                className="w-fit gap-1.5 border-border text-text-secondary hover:border-border-strong hover:bg-surface-elevated"
+                className="w-fit gap-1.5"
               >
                 <X className="h-3.5 w-3.5" />
                 {t('common:buttons.clearFilters', 'Clear All Filters')}
               </Button>
               {onSaveSearch && activeFilterCount > 0 && (
-                <Button
-                  variant="ghost"
-                  onClick={onSaveSearch}
-                  disabled={isLoading}
-                  title={t(
-                    'common:buttons.saveSearchHint',
-                    'Save this search for quick access later'
-                  )}
-                >
-                  <Save className="h-4 w-4 mr-2" />
-                  {t('common:buttons.saveSearch', 'Save Search')}
-                </Button>
+                <HelpTooltip text={t('common:buttons.saveSearchHint')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onSaveSearch}
+                    disabled={isLoading}
+                    className="gap-1.5"
+                  >
+                    <Save className="size-4" aria-hidden="true" />
+                    {t('common:buttons.saveSearch')}
+                  </Button>
+                </HelpTooltip>
               )}
             </div>
-            <Button variant="primary" onClick={() => onApply()} disabled={isLoading}>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => onApply()}
+              disabled={isLoading}
+            >
               {isLoading
                 ? t('common:status.searching', 'Searching...')
                 : t('common:buttons.applyFilters', 'Apply Filters')}

@@ -1,12 +1,12 @@
 import { decimalValue, exactSum } from '@/utils/exact-decimal';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Calculator, RefreshCw, DollarSign, Percent, Calendar } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
-import { Label } from '../ui/Label';
+import { DollarSign, Percent, Calendar } from 'lucide-react';
+import { CalculatorActions } from '@/components/ui/CalculatorActions';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Label } from '@/components/ui/Label';
 import { NumberInput } from '@/components/ui/NumberInput';
-import { Button } from '../ui/Button';
-import { useLoanCalculator } from '../../hooks/useLoanCalculator';
+import { useLoanCalculator } from '@/hooks/useLoanCalculator';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useAuthContext } from '@/context/AuthContext';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -42,13 +42,7 @@ export function LoanCalculator({ className }: LoanCalculatorProps) {
 
   return (
     <div className={className}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calculator className="h-5 w-5" />
-            {t('loanCalculator.title', 'Loan Calculator')}
-          </CardTitle>
-        </CardHeader>
+      <Card className="p-4 sm:p-6">
         <CardContent>
           {error && (
             <p role="alert" className="text-sm text-error">
@@ -56,7 +50,8 @@ export function LoanCalculator({ className }: LoanCalculatorProps) {
             </p>
           )}
           <form
-            className="mt-4 space-y-6"
+            aria-label={t('loanCalculator.title')}
+            className="space-y-6"
             onSubmit={e => {
               e.preventDefault();
               handleCalculate();
@@ -123,22 +118,7 @@ export function LoanCalculator({ className }: LoanCalculatorProps) {
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="flex flex-wrap items-center gap-4 pt-4 border-t">
-              <Button type="submit" className="flex-1 md:flex-none">
-                <Calculator className="w-4 h-4 mr-2" />
-                {t('common.calculate', 'Calculate')}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={resetInputs}
-                className="flex-1 md:flex-none"
-              >
-                <RefreshCw className="w-4 h-4 mr-2" />
-                {t('common.reset', 'Reset')}
-              </Button>
-            </div>
+            <CalculatorActions onReset={resetInputs} />
           </form>
         </CardContent>
       </Card>

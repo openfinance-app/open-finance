@@ -100,20 +100,23 @@ export function NotificationBadge() {
   return (
     <div className="relative">
       {/* Bell Icon Button */}
-      <button
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-lg hover:bg-surface-elevated transition-colors"
+        className="relative"
         aria-label={t('notifications.unread', { count: totalCount })}
         aria-expanded={isOpen}
       >
         <Bell className="w-5 h-5 text-text-secondary" />
         {totalCount > 0 && (
-          <span className="absolute top-1 right-1 flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-red-500 rounded-full">
+          <span className="absolute top-1 right-1 flex items-center justify-center w-5 h-5 text-xs font-bold text-primary-foreground bg-error rounded-full">
             {displayCount}
           </span>
         )}
-      </button>
+      </Button>
 
       {/* Dropdown */}
       {isOpen && <NotificationDropdown onClose={() => setIsOpen(false)} ref={dropdownRef} />}
@@ -215,9 +218,9 @@ const NotificationDropdown = forwardRef<HTMLDivElement, NotificationDropdownProp
               ref={closeButtonRef}
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               onClick={onClose}
-              className="md:h-8 md:w-8 text-text-secondary hover:bg-surface-elevated hover:text-text-primary"
+              className="text-text-secondary hover:text-text-primary"
               aria-label={t('notifications.close')}
             >
               <X className="w-4 h-4" />
@@ -312,9 +315,9 @@ function NotificationRow({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         data-dismiss-notification
-        className="absolute right-1 top-0.5 md:right-2 md:top-1.5 md:h-7 md:w-7 text-text-tertiary hover:bg-surface-elevated hover:text-text-primary focus-visible:text-text-primary"
+        className="absolute right-1 top-0.5 md:right-2 md:top-1.5 text-text-secondary hover:text-text-primary focus-visible:text-text-primary"
         aria-label={dismissLabel}
         title={dismissLabel}
         disabled={isPending}
@@ -343,26 +346,21 @@ function SystemNotificationItem({ notification, onClick }: SystemNotificationIte
   const icon = getNotificationIcon(notification.type);
 
   return (
-    <div
-      className="pl-4 pr-12 md:pr-11 py-3 hover:bg-background transition-colors cursor-pointer"
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="block w-full rounded-none py-3 pl-4 pr-12 text-start font-normal focus-visible:-outline-offset-2 md:pr-11"
       onClick={onClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={event => {
-        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-          event.preventDefault();
-          onClick();
-        }
-      }}
       aria-label={notification.title}
     >
-      <div className="flex items-start gap-3">
+      <span className="flex items-start gap-3">
         {/* Icon */}
-        <div className="text-2xl flex-shrink-0">{icon}</div>
+        <span className="text-2xl flex-shrink-0">{icon}</span>
 
         {/* Notification Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-1">
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center justify-between gap-2 mb-1">
             <span className="text-sm font-medium text-text-primary truncate">
               {notification.title}
             </span>
@@ -374,15 +372,17 @@ function SystemNotificationItem({ notification, onClick }: SystemNotificationIte
                 {notification.count}
               </span>
             )}
-          </div>
-          <p className="text-xs text-text-secondary line-clamp-2 mb-2">{notification.message}</p>
-          <span className="inline-flex items-center gap-1 text-xs text-primary">
+          </span>
+          <span className="text-xs text-text-secondary line-clamp-2 mb-2">
+            {notification.message}
+          </span>
+          <span className="text-link inline-flex items-center gap-1 text-xs">
             {notification.actionLabel}
             <ExternalLink className="w-3 h-3" />
           </span>
-        </div>
-      </div>
-    </div>
+        </span>
+      </span>
+    </Button>
   );
 }
 
@@ -434,19 +434,18 @@ function StaleExchangeRatesNotificationItem({
 
           {/* Inline action button */}
           {!isSuccess && (
-            <button
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={onUpdate}
               disabled={isUpdating}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded transition-colors disabled:opacity-50"
-              style={{
-                backgroundColor: color + '20',
-                color,
-              }}
+              className="gap-1.5"
               aria-label={t('notifications.updateRates')}
             >
               <RefreshCw className={`w-3 h-3 ${isUpdating ? 'animate-spin' : ''}`} />
               {isUpdating ? t('notifications.updating') : notification.actionLabel}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -485,32 +484,24 @@ function BudgetAlertItem({ alert, onNavigate, focusNextDismiss }: BudgetAlertIte
       focusNextDismiss={focusNextDismiss}
       isPending={markRead.isPending}
     >
-      <div
-        className="pl-4 pr-12 md:pr-11 py-3 hover:bg-background transition-colors cursor-pointer"
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="block w-full rounded-none py-3 pl-4 pr-12 text-start font-normal focus-visible:-outline-offset-2 md:pr-11"
         onClick={openBudget}
-        role="button"
-        tabIndex={0}
-        onKeyDown={event => {
-          if (
-            event.target === event.currentTarget &&
-            (event.key === 'Enter' || event.key === ' ')
-          ) {
-            event.preventDefault();
-            openBudget();
-          }
-        }}
         aria-label={t('notifications.budgetAlert', { name: alert.budgetName })}
       >
-        <div className="flex items-start gap-3">
+        <span className="flex items-start gap-3">
           {/* Severity Indicator */}
-          <div
+          <span
             className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5"
             style={{ backgroundColor: severityColor }}
           />
 
           {/* Alert Content */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center justify-between gap-2 mb-1">
               <span className="text-sm font-medium text-text-primary truncate">
                 {alert.budgetName}
               </span>
@@ -520,21 +511,21 @@ function BudgetAlertItem({ alert, onNavigate, focusNextDismiss }: BudgetAlertIte
               >
                 {alert.currentSpentPercentage?.toFixed(0)}%
               </span>
-            </div>
-            <p className="text-xs text-text-secondary line-clamp-2">
+            </span>
+            <span className="text-xs text-text-secondary line-clamp-2">
               {alert.message || t('notifications.budgetThreshold', { threshold: alert.threshold })}
-            </p>
+            </span>
 
             {/* Actions row */}
-            <div className="mt-2 flex items-center gap-3">
-              <span className="inline-flex items-center gap-1 text-xs text-primary">
+            <span className="mt-2 flex items-center gap-3">
+              <span className="text-link inline-flex items-center gap-1 text-xs">
                 {t('notifications.viewBudget')}
                 <ExternalLink className="w-3 h-3" />
               </span>
-            </div>
-          </div>
-        </div>
-      </div>
+            </span>
+          </span>
+        </span>
+      </Button>
       {markRead.isError && (
         <p role="alert" className="px-4 pb-3 text-xs text-error">
           {t('notifications.dismissError')}

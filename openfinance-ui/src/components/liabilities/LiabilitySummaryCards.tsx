@@ -14,6 +14,8 @@ import { formatDecimal } from '@/utils/format';
  */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TriangleAlert } from 'lucide-react';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useAuthContext } from '@/context/AuthContext';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
@@ -156,7 +158,7 @@ export function LiabilitySummaryCards({
   /** Comma-separated list of currencies excluded from the global total */
   const excludedNote =
     globalTotals.excludedCurrencies.size > 0
-      ? `Excl. ${Array.from(globalTotals.excludedCurrencies).join(', ')} (no rate)`
+      ? t('summary.noRate', { currencies: Array.from(globalTotals.excludedCurrencies).join(', ') })
       : null;
 
   return (
@@ -181,11 +183,13 @@ export function LiabilitySummaryCards({
           {t('summary.liabilityCount', { count: liabilities.length })}
         </div>
         {excludedNote && (
-          <div
-            className="text-xs text-warning mt-1"
-            title="These currencies could not be converted"
-          >
-            ⚠ {excludedNote}
+          <div className="mt-1 flex items-center gap-1 text-xs text-warning">
+            <HelpTooltip
+              text={t('dashboard:institutionBreakdown.missingRates')}
+              icon={TriangleAlert}
+              className="text-warning"
+            />
+            {excludedNote}
           </div>
         )}
         {isFiltered && filteredTotals && (

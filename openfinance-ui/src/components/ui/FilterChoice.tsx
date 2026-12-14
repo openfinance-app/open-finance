@@ -1,23 +1,26 @@
+import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 
 export function FilterChoice({
   children,
   selected,
+  className,
   onClick,
 }: {
   children: ReactNode;
   selected: boolean;
+  className?: string;
   onClick: () => void;
 }) {
   return (
     <Button
       type="button"
       size="sm"
-      variant="ghost"
+      variant="choice"
       aria-pressed={selected}
       onClick={onClick}
-      className="min-w-0 max-w-full whitespace-normal break-words rounded-md border border-transparent aria-pressed:border-primary/50 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+      className={cn('min-w-0', className)}
     >
       {children}
     </Button>

@@ -70,7 +70,7 @@
   "input": {
     "send": "Send message (Enter)",
     "tooLong": "Message too long",
-    "help": "Press <key>Enter</key> to send, <key>Shift+Enter</key> for new line"
+    "help": "Press Enter to send, Shift+Enter for new line"
   },
   "history": {
     "label": "Conversation history",
@@ -110,5 +110,8 @@
       "reused": "Already read",
       "interrupted": "Interrupted"
     }
-  }
+  },
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyTitle": "Copy to clipboard"
 }

@@ -220,9 +220,7 @@ describe('NotificationBadge', () => {
         expect(screen.getByText('Spending alert')).toBeInTheDocument();
       });
 
-      // Click on the budget alert item
-      const alertItem = screen.getByText('Groceries').closest('[role="button"]');
-      if (alertItem) fireEvent.click(alertItem);
+      await userEvent.click(screen.getByRole('button', { name: /Budget alert.*Groceries/i }));
       expect(mockNavigate).toHaveBeenCalledWith('/budget?open=1');
     });
 
@@ -288,8 +286,7 @@ describe('NotificationBadge', () => {
         expect(screen.getByText('5 transactions need categorization')).toBeInTheDocument();
       });
 
-      const notifItem = screen.getByText('Uncategorized Transactions').closest('[role="button"]');
-      if (notifItem) fireEvent.click(notifItem);
+      await userEvent.click(screen.getByRole('button', { name: 'Uncategorized Transactions' }));
       expect(mockNavigate).toHaveBeenCalledWith('/transactions?noCategory=1');
     });
 
@@ -429,28 +426,33 @@ describe('NotificationBadge', () => {
     expect(screen.queryByText('Review items')).not.toBeInTheDocument();
   });
 
-  it.each(['Enter', ' '])('keyboard %j activates a system notification', key => {
+  it.each(['Enter', ' '])('keyboard %j activates a system notification', async key => {
     mockUseNotifications.mockReturnValue({ data: [makeNotification({ title: 'Review items' })] });
     renderWithProviders(<NotificationBadge />);
     fireEvent.click(screen.getByRole('button'));
     const row = screen.getByRole('button', { name: 'Review items' });
     fireEvent.keyDown(row, { key: 'ArrowDown' });
     expect(mockNavigate).not.toHaveBeenCalled();
-    fireEvent.keyDown(row, { key });
+    row.focus();
+    await userEvent.keyboard(key === 'Enter' ? '{Enter}' : ' ');
     expect(mockNavigate).toHaveBeenCalledWith('/transactions?noCategory=1');
   });
 
-  it.each(['Enter', ' '])('keyboard %j activates a budget alert with a fallback message', key => {
-    mockUseUnreadAlerts.mockReturnValue({ data: [makeAlert({ message: '', budgetId: 17 })] });
-    renderWithProviders(<NotificationBadge />);
-    fireEvent.click(screen.getByRole('button'));
-    const row = screen.getByRole('button', { name: /Budget alert.*Groceries/i });
-    expect(row).toHaveTextContent('80');
-    fireEvent.keyDown(row, { key: 'ArrowDown' });
-    expect(mockNavigate).not.toHaveBeenCalled();
-    fireEvent.keyDown(row, { key });
-    expect(mockNavigate).toHaveBeenCalledWith('/budget?open=17');
-  });
+  it.each(['Enter', ' '])(
+    'keyboard %j activates a budget alert with a fallback message',
+    async key => {
+      mockUseUnreadAlerts.mockReturnValue({ data: [makeAlert({ message: '', budgetId: 17 })] });
+      renderWithProviders(<NotificationBadge />);
+      fireEvent.click(screen.getByRole('button'));
+      const row = screen.getByRole('button', { name: /Budget alert.*Groceries/i });
+      expect(row).toHaveTextContent('80');
+      fireEvent.keyDown(row, { key: 'ArrowDown' });
+      expect(mockNavigate).not.toHaveBeenCalled();
+      row.focus();
+      await userEvent.keyboard(key === 'Enter' ? '{Enter}' : ' ');
+      expect(mockNavigate).toHaveBeenCalledWith('/budget?open=17');
+    }
+  );
 
   it('keyboard dismissal of a budget alert keeps focus in the open panel', async () => {
     const user = userEvent.setup();

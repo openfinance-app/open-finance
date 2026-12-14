@@ -159,10 +159,12 @@ describe('CompoundInterestCalculator', () => {
   // Rendering
   // -------------------------------------------------------------------------
   describe('initial render', () => {
-    it('renders the card title', () => {
+    it('names the calculator form', () => {
       renderWithProviders(<CompoundInterestCalculator />);
 
-      expect(screen.getByText(/Compound Interest Calculator/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole('form', { name: 'Compound Interest Calculator' })
+      ).toBeInTheDocument();
     });
 
     it('renders the Principal input', () => {

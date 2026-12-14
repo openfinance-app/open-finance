@@ -683,7 +683,7 @@
       "existing": "My money + an existing loan",
       "none": "My money"
     },
-    "fundingLocked": "Funding is locked: the property was already created with its mortgage link. Retry the purchase or cancel.",
+    "fundingLocked": "We couldn’t confirm the purchase. Your details are locked so you can retry the same purchase without creating a duplicate.",
     "fundingSource": "Funding source",
     "interestRate": "Interest rate (%)",
     "loanAmount": "Loan amount",

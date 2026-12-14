@@ -6,6 +6,7 @@
  *
  * @since Sprint 11 - AI Assistant Integration
  */
+import { Button } from '@/components/ui/Button';
 import axios from 'axios';
 import React, { useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -132,13 +133,10 @@ export const AIAssistantPage: React.FC = () => {
           <AlertCircle className="w-16 h-16 text-red-600 mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-text-primary mb-2">{t('unavailable.title')}</h2>
           <p className="text-text-secondary mb-6">{t('unavailable.description')}</p>
-          <button
-            onClick={() => refetchHealth()}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
+          <Button type="button" onClick={() => refetchHealth()} className="gap-2">
             <RefreshCw className="w-4 h-4" />
             {t('unavailable.retry')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -148,10 +146,10 @@ export const AIAssistantPage: React.FC = () => {
     <div className="flex flex-col h-screen bg-background">
       {/* Header */}
       <div className="flex-shrink-0 bg-surface border-b border-border px-4 py-4 sm:px-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-emerald-600 flex items-center justify-center">
-              <Bot className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 rounded-full shrink-0 bg-primary/10 flex items-center justify-center">
+              <Bot className="w-6 h-6 text-primary" />
             </div>
             <div>
               <h1 className="font-display text-xl uppercase tracking-[0.08em] text-text-primary">
@@ -162,12 +160,9 @@ export const AIAssistantPage: React.FC = () => {
           </div>
 
           {messages.length > 0 && (
-            <button
-              onClick={handleNewConversation}
-              className="px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-            >
+            <Button type="button" variant="outline" size="sm" onClick={handleNewConversation}>
               {t('newConversation')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -178,13 +173,15 @@ export const AIAssistantPage: React.FC = () => {
           {messages.length === 0 ? (
             // Empty state
             <div className="text-center py-12">
-              <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-blue-600 to-emerald-600 flex items-center justify-center">
-                <Sparkles className="w-10 h-10 text-white" />
+              <div className="w-20 h-20 mx-auto mb-6 rounded-full shrink-0 bg-primary/10 flex items-center justify-center">
+                <Sparkles className="w-10 h-10 text-primary" />
               </div>
-              <h2 className="text-2xl font-bold text-text-primary mb-2">{t('welcome.title')}</h2>
-              <p className="text-text-secondary mb-8 max-w-2xl mx-auto">
-                {t('welcome.description')}
-              </p>
+              <div className="mb-5">
+                <h2 className="text-2xl font-bold text-text-primary">{t('welcome.title')}</h2>
+                <p className="mx-auto mt-2 max-w-prose text-sm text-text-secondary">
+                  {t('welcome.description')}
+                </p>
+              </div>
 
               {/* Suggested Prompts */}
               <SuggestedPrompts

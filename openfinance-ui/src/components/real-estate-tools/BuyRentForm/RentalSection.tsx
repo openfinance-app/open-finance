@@ -6,8 +6,9 @@
  */
 
 import React from 'react';
-import { Key, DollarSign, Shield, Trash2, ChevronDown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Key, DollarSign, Shield, Trash2 } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/Card';
+import { ParameterSection } from '@/components/real-estate-tools/ParameterSection';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Label } from '@/components/ui/Label';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
@@ -34,24 +35,14 @@ export const RentalSection: React.FC<RentalSectionProps> = ({
   const getFieldError = (field: string) => errors.find(e => e.field === `rental.${field}`)?.message;
 
   return (
-    <Card className="h-full">
-      <CardHeader className="bg-warning/10 cursor-pointer select-none" onClick={onToggle}>
-        <CardTitle className="flex items-center justify-between text-lg">
-          <span className="flex items-center gap-2">
-            <Key className="h-5 w-5" />
-            {t('rentalSection.title')}
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-          />
-        </CardTitle>
-      </CardHeader>
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-in-out ${
-          isOpen ? 'max-h-[3000px] opacity-100' : 'max-h-0 opacity-0'
-        }`}
+    <Card padding="sm" className="min-w-0">
+      <ParameterSection
+        icon={Key}
+        title={t('rentalSection.title')}
+        isOpen={isOpen}
+        onToggle={onToggle}
       >
-        <CardContent className="p-4 space-y-4">
+        <CardContent className="space-y-4">
           <div className="space-y-4">
             {/* Rent */}
             <div className="space-y-2">
@@ -133,44 +124,52 @@ export const RentalSection: React.FC<RentalSectionProps> = ({
 
             {/* Initial Savings */}
             <div className="space-y-2">
-              <Label htmlFor="initialSavings" className="flex items-center gap-2">
+              <Label
+                htmlFor="initialSavings"
+                help={t('rentalSection.autoAdjusted')}
+                descriptionId="initialSavings-help"
+                className="flex items-center gap-2"
+              >
                 <DollarSign className="h-4 w-4" />
                 {t('rentalSection.initialSavings')}
               </Label>
               <NumberInput
                 calculable
                 id="initialSavings"
+                aria-describedby="initialSavings-help"
                 value={String(inputs.initialSavings)}
                 onChange={value => onUpdate('initialSavings', parseFloat(value) || 0)}
                 min={0}
                 readOnly
                 className="bg-muted"
               />
-              <p className="text-xs text-muted-foreground">{t('rentalSection.autoAdjusted')}</p>
             </div>
 
             {/* Monthly Savings */}
             <div className="space-y-2">
-              <Label htmlFor="monthlySavings" className="flex items-center gap-2">
+              <Label
+                htmlFor="monthlySavings"
+                help={t('rentalSection.calculatedFromGap')}
+                descriptionId="monthlySavings-help"
+                className="flex items-center gap-2"
+              >
                 <DollarSign className="h-4 w-4" />
                 {t('rentalSection.monthlySavings')}
               </Label>
               <NumberInput
                 calculable
                 id="monthlySavings"
+                aria-describedby="monthlySavings-help"
                 value={String(inputs.monthlySavings)}
                 onChange={value => onUpdate('monthlySavings', parseFloat(value) || 0)}
                 min={0}
                 readOnly
                 className="bg-muted"
               />
-              <p className="text-xs text-muted-foreground">
-                {t('rentalSection.calculatedFromGap')}
-              </p>
             </div>
           </div>
         </CardContent>
-      </div>
+      </ParameterSection>
     </Card>
   );
 };

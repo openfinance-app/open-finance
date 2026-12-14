@@ -104,11 +104,12 @@ describe('Onboarding preferences and recovery', () => {
         name: new RegExp(i18n.t('onboarding:numberFormat.frenchSwissStyle')),
       })
     );
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: new RegExp(i18n.t('onboarding:amountDisplayMode.both') + ' '),
-      })
+    const both = screen.getByRole('radio', { name: i18n.t('onboarding:amountDisplayMode.both') });
+    expect(both).toHaveAccessibleDescription(
+      i18n.t('onboarding:amountDisplayMode.both_description')
     );
+    expect(screen.getByText(i18n.t('onboarding:amountDisplayMode.both_description'))).toBeVisible();
+    fireEvent.click(both);
     fireEvent.click(screen.getByRole('button', { name: i18n.t('onboarding:submit') }));
     expect(mutation.mutate).toHaveBeenCalledWith({
       country: 'FR',

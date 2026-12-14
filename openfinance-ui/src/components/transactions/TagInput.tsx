@@ -4,6 +4,7 @@
  *
  * Component for entering and managing transaction tags with autocomplete functionality
  */
+import { Button } from '@/components/ui/Button';
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -178,17 +179,19 @@ export function TagInput({
           >
             <span className="min-w-0 break-all whitespace-normal">{tag}</span>
             {!disabled && (
-              <button
+              <Button
+                variant="ghost"
+                size="inline-icon"
                 type="button"
                 onClick={e => {
                   e.stopPropagation();
                   removeTag(index);
                 }}
-                className="shrink-0 hover:bg-surface-elevated rounded-full p-0.5 transition-colors"
+                className="hover:text-error"
                 aria-label={t('tagInput.remove', { tag })}
               >
                 <X className="h-3 w-3" />
-              </button>
+              </Button>
             )}
           </Badge>
         ))}

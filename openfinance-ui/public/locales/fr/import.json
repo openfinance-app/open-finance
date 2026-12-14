@@ -5,19 +5,19 @@
     "title": "Formats de fichiers pris en charge",
     "qif": {
       "name": "QIF (Quicken Interchange Format)",
-      "description": "Format standard utilisé par Quicken et de nombreux établissements financiers"
+      "description": "Exports de Quicken et des banques"
     },
     "ofx": {
       "name": "OFX/QFX (Open Financial Exchange)",
-      "description": "Format XML utilisé par les banques et les sociétés de cartes de crédit"
+      "description": "Fichiers XML des banques et émetteurs de cartes"
     },
     "csv": {
       "name": "CSV (valeurs séparées par des virgules)",
-      "description": "Format de tableur générique contenant des données de transactions"
+      "description": "Transactions dans un tableur"
     },
     "json": {
       "name": "JSON (export Skrooge)",
-      "description": "Export Skrooge haute fidélité avec comptes, transferts et transactions ventilées"
+      "description": "Comptes, virements et transactions ventilées"
     }
   },
   "howTo": {

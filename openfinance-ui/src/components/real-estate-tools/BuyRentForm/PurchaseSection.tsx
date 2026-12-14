@@ -7,8 +7,9 @@ import { decimalValue } from '@/utils/exact-decimal';
  */
 
 import React from 'react';
-import { Home, Calculator, FileText, Shield, ChevronDown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Home, Calculator, FileText, Shield } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/Card';
+import { ParameterSection } from '@/components/real-estate-tools/ParameterSection';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Label } from '@/components/ui/Label';
 import { Switch } from '@/components/ui/Switch';
@@ -53,32 +54,22 @@ export const PurchaseSection: React.FC<PurchaseSectionProps> = ({
     errors.find(e => e.field === `purchase.${field}`)?.message;
 
   return (
-    <Card className="h-full">
-      <CardHeader className="bg-primary/10 cursor-pointer select-none" onClick={onToggle}>
-        <CardTitle className="flex items-center justify-between text-lg">
-          <span className="flex items-center gap-2">
-            <Home className="h-5 w-5" />
-            {t('purchaseSection.title')}
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-          />
-        </CardTitle>
-      </CardHeader>
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-in-out ${
-          isOpen ? 'max-h-[3000px] opacity-100' : 'max-h-0 opacity-0'
-        }`}
+    <Card padding="sm" className="min-w-0">
+      <ParameterSection
+        icon={Home}
+        title={t('purchaseSection.title')}
+        isOpen={isOpen}
+        onToggle={onToggle}
       >
-        <CardContent className="p-4 space-y-4">
+        <CardContent className="space-y-4">
           <Accordion defaultValue="price" className="w-full">
             {/* Price Section */}
             <AccordionItem value="price">
-              <AccordionTrigger className="text-sm font-medium">
-                <div className="flex items-center gap-2">
+              <AccordionTrigger>
+                <span className="flex items-center gap-2">
                   <Home className="h-4 w-4" />
                   {t('purchaseSection.priceAndFees')}
-                </div>
+                </span>
               </AccordionTrigger>
               <AccordionContent className="space-y-3 pt-2">
                 <div className="space-y-2">
@@ -110,7 +101,7 @@ export const PurchaseSection: React.FC<PurchaseSectionProps> = ({
                   />
                 </div>
 
-                <div className="flex items-center justify-between space-y-0 py-2">
+                <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="isNewProperty">{t('purchaseSection.newPropertyExemption')}</Label>
                   <Switch
                     id="isNewProperty"
@@ -156,11 +147,11 @@ export const PurchaseSection: React.FC<PurchaseSectionProps> = ({
 
             {/* Financing Section */}
             <AccordionItem value="financing">
-              <AccordionTrigger className="text-sm font-medium">
-                <div className="flex items-center gap-2">
+              <AccordionTrigger>
+                <span className="flex items-center gap-2">
                   <Calculator className="h-4 w-4" />
                   {t('purchaseSection.financing')}
-                </div>
+                </span>
               </AccordionTrigger>
               <AccordionContent className="space-y-3 pt-2">
                 <div className="space-y-2">
@@ -251,11 +242,11 @@ export const PurchaseSection: React.FC<PurchaseSectionProps> = ({
 
             {/* Insurance and Fees Section */}
             <AccordionItem value="insurance">
-              <AccordionTrigger className="text-sm font-medium">
-                <div className="flex items-center gap-2">
+              <AccordionTrigger>
+                <span className="flex items-center gap-2">
                   <Shield className="h-4 w-4" />
                   {t('purchaseSection.insuranceAndFees')}
-                </div>
+                </span>
               </AccordionTrigger>
               <AccordionContent className="space-y-3 pt-2">
                 <div className="space-y-2">
@@ -306,11 +297,11 @@ export const PurchaseSection: React.FC<PurchaseSectionProps> = ({
 
             {/* Recurring Charges Section */}
             <AccordionItem value="charges">
-              <AccordionTrigger className="text-sm font-medium">
-                <div className="flex items-center gap-2">
+              <AccordionTrigger>
+                <span className="flex items-center gap-2">
                   <FileText className="h-4 w-4" />
                   {t('purchaseSection.recurringCharges')}
-                </div>
+                </span>
               </AccordionTrigger>
               <AccordionContent className="space-y-3 pt-2">
                 <div className="space-y-2">
@@ -386,7 +377,7 @@ export const PurchaseSection: React.FC<PurchaseSectionProps> = ({
             </AccordionItem>
           </Accordion>
         </CardContent>
-      </div>
+      </ParameterSection>
     </Card>
   );
 };

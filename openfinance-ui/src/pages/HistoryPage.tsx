@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/layout/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { Pagination } from '@/components/ui/Pagination';
 import { Button } from '@/components/ui/Button';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { Badge } from '@/components/ui/Badge';
 import { historyService } from '@/services/historyService';
 import type { EntityType, OperationType } from '@/types/history';
@@ -227,7 +228,7 @@ export default function HistoryPage() {
                           {t(`operations.${item.operationType.toLowerCase()}`)}{' '}
                           {entityLabel(item.entityType)}
                         </td>
-                        <td className="col-start-1 row-start-2 min-w-0 break-words px-4 py-2 sm:min-w-40 sm:py-4">
+                        <td className="col-span-2 row-start-2 min-w-0 break-words px-4 pt-2 sm:min-w-40 sm:py-4">
                           {item.entityLabel || `${entityLabel(item.entityType)} #${item.entityId}`}
                           {fields.length > 0 && (
                             <p className="mt-1 text-xs text-text-secondary">
@@ -245,15 +246,17 @@ export default function HistoryPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="block mt-1 h-7 px-0"
+                            className="-ml-2 mt-1 flex px-2 text-left"
                             aria-expanded={expanded === item.id}
-                            aria-controls={`history-details-${item.id}`}
+                            aria-controls={
+                              expanded === item.id ? `history-details-${item.id}` : undefined
+                            }
                             onClick={() => setExpanded(expanded === item.id ? null : item.id)}
                           >
                             {t(expanded === item.id ? 'hideChanges' : 'showChanges')}
                           </Button>
                         </td>
-                        <td className="col-start-1 row-start-3 px-4 pb-4 text-text-secondary tabular-nums sm:py-4 sm:whitespace-nowrap">
+                        <td className="col-start-1 row-start-3 self-center px-4 pb-4 text-text-secondary tabular-nums sm:py-4 sm:whitespace-nowrap">
                           {dateTime(item.createdAt)}
                         </td>
                         <td className="col-start-2 row-start-1 px-4 pt-4 text-right sm:py-4 sm:text-left">
@@ -270,27 +273,30 @@ export default function HistoryPage() {
                             )}
                           </Badge>
                         </td>
-                        <td className="col-start-2 row-start-2 row-span-2 px-4 py-2 text-right sm:py-4">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => mutation.mutate({ id: item.id, redo: undone })}
-                            disabled={!canAct || mutation.isPending}
-                            title={!canAct ? reason : undefined}
-                            className="h-8 px-2"
-                          >
-                            {undone ? (
-                              <Redo2 className="w-4 h-4 mr-1" />
-                            ) : (
-                              <Undo2 className="w-4 h-4 mr-1" />
+                        <td className="col-start-2 row-start-3 px-4 pb-4 text-right sm:py-4">
+                          <div className="flex items-center justify-end gap-1">
+                            {!canAct && (
+                              <HelpTooltip
+                                text={reason}
+                                descriptionId={`history-reason-${item.id}`}
+                              />
                             )}
-                            {t(undone ? 'redo' : 'undo')}
-                          </Button>
-                          {!canAct && (
-                            <p className="mt-2 text-xs text-text-secondary max-w-28 sm:min-w-44 sm:max-w-64 ml-auto">
-                              {reason}
-                            </p>
-                          )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => mutation.mutate({ id: item.id, redo: undone })}
+                              disabled={!canAct || mutation.isPending}
+                              aria-describedby={!canAct ? `history-reason-${item.id}` : undefined}
+                              className="shrink-0 whitespace-nowrap px-2"
+                            >
+                              {undone ? (
+                                <Redo2 className="w-4 h-4 mr-1" />
+                              ) : (
+                                <Undo2 className="w-4 h-4 mr-1" />
+                              )}
+                              {t(undone ? 'redo' : 'undo')}
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                       {expanded === item.id && (

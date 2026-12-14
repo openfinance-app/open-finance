@@ -1,3 +1,5 @@
+import { LogoUploadField } from '@/components/settings/LogoUploadField';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 /**
  * InstitutionManagementSettings component
@@ -9,7 +11,7 @@ import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useState, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, Upload, X } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { InstitutionIcon } from '@/components/icons/financial-icons';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -25,7 +27,6 @@ import {
   useDeleteInstitution,
 } from '@/hooks/useInstitutions';
 import type { Institution, InstitutionRequest } from '@/types/institution';
-import { cn } from '@/lib/utils';
 import { CountrySelector, ALL_COUNTRIES } from '@/components/common/CountrySelector';
 
 const MAX_LOGO_SIZE = 500 * 1024; // 500KB
@@ -292,7 +293,7 @@ export function InstitutionManagementSettings() {
                 aria-hidden="true"
               />
               <p className="text-text-secondary">{t('custom.empty')}</p>
-              <Button variant="primary" className="mt-4" onClick={openCreateForm}>
+              <Button variant="secondary" className="mt-4" onClick={openCreateForm}>
                 <Plus className="h-4 w-4 mr-2" />
                 {t('custom.addFirst')}
               </Button>
@@ -362,10 +363,12 @@ export function InstitutionManagementSettings() {
 
       {/* System Institutions Section */}
       <div className="space-y-4">
-        <h2 className="text-lg font-medium text-text-primary">
-          {t('system.title', { count: systemInstitutions.length })}
-        </h2>
-        <p className="text-sm text-text-secondary">{t('system.description')}</p>
+        <div className="flex items-center gap-1">
+          <h2 className="text-lg font-medium text-text-primary">
+            {t('system.title', { count: systemInstitutions.length })}
+          </h2>
+          <HelpTooltip text={t('system.description')} />
+        </div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
           {systemInstitutions.slice(0, showAllSystem ? undefined : 12).map(inst => (
             <Card key={inst.id} className="p-4 opacity-75">
@@ -390,15 +393,18 @@ export function InstitutionManagementSettings() {
           ))}
         </div>
         {systemInstitutions.length > 12 && (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full text-primary"
+            aria-expanded={showAllSystem}
             type="button"
             onClick={() => setShowAllSystem(prev => !prev)}
-            className="w-full text-sm text-primary hover:text-primary/80 text-center py-2 transition-colors"
           >
             {showAllSystem
               ? t('system.showFewer')
               : t('system.andMore', { count: systemInstitutions.length - 12 })}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -436,14 +442,11 @@ export function InstitutionManagementSettings() {
             </div>
 
             <div>
-              <label
-                htmlFor="institutionBic"
-                className="block text-sm font-medium text-text-primary mb-1.5"
-              >
-                {t('form.bic')}
-              </label>
               <Input
                 id="institutionBic"
+                label={t('form.bic')}
+                helperText={t('form.bicHelp')}
+                error={bicError ?? undefined}
                 value={formData.bic}
                 onChange={e => {
                   const value = e.target.value.toUpperCase();
@@ -455,11 +458,6 @@ export function InstitutionManagementSettings() {
                 placeholder={t('form.bicPlaceholder')}
                 maxLength={11}
               />
-              {bicError ? (
-                <p className="text-xs text-error mt-1">{bicError}</p>
-              ) : (
-                <p className="text-xs text-text-muted mt-1">{t('form.bicHelp')}</p>
-              )}
             </div>
 
             <div>
@@ -479,71 +477,16 @@ export function InstitutionManagementSettings() {
               />
             </div>
 
-            {/* Logo Upload */}
-            <div>
-              <label className="block text-sm font-medium text-text-primary mb-1.5">
-                {t('form.logo')}
-              </label>
-              <div className="space-y-3">
-                {/* Logo Preview */}
-                {logoPreview && (
-                  <div className="relative inline-block">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-border bg-surface overflow-hidden">
-                      <img
-                        src={logoPreview}
-                        alt={t('form.logoPreview')}
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleRemoveLogo}
-                      className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-error text-white flex items-center justify-center hover:bg-error/80"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                )}
-
-                {/* Upload Button */}
-                <div className="flex items-center gap-3">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ALLOWED_TYPES.join(',')}
-                    onChange={handleLogoUpload}
-                    className="hidden"
-                    id="logo-upload"
-                  />
-                  <label
-                    htmlFor="logo-upload"
-                    className={cn(
-                      'flex items-center gap-2 px-4 py-2 rounded-lg border border-border',
-                      'text-sm font-medium text-text-secondary cursor-pointer',
-                      'hover:bg-surface-elevated hover:text-text-primary transition-colors'
-                    )}
-                  >
-                    <Upload className="h-4 w-4" />
-                    {logoPreview ? t('form.changeLogo') : t('form.uploadLogo')}
-                  </label>
-                  {logoPreview && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveLogo}
-                      className="text-sm text-error hover:text-error/80"
-                    >
-                      {t('form.removeLogo')}
-                    </button>
-                  )}
-                </div>
-
-                {/* Error Message */}
-                {logoError && <p className="text-xs text-error">{logoError}</p>}
-
-                {/* Help Text */}
-                {!logoPreview && <p className="text-xs text-text-muted">{t('form.logoHelp')}</p>}
-              </div>
-            </div>
+            <LogoUploadField
+              namespace="institutions"
+              id="logo-upload"
+              inputRef={fileInputRef}
+              accept={ALLOWED_TYPES.join(',')}
+              preview={logoPreview}
+              error={logoError}
+              onUpload={handleLogoUpload}
+              onRemove={handleRemoveLogo}
+            />
 
             <div className="flex justify-end gap-3 pt-4">
               <Button type="button" variant="ghost" onClick={() => setIsFormOpen(false)}>

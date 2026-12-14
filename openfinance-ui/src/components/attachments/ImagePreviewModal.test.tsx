@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
-import { ImagePreviewModal } from './ImagePreviewModal';
+import { ImagePreviewModal } from '@/components/attachments/ImagePreviewModal';
+import userEvent from '@testing-library/user-event';
 import type { Attachment } from '@/types/attachment';
 
 // ---------------------------------------------------------------------------
@@ -25,6 +26,8 @@ vi.mock('@/components/ui/Dialog', () => ({
 vi.mock('@radix-ui/react-dialog', () => ({
   __esModule: true,
   default: {},
+  Title: 'h2',
+  Description: 'p',
   Content: ({ children, ...props }: any) => <div {...props}>{children}</div>,
 }));
 
@@ -345,11 +348,17 @@ describe('ImagePreviewModal', () => {
     expect(screen.queryByText('photo1.png')).not.toBeInTheDocument();
   });
 
-  it('shows keyboard shortcuts hint', () => {
+  it('shows keyboard shortcuts on demand and keeps the preview open on dismissal', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
     renderWithProviders(
-      <ImagePreviewModal images={images} initialIndex={0} open={true} onClose={vi.fn()} />
+      <ImagePreviewModal images={images} initialIndex={0} open={true} onClose={onClose} />
     );
-    expect(screen.getByText(/Use ← → to navigate/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Use ← → to navigate/ }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Use ← → to navigate/);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('handles = key as zoom in alias', async () => {

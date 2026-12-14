@@ -1,8 +1,9 @@
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
-import { ArrowUpRight, ArrowDownRight, Calendar, Loader2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ArrowDownRight, Calendar, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { ROUTES } from '@/constants/routes';
 import type { Transaction } from '../../types/transaction';
 import type { Payee } from '../../types/payee';
 import { formatDate } from '../../utils/date';
@@ -162,12 +163,12 @@ export default function RecentTransactionsCard({
             </p>
           )}
         </div>
-        <a
-          href="/transactions"
-          className="text-xs text-primary hover:text-primary/80 transition-colors shrink-0 mt-1"
+        <Link
+          to={ROUTES.TRANSACTIONS}
+          className="text-link mt-1 inline-flex shrink-0 items-center gap-1 text-xs font-medium"
         >
-          {t('transactions.viewAll')} →
-        </a>
+          {t('transactions.viewAll')} <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
       <div className="space-y-1 flex-1 overflow-y-auto min-h-0 pr-2 scrollbar-thin">

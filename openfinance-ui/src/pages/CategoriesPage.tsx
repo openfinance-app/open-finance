@@ -12,6 +12,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Plus,
+  Check,
   ChevronRight,
   ChevronDown,
   ChevronsDownUp,
@@ -27,8 +28,6 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
-import { cn } from '@/lib/utils';
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_COLOR_FALLBACK } from '@/constants/colors';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -136,15 +135,17 @@ function TreeNode({
           style={{ paddingInlineStart: Math.min(depth, 4) * 12 }}
         >
           {canExpand ? (
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               onClick={() => onToggle(node.id, !isExpanded)}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-text-secondary hover:bg-surface-elevated focus-visible:outline-2 focus-visible:outline-primary lg:h-8 lg:w-7"
+              className="text-text-secondary lg:size-8"
               aria-label={`${t(isExpanded ? 'badges.collapse' : 'badges.expand')} ${node.name}`}
               aria-expanded={isExpanded}
             >
               {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-            </button>
+            </Button>
           ) : (
             <span className="w-11 shrink-0 lg:w-7" aria-hidden="true" />
           )}
@@ -374,54 +375,58 @@ export function CategoryFormDialog({
             />
           </div>
 
-          {/* Color */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-text-primary">{t('form.color')}</label>
-            <div className="flex flex-wrap gap-2">
-              {CATEGORY_COLOR_SWATCHES.map(color => (
-                <button
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-text-primary">
+              {t('form.color')}
+            </legend>
+            <div className="flex flex-wrap gap-1">
+              {Object.entries(CATEGORY_COLOR_SWATCHES).map(([name, color]) => (
+                <Button
                   key={color}
                   type="button"
+                  variant="choice"
+                  size="icon"
+                  aria-label={t('form.colors.' + name)}
+                  aria-pressed={formData.color === color}
                   onClick={() => setFormData(previous => ({ ...previous, color }))}
-                  className={`
-                    w-8 h-8 rounded-lg transition-transform
-                    ${formData.color === color ? 'ring-2 ring-offset-2 ring-primary scale-110' : ''}
-                  `}
-                  style={{ backgroundColor: color }}
-                />
+                >
+                  <span
+                    className="flex size-7 items-center justify-center rounded-md"
+                    style={{ backgroundColor: color }}
+                  >
+                    {formData.color === color && (
+                      <Check
+                        className="size-4 rounded-full bg-surface p-0.5 text-text-primary"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                </Button>
               ))}
             </div>
-          </div>
-
-          {/* Icon */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-text-primary">{t('form.icon')}</label>
-            <div className="flex flex-wrap gap-2">
+          </fieldset>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-text-primary">{t('form.icon')}</legend>
+            <div className="flex flex-wrap gap-1">
               {ICONS.map(icon => (
-                <button
+                <Button
                   key={icon}
                   type="button"
+                  variant="outline"
+                  size="icon"
+                  className="text-lg"
                   aria-label={t('form.chooseIcon', { icon })}
                   aria-pressed={formData.icon === icon}
                   onClick={() => setFormData(previous => ({ ...previous, icon }))}
-                  className={`
-                    w-10 h-10 rounded-lg border flex items-center justify-center text-lg
-                    transition-colors
-                    ${
-                      formData.icon === icon
-                        ? 'border-primary bg-primary/10'
-                        : 'border-border hover:bg-surface'
-                    }
-                  `}
                 >
                   {icon}
-                </button>
+                </Button>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           {/* Actions */}
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="flex flex-wrap justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('form.cancel')}
             </Button>
@@ -743,36 +748,24 @@ export default function CategoriesPage() {
             </label>
           </div>
           <div className="flex items-center justify-self-end gap-1">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={cn(
-                      'h-11 w-11 shrink-0 md:h-11 md:w-11',
-                      hideEmpty
-                        ? 'bg-primary/10 text-primary hover:bg-primary/20'
-                        : 'text-text-secondary'
-                    )}
-                    aria-label={t('list.hideEmpty')}
-                    aria-pressed={hideEmpty}
-                    disabled={isLoading || !!error || sortedTree.length === 0}
-                    onClick={() => setHideEmpty(current => !current)}
-                  >
-                    <ListFilter size={18} aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-64">
-                  <p className="font-medium">{t('list.hideEmpty')}</p>
-                  <p className="mt-1 text-xs text-text-secondary">{t('list.hideEmptyHint')}</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <HelpTooltip text={t('list.hideEmptyHint')}>
+              <Button
+                type="button"
+                variant="choice"
+                size="icon"
+                className="md:size-11"
+                aria-label={t('list.hideEmpty')}
+                aria-pressed={hideEmpty}
+                disabled={isLoading || !!error || sortedTree.length === 0}
+                onClick={() => setHideEmpty(current => !current)}
+              >
+                <ListFilter size={18} aria-hidden="true" />
+              </Button>
+            </HelpTooltip>
             {!isLoading && !error && expandableIds.length > 0 && (
               <Button
                 variant="ghost"
-                className="h-11 shrink-0 justify-self-end gap-2 text-sm text-text-secondary md:h-11"
+                className="min-h-11 shrink-0 justify-self-end gap-2 text-sm text-text-secondary md:min-h-11"
                 aria-expanded={allExpanded}
                 aria-controls="category-tree"
                 onClick={() =>

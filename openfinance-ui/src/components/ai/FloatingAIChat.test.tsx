@@ -232,14 +232,14 @@ describe('FloatingAIChat', () => {
 
   // ====== Empty state / Welcome ======
 
-  it('shows welcome message and suggested prompts when no messages', () => {
+  it('shows welcome message and suggested prompts when no messages', async () => {
     renderWithProviders(<FloatingAIChat />);
 
     fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
 
     // Welcome title and description come from ai.json translations
     expect(screen.getByText(/welcome to your ai financial advisor/i)).toBeInTheDocument();
-    expect(screen.getByText(/I can help you analyze your spending/i)).toBeInTheDocument();
+    expect(screen.getByText(/I can help you analyze your spending/i)).toBeVisible();
 
     // Should show 4 suggested prompt buttons
     expect(screen.getByText(/analyze my spending/i)).toBeInTheDocument();

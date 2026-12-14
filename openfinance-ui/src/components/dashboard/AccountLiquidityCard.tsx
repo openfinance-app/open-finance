@@ -83,7 +83,7 @@ export default function AccountLiquidityCard({ baseCurrency }: { baseCurrency: s
                   />
                   <Link
                     to={`${ROUTES.ACCOUNTS}?capital=${key}`}
-                    className="underline decoration-border-strong underline-offset-4 after:absolute after:inset-0 after:rounded-md group-hover:text-primary focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
+                    className="text-link after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
                   >
                     {t(`accountLiquidity.${key}`)}
                   </Link>

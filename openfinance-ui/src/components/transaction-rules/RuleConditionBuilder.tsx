@@ -241,14 +241,15 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
             )}
 
             {/* Remove button */}
-            <button
+            <Button
+              variant="danger-ghost"
+              size="icon-sm"
               type="button"
               onClick={() => handleRemove(index)}
-              className="p-2 rounded-lg hover:bg-surface-elevated text-red-500 shrink-0"
               aria-label={t('form.removeCondition')}
             >
               <Trash2 size={16} />
-            </button>
+            </Button>
           </div>
         );
       })}

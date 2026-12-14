@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PrivateAmount } from '@/components/ui/PrivateAmount';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { cn } from '@/lib/utils';
 import { useAsset } from '@/hooks/useAssets';
 import { useLiability } from '@/hooks/useLiabilities';
@@ -78,7 +79,6 @@ export function LinkedOperationDetails({
     (currency !== transaction.currency ||
       !equalDecimals(decimalField(booked, 'investmentValue'), decimalField(transaction, 'amount')));
   const waitingForSource = incomingTransfer && !source.data;
-  const linkClass = 'text-primary underline-offset-4 hover:underline';
 
   return (
     <Field
@@ -92,7 +92,7 @@ export function LinkedOperationDetails({
           <Link
             to={`/assets?highlight=${booked.assetId}`}
             onClick={onNavigate}
-            className={linkClass}
+            className="text-link"
           >
             {booked.assetName ||
               asset?.name ||
@@ -106,7 +106,7 @@ export function LinkedOperationDetails({
           <Link
             to={`/liabilities?highlight=${booked.liabilityId}`}
             onClick={onNavigate}
-            className={linkClass}
+            className="text-link"
           >
             {liability?.name ||
               t('linkedOperation.details.loanFallback', { id: booked.liabilityId })}
@@ -119,7 +119,7 @@ export function LinkedOperationDetails({
           <Link
             to={`/real-estate?highlight=${booked.realEstateId}`}
             onClick={onNavigate}
-            className={linkClass}
+            className="text-link"
           >
             {property?.name ||
               t('linkedOperation.details.propertyFallback', { id: booked.realEstateId })}
@@ -134,11 +134,7 @@ export function LinkedOperationDetails({
               : 'linkedOperation.details.loadingFunding'
           )}
           {source.isError && (
-            <button
-              type="button"
-              onClick={() => void source.refetch()}
-              className="ml-2 text-primary underline underline-offset-4"
-            >
+            <button type="button" onClick={() => void source.refetch()} className="text-link ml-2">
               {t('linkedOperation.details.retry')}
             </button>
           )}
@@ -195,12 +191,11 @@ export function LinkedOperationDetails({
             >
               <RecordedAmount value={decimalField(booked, 'investmentPrice')} currency={currency} />
               {booked.investmentPriceDate && booked.investmentPriceDate !== booked.date && (
-                <span
+                <HelpTooltip
                   className="ml-1 text-xs text-text-secondary"
-                  title={t('investment.priceDate')}
-                >
-                  ({formatDate(booked.investmentPriceDate)})
-                </span>
+                  caption={`(${formatDate(booked.investmentPriceDate)})`}
+                  text={t('investment.priceDate')}
+                />
               )}
             </Field>
           )}

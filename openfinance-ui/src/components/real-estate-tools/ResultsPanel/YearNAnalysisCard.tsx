@@ -5,6 +5,7 @@ import { Calendar, TrendingUp, Home, Key, ArrowRight, AlertCircle } from 'lucide
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/Table';
 import { Trans, useTranslation } from 'react-i18next';
 import type { YearNAnalysis } from '@/types/realEstateTools';
@@ -325,15 +326,15 @@ export const YearNAnalysisCard: React.FC<YearNAnalysisCardProps> = ({ analysis, 
               </p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground mb-2">
+              <p className="mb-1 flex items-center gap-1 text-sm text-muted-foreground">
                 {t('results.annualProfitability')}
+                <HelpTooltip text={t('results.returnMethod')} />
               </p>
               <p className="text-2xl font-bold">
                 {analysis.annualProfitability === null
                   ? t('results.returnUnavailable')
                   : `${formatDecimal(analysis.annualProfitability, 2)}%`}
               </p>
-              <p className="text-sm text-muted-foreground mt-1">{t('results.returnMethod')}</p>
             </div>
           </div>
         </CardContent>

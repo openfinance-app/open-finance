@@ -78,6 +78,20 @@ export const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
 
 CardTitle.displayName = 'CardTitle';
 
+/** Place inside a relative card. Keep independent actions above the stretched hit area. */
+export function CardAction({ className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        'min-h-6 max-w-full text-left [overflow-wrap:anywhere] hover:text-primary after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary',
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 export interface CardDescriptionProps extends React.HTMLAttributes<HTMLParagraphElement> {
   children: React.ReactNode;
 }

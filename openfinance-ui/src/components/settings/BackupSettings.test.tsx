@@ -31,7 +31,7 @@ describe('BackupSettings', () => {
 
   it('renders the manage backups button', () => {
     renderWithProviders(<BackupSettings />);
-    expect(screen.getByRole('button', { name: /manage backups/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manage Backups' })).toBeInTheDocument();
   });
 
   it('shows loading skeleton when loading', () => {
@@ -131,7 +131,7 @@ describe('BackupSettings', () => {
   it('navigates to backup page on manage button click', async () => {
     const user = userEvent.setup();
     renderWithProviders(<BackupSettings />);
-    await user.click(screen.getByRole('button', { name: /manage backups/i }));
+    await user.click(screen.getByRole('button', { name: 'Manage Backups' }));
     expect(mockNavigate).toHaveBeenCalledWith('/backup');
   });
 

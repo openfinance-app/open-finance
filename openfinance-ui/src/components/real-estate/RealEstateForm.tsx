@@ -619,17 +619,10 @@ export function RealEstateForm({
 
         {/* Is Active Checkbox */}
         {isEditing && (
-          <div className="flex items-center gap-2">
-            <input
-              id="isActive"
-              type="checkbox"
-              {...register('isActive')}
-              className="h-4 w-4 rounded border-border bg-surface text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
-            />
-            <label htmlFor="isActive" className="text-sm text-text-primary">
-              {t('form.propertyIsActive')}
-            </label>
-          </div>
+          <label className="flex items-center gap-2 text-sm text-text-primary">
+            <input id="isActive" type="checkbox" {...register('isActive')} />
+            {t('form.propertyIsActive')}
+          </label>
         )}
       </OptionalDetails>
     </FinanceForm>

@@ -12,14 +12,12 @@ export default function LoanCalculatorPage() {
     <div className="xl:p-8">
       <PageHeader
         title={t('loanCalculator.title', 'Loan Calculator')}
-        description={t(
+        help={t(
           'loanCalculator.description',
           'Calculate your monthly payments, total interest, and view the amortization schedule for your loan.'
         )}
       />
-      <div className="mt-8">
-        <LoanCalculator />
-      </div>
+      <LoanCalculator />
     </div>
   );
 }

@@ -182,8 +182,8 @@ describe('LiabilitiesPage', () => {
 
   it('renders the page heading and description', () => {
     renderWithProviders(<LiabilitiesPage />);
-    expect(screen.getByText('Liabilities')).toBeInTheDocument();
-    expect(screen.getByText(/track and manage/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Liabilities' })).toBeInTheDocument();
+    expect(screen.getByText(/track and manage/i)).toBeVisible();
   });
 
   it('displays liability names from data', () => {
@@ -230,7 +230,7 @@ describe('LiabilitiesPage', () => {
     const user = userEvent.setup();
     renderWithProviders(<LiabilitiesPage />);
 
-    await user.click(screen.getByRole('button', { name: /edit/i }));
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
     await waitFor(() => expect(screen.getByTestId('editing-name')).toHaveTextContent('Mortgage'));
   });
 
@@ -239,7 +239,7 @@ describe('LiabilitiesPage', () => {
     mockUpdateMutateAsync.mockResolvedValue({});
     renderWithProviders(<LiabilitiesPage />);
 
-    await user.click(screen.getByRole('button', { name: /edit/i }));
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
     await waitFor(() => expect(screen.getByTestId('liability-form')).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /submit/i }));
     expect(mockUpdateMutateAsync).toHaveBeenCalled();

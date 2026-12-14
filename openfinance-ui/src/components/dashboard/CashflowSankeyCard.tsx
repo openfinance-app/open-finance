@@ -1,3 +1,5 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { Button } from '@/components/ui/Button';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { ExactDecimal, decimalValue, exactSum } from '@/utils/exact-decimal';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
@@ -389,14 +391,17 @@ export default function CashflowSankeyCard({
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between gap-2 flex-wrap mb-3 pr-8 flex-shrink-0">
         <div className="flex items-center gap-2">
-          <h3 className="plate-label ">{t('cashflowSankey.title')}</h3>
-          <button
+          <h3 className="plate-label">{t('cashflowSankey.title')}</h3>
+          <HelpTooltip text={t('cashflowSankey.zoomHint')} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
             type="button"
             onClick={() => setShowVariations(visible => !visible)}
             aria-pressed={showVariations && !isAllTime}
             disabled={isAllTime}
             title={t('cashflowSankey.toggleVariations')}
-            className="inline-flex items-center justify-center rounded-md p-1 text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="text-text-secondary hover:text-text-primary aria-pressed:text-primary"
           >
             {showVariations && !isAllTime ? (
               <Eye className="h-4 w-4" />
@@ -404,7 +409,7 @@ export default function CashflowSankeyCard({
               <EyeOff className="h-4 w-4" />
             )}
             <span className="sr-only">{t('cashflowSankey.toggleVariations')}</span>
-          </button>
+          </Button>
         </div>
         {/* Period label — read-only, driven by global selector */}
         <span className="text-xs text-text-secondary">
@@ -790,11 +795,6 @@ export default function CashflowSankeyCard({
           ))}
         </div>
       )}
-
-      {/* ── Zoom hint ──────────────────────────────────────────────────────── */}
-      <p className="text-center text-xs text-text-muted mt-1 flex-shrink-0 select-none">
-        {t('cashflowSankey.zoomHint')}
-      </p>
     </div>
   );
 }

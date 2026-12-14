@@ -29,7 +29,9 @@ describe('Profile image request lifecycle', () => {
     state.removing = operation === 'remove';
     renderWithProviders(<ProfileImageUpload username="User" currentImage={oldImage} />);
     expect(screen.getByLabelText(tr('chooseProfilePhoto'))).toBeDisabled();
-    expect(screen.getByRole('button')).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: tr(operation === 'remove' ? 'removing' : 'removePhoto') })
+    ).toBeDisabled();
   });
   it('cancelling the chooser does not replace the current image', () => {
     renderWithProviders(<ProfileImageUpload username="User" currentImage={oldImage} />);
@@ -44,7 +46,7 @@ describe('Profile image request lifecycle', () => {
         target: { files: [new File(['photo'], 'photo.png', { type: 'image/png' })] },
       });
       await waitFor(() => expect(screen.getByRole('img').getAttribute('src')).not.toBe(oldImage));
-    } else fireEvent.click(screen.getByRole('button'));
+    } else fireEvent.click(screen.getByRole('button', { name: tr('removePhoto') }));
     act(() => state[operation === 'upload' ? 'upload' : 'remove'].mock.calls[0][1].onSuccess());
     expect(
       screen.getByText(tr(operation === 'upload' ? 'uploadSuccess' : 'removeSuccess'))
@@ -70,7 +72,7 @@ describe('Profile image request lifecycle', () => {
           target: { files: [new File(['photo'], 'photo.png', { type: 'image/png' })] },
         });
         await waitFor(() => expect(screen.getByRole('img').getAttribute('src')).not.toBe(oldImage));
-      } else fireEvent.click(screen.getByRole('button'));
+      } else fireEvent.click(screen.getByRole('button', { name: tr('removePhoto') }));
       act(() =>
         state[operation === 'upload' ? 'upload' : 'remove'].mock.calls[0][1].onError(error)
       );

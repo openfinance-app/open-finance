@@ -10,6 +10,7 @@
   "search": "Rechercher",
   "filter": "Filtrer",
   "filters": "Filtres",
+  "aboutSection": "À propos de la rubrique « {{title}} »",
   "opensInNewTab": "S’ouvre dans un nouvel onglet",
   "regexSearch": {
     "toggleLabel": "Regex",
@@ -239,7 +240,10 @@
     "daysAgo_one": "Il y a {{count}} jour",
     "daysAgo_other": "Il y a {{count}} jours",
     "ratesUpdated": "Taux de change mis à jour ! ✓",
-    "budgetThreshold": "Le budget a dépassé le seuil de {{threshold}} %"
+    "budgetThreshold": "Le budget a dépassé le seuil de {{threshold}} %",
+    "markAllRead": "Tout marquer comme lu",
+    "markRead": "Marquer comme lu",
+    "budgetUnread": "Alertes budgétaires ({{count}} non lues)"
   },
   "aria": {
     "editAccount": "Modifier le compte",
@@ -279,7 +283,8 @@
     "errorTooLarge": "Fichier trop volumineux. Taille maximale : {{maxSize}}",
     "errorInvalidType": "Type de fichier non autorisé. Types autorisés : PDF, images, Word, Excel",
     "errorTooManyFiles": "Maximum {{count}} fichiers autorisés",
-    "errorUploadFailed": "Téléchargement échoué. Veuillez réessayer."
+    "errorUploadFailed": "Téléchargement échoué. Veuillez réessayer.",
+    "removeFile": "Retirer {{name}}"
   },
   "saveSearchDialog": {
     "title": "Enregistrer la recherche",
@@ -314,7 +319,7 @@
     "result": "{{succeeded}} réussis · {{failed}} échecs",
     "retryHint": "Les éléments en échec restent sélectionnés. Consultez les raisons ci-dessous, ajustez la sélection ou les valeurs, puis réessayez.",
     "requestFailed": "La requête a échoué. Vérifiez votre connexion et réessayez.",
-    "tagsHint": "Séparez les étiquettes par des virgules. Les étiquettes existantes seront remplacées.",
+    "tagsHint": "Séparez les étiquettes par des virgules.",
     "transactionHint": "Les catégories des virements et des transactions ventilées ne peuvent pas être modifiées ici. Ces transactions restent inchangées si la catégorie fait partie de cette modification.",
     "payeeHint": "Cette modification concerne la catégorie par défaut des prochaines transactions. Les transactions existantes conservent leur catégorie.",
     "fields": {
@@ -350,7 +355,8 @@
     "apply_one": "Appliquer à {{count}} élément",
     "apply_other": "Appliquer à {{count}} éléments",
     "editShort": "Modifier",
-    "deleteShort": "Supprimer ({{count}})"
+    "deleteShort": "Supprimer ({{count}})",
+    "replaceTags": "Les étiquettes existantes seront remplacées."
   },
   "amountFilter": {
     "compareIn": "Comparer les montants en",
@@ -414,5 +420,42 @@
     "fewerTags": "Afficher moins d’étiquettes",
     "financedItem": "Bien ou actif financé",
     "financedItemHint": "Associer ce prêt au bien qu’il finance"
+  },
+  "savedSearches": {
+    "title": "Recherches enregistrées",
+    "help": "Sélectionnez une recherche enregistrée pour charger ses filtres.",
+    "remove": "Supprimer la recherche enregistrée",
+    "confirmTitle": "Supprimer la recherche enregistrée",
+    "confirmDescription": "Voulez-vous vraiment supprimer « {{name}} » ? Cette action est irréversible."
+  },
+  "attachments": {
+    "title": "Pièces jointes ({{count}})",
+    "preview": "Aperçu de {{name}}",
+    "download": "Télécharger {{name}}",
+    "delete": "Supprimer {{name}}",
+    "deleteTitle": "Supprimer la pièce jointe",
+    "deleteConfirmation": "Supprimer « {{name}} » ? Cette action est irréversible.",
+    "position": "{{index}} sur {{count}}",
+    "zoomIn": "Zoom avant (+)",
+    "zoomOut": "Zoom arrière (-)",
+    "rotate": "Pivoter (R)",
+    "shortcuts": "Utilisez ← → pour naviguer, + ou − pour zoomer, R pour pivoter et Échap pour fermer.",
+    "loadingImage": "Chargement de l’image…",
+    "loadError": "Impossible de charger l’image. Veuillez réessayer.",
+    "close": "Fermer (Échap)",
+    "retry": "Réessayer"
+  },
+  "exchangeRate": {
+    "title": "Taux de change",
+    "refresh": "Actualiser le taux de change",
+    "same": "Même devise",
+    "loading": "Chargement du taux de change…",
+    "error": "Impossible de charger le taux de change",
+    "retry": "Réessayer",
+    "pair": "Taux ({{from}} → {{to}}) :",
+    "updated": "Mis à jour le {{date}}",
+    "source": "Source : {{source}}",
+    "loadingShort": "Chargement du taux…",
+    "unavailable": "Taux indisponible"
   }
 }

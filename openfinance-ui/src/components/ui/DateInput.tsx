@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { useInputValidation } from '@/hooks/useInputValidation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -141,15 +142,17 @@ export function DateInput({
           className
         )}
       />
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         type="button"
         onClick={openPicker}
         disabled={disabled}
         aria-label={t('dateRange.openPicker')}
-        className="absolute right-2 top-5 -translate-y-1/2 text-text-muted hover:text-primary transition-colors disabled:opacity-50"
+        className="absolute right-0 top-0 size-10 text-text-secondary hover:text-primary"
       >
         <CalendarDays className="h-4 w-4" />
-      </button>
+      </Button>
       {/* Keep the native picker anchored to the visible field; a clipped or zero-size input
           makes Chromium position its calendar at the viewport origin. */}
       <input

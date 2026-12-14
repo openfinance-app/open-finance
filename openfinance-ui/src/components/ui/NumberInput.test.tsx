@@ -1,9 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders as render, mockAuthentication } from '@/test/test-utils';
-import { NumberInput } from './NumberInput';
+import { NumberInput } from '@/components/ui/NumberInput';
 
 const { useNumberFormatMock } = vi.hoisted(() => ({
   useNumberFormatMock: vi.fn(),
@@ -28,6 +28,39 @@ describe('NumberInput', () => {
     render(<NumberInput value="1234567.89" onChange={vi.fn()} aria-label="Amount" />);
 
     expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveValue('1.234.567,89');
+  });
+
+  it('offers the calculation hint on the field and gets out of the way while typing', async () => {
+    const user = userEvent.setup();
+    render(<NumberInput calculable value="" onChange={vi.fn()} aria-label="Amount" />);
+    const amount = screen.getByRole('textbox', { name: 'Amount' });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    await user.tab();
+    expect(amount).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/type a calculation/i);
+    await user.keyboard('9+5');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+    expect(amount).toHaveFocus();
+    expect(amount).toHaveValue('9+5');
+    expect(amount).toHaveAccessibleDescription(/press enter to calculate/i);
+  });
+
+  it('keeps focus and validation feedback when a failed submission returns to the amount', async () => {
+    const user = userEvent.setup();
+    render(
+      <NumberInput
+        calculable
+        value=""
+        onChange={vi.fn()}
+        aria-label="Amount"
+        error="Enter a valid amount"
+      />
+    );
+    const amount = screen.getByRole('textbox', { name: 'Amount' });
+    await user.tab();
+    expect(amount).toHaveFocus();
+    expect(amount).toHaveAccessibleDescription('Enter a valid amount');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('uses the first Enter to calculate and the next Enter to submit the result', async () => {

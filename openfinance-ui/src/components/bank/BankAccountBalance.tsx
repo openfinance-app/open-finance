@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Link2Off, RefreshCw } from 'lucide-react';
@@ -114,10 +115,13 @@ export function BankAccountBalance({
                   'min-w-0 gap-1 sm:row-span-2 sm:grid sm:grid-rows-subgrid xl:text-right',
                   paired
                     ? 'grid'
-                    : 'flex flex-wrap items-baseline justify-between sm:justify-normal'
+                    : 'flex flex-wrap justify-between max-sm:items-baseline sm:justify-normal'
                 )}
               >
-                <dt className="plate-label sm:self-end">{t('balance.' + field)}</dt>
+                <dt className="flex items-center gap-1 xl:justify-end">
+                  <span className="plate-label">{t('balance.' + field)}</span>
+                  {field === 'difference' && <HelpTooltip text={t('balance.explain')} />}
+                </dt>
                 <dd
                   className={cn(
                     'min-w-0',
@@ -125,7 +129,7 @@ export function BankAccountBalance({
                   )}
                 >
                   {value != null ? (
-                    <span className="inline-flex max-w-full items-center gap-1">
+                    <span className="inline-flex max-w-full items-center gap-1 sm:align-top">
                       {field === 'difference' && !differs && (
                         <Check className="size-4 text-success shrink-0" aria-hidden="true" />
                       )}
@@ -178,7 +182,10 @@ export function BankAccountBalance({
           </Button>
         </div>
       </div>
-      {(dates.length > 0 || differs || account.sync || syncing) && (
+      {(dates.length > 0 ||
+        (differs && account.canReviewOpening && !reviews.length) ||
+        account.sync ||
+        syncing) && (
         <div className="text-xs text-text-secondary space-y-1">
           {syncing ? (
             <p role="status">{t('syncing')}</p>
@@ -208,9 +215,7 @@ export function BankAccountBalance({
               ))}
             </p>
           )}
-          {differs && !reviews.length && (
-            <p>{t(account.canReviewOpening ? 'opening.previous' : 'balance.explain')}</p>
-          )}
+          {differs && account.canReviewOpening && !reviews.length && <p>{t('opening.previous')}</p>}
         </div>
       )}
       {account.canReviewOpening && (

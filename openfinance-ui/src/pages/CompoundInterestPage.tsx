@@ -10,13 +10,8 @@ export default function CompoundInterestPage() {
 
   return (
     <div className="xl:p-8">
-      <PageHeader
-        title={t('compoundInterest.title')}
-        description={t('compoundInterest.description')}
-      />
-      <div className="mt-8">
-        <CompoundInterestCalculator />
-      </div>
+      <PageHeader title={t('compoundInterest.title')} help={t('compoundInterest.description')} />
+      <CompoundInterestCalculator />
     </div>
   );
 }

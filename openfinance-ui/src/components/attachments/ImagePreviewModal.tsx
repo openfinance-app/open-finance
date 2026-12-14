@@ -4,8 +4,19 @@
  *
  * Lightbox-style modal for previewing image attachments with navigation
  */
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect, useCallback } from 'react';
-import { X, ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
+import {
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ZoomIn,
+  ZoomOut,
+  RotateCw,
+  Keyboard,
+} from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Dialog, DialogOverlay, DialogPortal } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -33,12 +44,13 @@ interface ImagePreviewModalProps {
 }
 
 export function ImagePreviewModal({ images, initialIndex, open, onClose }: ImagePreviewModalProps) {
+  const { t } = useTranslation('common');
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   const { downloadAttachment } = useDownloadAttachment();
   const fetchBlob = useFetchAttachmentBlob();
@@ -52,7 +64,7 @@ export function ImagePreviewModal({ images, initialIndex, open, onClose }: Image
     if (!currentImage) return;
 
     setIsLoading(true);
-    setError(null);
+    setError(false);
 
     fetchBlob.mutate(currentImage.id, {
       onSuccess: (blob: Blob) => {
@@ -66,9 +78,9 @@ export function ImagePreviewModal({ images, initialIndex, open, onClose }: Image
         setImageUrl(url);
         setIsLoading(false);
       },
-      onError: (err: any) => {
+      onError: (err: unknown) => {
         console.error('Failed to load image:', err);
-        setError('Failed to load image. Please try again.');
+        setError(true);
         setIsLoading(false);
       },
     });
@@ -115,6 +127,7 @@ export function ImagePreviewModal({ images, initialIndex, open, onClose }: Image
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       switch (e.key) {
         case 'Escape':
           onClose();
@@ -182,7 +195,7 @@ export function ImagePreviewModal({ images, initialIndex, open, onClose }: Image
     if (!open) {
       setZoom(1);
       setRotation(0);
-      setError(null);
+      setError(false);
     }
   }, [open]);
 
@@ -200,64 +213,82 @@ export function ImagePreviewModal({ images, initialIndex, open, onClose }: Image
           )}
         >
           {/* Header */}
-          <div className="absolute top-0 left-0 right-0 flex items-center justify-between p-4 bg-gradient-to-b from-black/60 to-transparent">
-            <div className="flex-1">
-              <h2 className="text-white text-lg font-semibold truncate">{currentImage.fileName}</h2>
-              <p className="text-white/70 text-sm">
-                {currentIndex + 1} of {images.length}
-              </p>
+          <div className="absolute inset-x-0 top-0 flex flex-col gap-2 bg-linear-to-b from-black/80 to-transparent p-3 md:flex-row md:items-center md:justify-between md:p-4">
+            <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2 md:flex-col md:gap-0">
+              <DialogPrimitive.Title className="truncate text-base font-semibold text-white md:text-lg">
+                {currentImage.fileName}
+              </DialogPrimitive.Title>
+              <DialogPrimitive.Description className="shrink-0 text-sm text-white/80">
+                {t('attachments.position', { index: currentIndex + 1, count: images.length })}
+              </DialogPrimitive.Description>
             </div>
 
             {/* Action buttons */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-1 md:gap-2">
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={handleZoomOut}
                 disabled={zoom <= 0.5}
-                className="text-white hover:bg-white/20"
-                title="Zoom out (-)"
+                className="text-white hover:bg-white/20 active:bg-white/30"
+                title={t('attachments.zoomOut')}
+                aria-label={t('attachments.zoomOut')}
               >
                 <ZoomOut className="h-5 w-5" />
               </Button>
 
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={handleZoomIn}
                 disabled={zoom >= 3}
-                className="text-white hover:bg-white/20"
-                title="Zoom in (+)"
+                className="text-white hover:bg-white/20 active:bg-white/30"
+                title={t('attachments.zoomIn')}
+                aria-label={t('attachments.zoomIn')}
               >
                 <ZoomIn className="h-5 w-5" />
               </Button>
 
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={handleRotate}
-                className="text-white hover:bg-white/20"
-                title="Rotate (R)"
+                className="text-white hover:bg-white/20 active:bg-white/30"
+                title={t('attachments.rotate')}
+                aria-label={t('attachments.rotate')}
               >
                 <RotateCw className="h-5 w-5" />
               </Button>
 
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={handleDownload}
-                className="text-white hover:bg-white/20"
-                title="Download"
+                className="text-white hover:bg-white/20 active:bg-white/30"
+                title={t('download')}
+                aria-label={t('download')}
               >
                 <Download className="h-5 w-5" />
               </Button>
 
+              <HelpTooltip
+                icon={Keyboard}
+                text={t('attachments.shortcuts')}
+                side="bottom"
+                className="size-11 rounded-lg text-white hover:bg-white/20 md:size-10"
+              />
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={onClose}
-                className="text-white hover:bg-white/20"
-                title="Close (Esc)"
+                className="text-white hover:bg-white/20 active:bg-white/30"
+                title={t('attachments.close')}
+                aria-label={t('attachments.close')}
               >
                 <X className="h-5 w-5" />
               </Button>
@@ -268,16 +299,18 @@ export function ImagePreviewModal({ images, initialIndex, open, onClose }: Image
           <div className="flex-1 flex items-center justify-center w-full overflow-hidden p-16">
             {isLoading && (
               <div className="text-white text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-4 border-white/30 border-t-white mx-auto mb-4" />
-                <p>Loading image...</p>
+                <div className="animate-spin rounded-full size-12 md:size-12 border-4 border-white/30 border-t-white mx-auto mb-4" />
+                <p>{t('attachments.loadingImage')}</p>
               </div>
             )}
 
             {error && (
               <div className="text-white text-center">
-                <p className="mb-4">{error}</p>
-                <Button variant="primary" onClick={loadImage}>
-                  Retry
+                <p className="mb-4" role="alert">
+                  {t('attachments.loadError')}
+                </p>
+                <Button type="button" variant="primary" onClick={loadImage}>
+                  {t('attachments.retry')}
                 </Button>
               </div>
             )}
@@ -298,31 +331,30 @@ export function ImagePreviewModal({ images, initialIndex, open, onClose }: Image
           {images.length > 1 && (
             <>
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={handlePrevious}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-12 w-12"
-                title="Previous (←)"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 active:bg-white/30 size-12 md:size-12"
+                title={t('previous') + ' (←)'}
+                aria-label={t('previous')}
               >
                 <ChevronLeft className="h-8 w-8" />
               </Button>
 
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={handleNext}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-12 w-12"
-                title="Next (→)"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 active:bg-white/30 size-12 md:size-12"
+                title={t('next') + ' (→)'}
+                aria-label={t('next')}
               >
                 <ChevronRight className="h-8 w-8" />
               </Button>
             </>
           )}
-
-          {/* Keyboard shortcuts hint */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/50 text-xs text-center">
-            <p>Use ← → to navigate • +/- to zoom • R to rotate • Esc to close</p>
-          </div>
         </DialogPrimitive.Content>
       </DialogPortal>
     </Dialog>

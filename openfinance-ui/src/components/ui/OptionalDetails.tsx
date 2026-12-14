@@ -50,7 +50,7 @@ export function OptionalDetails({
               {t('formLayout.activeCount', { count: activeCount })}
             </span>
           ) : null}
-          {description && <span className="w-3.5 shrink-0" aria-hidden="true" />}
+          {description && <span className="w-6 shrink-0" aria-hidden="true" />}
           <ChevronDown
             className="h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
             aria-hidden="true"
@@ -59,7 +59,7 @@ export function OptionalDetails({
         <div className="optional-details-content space-y-3 pt-3">{children}</div>
       </details>
       {description && (
-        <HelpTooltip text={description} className="absolute right-10 top-3.5 md:top-3" />
+        <HelpTooltip text={description} className="absolute right-10 top-2.5 md:top-2" />
       )}
     </div>
   );

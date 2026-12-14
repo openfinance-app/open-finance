@@ -5,6 +5,7 @@
  * On submit the user's `onboardingComplete` flag is set to true
  * and they are redirected to the dashboard.
  */
+import { FilterChoice } from '@/components/ui/FilterChoice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
@@ -124,7 +125,7 @@ function RadioGroup<T extends string>({
         <label
           key={opt.value}
           className={cn(
-            'flex items-start gap-2.5 rounded-lg border p-2.5 cursor-pointer transition-colors',
+            'flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors',
             value === opt.value
               ? 'border-primary bg-primary/10'
               : 'border-border bg-surface hover:border-primary/40 hover:bg-surface-elevated',
@@ -137,12 +138,26 @@ function RadioGroup<T extends string>({
             value={opt.value}
             checked={value === opt.value}
             onChange={() => onChange(opt.value)}
-            className="mt-0.5 accent-primary shrink-0"
+            className="mt-1 shrink-0 accent-primary"
+            aria-labelledby={name + '-' + i + '-label'}
+            aria-describedby={opt.description ? name + '-' + i + '-help' : undefined}
           />
-          <div>
-            <span className="text-sm font-medium text-text-primary">{opt.label}</span>
-            {opt.description && <p className="text-xs text-text-muted mt-0.5">{opt.description}</p>}
-          </div>
+          <span>
+            <span
+              id={name + '-' + i + '-label'}
+              className="block text-sm font-medium text-text-primary"
+            >
+              {opt.label}
+            </span>
+            {opt.description && (
+              <span
+                id={name + '-' + i + '-help'}
+                className="mt-0.5 block text-xs text-text-secondary"
+              >
+                {opt.description}
+              </span>
+            )}
+          </span>
         </label>
       ))}
     </div>
@@ -242,7 +257,7 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-background flex items-start justify-center px-4 pt-20 pb-8 sm:pt-8 sm:pb-8 relative">
       {/* Language switcher */}
-      <div className="absolute top-4 right-4 z-10" role="region" aria-label="Language selection">
+      <div className="absolute top-4 right-4 z-10">
         <LanguageSelector />
       </div>
 
@@ -287,21 +302,16 @@ export default function OnboardingPage() {
               </Section>
 
               <Section title={t('language.label')}>
-                <div className="flex rounded-lg border border-border overflow-hidden h-10">
+                <div className="flex flex-wrap gap-1 rounded-lg border border-border p-0.5">
                   {(['en', 'fr'] as const).map(lang => (
-                    <button
+                    <FilterChoice
+                      className="flex-1"
                       key={lang}
-                      type="button"
+                      selected={language === lang}
                       onClick={() => void i18n.changeLanguage(lang)}
-                      className={cn(
-                        'flex-1 text-sm font-medium transition-colors',
-                        language === lang
-                          ? 'bg-primary text-background'
-                          : 'text-text-secondary hover:bg-surface-elevated'
-                      )}
                     >
                       {lang === 'en' ? t('language.english') : t('language.french')}
-                    </button>
+                    </FilterChoice>
                   ))}
                 </div>
               </Section>
@@ -332,21 +342,16 @@ export default function OnboardingPage() {
 
             {/* Date Format — compact 3-button toggle strip */}
             <Section title={t('dateFormat.label')}>
-              <div className="flex rounded-lg border border-border overflow-hidden h-9">
+              <div className="flex flex-wrap gap-1 rounded-lg border border-border p-0.5">
                 {dateFormatOptions.map(opt => (
-                  <button
+                  <FilterChoice
+                    className="flex-auto px-1 text-xs font-mono"
                     key={opt.value}
-                    type="button"
+                    selected={dateFormat === opt.value}
                     onClick={() => setDateFormat(opt.value)}
-                    className={cn(
-                      'flex-1 text-xs font-mono font-medium transition-colors border-r last:border-r-0 border-border',
-                      dateFormat === opt.value
-                        ? 'bg-primary text-background'
-                        : 'text-text-secondary hover:bg-surface-elevated'
-                    )}
                   >
                     {opt.value}
-                  </button>
+                  </FilterChoice>
                 ))}
               </div>
             </Section>

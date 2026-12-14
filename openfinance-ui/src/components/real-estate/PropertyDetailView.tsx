@@ -1,3 +1,4 @@
+import { SectionTab } from '@/components/ui/SectionTab';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { ExactDecimal, decimalValue, decimalField } from '@/utils/exact-decimal';
@@ -130,29 +131,29 @@ export function PropertyDetailView({
           ) : property ? (
             <>
               {/* Header */}
-              <DialogHeader className="shrink-0">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-4 flex-1">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
-                      {getPropertyTypeIcon(property.propertyType)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <DialogTitle className="text-2xl mb-2">{property.name}</DialogTitle>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <div
-                          className={cn(
-                            'inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border',
-                            getPropertyTypeBadgeColor(property.propertyType)
-                          )}
-                        >
-                          {getPropertyTypeName(property.propertyType)}
-                        </div>
-                        {!property.isActive && (
-                          <div className="inline-flex items-center px-2 py-1 rounded-md bg-surface-elevated text-text-muted text-xs font-medium border border-border">
-                            {t('card.inactive')}
-                          </div>
+              <DialogHeader className="shrink-0 pl-0 text-left">
+                <div className="flex items-start gap-3">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    {getPropertyTypeIcon(property.propertyType)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <DialogTitle className="mb-1 [overflow-wrap:anywhere]">
+                      {property.name}
+                    </DialogTitle>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div
+                        className={cn(
+                          'inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border',
+                          getPropertyTypeBadgeColor(property.propertyType)
                         )}
+                      >
+                        {getPropertyTypeName(property.propertyType)}
                       </div>
+                      {!property.isActive && (
+                        <div className="inline-flex items-center px-2 py-1 rounded-md bg-surface-elevated text-text-muted text-xs font-medium border border-border">
+                          {t('card.inactive')}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -179,20 +180,18 @@ export function PropertyDetailView({
                       (property.ownershipStatus !== 'CLOSED' || (tab !== 'roi' && tab !== 'equity'))
                   )
                   .map(tab => (
-                    <button
+                    <SectionTab
                       key={tab}
-                      type="button"
-                      aria-pressed={activeTab === tab}
+                      help={
+                        tab === 'gallery' && activeTab === tab
+                          ? t('propertyDetail.gallery.hint')
+                          : undefined
+                      }
+                      selected={activeTab === tab}
                       onClick={() => setActiveTab(tab)}
-                      className={cn(
-                        'whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium',
-                        activeTab === tab
-                          ? 'border-primary text-primary'
-                          : 'border-transparent text-text-secondary hover:text-text-primary'
-                      )}
                     >
                       {t(`propertyDetail.tab.${tab}`)}
-                    </button>
+                    </SectionTab>
                   ))}
               </nav>
 
@@ -648,7 +647,7 @@ export function PropertyDetailView({
                             <p className="mt-4 text-sm text-text-secondary">
                               <Link
                                 to={`/liabilities?highlight=${equity.mortgageId}`}
-                                className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="text-link"
                               >
                                 {t('propertyDetail.mortgageId', { id: equity.mortgageId })}
                               </Link>

@@ -5,19 +5,19 @@
     "title": "Supported File Formats",
     "qif": {
       "name": "QIF (Quicken Interchange Format)",
-      "description": "Standard format used by Quicken and many financial institutions"
+      "description": "Exports from Quicken and banks"
     },
     "ofx": {
       "name": "OFX/QFX (Open Financial Exchange)",
-      "description": "XML-based format used by banks and credit card companies"
+      "description": "XML files from banks and card issuers"
     },
     "csv": {
       "name": "CSV (Comma-Separated Values)",
-      "description": "Generic spreadsheet format with transaction data"
+      "description": "Transactions in spreadsheet rows"
     },
     "json": {
       "name": "JSON (Skrooge export)",
-      "description": "High-fidelity Skrooge export with accounts, transfers and split transactions"
+      "description": "Accounts, transfers and split transactions"
     }
   },
   "howTo": {

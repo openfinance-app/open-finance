@@ -103,8 +103,8 @@ export function CategoryMapping({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="plate-label ">{t('categoryMapping.title')}</h3>
-          <p className="text-sm text-text-secondary mt-1">{t('categoryMapping.description')}</p>
+          <h3 className="plate-label">{t('categoryMapping.title')}</h3>
+          <p className="mt-1 text-sm text-text-secondary">{t('categoryMapping.description')}</p>
         </div>
         {unmappedCount > 0 && (
           <div className="flex items-center space-x-2 text-amber-600">
@@ -192,7 +192,7 @@ export function CategoryMapping({
       </div>
 
       {/* Summary */}
-      <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-4">
+      <div className="bg-surface-elevated border border-border rounded-lg p-4">
         <p className="text-sm text-text-secondary">
           <strong className="text-text-primary">{uniqueCategories.length}</strong>{' '}
           {t('categoryMapping.summaryFound')}{' '}

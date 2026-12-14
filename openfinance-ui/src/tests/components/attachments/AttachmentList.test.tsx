@@ -185,8 +185,7 @@ describe('AttachmentList', () => {
       mockDownloadAttachment.mockResolvedValue(undefined);
       renderWithProviders(<AttachmentList entityType="TRANSACTION" entityId={10} />);
 
-      const downloadButtons = screen.getAllByTitle('Download');
-      fireEvent.click(downloadButtons[0]);
+      fireEvent.click(screen.getByRole('button', { name: 'Download invoice.pdf' }));
 
       await waitFor(() => {
         expect(mockDownloadAttachment).toHaveBeenCalledWith(2, 'invoice.pdf');
@@ -205,8 +204,7 @@ describe('AttachmentList', () => {
     it('should open confirmation dialog when delete button is clicked', async () => {
       renderWithProviders(<AttachmentList entityType="TRANSACTION" entityId={10} />);
 
-      const deleteButtons = screen.getAllByTitle('Delete');
-      fireEvent.click(deleteButtons[0]);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete report.docx' }));
 
       await waitFor(() => {
         // Confirmation dialog should appear
@@ -217,8 +215,7 @@ describe('AttachmentList', () => {
     it('should call deleteAttachment mutation after confirming delete', async () => {
       renderWithProviders(<AttachmentList entityType="TRANSACTION" entityId={10} />);
 
-      const deleteButtons = screen.getAllByTitle('Delete');
-      fireEvent.click(deleteButtons[0]);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete report.docx' }));
 
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -244,13 +241,13 @@ describe('AttachmentList', () => {
 
     it('should show Eye preview button for image attachments', () => {
       renderWithProviders(<AttachmentList entityType="TRANSACTION" entityId={10} />);
-      expect(screen.getByTitle('Preview image')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Preview receipt.jpg' })).toBeInTheDocument();
     });
 
     it('should open image preview modal when Eye button is clicked', async () => {
       renderWithProviders(<AttachmentList entityType="TRANSACTION" entityId={10} />);
 
-      const previewButton = screen.getByTitle('Preview image');
+      const previewButton = screen.getByRole('button', { name: 'Preview receipt.jpg' });
       fireEvent.click(previewButton);
 
       await waitFor(() => {

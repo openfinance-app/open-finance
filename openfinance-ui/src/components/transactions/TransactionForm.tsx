@@ -1037,39 +1037,32 @@ export function TransactionForm({
                 >
                   {splitMode ? t('form.splitTransaction') : t('form.category')}
                 </label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isInvestmentOperation(linkedOperation)}
-                  className={`flex items-center gap-1.5 text-xs ${
-                    splitMode
-                      ? 'text-primary bg-primary/10 hover:bg-primary/20'
-                      : 'text-text-secondary hover:text-primary'
-                  }`}
-                  onClick={() => {
-                    const entering = !splitMode;
-                    setSplitMode(entering);
-                    if (entering && splits.length === 0) {
-                      setSplits([
-                        { categoryId: undefined, amount: 0, description: undefined },
-                        { categoryId: undefined, amount: 0, description: undefined },
-                      ]);
-                    }
-                    if (!entering) {
-                      setSplits([]);
-                    }
-                  }}
-                  aria-pressed={splitMode}
-                  title={
-                    splitMode
-                      ? 'Switch back to single category'
-                      : 'Split this transaction across categories'
-                  }
-                >
-                  <Scissors className="h-3.5 w-3.5" />
-                  {splitMode ? t('form.removeSplit') : t('form.splitTransaction')}
-                </Button>
+                <HelpTooltip text={t(splitMode ? 'form.removeSplitHint' : 'form.splitHint')}>
+                  <Button
+                    type="button"
+                    variant="choice"
+                    size="sm"
+                    disabled={isInvestmentOperation(linkedOperation)}
+                    className="gap-1.5 text-xs"
+                    onClick={() => {
+                      const entering = !splitMode;
+                      setSplitMode(entering);
+                      if (entering && splits.length === 0) {
+                        setSplits([
+                          { categoryId: undefined, amount: 0, description: undefined },
+                          { categoryId: undefined, amount: 0, description: undefined },
+                        ]);
+                      }
+                      if (!entering) {
+                        setSplits([]);
+                      }
+                    }}
+                    aria-pressed={splitMode}
+                  >
+                    <Scissors className="h-3.5 w-3.5" />
+                    {splitMode ? t('form.removeSplit') : t('form.splitTransaction')}
+                  </Button>
+                </HelpTooltip>
               </div>
 
               {/* When NOT in split mode: standard category picker */}
@@ -1103,23 +1096,25 @@ export function TransactionForm({
                   />
                   {/* Auto-fill indicator */}
                   {autoFilledFromPayee && (
-                    <div className="mt-1.5 flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                      <p className="text-xs text-emerald-500 flex-1">
+                    <div className="mt-1.5 flex items-center gap-1.5 rounded-md bg-success/10 border border-success/20 px-2.5 py-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-success shrink-0" />
+                      <p className="text-xs text-success flex-1">
                         {t('form.autoFilledFrom')}{' '}
                         <span className="font-medium">{autoFilledFromPayee}</span>
                       </p>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="inline-icon"
                         type="button"
                         onClick={() => {
                           setAutoFilledCategory(null);
                           setAutoFilledFromPayee(null);
                         }}
-                        className="rounded-sm hover:bg-emerald-500/20 p-0.5 transition-colors"
+                        className="text-success hover:bg-success/10"
                         aria-label={t('form.dismissAutoFill')}
                       >
-                        <X className="h-3 w-3 text-emerald-500" />
-                      </button>
+                        <X className="h-3 w-3 text-success" />
+                      </Button>
                     </div>
                   )}
                   {errors.categoryId && (
@@ -1470,7 +1465,6 @@ export function TransactionForm({
                           applyRepaymentSplit && !repaymentNeedsActual && !repaymentPreviewError
                         }
                         onChange={e => setApplyRepaymentSplit(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-border bg-surface text-primary focus:ring-2 focus:ring-primary"
                         disabled={
                           isLoading ||
                           repaymentLoading ||

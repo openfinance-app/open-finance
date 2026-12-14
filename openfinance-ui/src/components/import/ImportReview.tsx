@@ -1,3 +1,6 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { FilterChoice } from '@/components/ui/FilterChoice';
+import { Button } from '@/components/ui/Button';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import './import-review.css';
@@ -474,23 +477,26 @@ export function ImportReview({
       )}
       {/* ── Auto-assign notification ──────────────────────────────────────── */}
       {autoAssignedCount > 0 && (
-        <button
-          onClick={() => setFilter(filter === 'auto_assigned' ? 'all' : 'auto_assigned')}
-          className="w-full text-left flex items-start space-x-3 bg-primary/5 border border-primary/20 rounded-lg p-3 text-sm hover:bg-primary/10 transition-colors"
-        >
-          <Sparkles className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
-          <div>
-            <span className="font-semibold text-text-primary">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-elevated px-3 py-2">
+          <div className="flex min-w-0 items-center gap-1">
+            <Sparkles className="mr-1 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="text-sm font-medium text-text-primary">
               {t('review.autoAssignedCount', { count: autoAssignedCount })}
-            </span>{' '}
-            <span className="text-text-secondary">{t('review.autoAssignedDescription')}</span>
-            <span className="ml-2 text-xs text-primary underline underline-offset-2">
-              {filter === 'auto_assigned'
-                ? t('review.filters.showAll')
-                : t('review.filters.viewThese')}
             </span>
+            <HelpTooltip text={t('review.autoAssignedDescription')} />
           </div>
-        </button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={filter === 'auto_assigned'}
+            onClick={() => setFilter(filter === 'auto_assigned' ? 'all' : 'auto_assigned')}
+          >
+            {filter === 'auto_assigned'
+              ? t('review.filters.showAll')
+              : t('review.filters.viewThese')}
+          </Button>
+        </div>
       )}
 
       {/* ── Stats bar & filter buttons ────────────────────────────────────── */}
@@ -535,7 +541,7 @@ export function ImportReview({
           )}
         </div>
 
-        <div className="flex space-x-2 flex-wrap gap-y-2">
+        <div className="flex flex-wrap gap-1">
           {(['all', 'duplicates', 'errors', 'uncategorized'] as FilterType[]).map(f => {
             const count =
               f === 'duplicates'
@@ -547,23 +553,13 @@ export function ImportReview({
                     : null;
             if (f !== 'all' && count === 0) return null;
             return (
-              <button
+              <FilterChoice
                 key={f}
+                selected={filter === f}
                 onClick={() => {
                   if (posted && filter !== f) setSelectedRows(new Set());
                   setFilter(f);
                 }}
-                className={`px-3 py-1 text-sm rounded-md transition-colors capitalize ${
-                  filter === f
-                    ? f === 'all'
-                      ? 'bg-primary text-white'
-                      : f === 'duplicates'
-                        ? 'bg-amber-600 text-white'
-                        : f === 'errors'
-                          ? 'bg-red-600 text-white'
-                          : 'bg-amber-500 text-white'
-                    : 'bg-surface hover:bg-surface-elevated text-text-secondary'
-                }`}
               >
                 {f === 'all'
                   ? t('review.filters.all')
@@ -574,7 +570,7 @@ export function ImportReview({
                       : t('review.filters.uncategorized', {
                           count: stats.total - stats.categorized,
                         })}
-              </button>
+              </FilterChoice>
             );
           })}
         </div>
@@ -630,7 +626,7 @@ export function ImportReview({
                           <button
                             type="button"
                             onClick={() => setMappingPanelOverride(p => ({ ...p, [name]: true }))}
-                            className="text-xs text-text-tertiary hover:text-primary underline underline-offset-2"
+                            className="text-link min-h-6 text-xs"
                             title={t('review.actions.mapExisting')}
                           >
                             {t('review.labels.mapExisting')}
@@ -679,7 +675,10 @@ export function ImportReview({
                           </div>
                           {/* Cancel override — revert to "Will be created" */}
                           {showOverride && (
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t('review.actions.keepNew')}
                               type="button"
                               title={t('review.actions.keepNew')}
                               onClick={() =>
@@ -689,10 +688,10 @@ export function ImportReview({
                                   return n;
                                 })
                               }
-                              className="p-0.5 rounded text-text-tertiary hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
+                              className="text-text-secondary hover:text-error"
                             >
                               <X className="h-3.5 w-3.5" />
-                            </button>
+                            </Button>
                           )}
                         </div>
                       )}
@@ -786,7 +785,6 @@ export function ImportReview({
                         if (input) input.indeterminate = someSelected;
                       }}
                       onChange={handleSelectAll}
-                      className="rounded border-border text-primary focus:ring-primary w-4 h-4 cursor-pointer"
                       aria-label={t('review.table.selectAll')}
                     />
                     <span className="review-select-label">{t('review.table.selectAll')}</span>
@@ -889,13 +887,16 @@ export function ImportReview({
                       >
                         {/* Checkbox */}
                         <td role="cell" className="review-select">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleRowSelection(idx)}
-                            className="rounded border-border text-primary focus:ring-primary w-4 h-4 cursor-pointer"
-                            aria-label={t('review.actions.selectTransaction', { number: idx + 1 })}
-                          />
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleRowSelection(idx)}
+                              aria-label={t('review.actions.selectTransaction', {
+                                number: idx + 1,
+                              })}
+                            />
+                          </label>
                         </td>
 
                         {/* Date */}
@@ -1034,14 +1035,14 @@ export function ImportReview({
                             <button
                               type="button"
                               onClick={() => setDetailRow(idx)}
-                              className="text-sm text-primary hover:underline"
+                              className="text-link min-h-6 text-sm"
                             >
                               {t('review.details.editCategories')}
                             </button>
                           ) : (
                             <button
                               onClick={() => startEditing(idx)}
-                              className="text-xs text-amber-600 hover:text-amber-700 underline underline-offset-2 whitespace-nowrap"
+                              className="text-link min-h-6 text-xs"
                             >
                               {t('review.table.assign')}
                             </button>
@@ -1147,8 +1148,9 @@ export function ImportReview({
                             )}
                             {hasErrors && (
                               <button
+                                aria-expanded={isExpanded}
                                 onClick={() => toggleRowExpansion(idx)}
-                                className="inline-flex items-center space-x-1 focus:outline-none group"
+                                className="inline-flex items-center space-x-1 rounded-md group"
                                 title={t(
                                   isExpanded
                                     ? 'review.actions.hideErrors'
@@ -1216,22 +1218,28 @@ export function ImportReview({
                                   if (!invalidZero) commitEdit(idx);
                                 }}
                               >
-                                <button
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t('review.actions.save')}
                                   type="submit"
                                   disabled={invalidZero}
-                                  className="review-action rounded text-green-600 hover:bg-green-50 transition-colors"
+                                  className="review-action text-success hover:bg-success/10"
                                   title={t('review.actions.save')}
                                 >
                                   <Check className="h-4 w-4" />
-                                </button>
-                                <button
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t('review.actions.cancel')}
                                   type="button"
                                   onClick={cancelEdit}
-                                  className="review-action rounded text-text-tertiary hover:bg-surface-elevated transition-colors"
+                                  className="review-action text-text-secondary"
                                   title={t('review.actions.cancel')}
                                 >
                                   <X className="h-4 w-4" />
-                                </button>
+                                </Button>
                               </form>
                             ) : (
                               <>
@@ -1251,9 +1259,13 @@ export function ImportReview({
                                   ]}
                                 />
                                 {hasSplits && (
-                                  <button
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-expanded={isExpanded}
                                     onClick={() => toggleRowExpansion(idx)}
-                                    className="review-action rounded text-text-tertiary hover:text-primary hover:bg-primary/5 transition-colors"
+                                    className="review-action text-text-secondary hover:text-primary"
                                     title={t(
                                       isExpanded
                                         ? 'review.actions.collapse'
@@ -1265,7 +1277,7 @@ export function ImportReview({
                                     ) : (
                                       <ChevronRight className="h-4 w-4" />
                                     )}
-                                  </button>
+                                  </Button>
                                 )}
                               </>
                             )}

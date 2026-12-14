@@ -23,7 +23,10 @@ export function FilterToggle({
   return (
     <Button
       type="button"
-      variant={expanded || active ? 'primary' : 'outline'}
+      variant="outline"
+      className={
+        expanded || active ? 'border-primary bg-primary/10 hover:bg-primary/15' : undefined
+      }
       size={size}
       aria-expanded={expanded}
       aria-controls={expanded ? panelId : undefined}

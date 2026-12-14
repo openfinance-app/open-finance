@@ -131,10 +131,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
 
   return (
     <div className="container mx-auto xl:px-4 xl:py-8 max-w-7xl">
-      <PageHeader
-        title={t('rentalSimulator.title')}
-        description={t('rentalSimulator.description')}
-      />
+      <PageHeader title={t('rentalSimulator.title')} help={t('rentalSimulator.description')} />
       {storageError && (
         <Alert variant="error" role="alert" className="mb-4">
           <AlertDescription>{storageError}</AlertDescription>
@@ -174,21 +171,23 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
       )}
 
       {/* Simulation Header */}
-      <SimulationHeader
-        simulationType="rental_investment"
-        simulationName={simulationName}
-        onNameChange={setSimulationName}
-        onSave={handleSaveSimulation}
-        onLoad={handleLoadSimulation}
-        onDelete={deleteSimulation}
-        simulations={simulations}
-        canSave={
-          !isSaving &&
-          !hasErrors &&
-          !hasSimulationWithName(simulationName) &&
-          simulationName.trim().length > 0
-        }
-      />
+      <div className="mb-6">
+        <SimulationHeader
+          simulationType="rental_investment"
+          simulationName={simulationName}
+          onNameChange={setSimulationName}
+          onSave={handleSaveSimulation}
+          onLoad={handleLoadSimulation}
+          onDelete={deleteSimulation}
+          simulations={simulations}
+          canSave={
+            !isSaving &&
+            !hasErrors &&
+            !hasSimulationWithName(simulationName) &&
+            simulationName.trim().length > 0
+          }
+        />
+      </div>
 
       {/* Error Alerts */}
       {generalErrors.length > 0 && (

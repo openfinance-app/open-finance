@@ -5,6 +5,7 @@
  * Requirements: REQ-1.6.x
  */
 
+import { SectionTab } from '@/components/ui/SectionTab';
 import React, { useState } from 'react';
 import { Download, Table, BarChart3, PieChart, FileText, FileJson, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -14,7 +15,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
-import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 import { SummaryCards } from './SummaryCards';
 import { EvolutionChart } from './EvolutionChart';
@@ -123,55 +123,23 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
         {/* Tab Bar */}
         <div className="border-b border-border">
           <div className="flex flex-wrap gap-1 text-sm">
-            <button
-              onClick={() => setActiveTab('summary')}
-              className={cn(
-                'flex items-center gap-1.5 px-4 py-2 font-medium border-b-2 transition-colors',
-                activeTab === 'summary'
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-text-secondary hover:text-text-primary'
-              )}
-            >
+            <SectionTab selected={activeTab === 'summary'} onClick={() => setActiveTab('summary')}>
               <BarChart3 className="h-4 w-4" />
               {t('results.overview')}
-            </button>
-            <button
-              onClick={() => setActiveTab('table')}
-              className={cn(
-                'flex items-center gap-1.5 px-4 py-2 font-medium border-b-2 transition-colors',
-                activeTab === 'table'
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-text-secondary hover:text-text-primary'
-              )}
-            >
+            </SectionTab>
+            <SectionTab selected={activeTab === 'table'} onClick={() => setActiveTab('table')}>
               <Table className="h-4 w-4" />
               {t('results.table')}
-            </button>
-            <button
-              onClick={() => setActiveTab('chart')}
-              className={cn(
-                'flex items-center gap-1.5 px-4 py-2 font-medium border-b-2 transition-colors',
-                activeTab === 'chart'
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-text-secondary hover:text-text-primary'
-              )}
-            >
+            </SectionTab>
+            <SectionTab selected={activeTab === 'chart'} onClick={() => setActiveTab('chart')}>
               <PieChart className="h-4 w-4" />
               {t('results.chart')}
-            </button>
+            </SectionTab>
             {yearNAnalysis && (
-              <button
-                onClick={() => setActiveTab('yearN')}
-                className={cn(
-                  'flex items-center gap-1.5 px-4 py-2 font-medium border-b-2 transition-colors',
-                  activeTab === 'yearN'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-text-secondary hover:text-text-primary'
-                )}
-              >
+              <SectionTab selected={activeTab === 'yearN'} onClick={() => setActiveTab('yearN')}>
                 <FileText className="h-4 w-4" />
                 {t('results.yearN', { year: inputs.resale.targetYear })}
-              </button>
+              </SectionTab>
             )}
           </div>
         </div>

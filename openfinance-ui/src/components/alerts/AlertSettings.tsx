@@ -1,3 +1,6 @@
+import { FilterChoice } from '@/components/ui/FilterChoice';
+import { Switch } from '@/components/ui/Switch';
+import { Button } from '@/components/ui/Button';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import React, { useState } from 'react';
 import { isAxiosError } from 'axios';
@@ -118,16 +121,13 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="plate-label ">{t('alerts.title')}</h3>
         {!isAddingAlert && (
-          <button
-            onClick={() => setIsAddingAlert(true)}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm bg-primary text-black rounded-lg hover:bg-primary-hover transition-colors"
-          >
+          <Button type="button" size="sm" onClick={() => setIsAddingAlert(true)} className="gap-2">
             <Plus className="w-4 h-4" />
             {t('alerts.add')}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -201,14 +201,13 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
               <p className="text-xs text-text-secondary mb-2">{t('alerts.quickSelect')}</p>
               <div className="flex flex-wrap gap-2">
                 {availableThresholds.map(threshold => (
-                  <button
+                  <FilterChoice
                     key={threshold}
-                    type="button"
+                    selected={newThreshold === threshold}
                     onClick={() => setNewThreshold(threshold)}
-                    className="px-3 py-1 text-xs bg-surface-elevated hover:bg-surface-elevated/70 text-text-primary rounded transition-colors"
                   >
                     {threshold}%
-                  </button>
+                  </FilterChoice>
                 ))}
               </div>
             </div>
@@ -223,25 +222,21 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
           </div>
 
           {/* Actions */}
-          <div className="flex gap-2 mt-4">
-            <button
-              type="submit"
-              disabled={createAlert.isPending}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary text-black rounded-lg hover:bg-primary-hover transition-colors disabled:opacity-50"
-            >
+          <div className="flex flex-wrap gap-2 mt-4">
+            <Button type="submit" disabled={createAlert.isPending} className="flex-1 gap-2">
               <Check className="w-4 h-4" />
               {t('alerts.create')}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
               type="button"
               onClick={() => {
                 setIsAddingAlert(false);
                 setError(null);
               }}
-              className="px-4 py-2 bg-surface-elevated hover:bg-surface-elevated/70 text-text-primary rounded-lg transition-colors"
             >
               {t('alerts.cancel')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -296,20 +291,12 @@ function AlertSettingItem({
       className="flex items-center gap-3 p-3 bg-surface rounded-lg border border-border"
     >
       {/* Enable Toggle */}
-      <button
-        onClick={() => onToggleEnabled(!alert.isEnabled)}
+      <Switch
+        checked={alert.isEnabled}
+        onCheckedChange={onToggleEnabled}
         disabled={isUpdating || isDeleting}
-        className={`w-10 h-6 rounded-full transition-colors relative flex-shrink-0 ${
-          alert.isEnabled ? 'bg-primary' : 'bg-surface-elevated'
-        } disabled:opacity-50`}
         aria-label={t(alert.isEnabled ? 'alerts.disable' : 'alerts.enable')}
-      >
-        <div
-          className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
-            alert.isEnabled ? 'translate-x-5' : 'translate-x-1'
-          }`}
-        />
-      </button>
+      />
 
       {/* Threshold Display/Edit */}
       {isEditing ? (
@@ -334,21 +321,24 @@ function AlertSettingItem({
             className="w-20 px-2 py-1 bg-background border border-border rounded text-text-primary text-sm"
           />
           <span className="text-sm text-text-secondary">%</span>
-          <button
+          <Button
+            variant="ghost"
+            size="icon-sm"
             type="submit"
-            className="p-1 text-green-400 hover:text-green-300 transition-colors"
+            className="text-success hover:bg-success/10"
             aria-label={t('alerts.save')}
           >
             <Check className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
             type="button"
             onClick={handleCancelEdit}
-            className="p-1 text-text-secondary hover:text-text-primary transition-colors"
             aria-label={t('alerts.cancel')}
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
           {invalidThreshold && (
             <p role="alert" className="w-full text-xs text-error">
               {t('alerts.thresholdInvalid')}

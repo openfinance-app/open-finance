@@ -9,6 +9,7 @@
  *
  * Requirements: REQ-2.1.3, REQ-2.1.4 (User Authentication)
  */
+import { Button } from '@/components/ui/Button';
 import React from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
@@ -67,9 +68,15 @@ export const ProtectedRoute = React.memo(function ProtectedRoute({
       <AppLayout>
         <div role="alert" className="p-6">
           <p>{t('loadError')}</p>
-          <button type="button" className="mt-3 underline" onClick={() => void settings.refetch()}>
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            className="mt-3"
+            onClick={() => void settings.refetch()}
+          >
             {t('bulk.retry')}
-          </button>
+          </Button>
         </div>
       </AppLayout>
     );

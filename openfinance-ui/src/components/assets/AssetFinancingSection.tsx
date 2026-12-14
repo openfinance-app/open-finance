@@ -238,7 +238,7 @@ export function AssetFinancingSection({
                       ? `/assets?highlight=${row.assetId}`
                       : `/liabilities?highlight=${row.liabilityId}`
                   }
-                  className="font-medium text-primary hover:underline"
+                  className="text-link font-medium"
                 >
                   {liabilityId ? row.assetName : row.liabilityName}
                 </Link>

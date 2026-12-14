@@ -135,7 +135,7 @@ export default function BankConnectionsPage() {
             {data && !query.isError && !query.unavailable && (
               <Link
                 to={ROUTES.TRANSACTIONS + '?bankSynced=true'}
-                className="inline-flex items-center gap-2 min-h-11 px-2 text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:order-last max-sm:basis-full"
+                className="text-link inline-flex items-center gap-2 min-h-11 px-2 text-sm font-medium max-sm:order-last max-sm:basis-full"
               >
                 <BankSyncIcon className="size-4 shrink-0" aria-hidden="true" />
                 {t('viewSynced')}

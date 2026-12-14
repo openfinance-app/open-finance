@@ -101,6 +101,7 @@
   },
   "summary": {
     "totalLiabilities": "Total Liabilities",
+    "noRate": "Excl. {{currencies}} (no rate)",
     "originalPrincipal": "Original or approved principal",
     "avgInterestRate": "Avg Interest Rate",
     "incompletePayments": "Incomplete",

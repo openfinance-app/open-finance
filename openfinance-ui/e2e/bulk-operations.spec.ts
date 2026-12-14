@@ -67,7 +67,12 @@ async function selectVisible(page: Page): Promise<void> {
   const first = page.getByRole('checkbox', { name: /^Select / }).first();
   await first.focus();
   await first.check();
-  await page.getByRole('checkbox', { name: 'Select visible', exact: true }).check();
+  const all = page.getByRole('checkbox', { name: 'Select visible', exact: true });
+  if ((await page.getByRole('checkbox', { name: /^Select / }).count()) > 2) {
+    await expect(all).toHaveJSProperty('indeterminate', true);
+  }
+  await all.check();
+  await expect(all).toHaveJSProperty('indeterminate', false);
 }
 
 async function apply(page: Page, changes: Change[], succeeded: number, failed = 0): Promise<void> {

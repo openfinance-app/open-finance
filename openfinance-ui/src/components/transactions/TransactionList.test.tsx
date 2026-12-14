@@ -291,7 +291,7 @@ describe('TransactionList', () => {
       expect(splitBadge).toHaveAttribute('aria-expanded', 'false');
       expect(splitBadge).toHaveAttribute('aria-label', 'Toggle split details');
       expect(splitBadge).toHaveAttribute(
-        'title',
+        'aria-description',
         'This transaction is split across multiple categories'
       );
     });
@@ -511,11 +511,16 @@ describe('TransactionList', () => {
       expect(splitBadge).toHaveClass('select-none');
     });
 
-    it('has info variant styling', () => {
+    it('uses the info tint with a full-contrast label', () => {
       renderList();
 
       const splitBadge = screen.getByText('Split').closest('button');
-      expect(splitBadge).toHaveClass('text-accent-blue');
+      expect(splitBadge).toHaveClass(
+        'bg-accent-blue/10',
+        'border-accent-blue/30',
+        'text-text-primary'
+      );
+      expect(splitBadge?.querySelector('svg')).toHaveClass('text-accent-blue');
     });
   });
 

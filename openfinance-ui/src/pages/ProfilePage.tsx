@@ -9,10 +9,11 @@
  *
  * Note: Password change has been moved to Security Settings
  */
+import { Button } from '@/components/ui/Button';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { CheckCircle, AlertCircle } from 'lucide-react';
 import { useTranslation, Trans } from 'react-i18next';
 import { Link } from 'react-router';
 import { ROUTES } from '@/constants/routes';
@@ -120,13 +121,7 @@ export default function ProfilePage() {
             t={t}
             i18nKey="profile.description"
             components={{
-              1: (
-                <Link
-                  to={ROUTES.SETTINGS}
-                  state={{ tab: 'security' }}
-                  className="text-primary hover:underline"
-                />
-              ),
+              1: <Link to={ROUTES.SETTINGS} state={{ tab: 'security' }} className="text-link" />,
             }}
           />
         }
@@ -239,20 +234,17 @@ export default function ProfilePage() {
 
           {/* Submit Button */}
           <div className="pt-6 border-t border-border">
-            <button
+            <Button
               type="submit"
-              disabled={isSubmitting || updateProfile.isPending}
-              className="w-full px-6 py-3 bg-primary hover:bg-primary-hover disabled:bg-surface-elevated disabled:cursor-not-allowed disabled:text-text-secondary text-background font-semibold rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
+              isLoading={isSubmitting || updateProfile.isPending}
+              className="w-full"
             >
-              {isSubmitting || updateProfile.isPending ? (
-                <>
-                  <Loader2 size={20} className="animate-spin" />
-                  <span>{t('profile.updating')}</span>
-                </>
-              ) : (
-                <span>{t('profile.updateButton')}</span>
+              {t(
+                isSubmitting || updateProfile.isPending
+                  ? 'profile.updating'
+                  : 'profile.updateButton'
               )}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

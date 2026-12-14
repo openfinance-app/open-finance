@@ -1,3 +1,4 @@
+import { Label } from '@/components/ui/Label';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -54,13 +55,18 @@ export function BankOpeningReview({
           />
         </div>
         <div>
-          <label htmlFor="bank-opening" className="plate-label block mb-1">
+          <Label
+            htmlFor="bank-opening"
+            className="plate-label"
+            help={t(correction ? 'opening.correction' : 'opening.explain')}
+            descriptionId="bank-opening-estimate"
+          >
             {t('opening.title')} ({currency})
-          </label>
+          </Label>
           <NumberInput
             id="bank-opening"
             className="font-mono"
-            aria-describedby="bank-opening-hint"
+            aria-describedby="bank-opening-estimate bank-opening-hint"
             value={value}
             onChange={onChange}
             disabled={busy}
@@ -81,7 +87,7 @@ export function BankOpeningReview({
         </div>
       </div>
       <p className="text-sm text-text-secondary" id="bank-opening-hint">
-        {t(correction ? 'opening.correction' : 'opening.explain')} {t('opening.check')}
+        {t('opening.check')}
       </p>
     </section>
   );

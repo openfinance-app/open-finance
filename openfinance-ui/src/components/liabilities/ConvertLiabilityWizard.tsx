@@ -1,3 +1,5 @@
+import { Label } from '@/components/ui/Label';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -66,7 +68,7 @@ export function ConvertLiabilityWizard(props: Props) {
     <FormDialog open onOpenChange={open => !open && props.onClose()}>
       <DialogContent className="sm:max-w-[720px] max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="pr-6 break-words">{t('conversion.title')}</DialogTitle>
+          <DialogTitle className="break-words">{t('conversion.title')}</DialogTitle>
           <DialogDescription>{t('conversion.description')}</DialogDescription>
         </DialogHeader>
         <ConversionFlow {...props} />
@@ -446,15 +448,23 @@ function ConversionDetails({
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       <Steps step={step} />
-      <h3 ref={heading} tabIndex={-1} className="font-semibold focus:outline-none">
-        {t(
-          review
-            ? 'conversion.reviewTitle'
-            : step === 2
-              ? 'conversion.payments.title'
-              : 'conversion.detailsTitle'
+      <div className="flex items-center gap-1">
+        <h3 ref={heading} tabIndex={-1} className="font-semibold focus:outline-none">
+          {t(
+            review
+              ? 'conversion.reviewTitle'
+              : step === 2
+                ? 'conversion.payments.title'
+                : 'conversion.detailsTitle'
+          )}
+        </h3>
+        {!review && step !== 2 && (
+          <HelpTooltip
+            label={t('common:aboutSection', { title: t('conversion.steps.details') })}
+            text={t('conversion.termsHint')}
+          />
         )}
-      </h3>
+      </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
         <span className="text-sm text-text-secondary">{t('conversion.outstanding')}</span>
         <ConvertedAmount
@@ -491,14 +501,17 @@ function ConversionDetails({
         </div>
         {values.type === 'MORTGAGE' && (
           <div>
-            <label
+            <Label
               htmlFor="liability-conversion-property"
+              help={t('conversion.propertyHint')}
+              descriptionId="liability-conversion-property-hint"
               className="mb-1.5 block text-sm font-medium"
             >
               {t('form.linkToProperty')} {preset ? '*' : `(${t('form.optional')})`}
-            </label>
+            </Label>
             <select
               id="liability-conversion-property"
+              aria-describedby="liability-conversion-property-hint"
               {...register('realEstateId')}
               required={preset}
               aria-invalid={!!errors.realEstateId}
@@ -524,7 +537,6 @@ function ConversionDetails({
                 {errors.realEstateId.message}
               </p>
             )}
-            <p className="mt-2 text-sm text-text-secondary">{t('conversion.propertyHint')}</p>
             {propertiesQuery.isError && (
               <p role="alert" className="text-sm text-error">
                 {t('conversion.propertyError')}
@@ -532,7 +544,6 @@ function ConversionDetails({
             )}
           </div>
         )}
-        <p className="text-sm text-text-secondary">{t('conversion.termsHint')}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {(['principal', 'fundedPrincipal'] as const).map(name => (
             <div key={name}>
@@ -617,9 +628,9 @@ function ConversionDetails({
           title={t('conversion.otherDetails')}
           hasErrors={!!errors.additionalFees || !!errors.notes}
         >
-          <label htmlFor="liability-conversion-fees" className="block text-sm font-medium">
+          <Label htmlFor="liability-conversion-fees" className="block text-sm font-medium">
             {t('form.additionalFees')} ({source.currency})
-          </label>
+          </Label>
           <Controller
             name="additionalFees"
             control={control}
@@ -627,6 +638,7 @@ function ConversionDetails({
               <NumberInput
                 calculable
                 id="liability-conversion-fees"
+                aria-describedby="liability-conversion-fees-hint"
                 value={field.value}
                 onChange={field.onChange}
                 min={0}
@@ -634,7 +646,9 @@ function ConversionDetails({
               />
             )}
           />
-          <p className="text-sm text-text-secondary">{t('conversion.feesHint')}</p>
+          <p className="text-sm text-text-secondary" id="liability-conversion-fees-hint">
+            {t('conversion.feesHint')}
+          </p>
           <label htmlFor="liability-conversion-notes" className="block text-sm font-medium">
             {t('form.notes')}
           </label>

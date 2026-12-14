@@ -73,25 +73,28 @@ describe('buy or rent workflow with real calculation and form components', () =>
         target: { value: '281000' },
       });
       fireEvent.blur(screen.getByLabelText(tr('purchaseSection.propertyPrice')));
-      const heading = (section: string) =>
-        screen.getByRole('heading', { name: tr(`${section}Section.title`) });
-      const content = (section: string) => heading(section).parentElement!.nextElementSibling!;
+      const toggle = (section: string) =>
+        screen.getByRole('button', { name: tr(`${section}Section.title`) });
+      const expectExpanded = (button: HTMLElement, open: boolean) => {
+        expect(button).toHaveAttribute('aria-expanded', String(open));
+        const panel = document.getElementById(button.getAttribute('aria-controls')!);
+        if (open) expect(panel).not.toHaveAttribute('inert');
+        else expect(panel).toHaveAttribute('inert');
+      };
       for (const [first, second] of [
         ['purchase', 'rental'],
         ['market', 'resale'],
       ]) {
-        await user.click(heading(first));
-        expect(content(first)).toHaveClass('max-h-0');
-        if (width >= 1024) expect(content(second)).toHaveClass('max-h-0');
-        else expect(content(second)).not.toHaveClass('max-h-0');
-        await user.click(heading(second));
-        if (width >= 1024) {
-          expect(content(first)).not.toHaveClass('max-h-0');
-          expect(content(second)).not.toHaveClass('max-h-0');
-        } else {
-          expect(content(first)).toHaveClass('max-h-0');
-          expect(content(second)).toHaveClass('max-h-0');
-        }
+        const firstToggle = toggle(first);
+        const secondToggle = toggle(second);
+        await user.click(firstToggle);
+        expectExpanded(firstToggle, false);
+        expectExpanded(secondToggle, width < 1024);
+        secondToggle.focus();
+        await user.keyboard('{Enter}');
+        expectExpanded(firstToggle, width >= 1024);
+        expectExpanded(secondToggle, width >= 1024);
+        if (width < 1024) await user.click(firstToggle);
       }
       expect(screen.getByLabelText(tr('purchaseSection.propertyPrice'))).toHaveValue('281,000');
     }

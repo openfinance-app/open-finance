@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -48,7 +49,7 @@ export function SankeyViewport({ children }: { children: ReactNode }) {
         role="group"
         aria-label={t('cashflowSankey.chartLabel')}
         tabIndex={0}
-        title={t('cashflowSankey.zoomHint')}
+        aria-description={t('cashflowSankey.zoomHint')}
         className="h-full overflow-hidden cursor-grab active:cursor-grabbing touch-none outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
         onKeyDown={event => {
           if (event.target !== event.currentTarget) return;
@@ -103,17 +104,19 @@ export function SankeyViewport({ children }: { children: ReactNode }) {
           {children}
         </div>
       </div>
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
         onClick={() => setView(DEFAULT_VIEW)}
         disabled={view.scale === 1 && view.x === 0 && view.y === 0}
-        className="absolute bottom-2 left-2 flex items-center gap-1 bg-surface-elevated/90 rounded border border-border p-1 text-xs text-text-secondary hover:text-text-primary disabled:opacity-40"
+        className="absolute bottom-2 left-2 gap-1 text-xs"
         aria-label={t('cashflowSankey.resetZoom')}
         title={t('cashflowSankey.resetZoom')}
       >
         <Maximize2 className="w-3.5 h-3.5" />
         {Math.round(view.scale * 100)}%
-      </button>
+      </Button>
     </div>
   );
 }

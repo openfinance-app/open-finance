@@ -683,7 +683,7 @@
       "existing": "Mon apport + un prêt existant",
       "none": "Mon argent"
     },
-    "fundingLocked": "Financement verrouillé : le bien a déjà été créé avec son prêt associé. Réessayez l'achat ou annulez.",
+    "fundingLocked": "Impossible de confirmer l’achat. Les informations sont verrouillées pour que vous puissiez réessayer sans créer de doublon.",
     "fundingSource": "Source de financement",
     "interestRate": "Taux d'intérêt (%)",
     "loanAmount": "Montant du prêt",

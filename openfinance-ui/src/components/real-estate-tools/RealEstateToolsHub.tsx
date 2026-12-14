@@ -6,6 +6,7 @@
  * Requirements: REQ-4.1.1
  */
 
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import React from 'react';
 import { useNavigate } from 'react-router';
 import { Calculator, Building2, ArrowRight, BarChart3, Home, Key, Lock } from 'lucide-react';
@@ -62,35 +63,37 @@ export const RealEstateToolsHub: React.FC = () => {
       <PageHeader title={t('toolsHub.pageTitle')} description={t('toolsHub.pageDescription')} />
 
       {/* Tools Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
         {tools.map(tool => (
           <Card
             key={tool.id}
-            className={`relative overflow-hidden border-2 ${tool.locked ? 'opacity-70 border-border bg-muted/30' : tool.color}`}
+            className={`relative flex min-w-0 flex-col overflow-hidden ${tool.locked ? 'border-border bg-surface' : tool.color}`}
           >
             {/* France-only lock overlay */}
             {tool.locked && (
-              <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground border border-border z-10">
+              <div className="mx-6 mt-4 flex w-fit max-w-full items-center gap-1.5 text-xs font-medium text-text-secondary">
                 <Lock className="h-3 w-3" />
                 {t('toolsHub.franceOnly')}
               </div>
             )}
-            <CardHeader className="pb-4">
+            <CardHeader className={tool.locked ? 'pt-3 pb-3' : 'pb-3'}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="p-3 rounded-lg bg-background/80">{tool.icon}</div>
                   <div className="p-2 rounded-lg bg-background/60">{tool.secondaryIcon}</div>
                 </div>
               </div>
-              <CardTitle className="text-2xl mt-4">{tool.title}</CardTitle>
-              <CardDescription className="text-base mt-2">{tool.description}</CardDescription>
+              <CardTitle className="mt-3 text-xl text-text-primary">{tool.title}</CardTitle>
+              <CardDescription className="text-sm text-text-secondary">
+                {tool.description}
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="flex flex-1 flex-col gap-4">
               {/* Features List */}
-              <ul className="space-y-2">
+              <ul className="space-y-2 text-text-secondary">
                 {tool.features.map((feature, index) => (
                   <li key={index} className="flex items-center gap-2 text-sm">
-                    <div className="h-1.5 w-1.5 rounded-full bg-current" />
+                    <div className="size-1.5 shrink-0 rounded-full bg-current" />
                     {feature}
                   </li>
                 ))}
@@ -107,7 +110,7 @@ export const RealEstateToolsHub: React.FC = () => {
               <Button
                 size="lg"
                 variant={tool.locked ? 'secondary' : tool.buttonVariant}
-                className="w-full"
+                className="mt-auto w-full px-3 text-base"
                 disabled={tool.locked}
                 onClick={() => !tool.locked && navigate(tool.path)}
               >
@@ -130,30 +133,20 @@ export const RealEstateToolsHub: React.FC = () => {
       </div>
 
       {/* Information Section */}
-      <Card className="mt-12">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calculator className="h-5 w-5" />
-            {t('toolsHub.howToUse')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <h4 className="font-semibold mb-2">{t('toolsHub.step1Title')}</h4>
-              <p className="text-sm text-muted-foreground">{t('toolsHub.step1Description')}</p>
+      <section className="mt-6 border-t border-border pt-4">
+        <div className="flex items-center gap-1">
+          <h2 className="plate-label">{t('toolsHub.howToUse')}</h2>
+          <HelpTooltip text={t('toolsHub.tip')} />
+        </div>
+        <div className="mt-2 grid gap-2 md:grid-cols-2 md:gap-5">
+          {(['step1', 'step2'] as const).map(step => (
+            <div key={step} className="text-sm">
+              <h3 className="font-medium">{t(`toolsHub.${step}Title`)}</h3>
+              <p className="mt-1 text-text-secondary">{t(`toolsHub.${step}Description`)}</p>
             </div>
-            <div>
-              <h4 className="font-semibold mb-2">{t('toolsHub.step2Title')}</h4>
-              <p className="text-sm text-muted-foreground">{t('toolsHub.step2Description')}</p>
-            </div>
-          </div>
-
-          <div className="bg-muted/50 p-4 rounded-lg mt-4">
-            <p className="text-sm">{t('toolsHub.tip')}</p>
-          </div>
-        </CardContent>
-      </Card>
+          ))}
+        </div>
+      </section>
 
       {/* Legal Disclaimer */}
       <p className="text-xs text-muted-foreground text-center mt-8">{t('toolsHub.disclaimer')}</p>

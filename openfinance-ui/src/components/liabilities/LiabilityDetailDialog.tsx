@@ -1,3 +1,4 @@
+import { SectionTab } from '@/components/ui/SectionTab';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { Link } from 'react-router';
@@ -394,7 +395,7 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
     <div className="space-y-3">
       <Link
         to={buildTransactionsLink({ liabilityId: liability.id })}
-        className="inline-flex py-2 text-sm text-primary underline underline-offset-4"
+        className="text-link inline-flex py-2 text-sm"
       >
         {t('assets:costEntry.transactions')}
       </Link>
@@ -451,7 +452,7 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
                     <div className="text-sm text-text-primary flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                       <Link
                         to={buildTransactionsLink({ liabilityId: liability.id, highlight: tx.id })}
-                        className="truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:absolute after:inset-0"
+                        className="text-link truncate after:absolute after:inset-0"
                       >
                         {tx.description || tx.payee || t('detail.transaction', { id: tx.id })}
                       </Link>
@@ -488,7 +489,7 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
                         <>
                           <Link
                             to={`/accounts?highlight=${tx.accountId}`}
-                            className="relative z-10 text-primary hover:underline"
+                            className="text-link relative z-10"
                           >
                             {tx.accountName}
                           </Link>{' '}
@@ -606,20 +607,9 @@ export function LiabilityDetailDialog({
                 'attachments',
               ] as const
             ).map(tab => (
-              <button
-                key={tab}
-                type="button"
-                aria-pressed={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-                className={cn(
-                  'whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium',
-                  activeTab === tab
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-text-secondary hover:text-text-primary'
-                )}
-              >
+              <SectionTab key={tab} selected={activeTab === tab} onClick={() => setActiveTab(tab)}>
                 {t(tab === 'drawdowns' ? 'drawdowns.tab' : `detail.${tab}`)}
-              </button>
+              </SectionTab>
             ))}
           </nav>
 

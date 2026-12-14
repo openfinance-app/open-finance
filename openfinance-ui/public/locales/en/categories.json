@@ -74,14 +74,16 @@
   "badges": {
     "system": "System",
     "expand": "Expand",
-    "collapse": "Collapse"
+    "collapse": "Collapse",
+    "subcategory": "Subcategory"
   },
   "aria": {
     "categoryActions": "Actions for {{name}}",
     "editCategory": "Edit category",
     "deleteCategory": "Delete category",
     "viewDirectTransactions": "View direct transactions for {{name}}",
-    "viewSubtreeTransactions": "View transactions including subcategories for {{name}}"
+    "viewSubtreeTransactions": "View transactions including subcategories for {{name}}",
+    "deleteNamed": "Delete category {{name}}"
   },
   "unknownCategory": "Unknown Category",
   "loadError": {
@@ -110,7 +112,24 @@
     "create": "Create",
     "saving": "Saving...",
     "saveError": "Failed to save category. Please check your input and try again.",
-    "chooseIcon": "Choose icon {{icon}}"
+    "chooseIcon": "Choose icon {{icon}}",
+    "colors": {
+      "red": "Red",
+      "orange": "Orange",
+      "amber": "Amber",
+      "lime": "Lime",
+      "green": "Green",
+      "teal": "Teal",
+      "cyan": "Cyan",
+      "blue": "Blue",
+      "indigo": "Indigo",
+      "violet": "Violet",
+      "purple": "Purple",
+      "pink": "Pink",
+      "rose": "Rose",
+      "gray": "Gray",
+      "emerald": "Emerald"
+    }
   },
   "dialogs": {
     "delete": {

@@ -245,6 +245,26 @@ for (const width of [1440, 390]) {
     if (fr) await expect(row).toContainText('$12 625,00');
     else await expect(row).not.toContainText('$12,625.00');
     await capture(page, info, 'linked-bank');
+    if (width >= 1280) {
+      // The Difference header includes help, and a matching balance includes a checkmark.
+      for (const accountName of [checking.name, name]) {
+        const group = page.getByRole('group', { name: accountName, exact: true });
+        const columns = await group.locator('dt').evaluateAll(headings =>
+          headings.map(heading => {
+            const label = heading.firstElementChild!.getBoundingClientRect();
+            const end = heading.lastElementChild!.getBoundingClientRect();
+            const amount = heading.nextElementSibling!.firstElementChild!.getBoundingClientRect();
+            return { labelTop: label.top, amountTop: amount.top, offset: end.right - amount.right };
+          })
+        );
+        expect(columns).toHaveLength(3);
+        for (const column of columns) {
+          expect(column.offset).toBeCloseTo(0, 0);
+          expect(column.labelTop).toBeCloseTo(columns[0].labelTop, 0);
+          expect(column.amountTop).toBeCloseTo(columns[0].amountTop, 0);
+        }
+      }
+    }
     if (!fr) {
       const balance = row.getByText('€10,100.00');
       await balance.hover();

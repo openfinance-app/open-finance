@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
 import type { BuyRentResults, YearNAnalysis, YearlyResult } from '@/types/realEstateTools';
 import type { ExactDecimalFields } from '@/utils/exact-decimal';
 import { YearNAnalysisCard } from '@/components/real-estate-tools/ResultsPanel/YearNAnalysisCard';
@@ -242,12 +242,15 @@ describe('buy/rent result decisions', () => {
     }
   );
 
-  it('expands and collapses individual years without losing the other year details', () => {
+  it('expands and collapses individual years without losing the other year details', async () => {
+    const user = userEvent.setup();
     renderWithProviders(<YearlyTable results={results(100000, 90000, 100)} />);
-    const first = screen.getByRole('cell', { name: '1' });
+    const first = screen.getByRole('button', { name: 'Year 1', expanded: false });
     const second = screen.getByRole('cell', { name: '2' });
     expect(screen.queryByText('Buy Details')).not.toBeInTheDocument();
-    fireEvent.click(first);
+    first.focus();
+    await user.keyboard('{Enter}');
+    expect(first).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Advantage:', { exact: false }).textContent).toBe(
       'Advantage: purchase'
     );

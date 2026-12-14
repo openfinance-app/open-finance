@@ -765,6 +765,10 @@ describe('AssetForm', () => {
     expect(screen.getByRole('combobox', { name: 'Currency' })).toBeDisabled();
     expect(screen.getByLabelText(/Purchase Date/i, { selector: 'input' })).toBeDisabled();
     expect(screen.getByLabelText(/Quantity/i, { selector: 'input' })).toHaveAttribute('readonly');
+    expect(screen.getByText(/edit the linked transactions to correct them/i)).toBeVisible();
+    expect(screen.getByLabelText(/Quantity/i, { selector: 'input' })).toHaveAccessibleDescription(
+      /investment ledger/i
+    );
     expect(screen.queryByRole('option', { name: /Vehicle/i })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Current Price/i), {
       target: { value: '20.000000000000000001' },

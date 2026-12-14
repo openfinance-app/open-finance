@@ -79,14 +79,25 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
                       onClick={() => toggleYear(year.year)}
                     >
                       <TableCell className="font-medium">
-                        <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="-ml-2 gap-1 px-2"
+                          aria-label={`${t('yearlyTable.year')} ${year.year}`}
+                          aria-expanded={isExpanded}
+                          onClick={event => {
+                            event.stopPropagation();
+                            toggleYear(year.year);
+                          }}
+                        >
                           {isExpanded ? (
                             <ChevronUp className="h-4 w-4" />
                           ) : (
                             <ChevronDown className="h-4 w-4" />
                           )}
                           {year.year}
-                        </div>
+                        </Button>
                       </TableCell>
                       <TableCell>
                         <ConvertedAmount
@@ -336,11 +347,10 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
           </Table>
         </div>
 
-        <div className="mt-4 flex justify-center">
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button
             variant="outline"
             onClick={() => setExpandedYears(new Set(results.years.map(y => y.year)))}
-            className="mr-2"
           >
             {t('yearlyTable.expandAll')}
           </Button>

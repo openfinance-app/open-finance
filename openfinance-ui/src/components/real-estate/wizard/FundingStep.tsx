@@ -1,3 +1,4 @@
+import { Label } from '@/components/ui/Label';
 import { PurchasePaymentSelector } from '@/components/assets/PurchasePaymentSelector';
 /**
  * Wizard step 2 (Task 9): funding source (new/existing mortgage or cash), disbursement
@@ -42,12 +43,9 @@ export function FundingStep({
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <div className="mb-1.5 flex items-center gap-2">
-            <label htmlFor="wizard-source" className="text-sm font-medium">
-              {t('wizard.fundingSource')} *
-            </label>
-            {locked && <HelpTooltip text={t('wizard.fundingLocked')} />}
-          </div>
+          <label htmlFor="wizard-source" className="mb-1.5 block text-sm font-medium">
+            {t('wizard.fundingSource')} *
+          </label>
           <select
             id="wizard-source"
             value={funding.source}
@@ -162,15 +160,19 @@ export function FundingStep({
       {funding.source === 'new' && (
         <details className="border-t border-border pt-3 text-sm">
           <summary className="cursor-pointer py-2 font-medium">{t('wizard.knownTerms')}</summary>
-          <p className="py-2 text-text-secondary">{t('wizard.termsHint')}</p>
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label htmlFor="wizard-monthly" className="mb-1.5 block">
+              <Label
+                htmlFor="wizard-monthly"
+                help={t('wizard.termsHint')}
+                descriptionId="wizard-terms-hint"
+              >
                 {t('wizard.monthlyPayment')}
-              </label>
+              </Label>
               <NumberInput
                 calculable
                 id="wizard-monthly"
+                aria-describedby="wizard-terms-hint"
                 className="h-11 font-mono text-base tabular-nums md:h-10 md:text-sm"
                 value={funding.minimumPayment ?? ''}
                 min="0"
@@ -195,11 +197,12 @@ export function FundingStep({
       )}
       {funding.source === 'existing' && (
         <div className="space-y-2 text-sm">
-          <label htmlFor="wizard-receipt-mode" className="block font-medium">
+          <Label htmlFor="wizard-receipt-mode" className="block font-medium">
             {t('wizard.receiptTiming')}
-          </label>
+          </Label>
           <select
             id="wizard-receipt-mode"
+            aria-describedby={funding.loanAlreadyReceived ? 'wizard-receipt-mode-hint' : undefined}
             className="h-11 w-full rounded-lg border border-border bg-background px-3 text-base md:h-10 md:text-sm"
             value={funding.loanAlreadyReceived ? 'received' : 'new'}
             onChange={event =>
@@ -214,7 +217,9 @@ export function FundingStep({
             <option value="received">{t('wizard.alreadyReceived')}</option>
           </select>
           {funding.loanAlreadyReceived && (
-            <p className="text-text-secondary">{t('wizard.existingReceiptHint')}</p>
+            <p id="wizard-receipt-mode-hint" className="text-text-secondary">
+              {t('wizard.existingReceiptHint')}
+            </p>
           )}
         </div>
       )}
@@ -292,11 +297,12 @@ export function FundingStep({
       {Number(paymentAmount) > 0 && (
         <fieldset disabled={locked} className="space-y-3 border-t border-border pt-4">
           <div className="space-y-1 text-sm">
-            <label htmlFor="wizard-payment-mode" className="block">
-              {ta('ownership.payment')}
-            </label>
+            <Label htmlFor="wizard-payment-mode">{ta('ownership.payment')}</Label>
             <select
               id="wizard-payment-mode"
+              aria-describedby={
+                funding.paymentMode === 'existing' ? 'wizard-payment-hint' : undefined
+              }
               className="h-11 w-full rounded-lg border border-border bg-background p-2 text-base md:h-10 md:text-sm"
               value={funding.paymentMode ?? 'new'}
               onChange={event =>
@@ -309,23 +315,23 @@ export function FundingStep({
               <option value="new">{ta('ownership.newPayment')}</option>
               <option value="existing">{ta('ownership.existingPayment')}</option>
             </select>
+            {funding.paymentMode === 'existing' && (
+              <p id="wizard-payment-hint" className="text-text-secondary">
+                {ta('ownership.linkHint')}
+              </p>
+            )}
           </div>
-          {funding.paymentMode === 'existing' && (
-            <>
-              <p className="text-sm text-text-secondary">{ta('ownership.linkHint')}</p>
-              {funding.downPaymentAccountId && (
-                <PurchasePaymentSelector
-                  key={`${funding.downPaymentAccountId}-${paymentDate}-${paymentAmount}`}
-                  allowEarlier
-                  currency={currency}
-                  accountId={funding.downPaymentAccountId}
-                  amount={paymentAmount}
-                  date={paymentDate}
-                  value={funding.existingPaymentId}
-                  onChange={payment => onChange({ existingPaymentId: payment.id })}
-                />
-              )}
-            </>
+          {funding.paymentMode === 'existing' && funding.downPaymentAccountId && (
+            <PurchasePaymentSelector
+              key={`${funding.downPaymentAccountId}-${paymentDate}-${paymentAmount}`}
+              allowEarlier
+              currency={currency}
+              accountId={funding.downPaymentAccountId}
+              amount={paymentAmount}
+              date={paymentDate}
+              value={funding.existingPaymentId}
+              onChange={payment => onChange({ existingPaymentId: payment.id })}
+            />
           )}
         </fieldset>
       )}

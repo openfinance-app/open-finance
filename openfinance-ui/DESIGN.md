@@ -20,6 +20,7 @@ colors:
   text-muted: "#7d8691"
   success: "#3db28e"
   error: "#e07368"
+  error-surface: "#b0382c"
   warning: "#d29a40"
   primary-foreground: "#1a1408"
 typography:
@@ -65,6 +66,7 @@ rounded:
   row: "10px"
   control: "8px"
   chip: "6px"
+  inline: "4px"
   pill: "9999px"
 spacing:
   sidebar: "240px"
@@ -99,7 +101,7 @@ components:
     height: "40px"
     padding: "0 16px"
   button-danger:
-    backgroundColor: "{colors.error}"
+    backgroundColor: "{colors.error-surface}"
     textColor: "#ffffff"
     rounded: "{rounded.control}"
     height: "40px"
@@ -157,7 +159,7 @@ A cool charcoal-steel ground with one warm metal (aged brass) reserved for hardw
 
 ### Primary
 - **Aged Brass** (#c5a254): the hardware metal. Primary action fills (vertical gradient from Brass Bright), the focus ring, active nav marks, selection highlight, transfer-type indicators, crypto/asset accents. In light theme it deepens to Dark Brass (#7d6118) to keep ≥4.5:1 against light label text.
-- **Brass Bright** (#e3c06a): the top stop of every brass gradient (buttons, active period pills, the logomark's machined-brass stroke). Never used as a flat fill alone.
+- **Brass Bright** is the top stop of brass gradients. Use `#e3c06a` in dark mode and `#876923` in light mode so the brightest part of a hovered button still has enough contrast with its label.
 
 ### Secondary
 - **Aged Leather** (#8f7a5e): the secondary warm neutral — muted brass-brown used where a second warm tone is needed without competing with hardware brass.
@@ -182,7 +184,7 @@ A cool charcoal-steel ground with one warm metal (aged brass) reserved for hardw
 
 ### Status (machinery indicators, desaturated mineral tones)
 - **Verdigris** (#3db28e): success, gains, income amounts, transfer-destination dots.
-- **Oxblood** (#e07368): error, losses, expense amounts, delete/destructive actions.
+- **Oxblood** (`error`) marks errors, losses and expenses. Use the darker `error-surface` (`#b0382c`) under white labels on destructive actions in both themes.
 - **Aged Amber** (#d29a40): warnings, close-account actions, critical-below-exceeded alerts.
 
 ### Named Rules
@@ -246,6 +248,7 @@ The form language is machined furniture: one card radius, slightly tighter contr
 - **Transaction/ledger rows:** 10px (`rounded-[10px]`)
 - **Controls — buttons, inputs, nav items, icon tiles:** 8px (`rounded-lg`)
 - **Badges / status chips:** 6px (`rounded-md`)
+- **Checkboxes and inline link focus outlines** use 4px corners. This keeps a 16px checkbox square enough to distinguish it from a radio button.
 - **Pills — category chips, scrollbar thumbs:** fully rounded (`rounded-full`)
 - **Avatars / payee logos / connector dots:** circular
 
@@ -256,13 +259,26 @@ Signature geometry: the guilloché security rosette (`.bg-guilloche`, 120px SVG 
 ## Components
 
 ### Buttons
-Machined hardware: brass for the one primary action, steel for everything else.
+Use `Button` for actions and keep brass for the main action. Small and medium controls can grow taller when a translated label wraps.
 - **Shape:** 8px radius (`rounded-lg`); sizes sm/md/lg/icon with 44px touch floors on mobile.
 - **Primary:** vertical brass gradient (`from-brass-bright to-primary`), dark engraved text (`primary-foreground` #1a1408), semibold, with an inset top bevel (`inset_0_1px_0_0 rgb(255 255 255/0.28)`) plus a 1px contact shadow. Hover is a brightness lift (1.07); active presses down (`brightness-95 translate-y-px`).
 - **Secondary:** lifted steel plate (`bg-surface-elevated border-border-strong shadow-slot`), darkens to `bg-border` on hover.
-- **Ghost / Outline:** transparent, steel hairline for outline; hover fills `bg-surface`.
-- **Danger/Destructive:** flat oxblood fill, white text, brightness steps on hover/active.
+- **Ghost and outline** controls have a transparent background with a subtle fill on hover. Outline adds a steel border.
+- **Destructive actions** use a solid oxblood background and white text. Use `danger-ghost` for a secondary removal action.
+- **Filters and choices** use `aria-pressed` for toggle state. A brass border and a tinted fill mark a selection without competing with the primary action.
 - **Focus (all):** 2px brass ring offset against the background.
+
+### Links and checkboxes
+
+Use `Link` or `a` for navigation. Use `text-link` in prose and `buttonStyles` for a link placed alongside buttons. Keep one interactive element per action.
+
+Use native checkbox inputs with an associated label. Shared styles cover focus, checked, mixed, disabled and forced colors. Keep the 16px box inside a label with at least 44px of height on touch screens. Set the input’s `indeterminate` property for partial selection.
+
+### Contextual help
+
+Keep instructions that affect a choice in view. Examples include file limits, payment effects, warnings and how to recover from an error. On `Input`, use `helperText` for inline guidance and `help` for an optional definition or example. A validation error takes priority.
+
+Use `HelpTooltip` for optional explanations that readers can skip and still complete the task. Place the trigger beside its label so opening help cannot change the field. For a custom control, connect the tooltip’s `descriptionId` to the field’s `aria-describedby`. Keep links and actions outside the tooltip. Verify focus, Escape and touch in English and French.
 
 ### Badges
 Status plates in miniature: 6px radius, `bg-{status}/10` fill, `text-{status}`, `border-{status}/30` hairline — the tint-and-rim formula for success/error/warning/info/destructive. `default`/`secondary`/`outline` are steel variants. Tracking is `wide`; sizes sm–lg (xs–base text).

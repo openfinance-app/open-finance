@@ -63,14 +63,14 @@ describe('Finance news feed boundaries', () => {
       const olderDate = language === 'fr' ? '30/11/2025' : '11/30/2025';
       expect(screen.getByText(olderDate)).toBeVisible();
       expect(screen.getByText(language === 'fr' ? 'il y a 1 jour' : '1 day ago')).toBeVisible();
-      fireEvent.click(screen.getByRole('heading', { name: 'Market report' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Market report' }));
       expect(
         within(screen.getByRole('dialog')).getByText(
           language === 'fr' ? 'il y a 1 jour' : '1 day ago'
         )
       ).toBeVisible();
       fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-      fireEvent.click(screen.getByRole('heading', { name: 'Older report' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Older report' }));
       expect(screen.getByRole('dialog')).toHaveTextContent(olderDate);
       expect(state.query).toHaveBeenCalledWith(language);
     }
@@ -82,7 +82,7 @@ describe('Finance news feed boundaries', () => {
       feeds([{ ...item, pubDate: date, source: '' }]);
       renderWithProviders(<RssFeedCard />);
       expect(screen.getByText(i18n.t('dashboard:cards.rssFeed.recently'))).toBeVisible();
-      fireEvent.click(screen.getByRole('heading', { name: item.title }));
+      fireEvent.click(screen.getByRole('button', { name: item.title }));
       expect(screen.getByRole('dialog')).toHaveTextContent('Useful details');
       expect(within(screen.getByRole('dialog')).getByRole('link')).toHaveAttribute(
         'href',
@@ -101,7 +101,7 @@ describe('Finance news feed boundaries', () => {
       },
     ]);
     renderWithProviders(<RssFeedCard />);
-    fireEvent.click(screen.getByRole('heading', { name: 'Safe title' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Safe title' }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Readable summary');
     expect(dialog.querySelector('script')).toBeNull();

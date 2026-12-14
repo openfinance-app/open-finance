@@ -1,3 +1,5 @@
+import { Badge } from '@/components/ui/Badge';
+import { useTranslation } from 'react-i18next';
 import { LinkedText } from '@/components/ui/LinkedText';
 /**
  * AttachmentList Component
@@ -7,24 +9,14 @@ import { LinkedText } from '@/components/ui/LinkedText';
  * Display list of attachments with download/delete functionality and image preview
  */
 import { useState } from 'react';
-import {
-  Download,
-  Trash2,
-  FileText,
-  Image as ImageIcon,
-  File,
-  Table,
-  Loader2,
-  Eye,
-} from 'lucide-react';
+import { Download, Trash2, FileText, File, Table, Loader2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
-import { ImagePreviewModal } from './ImagePreviewModal';
+import { ImagePreviewModal } from '@/components/attachments/ImagePreviewModal';
 import { useAttachments, useDownloadAttachment, useDeleteAttachment } from '@/hooks/useAttachments';
 import { type Attachment, type AttachmentEntityType } from '@/types/attachment';
-import { formatDistanceToNow } from 'date-fns';
+import { useRelativeDateFormatter } from '@/utils/date';
 import { cn } from '@/lib/utils';
 
 interface AttachmentListProps {
@@ -40,6 +32,8 @@ export function AttachmentList({
   className,
   showUploadDate = true,
 }: AttachmentListProps) {
+  const { t } = useTranslation('common');
+  const relativeDate = useRelativeDateFormatter();
   const { data: attachments, isLoading } = useAttachments({ entityType, entityId });
   const { downloadAttachment, isDownloading } = useDownloadAttachment();
   const { mutate: deleteAttachment, isPending: isDeleting } = useDeleteAttachment();
@@ -54,7 +48,7 @@ export function AttachmentList({
   const imageAttachments = attachments?.filter(a => a.image) || [];
 
   const getFileIcon = (attachment: Attachment) => {
-    if (attachment.image) return ImageIcon;
+    if (attachment.image) return Eye;
     if (attachment.pdf) return FileText;
     if (attachment.fileType.includes('word')) return FileText;
     if (attachment.fileType.includes('excel') || attachment.fileType.includes('spreadsheet'))
@@ -116,7 +110,9 @@ export function AttachmentList({
       <Card className={cn('p-6', className)}>
         <div className="space-y-2">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-medium">Attachments ({attachments.length})</h3>
+            <h3 className="text-sm font-medium">
+              {t('attachments.title', { count: attachments.length })}
+            </h3>
           </div>
 
           <div className="space-y-2">
@@ -127,45 +123,30 @@ export function AttachmentList({
               return (
                 <div
                   key={attachment.id}
-                  className="flex items-center gap-3 p-3 bg-surface-elevated rounded-lg hover:bg-surface-elevated/70 transition-colors"
+                  className="flex items-center gap-2 rounded-lg bg-surface-elevated p-2 md:gap-3 md:p-3"
                 >
-                  {/* File icon */}
-                  <div
-                    className={cn(
-                      'flex-shrink-0',
-                      attachment.image && 'cursor-pointer hover:opacity-70 transition-opacity'
-                    )}
-                    onClick={() => handleImageClick(attachment)}
-                    title={attachment.image ? 'Click to preview' : undefined}
-                  >
-                    <Icon className="h-8 w-8 text-text-muted" />
-                  </div>
-
-                  {/* File info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p
-                        className={cn(
-                          'text-sm font-medium truncate',
-                          attachment.image && 'cursor-pointer hover:text-primary'
-                        )}
+                  <div className="min-w-0 flex-1">
+                    {attachment.image ? (
+                      <button
+                        type="button"
+                        className="text-link inline-flex max-w-full items-center gap-2 min-h-6 text-sm font-medium"
+                        disabled={isDeleting}
+                        aria-label={t('attachments.preview', { name: attachment.fileName })}
                         onClick={() => handleImageClick(attachment)}
-                        title={attachment.image ? 'Click to preview' : undefined}
                       >
-                        {attachment.fileName}
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{attachment.fileName}</span>
+                      </button>
+                    ) : (
+                      <p className="flex items-center gap-2 text-sm font-medium">
+                        <Icon className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+                        <span className="truncate">{attachment.fileName}</span>
                       </p>
-                      {attachment.image && (
-                        <Badge variant="default" className="text-xs">
-                          Image
-                        </Badge>
+                    )}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                      {(attachment.image || attachment.pdf) && (
+                        <Badge size="sm">{attachment.image ? 'Image' : 'PDF'}</Badge>
                       )}
-                      {attachment.pdf && (
-                        <Badge variant="default" className="text-xs">
-                          PDF
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 mt-1">
                       <span className="text-xs text-text-secondary">
                         {attachment.formattedFileSize}
                       </span>
@@ -173,9 +154,7 @@ export function AttachmentList({
                         <>
                           <span className="text-xs text-text-muted">•</span>
                           <span className="text-xs text-text-secondary">
-                            {formatDistanceToNow(new Date(attachment.uploadedAt), {
-                              addSuffix: true,
-                            })}
+                            {relativeDate(attachment.uploadedAt)}
                           </span>
                         </>
                       )}
@@ -189,23 +168,15 @@ export function AttachmentList({
 
                   {/* Actions */}
                   <div className="flex items-center gap-1">
-                    {attachment.image && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleImageClick(attachment)}
-                        disabled={isDeleting}
-                        title="Preview image"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    )}
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="icon-sm"
+                      type="button"
                       onClick={() => handleDownload(attachment)}
                       disabled={isDownloadingThis || isDeleting}
-                      title="Download"
+                      title={t('download')}
+                      aria-label={t('attachments.download', { name: attachment.fileName })}
+                      aria-busy={isDownloadingThis}
                     >
                       {isDownloadingThis ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -214,13 +185,15 @@ export function AttachmentList({
                       )}
                     </Button>
                     <Button
-                      variant="ghost"
-                      size="sm"
+                      variant="danger-ghost"
+                      size="icon-sm"
+                      type="button"
                       onClick={() => handleDeleteClick(attachment)}
                       disabled={isDownloading || isDeleting}
-                      title="Delete"
+                      title={t('delete')}
+                      aria-label={t('attachments.delete', { name: attachment.fileName })}
                     >
-                      <Trash2 className="h-4 w-4 text-red-500" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -245,9 +218,11 @@ export function AttachmentList({
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         onConfirm={handleDeleteConfirm}
-        title="Delete Attachment"
-        description={`Are you sure you want to delete "${attachmentToDelete?.fileName}"? This action cannot be undone.`}
-        confirmText="Delete"
+        title={t('attachments.deleteTitle')}
+        description={t('attachments.deleteConfirmation', {
+          name: attachmentToDelete?.fileName ?? '',
+        })}
+        confirmText={t('delete')}
         variant="danger"
       />
     </>

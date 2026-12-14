@@ -9,7 +9,7 @@ import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
  * - Color-coded status indicators (ON_TRACK / WARNING / EXCEEDED)
  */
 
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ROUTES } from '@/constants/routes';
 import { useTranslation } from 'react-i18next';
 import {
@@ -205,12 +205,9 @@ export default function BudgetProgressCard() {
         <p className="text-sm text-text-secondary text-center">
           {isError ? t('cards.budgetCard.loadError') : t('cards.budgetCard.noBudgets')}
         </p>
-        <button
-          onClick={() => navigate(ROUTES.BUDGET)}
-          className="text-xs text-primary hover:underline font-medium"
-        >
-          {t('cards.budgetCard.setUp')} →
-        </button>
+        <Link to={ROUTES.BUDGET} className="text-link inline-flex items-center gap-1 text-xs">
+          {t('cards.budgetCard.setUp')} <ArrowRight className="size-3" aria-hidden="true" />
+        </Link>
       </Card>
     );
   }
@@ -220,12 +217,9 @@ export default function BudgetProgressCard() {
       <Card className="h-full flex flex-col items-center justify-center gap-3 p-6">
         <Target className="h-8 w-8 text-text-tertiary" />
         <p className="text-sm text-text-secondary text-center">{t('cards.budgetCard.noBudgets')}</p>
-        <button
-          onClick={() => navigate(ROUTES.BUDGET)}
-          className="text-xs text-primary hover:underline font-medium"
-        >
-          {t('cards.budgetCard.createFirst')} →
-        </button>
+        <Link to={ROUTES.BUDGET} className="text-link inline-flex items-center gap-1 text-xs">
+          {t('cards.budgetCard.createFirst')} <ArrowRight className="size-3" aria-hidden="true" />
+        </Link>
       </Card>
     );
   }
@@ -266,13 +260,10 @@ export default function BudgetProgressCard() {
             {t('cards.budgetCard.title')}
             <HelpTooltip text={t('cards.budgetCard.tooltip')} side="right" />
           </CardTitle>
-          <button
-            onClick={() => navigate(ROUTES.BUDGET)}
-            className="flex items-center gap-1 text-xs text-primary hover:underline font-medium"
-          >
+          <Link to={ROUTES.BUDGET} className="text-link inline-flex items-center gap-1 text-xs">
             {t('cards.budgetCard.viewAll')}
             <ArrowRight className="h-3 w-3" />
-          </button>
+          </Link>
         </div>
       </CardHeader>
 
@@ -362,12 +353,12 @@ export default function BudgetProgressCard() {
           ))}
 
           {hasMore && (
-            <button
-              onClick={() => navigate(ROUTES.BUDGET)}
-              className="w-full text-center text-xs text-text-tertiary hover:text-primary transition-colors py-1"
+            <Link
+              to={ROUTES.BUDGET}
+              className="text-link inline-flex items-center gap-1 text-xs w-full justify-center py-1"
             >
               {t('cards.budgetCard.more', { count: sorted.length - MAX_VISIBLE })}
-            </button>
+            </Link>
           )}
         </div>
 

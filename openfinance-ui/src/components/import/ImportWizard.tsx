@@ -572,25 +572,18 @@ export function ImportWizard() {
         )}
 
       {/* ── Stepper header ─────────────────────────────────────────────── */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-text-primary flex items-center space-x-2">
-              <StepIcon className="h-6 w-6 text-primary" />
-              <span>
-                {t(
-                  isMultiFile && currentStep === 'account'
-                    ? 'wizard.files.title'
-                    : STEP_INFO[currentStep].title
-                )}
-              </span>
-            </h2>
-            <p className="text-sm text-text-secondary mt-1">
-              {currentStep === 'upload' && !skroogeJsonEnabled
-                ? t('wizard.upload.descriptionNoJson')
-                : t(STEP_INFO[currentStep].description)}
-            </p>
-          </div>
+      <div className="mb-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <h2 className="text-xl font-semibold text-text-primary flex items-center gap-2">
+            <StepIcon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              {t(
+                isMultiFile && currentStep === 'account'
+                  ? 'wizard.files.title'
+                  : STEP_INFO[currentStep].title
+              )}
+            </span>
+          </h2>
           <Button
             variant="ghost"
             size="sm"
@@ -606,6 +599,13 @@ export function ImportWizard() {
             {t('common:buttons.cancel')}
           </Button>
         </div>
+        <p className="mb-4 text-sm text-text-secondary">
+          {currentStep === 'account'
+            ? t(isMultiFile ? 'wizard.files.description' : 'wizard.accountSelection.description')
+            : currentStep === 'upload' && !skroogeJsonEnabled
+              ? t('wizard.upload.descriptionNoJson')
+              : t(STEP_INFO[currentStep].description)}
+        </p>
 
         {/* Progress steps */}
         <div className="flex items-center space-x-2">
@@ -676,9 +676,6 @@ export function ImportWizard() {
         {/* Step 2 — Select Account */}
         {currentStep === 'account' && (
           <div className="space-y-5">
-            <p className="text-sm text-text-secondary">
-              {t(isMultiFile ? 'wizard.files.description' : 'wizard.accountSelection.description')}
-            </p>
             <p className="text-sm text-text-secondary">{t('wizard.openingDateNotice')}</p>
 
             {/* ── Scenario banners ─────────────────────────────────────────── */}
@@ -771,7 +768,7 @@ export function ImportWizard() {
                       {t('upload.tryAgain')}
                     </Button>
                   )}
-                  <Button variant="outline" size="sm" onClick={resetWizard} className="bg-white">
+                  <Button variant="outline" size="sm" onClick={resetWizard}>
                     {t('wizard.accountSelection.startOver')}
                   </Button>
                 </div>
@@ -791,7 +788,7 @@ export function ImportWizard() {
                   </div>
                 </div>
                 <div className="mt-2 ml-7">
-                  <Button variant="outline" size="sm" onClick={resetWizard} className="bg-white">
+                  <Button variant="outline" size="sm" onClick={resetWizard}>
                     {t('wizard.accountSelection.startOver')}
                   </Button>
                 </div>
@@ -961,7 +958,7 @@ export function ImportWizard() {
               })}
             </p>
 
-            <div className="flex items-center space-x-2 pt-2">
+            <label className="flex items-center gap-2 text-sm text-text-secondary">
               <input
                 type="checkbox"
                 id="skipDuplicates"
@@ -980,15 +977,9 @@ export function ImportWizard() {
                       .catch(() => setStepError('errors.reviewSave'));
                   }
                 }}
-                className="rounded border-border text-primary focus:ring-primary"
               />
-              <label
-                htmlFor="skipDuplicates"
-                className="text-sm text-text-secondary cursor-pointer"
-              >
-                {t('summary.skipDuplicates')}
-              </label>
-            </div>
+              {t('summary.skipDuplicates')}
+            </label>
 
             {confirmImport.isPending && (
               <div className="flex items-center space-x-2 text-sm text-primary">
@@ -1027,7 +1018,7 @@ export function ImportWizard() {
 
       {/* ── Navigation buttons ─────────────────────────────────────────── */}
       {currentStep !== 'progress' && (
-        <div className="flex justify-between">
+        <div className="flex flex-wrap justify-between gap-2">
           <Button
             variant="secondary"
             onClick={handlePrevious}
@@ -1039,7 +1030,7 @@ export function ImportWizard() {
           </Button>
 
           <Button
-            variant="primary"
+            variant={currentStep === 'upload' && !uploadId ? 'secondary' : 'primary'}
             onClick={handleNext}
             disabled={!canGoNext() || updateTransactions.isPending}
             isLoading={

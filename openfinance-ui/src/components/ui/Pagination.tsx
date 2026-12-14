@@ -147,7 +147,7 @@ export function Pagination({
             return (
               <Button
                 key={page}
-                variant={currentPage === page ? 'primary' : 'ghost'}
+                variant="choice"
                 size="sm"
                 onClick={() => onPageChange(page)}
                 className="min-w-[36px]"

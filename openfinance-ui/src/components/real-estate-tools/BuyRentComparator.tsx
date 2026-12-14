@@ -250,7 +250,11 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
 
   return (
     <div className="container mx-auto xl:px-4 xl:py-8 max-w-7xl">
-      <PageHeader title={t('comparator.title')} description={t('comparator.description')} />
+      <PageHeader
+        title={t('comparator.title')}
+        description={t('comparator.description')}
+        help={t('comparator.commonBudget')}
+      />
       {storageError && (
         <Alert variant="error" role="alert" className="mb-4">
           <AlertDescription>{storageError}</AlertDescription>
@@ -258,7 +262,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
       )}
 
       {/* Top Bar: Simulation + Property Selector */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-2 [&>*:only-child]:col-span-full">
         <SimulationHeader
           simulationType="buy_rent"
           simulationName={simulationName}
@@ -275,13 +279,11 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
           }
         />
 
-        <div className="flex items-center">
-          <PropertySelector
-            onPropertySelect={handlePropertySelect}
-            placeholder={t('comparator.loadProperty')}
-            className="w-full"
-          />
-        </div>
+        <PropertySelector
+          onPropertySelect={handlePropertySelect}
+          placeholder={t('comparator.loadProperty')}
+          className="w-full"
+        />
       </div>
 
       {transferError && (
@@ -311,6 +313,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
             placeholder={t('comparator.originalCurrency')}
           />
           <Button
+            variant="secondary"
             disabled={!legacyCurrency || conversion.isPending}
             onClick={() =>
               legacyCurrency && void loadInCurrentCurrency(legacyInputs, legacyCurrency)
@@ -325,7 +328,6 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
           {currencyNotice}
         </p>
       )}
-      <p className="mb-4 text-sm text-muted-foreground">{t('comparator.commonBudget')}</p>
 
       {/* Summary Card */}
       <Card className="p-4 bg-muted/50 mb-6">

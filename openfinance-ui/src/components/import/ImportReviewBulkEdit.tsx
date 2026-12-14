@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -138,6 +139,12 @@ export function ImportReviewBulkEdit({
     ...new Set(rows.map(row => row.currency || row.reviewCurrency || baseCurrency)),
   ];
   const hasPair = [...selected].some(index => partners.has(index));
+  const amountHelp = [
+    currencies.length > 1 && t('review.bulkAction.nativeAmounts'),
+    hasPair && t('review.bulkAction.transferAmounts'),
+  ]
+    .filter(Boolean)
+    .join(' ');
   const editing = canApply || invalidZero || invalidTags;
   useEffect(() => {
     onDraftChange?.(editing);
@@ -182,20 +189,21 @@ export function ImportReviewBulkEdit({
         {onRemove && (
           <Button
             type="button"
-            size="sm"
-            variant="ghost"
+            size="icon-sm"
+            variant="danger-ghost"
             onClick={onRemove}
+            aria-label={t('review.actions.removeSelected')}
             title={t('review.actions.removeSelected')}
-            className="text-error"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
         )}
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="ghost"
           onClick={onClear}
+          aria-label={t('review.actions.clearSelection')}
           title={t('review.actions.clearSelection')}
         >
           <X className="h-4 w-4" />
@@ -203,7 +211,10 @@ export function ImportReviewBulkEdit({
       </div>
       <div className="review-bulk-fields">
         <div>
-          <span className="review-bulk-label">{t('review.table.category')}</span>
+          <div className="review-bulk-label">
+            {t('review.table.category')}
+            {hasPostedSplits && <HelpTooltip text={t('bank:postedReview.splitHint')} />}
+          </div>
           <CategoryCombobox
             value={category.name}
             disabled={allSplit}
@@ -216,9 +227,6 @@ export function ImportReviewBulkEdit({
             placeholder={t('review.bulkAction.setCategory')}
             className="w-full h-10"
           />
-          {hasPostedSplits && (
-            <p className="mt-1 text-xs text-text-secondary">{t('bank:postedReview.splitHint')}</p>
-          )}
         </div>
         <div>
           <span className="review-bulk-label">{t('review.table.payee')}</span>
@@ -258,18 +266,21 @@ export function ImportReviewBulkEdit({
           <DateInput form={id} id={`${id}-date`} value={date} max={today} onChange={setDate} />
         </div>
         <div>
-          <label className="review-bulk-label" htmlFor={`${id}-amount`}>
-            {t('review.table.amount')}{' '}
-            {currencies.length === 1 && (
-              <span
-                className="font-normal text-text-secondary"
-                title={currencies[0]}
-                aria-hidden="true"
-              >
-                {getCurrencySymbol(currencies[0])}
-              </span>
-            )}
-          </label>
+          <div className="review-bulk-label">
+            <label htmlFor={`${id}-amount`}>
+              {t('review.table.amount')}{' '}
+              {currencies.length === 1 && (
+                <span
+                  className="font-normal text-text-secondary"
+                  title={currencies[0]}
+                  aria-hidden="true"
+                >
+                  {getCurrencySymbol(currencies[0])}
+                </span>
+              )}
+            </label>
+            {amountHelp && <HelpTooltip text={amountHelp} descriptionId={id + '-amount-hint'} />}
+          </div>
           <NumberInput
             id={`${id}-amount`}
             form={id}
@@ -280,13 +291,17 @@ export function ImportReviewBulkEdit({
             max={MAX_IMPORT_AMOUNT}
             maxFractionDigits={18}
             error={invalidZero ? t('validation.amountZero') : undefined}
-            aria-describedby={`${id}-amount-hint`}
+            aria-describedby={
+              [currencies.length === 1 && id + '-currency', amountHelp && id + '-amount-hint']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
           />
-          <div id={`${id}-amount-hint`} className="mt-1 text-xs text-text-secondary">
-            {currencies.length > 1 && <p>{t('review.bulkAction.nativeAmounts')}</p>}
-            {currencies.length === 1 && <span className="sr-only">{currencies[0]}</span>}
-            {hasPair && <p>{t('review.bulkAction.transferAmounts')}</p>}
-          </div>
+          {currencies.length === 1 && (
+            <span id={id + '-currency'} hidden>
+              {currencies[0]}
+            </span>
+          )}
         </div>
         <div className="review-bulk-notes">
           <BulkTextField

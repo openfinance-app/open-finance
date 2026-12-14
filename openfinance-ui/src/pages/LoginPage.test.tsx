@@ -229,19 +229,11 @@ describe('LoginPage', () => {
           !btn.getAttribute('aria-label')?.toLowerCase().includes('master')
       );
     expect(toggleButton).toBeTruthy();
+    expect(toggleButton).toHaveClass('size-10', 'inline-flex', 'items-center', 'justify-center');
     expect(toggleButton).toHaveClass(
-      'h-10',
-      'w-10',
-      'inline-flex',
-      'items-center',
-      'justify-center'
-    );
-    expect(toggleButton).toHaveClass(
-      'focus-visible:outline-none',
-      'focus-visible:ring-2',
-      'focus-visible:ring-primary',
-      'focus-visible:ring-offset-2',
-      'focus-visible:ring-offset-surface'
+      'focus-visible:outline-2',
+      'focus-visible:outline-primary',
+      'focus-visible:outline-offset-2'
     );
     expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggleButton!);
@@ -288,19 +280,11 @@ describe('LoginPage', () => {
       .getAllByRole('button')
       .find(btn => btn.getAttribute('aria-label')?.toLowerCase().includes('master'));
     expect(toggleButton).toBeTruthy();
+    expect(toggleButton).toHaveClass('size-10', 'inline-flex', 'items-center', 'justify-center');
     expect(toggleButton).toHaveClass(
-      'h-10',
-      'w-10',
-      'inline-flex',
-      'items-center',
-      'justify-center'
-    );
-    expect(toggleButton).toHaveClass(
-      'focus-visible:outline-none',
-      'focus-visible:ring-2',
-      'focus-visible:ring-primary',
-      'focus-visible:ring-offset-2',
-      'focus-visible:ring-offset-surface'
+      'focus-visible:outline-2',
+      'focus-visible:outline-primary',
+      'focus-visible:outline-offset-2'
     );
     expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggleButton!);

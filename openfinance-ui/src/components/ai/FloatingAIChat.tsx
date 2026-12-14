@@ -13,6 +13,7 @@
  *
  * @since Sprint 11+ — Floating AI Chat Widget
  */
+import { Button } from '@/components/ui/Button';
 import React, { useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
@@ -259,22 +260,27 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
             </div>
 
             <div className="flex items-center gap-1">
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={handleNewConversation}
-                className="p-1.5 rounded-lg hover:bg-surface-elevated transition-colors"
                 title={t('newConversation', 'New conversation')}
                 aria-label={t('newConversation', 'New conversation')}
               >
                 <Plus className="w-4 h-4 text-text-secondary" />
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={toggleOpen}
-                className="p-1.5 rounded-lg hover:bg-surface-elevated transition-colors"
+                className="text-text-secondary"
                 title={t('minimize', 'Minimize')}
                 aria-label={t('minimize', 'Minimize chat')}
               >
-                <Minimize2 className="w-4 h-4 text-white" />
-              </button>
+                <Minimize2 className="w-4 h-4" />
+              </Button>
             </div>
           </div>
 
@@ -297,15 +303,16 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
                 </option>
               ))}
             </select>
-            <button
+            <Button
+              variant="danger-ghost"
+              size="icon-sm"
               type="button"
               onClick={handleDeleteConversation}
               disabled={!conversationId || deleteConversation.isPending}
-              className="rounded p-2 disabled:opacity-40"
               aria-label={t('history.delete')}
             >
               <Trash2 className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
           {(historyError || conversationError || conversations.error) && (
             <p role="alert" className="px-4 py-2 text-sm text-red-600">
@@ -331,10 +338,10 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
                 <div className="w-14 h-14 mb-4 rounded-full bg-surface border border-border-strong shadow-slot flex items-center justify-center">
                   <Sparkles className="w-7 h-7 text-primary" />
                 </div>
-                <h3 className="plate-label  mb-1">{t('welcome.title', 'How can I help?')}</h3>
-                <p className="text-xs text-text-secondary mb-4 max-w-xs">
-                  {t('welcome.description', 'Ask me anything about your finances.')}
-                </p>
+                <div className="mb-3">
+                  <h3 className="plate-label">{t('welcome.title', 'How can I help?')}</h3>
+                  <p className="mt-1 text-sm text-text-secondary">{t('welcome.description')}</p>
+                </div>
 
                 {/* Compact suggested prompts for widget */}
                 <div className="w-full space-y-2">
@@ -356,14 +363,17 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
                       question: t('prompts.moneySavingTips.question'),
                     },
                   ].map((p, i) => (
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       key={i}
                       onClick={() => handleSelectPrompt(p.question)}
                       disabled={sendMessage.isPending}
-                      className="w-full text-left px-3 py-2 text-sm bg-surface border border-border rounded-lg hover:border-blue-500 hover:bg-surface-elevated transition-all disabled:opacity-50"
+                      className="w-full justify-start py-2 text-left hover:border-primary"
                     >
                       {p.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -415,23 +425,17 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
       )}
 
       {/* Floating Action Button */}
-      <button
+      <Button
+        type="button"
+        variant={isOpen ? 'secondary' : 'primary'}
+        size="icon"
         onClick={toggleOpen}
-        className={cn(
-          'fixed z-40 bottom-6 right-6',
-          'w-14 h-14 rounded-full shadow-lg',
-          'flex items-center justify-center',
-          'transition-all duration-200',
-          'focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
-          isOpen
-            ? 'bg-surface-elevated text-text-primary hover:bg-surface border border-border'
-            : 'bg-gradient-to-b from-brass-bright to-primary text-primary-foreground shadow-plate-lift hover:brightness-[1.07] hover:scale-105'
-        )}
+        className="fixed z-40 bottom-4 right-4 size-12 rounded-full shadow-plate-lift md:bottom-6 md:right-6 md:size-14"
         aria-label={isOpen ? t('closeChat', 'Close chat') : t('openChat', 'Open AI Assistant')}
         aria-expanded={isOpen}
       >
         {isOpen ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
-      </button>
+      </Button>
     </>
   );
 };

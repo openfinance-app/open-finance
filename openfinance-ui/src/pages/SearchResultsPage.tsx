@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import { useViewState } from '@/hooks/useViewState';
 /**
  * SearchResultsPage Component
@@ -244,13 +245,9 @@ export default function SearchResultsPage() {
               className="absolute right-2 top-1/2 -translate-y-1/2"
             />
           </div>
-          <button
-            type="submit"
-            className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-            disabled={query.trim().length < 2}
-          >
+          <Button type="submit" disabled={query.trim().length < 2}>
             {t('common:search')}
-          </button>
+          </Button>
         </form>
       </Card>
 

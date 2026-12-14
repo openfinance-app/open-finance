@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { ExactDecimal, exactSum, distributeExact } from '@/utils/exact-decimal';
 /**
@@ -62,7 +63,7 @@ function SplitLineDetails({
         aria-expanded={open}
         aria-controls={id}
         aria-label={t('splitForm.lineDetails', { index: index + 1 })}
-        className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-primary focus-visible:underline py-1"
+        className="text-link inline-flex max-w-full items-center gap-1 py-1 text-xs"
         title={summary || undefined}
         onClick={() => {
           const invalid = fields.current?.querySelector<HTMLInputElement>('input:invalid');
@@ -103,6 +104,7 @@ export function SplitTransactionForm({
   splitKey,
 }: SplitTransactionFormProps) {
   const { t } = useTranslation('transactions');
+  const minimumHelpId = useId();
   const decimals = Math.max(
     getMonetaryScale(currency),
     decimalPlaces(totalAmount || 0),
@@ -273,17 +275,13 @@ export function SplitTransactionForm({
               >
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 w-9 p-0 text-error hover:text-error hover:bg-error/10"
+                  variant="danger-ghost"
+                  size="icon-sm"
                   onClick={() => handleRemove(index)}
                   aria-label={t('splitForm.removeLabel', { index: index + 1 })}
                   disabled={splits.length <= 2}
-                  title={
-                    splits.length <= 2
-                      ? t('splitForm.removeDisabledTitle')
-                      : t('splitForm.removeTitle')
-                  }
+                  aria-describedby={splits.length <= 2 ? minimumHelpId : undefined}
+                  title={splits.length > 2 ? t('splitForm.removeTitle') : undefined}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -305,20 +303,25 @@ export function SplitTransactionForm({
       })}
 
       <div className={compact ? 'flex flex-wrap items-center gap-x-3 py-1' : 'space-y-3'}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleAddSplit}
-          className={
-            compact
-              ? 'px-1 text-primary'
-              : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
-          }
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('splitForm.addSplit')}
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleAddSplit}
+            className={
+              compact
+                ? 'px-1 text-primary'
+                : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
+            }
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            {t('splitForm.addSplit')}
+          </Button>
+          {splits.length <= 2 && (
+            <HelpTooltip text={t('splitForm.removeDisabledTitle')} descriptionId={minimumHelpId} />
+          )}
+        </div>
 
         {splits.length >= 2 && !isValid && (
           <Button

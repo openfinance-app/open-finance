@@ -50,12 +50,7 @@ const markdownComponents: Components = {
   img: ({ alt }) => <>{alt}</>,
   // Style links
   a: ({ node: _node, children, ...props }) => (
-    <a
-      className="text-blue-600 hover:underline"
-      target="_blank"
-      rel="noopener noreferrer"
-      {...props}
-    >
+    <a className="text-link" target="_blank" rel="noopener noreferrer" {...props}>
       {children}
     </a>
   ),

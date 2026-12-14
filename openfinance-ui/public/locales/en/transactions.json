@@ -76,6 +76,8 @@
     "selectCategory": "Select category...",
     "splitTransaction": "Split transaction",
     "removeSplit": "Remove split",
+    "splitHint": "Split this transaction across categories",
+    "removeSplitHint": "Switch back to a single category",
     "description": "Description",
     "descriptionPlaceholder": "Brief description...",
     "tags": "Tags (Optional)",
@@ -202,7 +204,8 @@
     "badges": {
       "future": "Future",
       "bankSynced": "Bank sync",
-      "split": "Split"
+      "split": "Split",
+      "splitHint": "This transaction is split across multiple categories"
     },
     "aria": {
       "editTransfer": "Edit transfer (both sides will be updated)",

@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import Decimal from 'decimal.js';
 import { useTranslation } from 'react-i18next';
 import { useInputValidation } from '@/hooks/useInputValidation';
@@ -208,59 +209,76 @@ export function NumberInput({
     return placeholder;
   })();
 
+  const field = (
+    <input
+      id={id}
+      form={form}
+      ref={inputRef}
+      type="text"
+      inputMode={calculable ? 'text' : 'decimal'}
+      autoComplete="off"
+      disabled={disabled}
+      readOnly={readOnly}
+      required={required}
+      min={min}
+      max={max}
+      value={display}
+      placeholder={displayPlaceholder}
+      aria-invalid={displayedError ? 'true' : (ariaInvalid ?? 'false')}
+      aria-describedby={
+        [ariaDescribedBy, displayedError || calculationHint ? errorId : undefined]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
+      aria-label={ariaLabel}
+      data-testid={dataTestId}
+      onChange={e => {
+        setDisplay(e.target.value);
+        const canonical = parseDisplayToCanonical(e.target.value, numberFormat);
+        if (canonical !== null) commit(canonical);
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' || !isExpression || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (result === null || invalidMessage) {
+          reveal();
+          return;
+        }
+        setDisplay(formatCanonicalToDisplay(result, numberFormat));
+        commit(result);
+      }}
+      onBlur={handleBlur}
+      className={cn(
+        'flex h-10 w-full rounded-lg border bg-surface py-2 px-3 text-sm text-text-primary',
+        'placeholder:text-text-muted',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        'disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-150',
+        displayedError
+          ? 'border-error focus-visible:ring-error'
+          : 'border-border hover:border-border/80',
+        className
+      )}
+    />
+  );
   return (
     <div className="relative w-full">
-      <input
-        id={id}
-        form={form}
-        ref={inputRef}
-        type="text"
-        inputMode={calculable ? 'text' : 'decimal'}
-        title={calculable && !readOnly && !disabled ? t('input.calculationExample') : undefined}
-        autoComplete="off"
-        disabled={disabled}
-        readOnly={readOnly}
-        required={required}
-        min={min}
-        max={max}
-        value={display}
-        placeholder={displayPlaceholder}
-        aria-invalid={displayedError ? 'true' : (ariaInvalid ?? 'false')}
-        aria-describedby={
-          [ariaDescribedBy, displayedError || calculationHint ? errorId : undefined]
-            .filter(Boolean)
-            .join(' ') || undefined
-        }
-        aria-label={ariaLabel}
-        data-testid={dataTestId}
-        onChange={e => {
-          setDisplay(e.target.value);
-          const canonical = parseDisplayToCanonical(e.target.value, numberFormat);
-          if (canonical !== null) commit(canonical);
-        }}
-        onKeyDown={event => {
-          if (event.key !== 'Enter' || !isExpression || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (result === null || invalidMessage) {
-            reveal();
-            return;
-          }
-          setDisplay(formatCanonicalToDisplay(result, numberFormat));
-          commit(result);
-        }}
-        onBlur={handleBlur}
-        className={cn(
-          'flex h-10 w-full rounded-lg border bg-surface py-2 px-3 text-sm text-text-primary',
-          'placeholder:text-text-muted',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-          'disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-150',
-          displayedError
-            ? 'border-error focus-visible:ring-error'
-            : 'border-border hover:border-border/80',
-          className
-        )}
-      />
+      {calculable && !readOnly && !disabled ? (
+        <HelpTooltip
+          text={t('input.calculationExample')}
+          side="bottom"
+          suppressed={Boolean(
+            displayedError ||
+            calculationHint ||
+            (display && invalidMessage) ||
+            (ariaInvalid && ariaInvalid !== 'false')
+          )}
+        >
+          {field}
+        </HelpTooltip>
+      ) : (
+        field
+      )}
       {displayedError ? (
         <p id={errorId} role="alert" className="mt-1 text-sm text-error">
           {displayedError}

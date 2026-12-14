@@ -277,14 +277,15 @@ export function RuleActionBuilder({ actions, onChange }: RuleActionBuilderProps)
           <ActionParams action={action} index={index} onChange={handleParamChange} t={t} />
 
           {/* Remove button */}
-          <button
+          <Button
+            variant="danger-ghost"
+            size="icon-sm"
             type="button"
             onClick={() => handleRemove(index)}
-            className="p-2 rounded-lg hover:bg-surface-elevated text-red-500 shrink-0 mt-0.5"
             aria-label={t('form.removeAction')}
           >
             <Trash2 size={16} />
-          </button>
+          </Button>
         </div>
       ))}
 

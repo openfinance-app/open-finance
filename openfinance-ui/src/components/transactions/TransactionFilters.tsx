@@ -106,7 +106,6 @@ export function TransactionFilters({ filters, onFiltersChange }: TransactionFilt
             <label className="flex min-h-11 cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
-                className="size-4 shrink-0 rounded border-border accent-primary"
                 checked={!!filters.bankSynced}
                 onChange={event => handleChange('bankSynced', event.target.checked || undefined)}
               />
@@ -115,7 +114,6 @@ export function TransactionFilters({ filters, onFiltersChange }: TransactionFilt
             <label className="flex min-h-11 cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
-                className="size-4 shrink-0 rounded border-border accent-primary"
                 checked={!!filters.bankReviewPending}
                 onChange={event =>
                   handleChange('bankReviewPending', event.target.checked || undefined)
@@ -215,7 +213,7 @@ export function TransactionFilters({ filters, onFiltersChange }: TransactionFilt
                   <button
                     type="button"
                     onClick={() => setShowAllTags(value => !value)}
-                    className="min-h-9 px-2 text-xs text-text-secondary underline underline-offset-4"
+                    className="text-link min-h-9 px-2 text-xs"
                   >
                     {t(showAllTags ? 'common:formLayout.fewerTags' : 'common:formLayout.moreTags')}
                   </button>

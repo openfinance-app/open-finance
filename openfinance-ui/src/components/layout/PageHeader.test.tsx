@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
-import { PageHeader } from './PageHeader';
+import userEvent from '@testing-library/user-event';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 
 describe('PageHeader', () => {
@@ -45,5 +46,25 @@ describe('PageHeader', () => {
       />
     );
     expect(screen.getByTestId('custom-desc')).toBeInTheDocument();
+  });
+
+  it('keeps status visible and help separate from the page heading and actions', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <PageHeader
+        title="History"
+        help="Undo recent changes."
+        description="3 changes"
+        actions={<button type="button">Undo</button>}
+      />
+    );
+    expect(screen.getByRole('heading', { name: 'History', level: 1 })).toBeVisible();
+    expect(screen.getByText('3 changes')).toBeVisible();
+    expect(screen.getByRole('button', { name: /undo/i })).toBeVisible();
+    const trigger = screen.getByRole('button', { name: 'About History' });
+    expect(trigger).toHaveAccessibleDescription('Undo recent changes.');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await user.click(trigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Undo recent changes.');
   });
 });

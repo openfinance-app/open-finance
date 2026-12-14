@@ -217,7 +217,7 @@ describe('AlertSettings', () => {
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      const toggleBtn = screen.getByRole('button', { name: /disable alert/i });
+      const toggleBtn = screen.getByRole('switch', { name: /disable alert/i, checked: true });
       fireEvent.click(toggleBtn);
       expect(mockUpdateAlertMutate).toHaveBeenCalledWith(
         expect.objectContaining({ alertId: '1', data: { isEnabled: false } }),
@@ -231,7 +231,7 @@ describe('AlertSettings', () => {
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
-      const toggleBtn = screen.getByRole('button', { name: /enable alert/i });
+      const toggleBtn = screen.getByRole('switch', { name: /enable alert/i, checked: false });
       fireEvent.click(toggleBtn);
       expect(mockUpdateAlertMutate).toHaveBeenCalledWith(
         expect.objectContaining({ alertId: '2', data: { isEnabled: true } }),

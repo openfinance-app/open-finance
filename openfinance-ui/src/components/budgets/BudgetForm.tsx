@@ -10,7 +10,7 @@ import { decimalField } from '@/utils/exact-decimal';
  *
  * Form for creating and editing budgets with Zod validation
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -87,6 +87,7 @@ export function BudgetForm({
   const isEditing = !!budget;
   const { baseCurrency } = useAuthContext();
   const { t } = useTranslation('budgets');
+  const renewalHelpId = useId();
 
   const budgetSchema = useMemo(() => createBudgetSchema(t), [t]);
 
@@ -334,14 +335,14 @@ export function BudgetForm({
           </div>
         </div>
 
-        <div className="flex items-start gap-1.5">
+        <div className="flex items-center gap-1.5">
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...register('recurring')} className="accent-primary" />
+            <input type="checkbox" aria-describedby={renewalHelpId} {...register('recurring')} />
             {t('form.renewAllowance')}
           </label>
           <HelpTooltip
             text={watch('recurring') ? t('form.renewAllowanceHelp') : t('form.singleAllowanceHelp')}
-            className="mt-0.5 shrink-0"
+            descriptionId={renewalHelpId}
           />
         </div>
       </FormSection>
@@ -352,25 +353,14 @@ export function BudgetForm({
         hasErrors={!!errors.notes}
       >
         {/* Rollover checkbox */}
-        <div className="flex items-center gap-2 pt-2">
-          <input
-            id="rollover"
-            type="checkbox"
-            {...register('rollover')}
-            className="h-4 w-4 rounded border-border bg-surface text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
-          />
-          <label htmlFor="rollover" className="text-sm text-text-primary">
-            {t('form.rollover')}
-          </label>
-        </div>
+        <label className="flex items-center gap-2 text-sm text-text-primary">
+          <input id="rollover" type="checkbox" {...register('rollover')} />
+          {t('form.rollover')}
+        </label>
 
         {watch('rollover') && (
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              {...register('rolloverOverspending')}
-              className="accent-primary"
-            />
+            <input type="checkbox" {...register('rolloverOverspending')} />
             {t('form.carryOverspending')}
           </label>
         )}

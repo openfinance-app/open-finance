@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/Button';
+import { Label } from '@/components/ui/Label';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { getCurrencyDisplayName } from '@/utils/currency';
 /**
  * GeneralSettings - General user settings component
@@ -105,7 +108,12 @@ function SecondaryCurrencySelector({
         if (!open) setSearchQuery('');
       }}
     >
-      <SelectTrigger className={className} aria-label={t('general.currencies.secondaryCurrency')}>
+      <SelectTrigger
+        id="settings-secondaryCurrency"
+        aria-describedby="settings-secondaryCurrency-help"
+        className={className}
+        aria-label={t('general.currencies.secondaryCurrency')}
+      >
         <SelectValue placeholder={t('general.currencies.none')}>
           {selectedCurrency ? (
             <span className="flex items-center gap-2">
@@ -263,19 +271,20 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
     <div className="space-y-6">
       {/* Section Header */}
       <div>
-        <h2 className="plate-label  mb-2">{t('general.title')}</h2>
-        <p className="text-text-secondary text-sm">{t('general.description')}</p>
+        <h2 className="plate-label">{t('general.title')}</h2>
+        <p className="mt-1 text-sm text-text-secondary">{t('general.description')}</p>
       </div>
 
       {/* Country Section */}
       <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="flex items-center gap-2 mb-1">
+        <div className="mb-3 flex items-center gap-2">
           <Globe className="h-5 w-5 text-text-secondary" />
-          <h3 className="plate-label ">{t('general.country.sectionTitle')}</h3>
+          <h3 className="plate-label">{t('general.country.sectionTitle')}</h3>
+          <HelpTooltip text={t('general.country.description')} />
         </div>
-        <p className="text-xs text-text-secondary mb-4">{t('general.country.description')}</p>
 
         <CountrySelector
+          aria-label={t('general.country.label')}
           value={selectedCountry}
           onValueChange={handleCountryChange}
           disabled={updateSettings.isPending}
@@ -284,35 +293,37 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
           noMatch={t('general.country.noMatch')}
         />
 
+        <p className="mt-2 text-sm text-text-secondary">{t('general.country.toolNote')}</p>
         {countrySaveSuccess && (
-          <div className="mt-3 flex items-center gap-2 text-sm text-green-400">
+          <div className="mt-3 flex items-center gap-2 text-sm text-success">
             <Check className="h-4 w-4" />
             {t('general.country.updateSuccess')}
           </div>
         )}
-
-        <p className="mt-3 text-xs text-text-muted">{t('general.country.toolNote')}</p>
       </div>
 
       {/* Currencies Section — Base Currency + Secondary Currency */}
       <div className="bg-surface rounded-lg p-6 border border-border">
         {/* Section title */}
-        <h3 className="plate-label  mb-5">{t('general.currencies.sectionTitle')}</h3>
+        <h3 className="plate-label mb-5">{t('general.currencies.sectionTitle')}</h3>
 
         {/* Base Currency */}
         <div className="mb-6">
-          <label className="block text-sm font-medium text-text-secondary mb-2">
+          <Label
+            htmlFor="settings-baseCurrency"
+            descriptionId="settings-baseCurrency-help"
+            help={t('general.currencies.baseCurrencyDescription')}
+          >
             {t('general.currencies.baseCurrency')}
-          </label>
-          <p className="text-xs text-text-secondary mb-4">
-            {t('general.currencies.baseCurrencyDescription')}
-          </p>
+          </Label>
 
           <CurrencySelector
+            id="settings-baseCurrency"
+            aria-describedby="settings-baseCurrency-help"
             value={selectedCurrency}
             onValueChange={setSelectedCurrency}
             placeholder={t('general.currencies.baseCurrencyPlaceholder')}
-            className="w-full max-w-md mb-4"
+            className="mt-1 w-full max-w-md mb-3"
           />
 
           {/* Current vs. New Currency Info */}
@@ -337,34 +348,30 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
 
         {/* Secondary Currency Selector — REQ-15.1–REQ-15.4 */}
         <div className="mb-6">
-          <label className="block text-sm font-medium text-text-secondary mb-2">
+          <Label htmlFor="settings-secondaryCurrency">
             {t('general.currencies.secondaryCurrency')}
-          </label>
-          <p className="text-xs text-text-secondary mb-4">
-            {t('general.currencies.secondaryCurrencyDescription')}
-          </p>
+          </Label>
 
           {/* CurrencySelector with prepended "None" option — REQ-15.1, REQ-15.3 */}
           <SecondaryCurrencySelector
             value={secondaryCurrency ?? ''}
             onValueChange={handleSecondaryCurrencyChange}
             disabled={updateSettings.isPending}
-            className="w-full max-w-md"
+            className="mt-1 w-full max-w-md"
           />
 
-          {secondaryCurrency && (
-            <p className="mt-2 text-xs text-text-muted">
-              {t('general.currencies.secondaryAmountsNote', { currency: secondaryCurrency })}
-            </p>
-          )}
-
+          <p id="settings-secondaryCurrency-help" className="mt-2 text-sm text-text-secondary">
+            {secondaryCurrency
+              ? t('general.currencies.secondaryAmountsNote', { currency: secondaryCurrency })
+              : t('general.currencies.secondaryCurrencyDescription')}
+          </p>
           {secondarySaveError && (
-            <p role="alert" className="text-sm text-red-400">
+            <p role="alert" className="text-sm text-error">
               {t('general.currencies.updateError')}
             </p>
           )}
           {secondarySaveSuccess && (
-            <div className="mt-3 flex items-center gap-2 text-sm text-green-400">
+            <div className="mt-3 flex items-center gap-2 text-sm text-success">
               <Check className="h-4 w-4" />
               {secondaryCurrency
                 ? t('general.currencies.secondaryUpdateSuccess', { currency: secondaryCurrency })
@@ -379,35 +386,33 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
         {/* Error Message */}
         {updateBaseCurrency.isError && (
           <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
-            <p className="text-sm text-red-400">{t('general.currencies.updateError')}</p>
+            <p className="text-sm text-error">{t('general.currencies.updateError')}</p>
           </div>
         )}
 
         {/* Success Message */}
         {showSuccess && (
           <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 rounded-lg flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-400" />
-            <p className="text-sm text-green-400">
+            <Check className="h-4 w-4 text-success" />
+            <p className="text-sm text-success">
               {t('general.currencies.updateSuccess', { currency: selectedCurrency })}
             </p>
           </div>
         )}
 
         {/* Save Button */}
-        <button
+        <Button
+          type="button"
           onClick={handleSave}
-          disabled={updateBaseCurrency.isPending || !hasChanges}
-          className="px-6 py-2.5 bg-primary text-black font-semibold rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          isLoading={updateBaseCurrency.isPending}
+          disabled={!hasChanges}
         >
-          {updateBaseCurrency.isPending ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t('general.currencies.saving')}
-            </>
-          ) : (
-            t('general.currencies.saveChanges')
+          {t(
+            updateBaseCurrency.isPending
+              ? 'general.currencies.saving'
+              : 'general.currencies.saveChanges'
           )}
-        </button>
+        </Button>
 
         {!hasChanges && (
           <p className="text-xs text-text-muted mt-2">{t('general.currencies.noChanges')}</p>

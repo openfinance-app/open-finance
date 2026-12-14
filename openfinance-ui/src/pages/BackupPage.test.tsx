@@ -123,7 +123,9 @@ describe('BackupPage', () => {
     renderWithProviders(<BackupPage />);
     const buttons = screen.getAllByRole('button', { name: /create backup/i });
     await user.click(buttons[0]);
-    expect(screen.getByText(/create a portable backup/i)).toBeInTheDocument();
+    expect(screen.getByText(/create a portable backup/i)).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveFocus();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('opens upload dialog', async () => {
@@ -131,7 +133,12 @@ describe('BackupPage', () => {
     renderWithProviders(<BackupPage />);
     const buttons = screen.getAllByRole('button', { name: /upload backup/i });
     await user.click(buttons[0]);
-    expect(screen.getByText(/import your user data/i)).toBeInTheDocument();
+    expect(screen.getByText(/import your user data/i)).toBeVisible();
+    const chooser = screen.getByLabelText(/Click to select backup file/i);
+    expect(chooser).toHaveFocus();
+    expect(chooser).toHaveAccessibleDescription(/Only .ofbak files up to 100 MB/);
+    expect(screen.getByText(/This replaces your current user data/)).toBeVisible();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('calls createBackup when confirmed', async () => {

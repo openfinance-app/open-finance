@@ -1,3 +1,7 @@
+import { Switch } from '@/components/ui/Switch';
+import { Label } from '@/components/ui/Label';
+import { Button, type ButtonProps } from '@/components/ui/Button';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { formatDecimal } from '@/utils/format';
 /**
  * DisplaySettings - Display preferences component
@@ -13,7 +17,7 @@ import { formatDecimal } from '@/utils/format';
  *
  * Requirements: REQ-6.3 (User Settings & Preferences), REQ-15.1–REQ-15.4
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { Moon, Sun, Calendar, Check, DollarSign, Hash, Percent } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useUserSettings, useUpdateUserSettings } from '@/hooks/useUserSettings';
@@ -28,6 +32,34 @@ import {
   SETTINGS_SUCCESS_MESSAGE_DURATION_MS,
   EXTENDED_MESSAGE_DURATION_MS,
 } from '@/constants/timing';
+
+/** Keep the preview and explanation inside the same selection target. */
+function DisplayChoice({
+  description,
+  children,
+  ...props
+}: ButtonProps & { description?: string }) {
+  const descriptionId = useId();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      aria-describedby={description ? descriptionId : undefined}
+      className="w-full min-w-0 justify-start gap-2 px-3 text-left text-sm"
+      {...props}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">{children}</span>
+        {description && (
+          <span id={descriptionId} className="mt-0.5 block text-sm font-normal text-text-secondary">
+            {description}
+          </span>
+        )}
+      </span>
+      {props['aria-pressed'] && <Check className="size-4" aria-hidden="true" />}
+    </Button>
+  );
+}
 
 type DateFormat = 'MM/DD/YYYY' | 'DD/MM/YYYY' | 'YYYY-MM-DD';
 
@@ -195,8 +227,8 @@ export function DisplaySettings() {
     <div className="space-y-6">
       {/* Section Header */}
       <div>
-        <h2 className="plate-label  mb-2">{t('display.title')}</h2>
-        <p className="text-text-secondary text-sm">{t('display.description')}</p>
+        <h2 className="plate-label">{t('display.title')}</h2>
+        <p className="mt-1 text-sm text-text-secondary">{t('display.description')}</p>
       </div>
 
       {/* Success Message */}
@@ -216,134 +248,76 @@ export function DisplaySettings() {
 
       {/* Language Selection */}
       <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-text-secondary mb-2">
-            {t('display.language.label')}
-          </label>
-        </div>
+        <h3 className="mb-3 text-sm font-medium">{t('display.language.label')}</h3>
         <LanguageSelector />
       </div>
 
       {/* Theme Selection */}
-      <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-text-secondary mb-2 flex items-center gap-2">
-            <Sun className="h-4 w-4" />
-            {t('display.theme.label')}
-          </label>
-          <p className="text-xs text-text-muted mb-4">{t('display.theme.description')}</p>
-        </div>
+      <div
+        className="bg-surface rounded-lg p-6 border border-border"
+        role="group"
+        aria-labelledby="display-theme"
+        aria-description={t('display.theme.description')}
+      >
+        <h3 id="display-theme" className="mb-3 flex items-center gap-2 text-sm font-medium">
+          <Sun className="h-4 w-4" />
+          {t('display.theme.label')}
+        </h3>
 
-        <div className="grid grid-cols-2 gap-4">
-          {/* Dark Theme Option */}
-          <button
-            aria-label="Dark theme"
-            onClick={() => handleThemeChange('dark')}
-            disabled={updateSettings.isPending}
-            className={`relative p-4 rounded-lg border-2 transition-all ${
-              theme === 'dark'
-                ? 'border-primary bg-primary/10'
-                : 'border-border bg-surface-elevated hover:border-text-muted'
-            } ${updateSettings.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
-          >
-            <div className="flex items-center gap-3 mb-2">
-              <Moon className="h-5 w-5 text-primary" />
-              <span className="text-text-primary font-medium">{t('display.theme.dark')}</span>
-            </div>
-            <p className="text-xs text-text-muted text-left">
-              {t('display.theme.darkDescription')}
-            </p>
-            {theme === 'dark' && (
-              <div className="absolute top-2 right-2">
-                <div className="h-2 w-2 rounded-full bg-primary" />
-              </div>
-            )}
-          </button>
-
-          {/* Light Theme Option */}
-          <button
-            aria-label="Light theme"
-            onClick={() => handleThemeChange('light')}
-            disabled={updateSettings.isPending}
-            className={`relative p-4 rounded-lg border-2 transition-all ${
-              theme === 'light'
-                ? 'border-primary bg-primary/10'
-                : 'border-border bg-surface-elevated hover:border-text-muted'
-            } ${updateSettings.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
-          >
-            <div className="flex items-center gap-3 mb-2">
-              <Sun className="h-5 w-5 text-primary" />
-              <span className="text-text-primary font-medium">{t('display.theme.light')}</span>
-            </div>
-            <p className="text-xs text-text-muted text-left">
-              {t('display.theme.lightDescription')}
-            </p>
-            {theme === 'light' && (
-              <div className="absolute top-2 right-2">
-                <div className="h-2 w-2 rounded-full bg-primary" />
-              </div>
-            )}
-          </button>
-        </div>
-
-        {/* Theme preview swatch */}
-        <div
-          className="mt-4 grid grid-cols-2 gap-4 pointer-events-none select-none"
-          aria-hidden="true"
-        >
-          {/* Dark swatch */}
-          <div className="rounded-md overflow-hidden border border-border/50 h-14 flex">
-            <div className="w-6 bg-[#0a0a0a] shrink-0" />
-            <div className="flex-1 bg-[#1a1a1a] flex flex-col justify-center px-2 gap-1">
-              <div className="h-1.5 w-3/4 bg-white/20 rounded-full" />
-              <div className="h-1 w-1/2 bg-white/10 rounded-full" />
-            </div>
-          </div>
-          {/* Light swatch */}
-          <div className="rounded-md overflow-hidden border border-border/50 h-14 flex">
-            <div className="w-6 bg-[#f0f0f0] shrink-0" />
-            <div className="flex-1 bg-[#ffffff] flex flex-col justify-center px-2 gap-1">
-              <div className="h-1.5 w-3/4 bg-black/15 rounded-full" />
-              <div className="h-1 w-1/2 bg-black/08 rounded-full" />
-            </div>
-          </div>
+        <div className="grid gap-3 min-[480px]:grid-cols-2">
+          {(['dark', 'light'] as const).map(value => {
+            const Icon = value === 'dark' ? Moon : Sun;
+            return (
+              <DisplayChoice
+                key={value}
+                aria-label={t(`display.theme.${value}Label`)}
+                aria-pressed={theme === value}
+                onClick={() => handleThemeChange(value)}
+                disabled={updateSettings.isPending}
+                aria-description={t(`display.theme.${value}Description`)}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex h-6 w-9 items-center justify-center rounded border border-border-strong ${
+                    value === 'dark'
+                      ? 'bg-surface-dark text-surface-light'
+                      : 'bg-surface-light text-surface-dark'
+                  }`}
+                >
+                  <Icon className="size-4" />
+                </span>
+                <span>{t(`display.theme.${value}`)}</span>
+              </DisplayChoice>
+            );
+          })}
         </div>
       </div>
 
       {/* Date Format Selection */}
-      <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-text-secondary mb-2 flex items-center gap-2">
-            <Calendar className="h-4 w-4" />
-            {t('display.dateFormat.label')}
-          </label>
-          <p className="text-xs text-text-muted mb-4">{t('display.dateFormat.description')}</p>
-        </div>
+      <div
+        className="bg-surface rounded-lg p-6 border border-border"
+        role="group"
+        aria-labelledby="display-dateFormat"
+        aria-description={t('display.dateFormat.description')}
+      >
+        <h3 id="display-dateFormat" className="mb-3 flex items-center gap-2 text-sm font-medium">
+          <Calendar className="h-4 w-4" />
+          {t('display.dateFormat.label')}
+        </h3>
 
         <div className="space-y-3">
           {(['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'] as DateFormat[]).map(format => (
-            <button
+            <DisplayChoice
               key={format}
+              aria-pressed={dateFormat === format}
               onClick={() => handleDateFormatChange(format)}
               disabled={updateSettings.isPending}
-              className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
-                dateFormat === format
-                  ? 'border-primary bg-primary/10'
-                  : 'border-border bg-surface-elevated hover:border-text-muted'
-              } ${updateSettings.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-text-primary font-medium mb-1">{format}</div>
-                  <div className="text-sm text-text-secondary">
-                    {t('display.dateFormat.example')} {formatExample(format)}
-                  </div>
-                </div>
-                {dateFormat === format && (
-                  <div className="h-2 w-2 rounded-full bg-primary shrink-0 ml-2" />
-                )}
-              </div>
-            </button>
+              <span>{format}</span>
+              <span className="text-xs text-text-secondary">
+                {t('display.dateFormat.example')} {formatExample(format)}
+              </span>
+            </DisplayChoice>
           ))}
         </div>
       </div>
@@ -351,59 +325,41 @@ export function DisplaySettings() {
       <TimezoneSettings />
 
       {/* Number Format Selection — REQ-6.3.15 */}
-      <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-text-secondary mb-2 flex items-center gap-2">
-            <Hash className="h-4 w-4" />
-            {t('display.numberFormat.label')}
-          </label>
-          <p className="text-xs text-text-muted mb-4">{t('display.numberFormat.description')}</p>
-        </div>
+      <div
+        className="bg-surface rounded-lg p-6 border border-border"
+        role="group"
+        aria-labelledby="display-numberFormat"
+        aria-description={t('display.numberFormat.description')}
+      >
+        <h3 id="display-numberFormat" className="mb-3 flex items-center gap-2 text-sm font-medium">
+          <Hash className="h-4 w-4" />
+          {t('display.numberFormat.label')}
+        </h3>
 
         <div className="space-y-3">
           {numberFormatOptions.map(({ value, label, description, example }) => (
-            <button
+            <DisplayChoice
               key={value}
-              type="button"
               onClick={() => handleNumberFormatChange(value)}
               disabled={savingPreference}
-              className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
-                numberFormat === value
-                  ? 'border-primary bg-primary/10'
-                  : 'border-border bg-surface-elevated hover:border-text-muted'
-              }`}
               aria-pressed={numberFormat === value}
+              aria-description={description}
             >
-              <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-3 mb-1">
-                    <span className="text-text-primary font-medium">{label}</span>
-                    {/* Live preview badge */}
-                    <span
-                      className={`font-mono text-sm px-2 py-0.5 rounded ${
-                        numberFormat === value
-                          ? 'bg-primary/20 text-primary'
-                          : 'bg-surface text-text-secondary'
-                      }`}
-                      aria-label={`${t('display.dateFormat.example')} ${example}`}
-                    >
-                      {example}
-                    </span>
-                  </div>
-                  <div className="text-sm text-text-secondary">{description}</div>
-                </div>
-                {numberFormat === value && (
-                  <div className="h-2 w-2 rounded-full bg-primary shrink-0 ml-3" />
-                )}
-              </div>
-            </button>
+              <span>{label}</span>
+              <span
+                className="font-mono tabular-nums text-text-secondary"
+                aria-label={`${t('display.dateFormat.example')} ${example}`}
+              >
+                {example}
+              </span>
+            </DisplayChoice>
           ))}
         </div>
 
         {/* Live preview strip */}
         <div className="mt-5 pt-4 border-t border-border">
           <p className="text-xs text-text-muted mb-2">{t('display.numberFormat.livePreview')}</p>
-          <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="grid grid-cols-1 gap-3 text-center sm:grid-cols-3">
             <div className="bg-surface-elevated rounded-md p-3">
               <div className="text-xs text-text-muted mb-1">{t('display.numberFormat.small')}</div>
               <div className="font-mono text-sm text-text-primary">
@@ -434,74 +390,59 @@ export function DisplaySettings() {
 
       {/* Decimal Places Override */}
       <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-text-secondary mb-2 flex items-center gap-2">
+        <div className="mb-3 flex items-center gap-1">
+          <h3 className="flex items-center gap-2 text-sm font-medium">
             <Percent className="h-4 w-4" />
             {t('display.decimalPlaces.label')}
-          </label>
-          <p className="text-xs text-text-muted mb-4">{t('display.decimalPlaces.description')}</p>
+          </h3>
+          <HelpTooltip
+            text={t('display.decimalPlaces.description')}
+            label={t('common:aboutSection', { title: t('display.decimalPlaces.label') })}
+          />
         </div>
 
         {/* Enable/disable toggle */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={overrideEnabled}
-          onClick={() => handleToggleDecimalOverride(!overrideEnabled)}
-          disabled={savingPreference}
-          className={`w-full p-4 rounded-lg border-2 transition-all text-left flex items-center justify-between ${
-            overrideEnabled
-              ? 'border-primary bg-primary/10'
-              : 'border-border bg-surface-elevated hover:border-text-muted'
-          }`}
-        >
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-text-primary font-medium mb-1">
+            <Label htmlFor="decimal-override" className="cursor-pointer">
               {t('display.decimalPlaces.enableLabel')}
-            </div>
-            <div className="text-sm text-text-secondary">
+            </Label>
+            <p id="decimal-override-help" className="mt-1 text-xs text-text-secondary">
               {t('display.decimalPlaces.enableHint')}
-            </div>
+            </p>
           </div>
-          <span
-            aria-hidden="true"
-            className={`ml-3 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-              overrideEnabled ? 'bg-primary' : 'bg-surface'
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                overrideEnabled ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </span>
-        </button>
+          <Switch
+            id="decimal-override"
+            checked={overrideEnabled}
+            onCheckedChange={handleToggleDecimalOverride}
+            disabled={savingPreference}
+            aria-describedby="decimal-override-help"
+          />
+        </div>
 
         {/* Decimal-place selector (1-8) */}
-        <div className={`mt-4 ${overrideEnabled ? '' : 'opacity-50 pointer-events-none'}`}>
+        <div className="mt-4">
           <label className="block text-xs text-text-muted mb-2">
             {t('display.decimalPlaces.placesLabel')}
           </label>
           <div
-            className="grid grid-cols-8 gap-2"
+            className="grid grid-cols-4 gap-2 sm:grid-cols-8"
             role="group"
             aria-label={t('display.decimalPlaces.placesLabel')}
           >
             {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-              <button
+              <Button
                 key={n}
                 type="button"
+                variant="outline"
+                size="sm"
                 disabled={!overrideEnabled || savingPreference}
                 onClick={() => handleDecimalPlacesChange(n)}
                 aria-pressed={overrideEnabled && decimalPlaces === n}
-                className={`p-2 rounded-lg border-2 font-mono text-sm transition-all ${
-                  overrideEnabled && decimalPlaces === n
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border bg-surface-elevated text-text-secondary hover:border-text-muted'
-                }`}
+                className="px-1 font-mono"
               >
                 {n}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -516,14 +457,19 @@ export function DisplaySettings() {
       </div>
 
       {/* Currency Display Mode — REQ-11.1, REQ-11.4 */}
-      <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-text-secondary mb-2 flex items-center gap-2">
-            <DollarSign className="h-4 w-4" />
-            {t('display.currencyDisplay.label')}
-          </label>
-          <p className="text-xs text-text-muted mb-4">{t('display.currencyDisplay.description')}</p>
-        </div>
+      <div
+        className="bg-surface rounded-lg p-6 border border-border"
+        role="group"
+        aria-labelledby="display-currencyDisplay"
+        aria-description={t('display.currencyDisplay.description')}
+      >
+        <h3
+          id="display-currencyDisplay"
+          className="mb-3 flex items-center gap-2 text-sm font-medium"
+        >
+          <DollarSign className="h-4 w-4" />
+          {t('display.currencyDisplay.label')}
+        </h3>
 
         <div className="space-y-3">
           {(
@@ -545,27 +491,15 @@ export function DisplaySettings() {
               },
             ] satisfies { value: AmountDisplayMode; label: string; description: string }[]
           ).map(({ value, label, description }) => (
-            <button
+            <DisplayChoice
               key={value}
-              type="button"
               onClick={() => handleDisplayModeChange(value)}
-              className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
-                displayMode === value
-                  ? 'border-primary bg-primary/10'
-                  : 'border-border bg-surface-elevated hover:border-text-muted'
-              }`}
               aria-pressed={displayMode === value}
+              aria-label={label}
+              description={description}
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-text-primary font-medium mb-1">{label}</div>
-                  <div className="text-sm text-text-secondary">{description}</div>
-                </div>
-                {displayMode === value && (
-                  <div className="h-2 w-2 rounded-full bg-primary shrink-0 ml-2" />
-                )}
-              </div>
-            </button>
+              {label}
+            </DisplayChoice>
           ))}
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { Label } from '@/components/ui/Label';
 import { Switch } from '@/components/ui/Switch';
 
 export function BankSyncOption({
@@ -25,24 +25,22 @@ export function BankSyncOption({
         checked={checked}
         disabled={disabled}
         onCheckedChange={onChange}
-        className="border border-border-strong bg-border-strong aria-checked:bg-primary"
         aria-describedby={id + '-hint'}
       />
-      <div className={tooltip ? 'flex items-center gap-1' : 'min-w-0'}>
-        <label className="block cursor-pointer text-sm font-medium leading-6" htmlFor={id}>
-          {label}
-        </label>
-        {tooltip && (
-          <HelpTooltip text={hint} className="size-11 shrink-0 justify-center md:size-6" />
-        )}
-        <p
-          id={id + '-hint'}
-          className={
-            tooltip ? 'sr-only' : 'mt-1 text-sm text-text-secondary leading-snug max-w-prose'
-          }
+      <div className="min-w-0">
+        <Label
+          className="cursor-pointer leading-6"
+          htmlFor={id}
+          help={tooltip ? hint : undefined}
+          descriptionId={id + '-hint'}
         >
-          {hint}
-        </p>
+          {label}
+        </Label>
+        {!tooltip && (
+          <p id={id + '-hint'} className="max-w-prose text-sm leading-snug text-text-secondary">
+            {hint}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -6,8 +6,9 @@
  */
 
 import React from 'react';
-import { Euro, Users, AlertTriangle, ChevronDown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Euro, Users, AlertTriangle } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/Card';
+import { ParameterSection } from '@/components/real-estate-tools/ParameterSection';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Label } from '@/components/ui/Label';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
@@ -44,24 +45,14 @@ export const RevenueSection: React.FC<RevenueSectionProps> = ({
     annualRent * (inputs.occupancyRate / 100) * (1 - inputs.badDebtRate / 100);
 
   return (
-    <Card className="h-full">
-      <CardHeader className="bg-success/10 cursor-pointer select-none pb-4" onClick={onToggle}>
-        <CardTitle className="flex items-center justify-between text-lg">
-          <span className="flex items-center gap-2">
-            <Euro className="h-5 w-5" />
-            {t('revenueSection.title')}
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-          />
-        </CardTitle>
-      </CardHeader>
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-in-out ${
-          isOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'
-        }`}
+    <Card padding="sm" className="min-w-0">
+      <ParameterSection
+        icon={Euro}
+        title={t('revenueSection.title')}
+        isOpen={isOpen}
+        onToggle={onToggle}
       >
-        <CardContent className="p-4 space-y-4">
+        <CardContent className="space-y-4">
           {/* Monthly Rent */}
           <div className="space-y-2">
             <Label htmlFor="monthlyRent">{t('revenueSection.monthlyRent')}</Label>
@@ -155,7 +146,7 @@ export const RevenueSection: React.FC<RevenueSectionProps> = ({
             </div>
           </div>
         </CardContent>
-      </div>
+      </ParameterSection>
     </Card>
   );
 };

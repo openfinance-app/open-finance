@@ -48,6 +48,8 @@ describe('Record cost from the item', () => {
         />
       );
       expect(screen.queryByRole('option', { name: /Euro account/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/already imported or recorded/i)).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Open transactions' })).toBeVisible();
       await fillCost();
       await userEvent.click(screen.getByRole('button', { name: 'Save expense' }));
       await waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -79,13 +81,15 @@ describe('Record cost from the item', () => {
         screen.getByLabelText('What was this cost for?'),
         'CAPITAL_IMPROVEMENT'
       );
-      expect(
-        screen.getByRole('checkbox', { name: 'Also update the estimated market value' })
-      ).not.toBeChecked();
+      const adjust = screen.getByRole('checkbox', {
+        name: 'Also update the estimated market value',
+      });
+      expect(adjust).toHaveAccessibleDescription(/Leave this off to keep its valuation/);
+      await userEvent.click(screen.getByRole('button', { name: /Spending more/ }));
+      expect(adjust).not.toBeChecked();
+      expect(save).not.toHaveBeenCalled();
       if (valuationChange !== '0') {
-        await userEvent.click(
-          screen.getByRole('checkbox', { name: 'Also update the estimated market value' })
-        );
+        await userEvent.click(adjust);
         fireEvent.change(screen.getByLabelText('Market-value increase (USD)'), {
           target: { value: valuationChange },
         });

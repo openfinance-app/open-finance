@@ -7,6 +7,7 @@
  *
  * Requirements: REQ-2.14.2 (Data Backup & Restore)
  */
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useNavigate } from 'react-router';
 import { ROUTES } from '@/constants/routes';
 import { Database, Clock, HardDrive, ArrowRight } from 'lucide-react';
@@ -65,20 +66,16 @@ export function BackupSettings() {
     <div className="space-y-6">
       {/* Section Header */}
       <div>
-        <h2 className="plate-label  mb-2">{t('overview.sectionTitle')}</h2>
-        <p className="text-text-secondary text-sm">{t('overview.sectionDescription')}</p>
+        <h2 className="plate-label">{t('overview.sectionTitle')}</h2>
+        <p className="mt-1 text-sm text-text-secondary">{t('overview.sectionDescription')}</p>
       </div>
 
       {/* Backup Overview Card */}
       <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Database className="h-5 w-5 text-primary" />
-            <h3 className="plate-label text-base font-medium text-text-primary">
-              {t('overview.cardTitle')}
-            </h3>
-          </div>
-          <p className="text-xs text-text-secondary">{t('overview.cardDescription')}</p>
+        <div className="mb-4 flex items-center gap-2">
+          <Database className="h-5 w-5 text-primary" />
+          <h3 className="plate-label">{t('overview.cardTitle')}</h3>
+          <HelpTooltip text={t('overview.cardDescription')} />
         </div>
 
         {/* Loading State */}
@@ -142,13 +139,6 @@ export function BackupSettings() {
           </div>
         )}
 
-        {/* Info Box */}
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 mb-6">
-          <p className="text-sm text-blue-400">
-            <strong>{t('overview.tip')}:</strong> {t('overview.tipText')}
-          </p>
-        </div>
-
         {/* Action Button */}
         <Button
           variant="primary"
@@ -161,33 +151,23 @@ export function BackupSettings() {
         </Button>
       </div>
 
-      {/* Additional Information */}
-      <div className="bg-surface rounded-lg p-6 border border-border">
-        <h3 className="plate-label text-sm font-medium text-text-primary mb-3">
+      <div className="space-y-2 text-sm text-text-secondary">
+        <p>{t('overview.tipText')}</p>
+        <div className="flex items-center gap-1">
           {t('overview.aboutTitle')}
-        </h3>
-        <ul className="space-y-2 text-sm text-text-secondary">
-          <li className="flex items-start gap-2">
-            <span className="text-primary mt-1">•</span>
-            <span>{t('overview.aboutGzip')}</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-primary mt-1">•</span>
-            <span>{t('overview.aboutChecksum')}</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-primary mt-1">•</span>
-            <span>{t('overview.aboutSafety')}</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-primary mt-1">•</span>
-            <span>{t('overview.aboutRetention')}</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-primary mt-1">•</span>
-            <span>{t('overview.aboutDownload')}</span>
-          </li>
-        </ul>
+          <HelpTooltip
+            label={t('overview.aboutTitle')}
+            text={
+              [
+                t('overview.aboutGzip'),
+                t('overview.aboutChecksum'),
+                t('overview.aboutSafety'),
+                t('overview.aboutRetention'),
+                t('overview.aboutDownload'),
+              ].join('. ') + '.'
+            }
+          />
+        </div>
       </div>
     </div>
   );

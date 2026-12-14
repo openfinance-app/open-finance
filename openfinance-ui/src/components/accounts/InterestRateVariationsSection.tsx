@@ -1,3 +1,4 @@
+import { Label } from '@/components/ui/Label';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal, decimalField } from '@/utils/exact-decimal';
@@ -165,11 +166,10 @@ export function InterestRateVariationsSection({
       {/* Header */}
       <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div className="min-w-0 flex-1">
-          <h2 className="plate-label mr-1.5 inline">{t('interest.historyTitle')}</h2>
-          <HelpTooltip text={t('interest.estimateExplanation')} />
-          <p className="text-sm text-text-secondary mb-3">{t('interest.historyDescription')}</p>
+          <h2 className="plate-label">{t('interest.historyTitle')}</h2>
+          <p className="mt-1 text-sm text-text-secondary">{t('interest.historyDescription')}</p>
           {/* Summary pills */}
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="mt-2 flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-1.5 bg-surface border border-border rounded-lg px-3 py-1.5">
               <span className="text-xs text-text-muted">{t('interest.earnedSoFar')}</span>
               <span className="text-sm font-mono font-semibold text-text-primary">
@@ -201,6 +201,7 @@ export function InterestRateVariationsSection({
                 )}
               </span>
             </div>
+            <HelpTooltip text={t('interest.estimateExplanation')} />
           </div>
         </div>
         <Button onClick={() => openEditor(null)} size="sm" className="shrink-0">
@@ -402,9 +403,17 @@ export function InterestRateVariationsSection({
 
             <div className="grid gap-3 sm:grid-cols-2">
               {(['creditValueDateMode', 'debitValueDateMode'] as const).map(field => (
-                <label key={field} className="text-sm">
-                  {t(`interest.${field}`)}
+                <div key={field} className="text-sm">
+                  <Label
+                    htmlFor={field}
+                    help={t('interest.valueDateHelp')}
+                    descriptionId={field + '-help'}
+                  >
+                    {t(`interest.${field}`)}
+                  </Label>
                   <select
+                    id={field}
+                    aria-describedby={field + '-help'}
                     {...register(field)}
                     className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2"
                   >
@@ -414,7 +423,7 @@ export function InterestRateVariationsSection({
                       </option>
                     ))}
                   </select>
-                </label>
+                </div>
               ))}
               <label className="text-sm sm:col-span-2">
                 {t('interest.dayCountBasis')}
@@ -430,7 +439,6 @@ export function InterestRateVariationsSection({
                 </select>
               </label>
             </div>
-            <p className="text-xs text-text-secondary">{t('interest.valueDateHelp')}</p>
             {(createVariation.error || updateVariation.error) && (
               <p role="alert" className="text-sm text-error">
                 {(editingRate ? updateVariation.error : createVariation.error)?.message}

@@ -629,7 +629,7 @@ describe('CategoriesPage', () => {
     );
   });
   it.each([undefined, 1])(
-    'creates a category with parent %s and the selected icon',
+    'creates a category with parent %s and the selected color and icon',
     async parent => {
       renderWithProviders(<CategoriesPage />);
       fireEvent.click(screen.getByRole('button', { name: 'Add Category' }));
@@ -640,6 +640,9 @@ describe('CategoriesPage', () => {
         fireEvent.change(screen.getByLabelText('Parent Category (Optional)'), {
           target: { value: String(parent) },
         });
+      const blue = screen.getByRole('button', { name: 'Blue', pressed: false });
+      fireEvent.click(blue);
+      expect(blue).toHaveAttribute('aria-pressed', 'true');
       fireEvent.click(screen.getByRole('button', { name: 'Choose icon 🎁' }));
       expect(screen.getByRole('button', { name: 'Choose icon 🎁' })).toHaveAttribute(
         'aria-pressed',
@@ -651,7 +654,7 @@ describe('CategoriesPage', () => {
           name: 'New category',
           parentId: parent ?? null,
           icon: '🎁',
-          color: expect.any(String),
+          color: '#3B82F6',
         })
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

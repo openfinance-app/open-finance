@@ -529,9 +529,9 @@ describe('TransactionForm', () => {
           name: 'Withdraw investment units',
         })
       ).toBeDisabled();
-      expect(
-        screen.getByText(/Investment operations require a transaction without category splits/)
-      ).toBeVisible();
+      expect(screen.getByLabelText('Operation')).toHaveAccessibleDescription(
+        /Investment operations require a transaction without category splits/
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Remove split', exact: true }));
       expect(
         within(screen.getByLabelText('Operation')).getByRole('option', {
@@ -985,9 +985,9 @@ describe('TransactionForm', () => {
         // "Amazon" → categoryId 10 (Shopping/EXPENSE), type defaults to EXPENSE → should match
         // The text is split across elements: "Auto-filled from payee: " + <span>Amazon</span>
         // Use textContent check on the container paragraph
-        const container = document.querySelector('.bg-emerald-500\\/10');
-        expect(container).toBeInTheDocument();
-        expect(container?.textContent).toMatch(/auto-filled from payee:\s*amazon/i);
+        expect(screen.getByText(/auto-filled from payee/i)).toHaveTextContent(
+          /auto-filled from payee:\s*amazon/i
+        );
       });
     });
 
@@ -1078,16 +1078,16 @@ describe('TransactionForm', () => {
       await selectPayee('Amazon');
 
       await waitFor(() => {
-        const container = document.querySelector('.bg-emerald-500\\/10');
-        expect(container).toBeInTheDocument();
-        expect(container?.textContent).toMatch(/auto-filled from payee:\s*amazon/i);
+        expect(screen.getByText(/auto-filled from payee/i)).toHaveTextContent(
+          /auto-filled from payee:\s*amazon/i
+        );
       });
 
       // Step 2: user manually picks a different category (Entertainment = 30)
       await selectCategory(30);
 
       await waitFor(() => {
-        expect(document.querySelector('.bg-emerald-500\\/10')).not.toBeInTheDocument();
+        expect(screen.queryByText(/auto-filled from payee/i)).not.toBeInTheDocument();
       });
     });
 
@@ -1097,16 +1097,16 @@ describe('TransactionForm', () => {
       await selectPayee('Amazon');
 
       await waitFor(() => {
-        const container = document.querySelector('.bg-emerald-500\\/10');
-        expect(container).toBeInTheDocument();
-        expect(container?.textContent).toMatch(/auto-filled from payee:\s*amazon/i);
+        expect(screen.getByText(/auto-filled from payee/i)).toHaveTextContent(
+          /auto-filled from payee:\s*amazon/i
+        );
       });
 
       // Dismiss the auto-fill suggestion
       screen.getByRole('button', { name: /dismiss/i }).click();
 
       await waitFor(() => {
-        expect(document.querySelector('.bg-emerald-500\\/10')).not.toBeInTheDocument();
+        expect(screen.queryByText(/auto-filled from payee/i)).not.toBeInTheDocument();
       });
     });
 
@@ -1116,9 +1116,9 @@ describe('TransactionForm', () => {
       await selectPayee('Amazon'); // auto-fills to 10
 
       await waitFor(() => {
-        const container = document.querySelector('.bg-emerald-500\\/10');
-        expect(container).toBeInTheDocument();
-        expect(container?.textContent).toMatch(/auto-filled from payee:\s*amazon/i);
+        expect(screen.getByText(/auto-filled from payee/i)).toHaveTextContent(
+          /auto-filled from payee:\s*amazon/i
+        );
       });
 
       // Re-select the same category value (10) — the indicator should remain
@@ -1127,9 +1127,9 @@ describe('TransactionForm', () => {
       // Indicator should still be present because the value matches the auto-filled one
       // (the override logic only fires when value !== autoFilledCategory)
       await waitFor(() => {
-        const container = document.querySelector('.bg-emerald-500\\/10');
-        expect(container).toBeInTheDocument();
-        expect(container?.textContent).toMatch(/auto-filled from payee:\s*amazon/i);
+        expect(screen.getByText(/auto-filled from payee/i)).toHaveTextContent(
+          /auto-filled from payee:\s*amazon/i
+        );
       });
     });
 
@@ -1142,15 +1142,15 @@ describe('TransactionForm', () => {
       // Auto-fill from Amazon
       await selectPayee('Amazon');
       await waitFor(() => {
-        const container = document.querySelector('.bg-emerald-500\\/10');
-        expect(container).toBeInTheDocument();
-        expect(container?.textContent).toMatch(/auto-filled from payee:\s*amazon/i);
+        expect(screen.getByText(/auto-filled from payee/i)).toHaveTextContent(
+          /auto-filled from payee:\s*amazon/i
+        );
       });
 
       // Dismiss via button
       screen.getByRole('button', { name: /dismiss/i }).click();
       await waitFor(() => {
-        expect(document.querySelector('.bg-emerald-500\\/10')).not.toBeInTheDocument();
+        expect(screen.queryByText(/auto-filled from payee/i)).not.toBeInTheDocument();
       });
 
       // Switch to Spotify — categoryId is still 10 from Amazon and autoFilledCategory=null
@@ -1159,7 +1159,7 @@ describe('TransactionForm', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('category-select')).toHaveValue('10');
-        expect(document.querySelector('.bg-emerald-500\\/10')).not.toBeInTheDocument();
+        expect(screen.queryByText(/auto-filled from payee/i)).not.toBeInTheDocument();
       });
     });
   });
@@ -1363,12 +1363,12 @@ describe('TransactionForm', () => {
       expect(screen.getByText('Split transaction')).toBeInTheDocument();
     });
 
-    it('shows correct button title and aria-pressed state', async () => {
+    it('describes the split toggle and exposes its pressed state', async () => {
       renderForm();
 
       const splitButton = screen.getByRole('button', { name: /split transaction/i });
       expect(splitButton).toHaveAttribute('aria-pressed', 'false');
-      expect(splitButton).toHaveAttribute('title', 'Split this transaction across categories');
+      expect(splitButton).toHaveAccessibleDescription('Split this transaction across categories');
 
       await act(async () => {
         splitButton.click();
@@ -1378,7 +1378,7 @@ describe('TransactionForm', () => {
       // Use exact match to avoid matching "Remove split 1", "Remove split 2" from SplitTransactionForm
       const removeButton = screen.getByRole('button', { name: 'Remove split' });
       expect(removeButton).toHaveAttribute('aria-pressed', 'true');
-      expect(removeButton).toHaveAttribute('title', 'Switch back to single category');
+      expect(removeButton).toHaveAccessibleDescription('Switch back to a single category');
     });
   });
 

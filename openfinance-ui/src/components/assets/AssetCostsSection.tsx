@@ -122,7 +122,7 @@ export function AssetCostsSection({ asset }: { asset: Asset }) {
         )}
         <Link
           to={buildTransactionsLink({ assetId: asset.id })}
-          className="text-sm text-primary underline"
+          className="text-link inline-flex py-2 text-sm"
         >
           {t('costEntry.transactions')}
         </Link>

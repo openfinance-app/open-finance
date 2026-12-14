@@ -132,7 +132,8 @@
       "discard": "Discard this feed item",
       "recently": "Recently",
       "unknownSource": "Unknown Source",
-      "rssTooltip": "Latest top finance news items from configured RSS sources."
+      "rssTooltip": "Latest top finance news items from configured RSS sources.",
+      "description": "Latest finance news from top sources"
     },
     "balanceVariation": {
       "label": "Yearly Balance",

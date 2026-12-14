@@ -138,7 +138,7 @@ describe('RealEstatePage', () => {
       screen.queryByRole('dialog', { name: i18n.t('realEstate:conversion.title') })
     ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: i18n.t('realEstate:addProperty') }));
-    expect(await screen.findByText(i18n.t('realEstate:createChoice.intro'))).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t('realEstate:createChoice.intro'))).toBeVisible();
     expect(
       screen.queryByRole('dialog', { name: i18n.t('realEstate:conversion.title') })
     ).not.toBeInTheDocument();

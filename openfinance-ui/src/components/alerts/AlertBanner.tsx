@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
 import { useUnreadAlerts, useMarkAlertAsRead, useMarkAllAlertsAsRead } from '@/hooks/useAlerts';
 import { getAlertSeverity, getAlertColor, type BudgetAlert } from '@/types/alert';
@@ -17,6 +19,7 @@ import { X, AlertTriangle, AlertCircle } from 'lucide-react';
  * - Responsive design
  */
 export function AlertBanner() {
+  const { t } = useTranslation('common');
   const { data: alerts, isLoading } = useUnreadAlerts();
   const markAsRead = useMarkAlertAsRead();
   const markAllAsRead = useMarkAllAlertsAsRead();
@@ -51,16 +54,19 @@ export function AlertBanner() {
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-red-500" />
               <span className="text-sm font-semibold text-text-primary">
-                Budget Alerts ({alerts.length} unread)
+                {t('notifications.budgetUnread', { count: alerts.length })}
               </span>
             </div>
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={handleMarkAllAsRead}
               disabled={markAllAsRead.isPending}
-              className="text-xs text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
+              className="text-text-secondary"
             >
-              Mark all as read
-            </button>
+              {t('notifications.markAllRead')}
+            </Button>
           </div>
 
           {/* Alert Items */}
@@ -89,18 +95,19 @@ interface AlertItemProps {
 }
 
 function AlertItem({ alert, onMarkRead, onDismiss, isMarkingRead }: AlertItemProps) {
+  const { t } = useTranslation('common');
   const severity = getAlertSeverity(alert.threshold, alert.currentSpentPercentage);
   const severityColor = getAlertColor(severity);
 
   const Icon = severity === 'exceeded' ? AlertCircle : AlertTriangle;
 
   return (
-    <div className="flex items-start gap-3 p-3 rounded-[10px] bg-surface border border-border shadow-plate transition-all hover:bg-surface-elevated">
+    <div className="flex flex-wrap items-start gap-3 p-3 rounded-[10px] bg-surface border border-border shadow-plate transition-all hover:bg-surface-elevated">
       {/* Icon */}
       <Icon className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: severityColor }} />
 
       {/* Alert Content */}
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-[1_1_10rem]">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-sm font-semibold text-text-primary truncate">
             {alert.budgetName} ({alert.categoryName})
@@ -113,26 +120,31 @@ function AlertItem({ alert, onMarkRead, onDismiss, isMarkingRead }: AlertItemPro
           </span>
         </div>
         <p className="text-xs text-text-secondary">
-          {alert.message || `Budget exceeded ${alert.threshold}% threshold`}
+          {alert.message || t('notifications.budgetThreshold', { threshold: alert.threshold })}
         </p>
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <button
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={onMarkRead}
           disabled={isMarkingRead}
-          className="text-xs text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
+          className="text-text-secondary"
         >
-          Mark read
-        </button>
-        <button
+          {t('notifications.markRead')}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onDismiss}
-          className="text-text-secondary hover:text-text-primary transition-colors"
-          aria-label="Dismiss alert"
+          aria-label={t('aria.dismissAlert')}
         >
           <X className="w-4 h-4" />
-        </button>
+        </Button>
       </div>
     </div>
   );

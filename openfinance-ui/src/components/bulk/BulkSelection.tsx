@@ -180,7 +180,6 @@ export function SelectionCheckbox({ id, className }: { id: number; className?: s
     >
       <input
         type="checkbox"
-        className="selection-input h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         aria-label={t('bulk.selectItem', { name: item.label })}
         checked={context.selected.has(id)}
         disabled={context.locked}
@@ -213,7 +212,6 @@ export function BulkToolbar({
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-secondary">
             <input
               type="checkbox"
-              className="selection-input h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
               checked={items.length > 0 && selected.size === items.length}
               ref={element => {
                 if (element)
@@ -258,7 +256,7 @@ export function BulkToolbar({
               onClick={context.clear}
               disabled={locked}
               aria-label={t('bulk.clearSelection')}
-              className="w-11 px-0"
+              size="icon"
             >
               <X size={16} />
             </Button>

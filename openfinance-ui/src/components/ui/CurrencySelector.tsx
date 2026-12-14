@@ -57,6 +57,7 @@ function CurrencyTriggerLabel({
 interface CurrencySelectorProps {
   id?: string;
   'aria-label'?: string;
+  'aria-describedby'?: string;
   value?: string;
   onValueChange: (value: any) => void;
   placeholder?: string;
@@ -71,6 +72,7 @@ interface CurrencySelectorProps {
 export function CurrencySelector({
   id,
   'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
   value,
   onValueChange,
   placeholder = 'Select currency',
@@ -157,6 +159,7 @@ export function CurrencySelector({
           {...navigation.triggerProps}
           id={id}
           aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
           ref={triggerRef}
           type="button"
           disabled={disabled}

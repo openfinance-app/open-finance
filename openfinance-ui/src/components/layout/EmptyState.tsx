@@ -53,7 +53,7 @@ export function EmptyState({
       )}
 
       {action && (
-        <Button variant="primary" onClick={action.onClick}>
+        <Button type="button" variant="secondary" onClick={action.onClick}>
           {action.label}
         </Button>
       )}

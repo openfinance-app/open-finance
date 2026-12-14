@@ -37,7 +37,7 @@ import {
   useDismissAllInsights,
 } from '@/hooks/useInsights';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
+import { Card, CardAction, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
@@ -115,8 +115,7 @@ function InsightItem({ insight, onDismiss, onClick, isDismissing, t }: InsightIt
   const { i18n } = useTranslation('dashboard');
   const dateLocale = (i18n.resolvedLanguage ?? i18n.language)?.startsWith('fr') ? fr : enUS;
 
-  const handleDismiss = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDismiss = () => {
     setIsExiting(true);
     // Wait for animation before calling onDismiss
     setTimeout(async () => {
@@ -126,34 +125,40 @@ function InsightItem({ insight, onDismiss, onClick, isDismissing, t }: InsightIt
 
   return (
     <div
-      onClick={onClick}
       className={`
-        group relative py-3 px-4 rounded-lg border border-border bg-surface-elevated 
-        hover:bg-surface-elevated/70 transition-all duration-300 cursor-pointer
+        group relative @container rounded-lg border border-border bg-surface-elevated p-3
+        hover:bg-surface-elevated/70 transition duration-300
         ${isExiting ? 'opacity-0 scale-95 -translate-x-4' : 'opacity-100 scale-100 translate-x-0'}
       `}
     >
       {/* Dismiss button */}
-      <button
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t('insightsCard.dismiss')}
         onClick={handleDismiss}
         disabled={isDismissing}
-        className="absolute top-2 right-2 p-1.5 rounded-md opacity-0 group-hover:opacity-100 
-          hover:bg-surface transition-all duration-200 disabled:opacity-50 z-10"
+        className="absolute top-1 right-1 z-10 text-text-secondary hover:text-text-primary"
         title={t('insightsCard.dismiss')}
       >
         <X className="h-4 w-4 text-text-secondary hover:text-text-primary" />
-      </button>
+      </Button>
 
-      <div className="flex items-start gap-3 pr-6">
+      <div className="flex items-start gap-3 pr-10 md:pr-7">
         {/* Icon */}
-        <div className="flex-shrink-0 mt-0.5">{getInsightIcon(insight.type)}</div>
+        <div className="mt-0.5 hidden shrink-0 @xs:block" aria-hidden="true">
+          {getInsightIcon(insight.type)}
+        </div>
 
         {/* Content */}
         <div className="flex-1 min-w-0">
           {/* Title and Priority Badge */}
-          <div className="flex items-start gap-2 mb-1">
-            <h4 className="text-sm font-semibold text-text-primary leading-tight flex-1">
-              {insight.title}
+          <div className="mb-1 flex flex-col items-start gap-1 @xs:flex-row @xs:gap-2">
+            <h4 className="min-w-0 text-sm font-semibold text-text-primary leading-tight flex-1">
+              <CardAction onClick={onClick} aria-haspopup="dialog">
+                {insight.title}
+              </CardAction>
             </h4>
             <Badge
               variant={getPriorityVariant(insight.priority)}
@@ -322,7 +327,7 @@ export default function InsightsCard() {
               onClick={handleGenerate}
               isLoading={generateInsights.isPending}
               aria-label={t('insightsCard.generate')}
-              variant="primary"
+              variant="secondary"
               size="sm"
             >
               <span className="@xs:hidden">{t('insightsCard.generateShort')}</span>
@@ -384,8 +389,8 @@ export default function InsightsCard() {
               aria-label={t('insightsCard.clearAll')}
               title={t('insightsCard.clearAll')}
               variant="ghost"
-              size="icon"
-              className="text-text-secondary hover:text-error md:h-8 md:w-8"
+              size="icon-sm"
+              className="text-text-secondary hover:text-error"
             >
               <ListX className="h-4 w-4" aria-hidden="true" />
             </Button>
@@ -396,8 +401,8 @@ export default function InsightsCard() {
               aria-label={t('insightsCard.refresh')}
               title={t('insightsCard.refresh')}
               variant="ghost"
-              size="icon"
-              className="shrink-0 text-text-secondary hover:text-text-primary md:h-8 md:w-8"
+              size="icon-sm"
+              className="text-text-secondary hover:text-text-primary"
             >
               <RefreshCw
                 className={`h-4 w-4 ${generateInsights.isPending ? 'animate-spin motion-reduce:animate-none' : ''}`}

@@ -101,9 +101,16 @@ describe('DisplaySettings', () => {
     expect(screen.getByText('Display Settings')).toBeInTheDocument();
   });
 
-  it('calls setTheme when dark theme button is clicked', () => {
+  it('uses one control per theme with a preview and accessible description', () => {
     render(<DisplaySettings />, { wrapper: Wrapper });
-    fireEvent.click(screen.getByLabelText('Dark theme'));
+    const dark = screen.getByRole('button', { name: 'Dark theme', pressed: false });
+    expect(dark).toHaveAccessibleDescription('Dark background with light text');
+    expect(screen.getByRole('button', { name: 'Light theme', pressed: true })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Dark background with light text' })
+    ).not.toBeInTheDocument();
+    expect(mockSetTheme).not.toHaveBeenCalled();
+    fireEvent.click(dark);
     expect(mockSetTheme).toHaveBeenCalledWith('dark');
   });
 

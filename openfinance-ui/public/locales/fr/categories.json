@@ -74,14 +74,16 @@
   "badges": {
     "system": "Système",
     "expand": "Développer",
-    "collapse": "Réduire"
+    "collapse": "Réduire",
+    "subcategory": "Sous-catégorie"
   },
   "aria": {
     "categoryActions": "Actions pour {{name}}",
     "editCategory": "Modifier la catégorie",
     "deleteCategory": "Supprimer la catégorie",
     "viewDirectTransactions": "Voir les transactions directes de {{name}}",
-    "viewSubtreeTransactions": "Voir les transactions de {{name}}, sous-catégories incluses"
+    "viewSubtreeTransactions": "Voir les transactions de {{name}}, sous-catégories incluses",
+    "deleteNamed": "Supprimer la catégorie {{name}}"
   },
   "unknownCategory": "Catégorie inconnue",
   "loadError": {
@@ -110,7 +112,24 @@
     "create": "Créer",
     "saving": "Enregistrement...",
     "saveError": "Impossible d'enregistrer la catégorie. Veuillez vérifier votre saisie et réessayer.",
-    "chooseIcon": "Choisir l’icône {{icon}}"
+    "chooseIcon": "Choisir l’icône {{icon}}",
+    "colors": {
+      "red": "Rouge",
+      "orange": "Orange",
+      "amber": "Ambre",
+      "lime": "Vert citron",
+      "green": "Vert",
+      "teal": "Bleu sarcelle",
+      "cyan": "Cyan",
+      "blue": "Bleu",
+      "indigo": "Indigo",
+      "violet": "Violet",
+      "purple": "Pourpre",
+      "pink": "Rose",
+      "rose": "Rose foncé",
+      "gray": "Gris",
+      "emerald": "Émeraude"
+    }
   },
   "dialogs": {
     "delete": {

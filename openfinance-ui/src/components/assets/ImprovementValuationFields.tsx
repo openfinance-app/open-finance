@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberInput } from '@/components/ui/NumberInput';
+import { Label } from '@/components/ui/Label';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { ExactDecimal } from '@/utils/exact-decimal';
 import { isValidDecimalString } from '@/utils/money';
@@ -42,19 +43,23 @@ export function ImprovementValuationFields({
   ] as const;
   return (
     <div className="space-y-3 border-t border-border pt-4">
-      <label className="flex min-h-11 items-center gap-2 text-sm">
+      <Label
+        className="flex min-h-11 items-center gap-2"
+        help={t('costEntry.independentValue')}
+        descriptionId={`${id}-help`}
+      >
         <input
           type="checkbox"
+          aria-describedby={`${id}-help`}
           checked={adjust}
           disabled={disabled}
           onChange={event => {
             setAdjust(event.target.checked);
             onChange(event.target.checked ? cost.toFixed() : '0');
           }}
-          className="h-4 w-4 accent-primary"
         />
         {t('costEntry.adjustValue')}
-      </label>
+      </Label>
       {adjust && (
         <div>
           <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
@@ -72,7 +77,6 @@ export function ImprovementValuationFields({
           />
         </div>
       )}
-      <p className="text-sm text-text-secondary">{t('costEntry.independentValue')}</p>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
         {effects.map(([key, number, effectCurrency]) => (
           <div key={key} className="contents">

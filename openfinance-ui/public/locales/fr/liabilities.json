@@ -101,6 +101,7 @@
   },
   "summary": {
     "totalLiabilities": "Total des passifs",
+    "noRate": "Hors {{currencies}} (taux indisponible)",
     "originalPrincipal": "Capital initial ou approuvé",
     "avgInterestRate": "Taux d'intérêt moyen",
     "incompletePayments": "Incomplet",

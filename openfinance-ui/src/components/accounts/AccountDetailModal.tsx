@@ -1,3 +1,6 @@
+import { FilterChoice } from '@/components/ui/FilterChoice';
+import { SectionTab } from '@/components/ui/SectionTab';
+import { buttonStyles } from '@/components/ui/button-styles';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { apiErrorMessage } from '@/utils/api-error';
 import { decimalValue } from '@/utils/exact-decimal';
@@ -226,11 +229,7 @@ export function AccountDetailModal({
                     {account?.institution && (
                       <>
                         {' · '}
-                        <Link
-                          to={institutionSettingsPath}
-                          onClick={onClose}
-                          className="rounded-sm text-primary underline underline-offset-4 hover:text-text-primary"
-                        >
+                        <Link to={institutionSettingsPath} onClick={onClose} className="text-link">
                           {account.institution.name}
                         </Link>
                       </>
@@ -241,7 +240,7 @@ export function AccountDetailModal({
                         <Link
                           to={bankConnectionPath(account.id)}
                           onClick={onClose}
-                          className="flex w-fit items-center gap-1 rounded-sm text-primary underline underline-offset-4 hover:text-text-primary sm:inline-flex"
+                          className="text-link flex w-fit items-center gap-1 sm:inline-flex"
                         >
                           {t('bank:manageConnection')}
                           <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -268,13 +267,16 @@ export function AccountDetailModal({
               <Edit2 className="h-4 w-4 mr-1.5" />
               {t('detail.edit')}
             </Button>
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-background transition-colors"
+              className="text-text-secondary hover:text-text-primary"
               aria-label={tc('aria.closeModal')}
             >
-              <X className="h-5 w-5 text-muted-foreground" />
-            </button>
+              <X className="size-5" />
+            </Button>
           </div>
         </div>
 
@@ -338,18 +340,13 @@ export function AccountDetailModal({
               <div className="border-b border-border mb-6">
                 <div className="flex flex-wrap gap-x-2 gap-y-1 sm:gap-x-4">
                   {tabs.map(tab => (
-                    <button
+                    <SectionTab
                       key={tab.key}
+                      selected={activeTab === tab.key}
                       onClick={() => setActiveTab(tab.key)}
-                      className={cn(
-                        'px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                        activeTab === tab.key
-                          ? 'border-primary text-primary'
-                          : 'border-transparent text-muted-foreground hover:text-foreground'
-                      )}
                     >
                       {tab.label}
-                    </button>
+                    </SectionTab>
                   ))}
                 </div>
               </div>
@@ -365,18 +362,13 @@ export function AccountDetailModal({
                       </h3>
                       <div className="flex flex-wrap gap-1 sm:gap-2">
                         {periodOptions.map(opt => (
-                          <button
+                          <FilterChoice
                             key={opt.value}
+                            selected={period === opt.value}
                             onClick={() => setPeriod(opt.value)}
-                            className={cn(
-                              'px-3 py-1 rounded text-sm transition-colors',
-                              period === opt.value
-                                ? 'bg-primary text-background font-medium'
-                                : 'bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-elevated'
-                            )}
                           >
                             {opt.label}
-                          </button>
+                          </FilterChoice>
                         ))}
                       </div>
                     </div>
@@ -526,7 +518,7 @@ export function AccountDetailModal({
                     {transactionsData && transactionsData.totalElements > 0 && (
                       <div className="mt-4 pt-4 border-t border-border text-center">
                         <Link
-                          className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          className={buttonStyles({ variant: 'ghost', size: 'sm' })}
                           to={buildTransactionsLink({ accountId: account.id })}
                         >
                           {t('detail.viewAllTransactions')}
@@ -573,7 +565,7 @@ export function AccountDetailModal({
                             <Link
                               to={institutionSettingsPath}
                               onClick={onClose}
-                              className="rounded-sm text-primary underline underline-offset-4 hover:text-text-primary"
+                              className="text-link"
                             >
                               {account.institution.name}
                             </Link>

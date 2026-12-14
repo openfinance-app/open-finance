@@ -5,6 +5,7 @@
  * Displays warning notifications when budgets reach thresholds
  */
 
+import { Button } from '@/components/ui/Button';
 import { AlertTriangle, TrendingDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
@@ -51,13 +52,16 @@ export function AlertBanner({
 
       {/* Dismiss button */}
       {onDismiss && (
-        <button
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onDismiss}
-          className="flex-shrink-0 p-1 rounded hover:bg-black/10 transition-colors"
+          className="text-current"
           aria-label={t('aria.dismissAlert')}
         >
           <X className="h-4 w-4" />
-        </button>
+        </Button>
       )}
     </div>
   );

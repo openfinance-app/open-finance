@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Rss, ExternalLink, RefreshCw, AlertCircle, Newspaper, X } from 'lucide-react';
 import { useFinanceNews, type RssFeedItem } from '@/hooks/useRssFeed';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
+import { Card, CardAction, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
@@ -40,34 +40,34 @@ function FeedItem({ item, onClick, onDiscard }: FeedItemProps) {
   const cleanTitle = DOMPurify.sanitize(item.title, { ALLOWED_TAGS: [] });
 
   return (
-    <div
-      onClick={onClick}
-      className={`
-        group relative py-3 px-4 rounded-lg border border-border bg-surface-elevated 
-        hover:bg-surface-elevated/70 transition-all duration-300 cursor-pointer
-      `}
-    >
+    <div className="@container relative rounded-lg border border-border bg-surface-elevated p-3 transition-colors hover:bg-surface-elevated/70">
       <div className="flex items-start gap-3">
-        <div className="flex-shrink-0 mt-0.5">
-          <Newspaper className="h-5 w-5 text-primary" />
-        </div>
+        <Newspaper
+          className="mt-0.5 hidden size-5 shrink-0 text-primary @xs:block"
+          aria-hidden="true"
+        />
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2 mb-1">
-            <h4 className="text-sm font-semibold text-text-primary leading-tight flex-1 min-w-0 break-words line-clamp-2">
-              {cleanTitle}
+            <h4 className="text-sm font-semibold text-text-primary leading-tight flex-1 min-w-0">
+              <CardAction onClick={onClick} aria-haspopup="dialog">
+                <span className="line-clamp-2">{cleanTitle || item.source}</span>
+              </CardAction>
             </h4>
-            <button
-              onClick={e => {
-                e.stopPropagation();
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => {
                 if (item.link) {
                   onDiscard(item.link);
                 }
               }}
-              className="p-1 -mr-2 hover:bg-surface rounded-full text-text-muted hover:text-red-500 transition-colors flex-shrink-0"
+              className="relative z-10 -mr-1 text-text-secondary hover:text-error"
+              aria-label={t('cards.rssFeed.discard')}
               title={t('cards.rssFeed.discard')}
             >
               <X className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className="max-w-full shrink-0 text-xs text-text-muted">
@@ -210,8 +210,8 @@ export default function RssFeedCard() {
             aria-label={t('insightsCard.refresh')}
             title={t('insightsCard.refresh')}
             variant="ghost"
-            size="icon"
-            className="shrink-0 text-text-secondary hover:text-text-primary md:h-8 md:w-8"
+            size="icon-sm"
+            className="text-text-secondary hover:text-text-primary"
           >
             <RefreshCw
               className={`h-4 w-4 ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`}
@@ -289,7 +289,7 @@ export default function RssFeedCard() {
                 href={selectedItem.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover transition-colors"
+                className="text-link flex shrink-0 items-center gap-1.5 text-sm font-medium"
               >
                 {t('cards.rssFeed.readArticle')}
                 <ExternalLink className="h-4 w-4" />

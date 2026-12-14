@@ -1,3 +1,5 @@
+import { buttonStyles } from '@/components/ui/button-styles';
+import { Button } from '@/components/ui/Button';
 import { type RefObject } from 'react';
 import { Eye, EyeOff, Search } from 'lucide-react';
 import { Link } from 'react-router';
@@ -48,26 +50,28 @@ export function TopBar({ searchRef }: TopBarProps) {
         <Link
           to={ROUTES.SEARCH}
           aria-label={t('common:search')}
-          className="flex size-11 items-center justify-center rounded-lg text-text-secondary hover:bg-surface md:hidden"
+          className={buttonStyles({
+            variant: 'ghost',
+            size: 'icon',
+            className: 'text-text-secondary hover:text-text-primary md:hidden',
+          })}
         >
           <Search size={20} />
         </Link>
         {/* The vault lock — one mechanical control masks every amount */}
         <div className="flex items-center">
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={toggleAmountsVisibility}
-            className={cn(
-              'flex size-11 items-center justify-center rounded-lg border transition-all duration-200 md:size-10',
-              isAmountsVisible
-                ? 'border-transparent hover:bg-surface hover:border-border-strong text-text-secondary'
-                : 'border-primary/40 bg-primary/15 text-primary shadow-[0_0_12px_-2px_rgb(197_162_84/0.4)] hover:bg-primary/20'
-            )}
+            className="border border-transparent text-text-secondary hover:border-border-strong hover:text-text-primary aria-pressed:border-primary/40 aria-pressed:bg-primary/15 aria-pressed:text-primary aria-pressed:shadow-[0_0_12px_-2px_rgb(197_162_84/0.4)] aria-pressed:hover:bg-primary/20"
             aria-label={isAmountsVisible ? t('hideAmounts') : t('showAmounts')}
             aria-pressed={!isAmountsVisible}
             title={isAmountsVisible ? t('hideAmounts') : t('showAmounts')}
           >
             {isAmountsVisible ? <Eye size={20} /> : <EyeOff size={20} />}
-          </button>
+          </Button>
         </div>
         <NotificationBadge />
 

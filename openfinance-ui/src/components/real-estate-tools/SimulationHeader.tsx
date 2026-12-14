@@ -53,27 +53,36 @@ export const SimulationHeader: React.FC<SimulationHeaderProps> = ({
   };
 
   return (
-    <Card className="mb-6 p-4">
-      <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
+    <Card className="@container min-w-0 p-4">
+      <div className="grid items-center gap-3 @2xl:grid-cols-2">
         {/* Save Section */}
-        <div className="flex-1 flex gap-2 w-full md:w-auto">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <Input
+            aria-label={t('comparator.simulationName')}
             placeholder={t('comparator.simulationName')}
             value={simulationName}
             onChange={e => onNameChange(e.target.value)}
-            className="flex-1"
             maxLength={100}
           />
-          <Button onClick={onSave} disabled={!canSave} variant="default">
-            <Save className="mr-2 h-4 w-4" />
-            {t('comparator.save')}
+          <Button
+            onClick={onSave}
+            disabled={!canSave}
+            variant="secondary"
+            className="w-11 gap-2 px-0 @sm:w-auto @sm:px-4"
+            aria-label={t('comparator.save')}
+          >
+            <Save className="size-4" aria-hidden="true" />
+            <span className="hidden @sm:inline">{t('comparator.save')}</span>
           </Button>
         </div>
 
         {/* Load Section */}
-        <div className="flex-1 flex gap-2 w-full md:w-auto">
+        <div className="flex min-w-0 items-center gap-2">
           <Select value="" onValueChange={onLoad}>
-            <SelectTrigger className="flex-1">
+            <SelectTrigger
+              aria-label={t('comparator.loadSimulation')}
+              className="min-w-0 flex-1 gap-1 [&>span]:truncate [&>svg]:shrink-0"
+            >
               <SelectValue placeholder={t('comparator.loadSimulation')} />
             </SelectTrigger>
             <SelectContent>
@@ -104,9 +113,12 @@ export const SimulationHeader: React.FC<SimulationHeaderProps> = ({
                 if (sim) handleDelete(id, sim.metadata.name);
               }}
             >
-              <SelectTrigger className="w-[120px]">
-                <Trash2 className="mr-2 h-4 w-4" />
-                {t('comparator.delete')}
+              <SelectTrigger
+                aria-label={t('comparator.delete')}
+                className="w-auto shrink-0 gap-1 px-2 @sm:gap-2 @sm:px-3"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                <span className="hidden @sm:inline">{t('comparator.delete')}</span>
               </SelectTrigger>
               <SelectContent>
                 {matchingSimulations.map(sim => (

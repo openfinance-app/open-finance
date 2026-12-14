@@ -15,7 +15,7 @@ function WebLink({ href, children }: { href: string; children: string }) {
       onKeyDown={event => {
         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
       }}
-      className="normal-case text-primary underline underline-offset-2 [overflow-wrap:anywhere] hover:text-brass-bright focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-primary"
+      className="text-link normal-case"
     >
       {children}
     </a>

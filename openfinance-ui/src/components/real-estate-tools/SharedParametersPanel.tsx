@@ -1,3 +1,4 @@
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { decimalValue } from '@/utils/exact-decimal';
 /**
  * SharedParametersPanel Component
@@ -29,11 +30,14 @@ export const SharedParametersPanel: React.FC<SharedParametersPanelProps> = ({ sh
   return (
     <Card className="mb-6 border-primary/20 bg-primary/5">
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-primary" />
-            {t('sharedParameters.importedDataTitle')}
-          </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Link2 className="h-4 w-4 text-primary" />
+              {t('sharedParameters.importedDataTitle')}
+            </CardTitle>
+            <HelpTooltip text={t('sharedParameters.note')} />
+          </div>
           <Badge variant="outline" className="text-xs">
             {t('sharedParameters.readOnly')}
           </Badge>
@@ -110,11 +114,6 @@ export const SharedParametersPanel: React.FC<SharedParametersPanelProps> = ({ sh
               </p>
             </div>
           </div>
-        </div>
-
-        {/* Note */}
-        <div className="mt-4 text-sm text-muted-foreground">
-          <p>{t('sharedParameters.note')}</p>
         </div>
       </CardContent>
     </Card>

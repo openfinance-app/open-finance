@@ -187,6 +187,10 @@ describe('Liability form decision paths', () => {
   it('prevents editing balance or currency already derived from linked movements', async () => {
     renderForm({ liability: { ...existing, balanceLocked: true } });
     expect(screen.getByLabelText(/current balance/i)).toBeDisabled();
+    expect(screen.getByText(/balance comes from recorded movements/i)).toBeVisible();
+    expect(screen.getByLabelText(/current balance/i)).toHaveAccessibleDescription(
+      /use a repayment/i
+    );
     expect(screen.getByRole('combobox', { name: /currency/i })).toBeDisabled();
     await save();
     expect(submit).toHaveBeenCalledWith(

@@ -114,10 +114,10 @@ async function upload() {
 }
 async function review() {
   await upload();
-  fireEvent.click(screen.getByRole('button', { name: /next/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^next$/i }));
   await screen.findByLabelText('Review rows');
 }
-const next = () => fireEvent.click(screen.getByRole('button', { name: /next/i }));
+const next = () => fireEvent.click(screen.getByRole('button', { name: /^next$/i }));
 
 describe('Import wizard failures and destination choices', () => {
   beforeEach(() => {
@@ -216,7 +216,7 @@ describe('Import wizard failures and destination choices', () => {
       mount();
       await upload();
       await screen.findByText(i18n.t('import:errors.start'));
-      expect(screen.getByRole('button', { name: /next/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^next$/i })).toBeDisabled();
       expect(
         screen.getByText(message || i18n.t('import:wizard.accountSelection.uploadFailedDesc'))
       ).toBeInTheDocument();
@@ -279,7 +279,7 @@ describe('Import wizard failures and destination choices', () => {
     }
     mount();
     await upload();
-    expect(screen.getByRole('button', { name: /next/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^next$/i })).toBeDisabled();
     if (mode === 'failed') {
       expect(
         screen.getByText(i18n.t('import:wizard.accountSelection.parsingFailedDesc'))
@@ -298,12 +298,12 @@ describe('Import wizard failures and destination choices', () => {
       mount();
       await review();
       fireEvent.click(
-        screen.getByRole('button', { name: direction === 'next' ? /next/i : /previous/i })
+        screen.getByRole('button', { name: direction === 'next' ? /^next$/i : /^previous$/i })
       );
       await screen.findByText(i18n.t('import:errors.reviewSave'));
       expect(screen.getByLabelText('Review rows')).toBeInTheDocument();
       fireEvent.click(
-        screen.getByRole('button', { name: direction === 'next' ? /next/i : /previous/i })
+        screen.getByRole('button', { name: direction === 'next' ? /^next$/i : /^previous$/i })
       );
       if (direction === 'next') await screen.findByRole('heading', { name: 'Confirm Import' });
       else await screen.findByRole('combobox');
@@ -315,9 +315,9 @@ describe('Import wizard failures and destination choices', () => {
     mount();
     await review();
     fireEvent.click(screen.getByRole('button', { name: 'Remove all rows' }));
-    expect(screen.getByRole('button', { name: /next/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^next$/i })).toBeDisabled();
     expect(screen.getByText('0 review rows')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /previous/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^previous$/i }));
     expect(screen.getByRole('combobox')).toBeInTheDocument();
     expect(state.save).not.toHaveBeenCalled();
   });
