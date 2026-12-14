@@ -65,7 +65,9 @@ if [ ! -e .env ]; then
     sed -e "s/^JWT_SECRET=.*/JWT_SECRET=$jwt/" \
         -e "s/^BANK_SYNC_KEY=.*/BANK_SYNC_KEY=$bank/" .env.example > .env
   )
-fi && docker compose up -d
+fi 
+
+docker compose up -d
 # Open http://localhost:8080
 
 # demo user: demo/demo123 or register a new account
