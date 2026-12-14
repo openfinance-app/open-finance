@@ -6,6 +6,7 @@
  */
 
 import { http, HttpResponse } from 'msw';
+import type { BankOverview } from '@/types/bank';
 
 // Use relative URL to match axios requests
 const API_BASE_URL = '/api/v1';
@@ -282,6 +283,16 @@ export const authHandlers = [
  * Request handlers for accounts
  */
 export const accountHandlers = [
+  // Both Accounts and Transactions load the bank overview on mount.
+  http.get(`${API_BASE_URL}/bank-connections`, () =>
+    HttpResponse.json({
+      configured: true,
+      connections: [],
+      reviews: [],
+      unconfirmedByAccount: {},
+    } satisfies BankOverview)
+  ),
+
   // Search accounts (with pagination) - must come before /accounts to match first
   http.get(`${API_BASE_URL}/accounts/search`, ({ request }) => {
     const url = new URL(request.url);

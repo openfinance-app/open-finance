@@ -2,6 +2,7 @@
  * TransactionsPage Tests
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { act } from 'react';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import {
@@ -11,6 +12,7 @@ import {
   userEvent,
 } from '@/test/test-utils';
 import i18n from '@/test/i18n-test';
+import { server } from '@/test/mocks/server';
 import TransactionsPage from '@/pages/TransactionsPage';
 import type { TransactionFilters } from '@/types/transaction';
 
@@ -619,21 +621,25 @@ describe('TransactionsPage deep links', () => {
     expect(lastCapturedFilters?.type).toBeUndefined();
   });
 
-  it.each(['assetId', 'realEstateId', 'liabilityId'] as const)(
-    'applies the %s scope and keeps it visible and removable',
-    async key => {
-      renderPage(`?${key}=42`);
-      await waitFor(() => expect(lastCapturedFilters?.[key]).toBe(42));
-      expect(window.location.search).not.toContain(key);
-      expect(screen.getByRole('button', { name: 'Filters', exact: true })).toHaveAttribute(
-        'aria-expanded',
-        'false'
-      );
-      const clear = await screen.findByRole('button', { name: /Remove filter:/ });
-      await userEvent.setup().click(clear);
-      await waitFor(() => expect(lastCapturedFilters?.[key]).toBeUndefined());
-    }
-  );
+  it.each([
+    ['assetId', 'assets'],
+    ['realEstateId', 'real-estate'],
+    ['liabilityId', 'liabilities'],
+  ] as const)('applies the %s scope and keeps it visible and removable', async (key, resource) => {
+    server.use(
+      http.get(`/api/v1/${resource}/42`, () => HttpResponse.json({ id: 42, name: 'Linked item' }))
+    );
+    renderPage(`?${key}=42`);
+    await waitFor(() => expect(lastCapturedFilters?.[key]).toBe(42));
+    expect(window.location.search).not.toContain(key);
+    expect(screen.getByRole('button', { name: 'Filters', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    const clear = await screen.findByRole('button', { name: /Remove filter:.*Linked item/ });
+    await userEvent.setup().click(clear);
+    await waitFor(() => expect(lastCapturedFilters?.[key]).toBeUndefined());
+  });
 
   it('ignores invalid ownership scope IDs', () => {
     renderPage('?assetId=-2&realEstateId=oops&liabilityId=1.5');
