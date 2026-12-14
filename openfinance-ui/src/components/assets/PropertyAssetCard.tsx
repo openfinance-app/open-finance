@@ -23,7 +23,7 @@ export function PropertyAssetCard({
   const planned = asset.acquisitionType === 'PLANNED';
   const value = planned ? asset.totalCost : asset.totalValue;
   return (
-    <Card className="p-5 space-y-4" id={`asset-${asset.id}`}>
+    <Card className="record-item p-5 space-y-4" id={`asset-${asset.id}`}>
       <div className="flex items-start gap-3">
         <Home className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0 flex-1">

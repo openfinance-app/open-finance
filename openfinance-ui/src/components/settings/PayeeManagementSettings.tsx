@@ -362,12 +362,14 @@ export function PayeeManagementSettings() {
           <>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
               {customPayees.slice(0, showAllCustom ? undefined : 12).map(payee => (
-                <Card
-                  key={payee.id}
-                  className={cn('selection-item p-4', !payee.isActive && 'opacity-50')}
-                >
+                <Card key={payee.id} className="selection-item p-4">
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                    <div className="flex flex-1 min-w-0 items-start gap-3">
+                    <div
+                      className={cn(
+                        'flex flex-1 min-w-0 items-start gap-3',
+                        !payee.isActive && 'opacity-50'
+                      )}
+                    >
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                         {payee.logo ? (
                           <img

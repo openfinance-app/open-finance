@@ -41,7 +41,7 @@ export function RecordActionsMenu({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 shrink-0 text-text-secondary hover:bg-border data-[state=open]:bg-border md:size-11"
+          className="size-11 shrink-0 text-text-muted hover:bg-border data-[state=open]:bg-border data-[state=open]:text-text-primary md:size-11"
           data-record-actions={identifier ?? ''}
           aria-label={t('actionsFor', { name })}
           onClick={event => event.stopPropagation()}

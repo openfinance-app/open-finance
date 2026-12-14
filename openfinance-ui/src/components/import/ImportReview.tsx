@@ -1,7 +1,6 @@
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { Button } from '@/components/ui/Button';
-import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import './import-review.css';
 import { decimalField, decimalValue, equalDecimals } from '@/utils/exact-decimal';
@@ -19,7 +18,7 @@ import { decimalField, decimalValue, equalDecimals } from '@/utils/exact-decimal
  * - Expand split transactions inline
  * - Expose category mappings (sourceCategory → categoryId) to the parent wizard
  */
-import React, { useState, useMemo, useCallback, useEffect, useId } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useId, useRef } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -175,6 +174,20 @@ export function ImportReview({
 
   // Per-row inline editing
   const [editingRow, setEditingRow] = useState<number | null>(null);
+  const keyboardEdit = useRef<number | null>(null);
+  // The edit button and the form replace one another. Keep keyboard focus in
+  // that row without opening the software keyboard on a touch activation.
+  useEffect(() => {
+    const row = keyboardEdit.current;
+    if (row === null) return;
+    if (editingRow === row) {
+      document.getElementById(`${editFormId}-date`)?.focus();
+    } else {
+      keyboardEdit.current = null;
+      document.getElementById(`${editFormId}-edit-${row}`)?.focus();
+    }
+  }, [editingRow, editFormId]);
+
   useEffect(() => {
     onEditingChange?.(editingRow !== null || bulkEditing);
   }, [editingRow, bulkEditing, onEditingChange]);
@@ -396,7 +409,8 @@ export function ImportReview({
   // -------------------------------------------------------------------------
   // Handlers — inline editing
   // -------------------------------------------------------------------------
-  const startEditing = (originalIndex: number) => {
+  const startEditing = (originalIndex: number, event: React.MouseEvent<HTMLButtonElement>) => {
+    keyboardEdit.current = event.detail === 0 ? originalIndex : null;
     const t = transactions[originalIndex];
     setEditState({
       transactionDate: t.transactionDate ?? '',
@@ -1034,6 +1048,7 @@ export function ImportReview({
                           ) : hasSplits && !transaction.openingBalance ? (
                             <button
                               type="button"
+                              aria-haspopup="dialog"
                               onClick={() => setDetailRow(idx)}
                               className="text-link min-h-6 text-sm"
                             >
@@ -1041,7 +1056,8 @@ export function ImportReview({
                             </button>
                           ) : (
                             <button
-                              onClick={() => startEditing(idx)}
+                              type="button"
+                              onClick={event => startEditing(idx, event)}
                               className="text-link min-h-6 text-xs"
                             >
                               {t('review.table.assign')}
@@ -1208,7 +1224,7 @@ export function ImportReview({
 
                         {/* Row actions */}
                         <td role="cell" className="review-actions">
-                          <div className="flex flex-wrap items-center justify-end">
+                          <div className="flex flex-wrap items-center">
                             {isEditing ? (
                               <form
                                 id={editFormId}
@@ -1243,21 +1259,36 @@ export function ImportReview({
                               </form>
                             ) : (
                               <>
-                                <RecordActionsMenu
-                                  name={description || t('common:noDescription')}
-                                  actions={[
-                                    {
-                                      label: t('review.actions.edit'),
-                                      icon: Edit2,
-                                      onSelect: () => startEditing(idx),
-                                    },
-                                    !transaction.openingBalance && {
-                                      label: t('review.details.title'),
-                                      icon: ListTree,
-                                      onSelect: () => setDetailRow(idx),
-                                    },
-                                  ]}
-                                />
+                                <Button
+                                  id={`${editFormId}-edit-${idx}`}
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="review-action text-text-secondary hover:text-primary"
+                                  aria-label={t('review.actions.edit')}
+                                  title={t('review.actions.edit')}
+                                  onClick={event => startEditing(idx, event)}
+                                >
+                                  <Edit2 className="size-4" aria-hidden="true" />
+                                  <span className="review-action-label">{t('common:edit')}</span>
+                                </Button>
+                                {!transaction.openingBalance && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="review-action text-text-secondary hover:text-primary"
+                                    aria-label={t('review.details.title')}
+                                    aria-haspopup="dialog"
+                                    title={t('review.details.title')}
+                                    onClick={() => setDetailRow(idx)}
+                                  >
+                                    <ListTree className="size-4" aria-hidden="true" />
+                                    <span className="review-action-label">
+                                      {t('review.details.title')}
+                                    </span>
+                                  </Button>
+                                )}
                                 {hasSplits && (
                                   <Button
                                     type="button"

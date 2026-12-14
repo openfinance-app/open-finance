@@ -3,7 +3,7 @@
   transition: opacity 150ms ease-out;
 }
 
-/* Opacity preserves keyboard access; focus on any row control reveals selection. */
+/* Keep keyboard access and reveal the whole set once selection starts. */
 @media (hover: hover) and (pointer: fine) {
   .selection-checkbox {
     opacity: 0;
@@ -13,7 +13,7 @@
   .selection-item:hover .selection-checkbox,
   .selection-item:focus-within .selection-checkbox,
   .selection-checkbox:focus-within,
-  .selection-checkbox[data-selected='true'] {
+  .selection-checkbox[data-selection-active='true'] {
     opacity: 1;
     pointer-events: auto;
   }

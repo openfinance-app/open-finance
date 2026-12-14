@@ -233,7 +233,10 @@ export function InterestRateVariationsSection({
             </thead>
             <tbody className="divide-y divide-border">
               {orderedVariations.map(variation => (
-                <tr key={variation.id} className="hover:bg-surface-elevated/50 transition-colors">
+                <tr
+                  key={variation.id}
+                  className="record-item hover:bg-surface-elevated/50 transition-colors"
+                >
                   <td className="px-4 py-3 text-text-primary">
                     {formatDate(variation.validFrom)}
                     <div className="mt-1 text-xs text-text-secondary">

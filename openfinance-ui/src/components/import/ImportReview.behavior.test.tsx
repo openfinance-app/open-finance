@@ -1,7 +1,7 @@
-import { chooseRecordAction } from '@/test/record-actions';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
@@ -115,6 +115,11 @@ function Session({
 function renderRows(rows: ImportTransactionDTO[], mappings?: Record<string, number>) {
   return renderWithProviders(<Session rows={rows} mappings={mappings} />);
 }
+function editRow(index = 0): Promise<void> {
+  return userEvent.click(
+    screen.getAllByRole('button', { name: text('review.actions.edit') })[index]
+  );
+}
 function reviewed(): ImportTransactionDTO[] {
   return JSON.parse(screen.getByLabelText('Reviewed transactions').textContent!);
 }
@@ -152,7 +157,7 @@ describe('Import review decisions and selected-row edits', () => {
     expect(within(amazon).queryByAltText('')).toBeNull();
     expect(amazon).toHaveTextContent('AMAZON');
 
-    await chooseRecordAction(text('review.actions.edit'), 0);
+    await editRow();
     fireEvent.change(screen.getByRole('textbox', { name: 'Payee name' }), {
       target: { value: 'Local shop' },
     });
@@ -238,6 +243,26 @@ describe('Import review decisions and selected-row edits', () => {
     }
   );
 
+  it('returns keyboard focus to the same review row on cancel and Escape', async () => {
+    const user = userEvent.setup();
+    renderRows([row, { ...row, payee: 'Bookshop' }]);
+    const bookshop = within(screen.getByRole('row', { name: /Bookshop/ }));
+    const edit = () => bookshop.getByRole('button', { name: text('review.actions.edit') });
+    edit().focus();
+    await user.keyboard('{Enter}');
+    expect(bookshop.getByRole('textbox', { name: text('review.table.date') })).toHaveFocus();
+    await user.click(bookshop.getByRole('button', { name: text('review.actions.cancel') }));
+    expect(edit()).toHaveFocus();
+
+    await user.tab();
+    const tags = bookshop.getByRole('button', { name: text('review.details.title') });
+    expect(tags).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(tags).toHaveFocus());
+  });
+
   it('clears inline fields only on save, preserves other rows and supports cancellation', async () => {
     const original = {
       ...row,
@@ -246,13 +271,13 @@ describe('Import review decisions and selected-row edits', () => {
       payee: 'Original payee',
     };
     renderRows([original, { ...row, payee: 'Untouched' }]);
-    await chooseRecordAction(text('review.actions.edit'), 0);
+    await editRow();
     fireEvent.change(screen.getByRole('textbox', { name: 'Payee name' }), {
       target: { value: 'Discarded' },
     });
     fireEvent.click(screen.getByTitle(text('review.actions.cancel')));
     expect(reviewed()[0]).toEqual(original);
-    await chooseRecordAction(text('review.actions.edit'), 0);
+    await editRow();
     fireEvent.change(screen.getByRole('textbox', { name: 'Category name' }), {
       target: { value: '  ' },
     });
@@ -270,19 +295,18 @@ describe('Import review decisions and selected-row edits', () => {
   it('edits and clears a fallback description independently of the payee and notes', async () => {
     const original = { ...row, originalPayee: 'Bank text', memo: 'Receipt' };
     renderRows([original]);
-    const edit = () => chooseRecordAction(text('review.actions.edit'));
     const description = () =>
       screen.getByRole('textbox', { name: text('review.table.description') });
-    await edit();
+    await editRow();
     expect(description()).toHaveValue('Bank text');
     fireEvent.change(description(), { target: { value: 'Discarded' } });
     fireEvent.click(screen.getByTitle(text('review.actions.cancel')));
     expect(reviewed()[0]).toEqual(original);
-    await edit();
+    await editRow();
     fireEvent.change(description(), { target: { value: '' } });
     fireEvent.click(screen.getByTitle(text('review.actions.save')));
     expect(reviewed()[0]).toEqual({ ...original, description: '' });
-    await edit();
+    await editRow();
     expect(description()).toHaveValue('');
   });
 
@@ -300,7 +324,7 @@ describe('Import review decisions and selected-row edits', () => {
         ],
       },
     ]);
-    await chooseRecordAction(text('review.actions.edit'));
+    await editRow();
     const date = screen.getByRole('textbox', { name: text('review.table.date') });
     const amount = screen.getByRole('textbox', { name: text('review.table.amount') });
     fireEvent.change(date, { target: { value: '2025-02-31' } });
@@ -319,9 +343,8 @@ describe('Import review decisions and selected-row edits', () => {
 
   it('keeps date and amount drafts local and requires Enter to apply a calculation', async () => {
     renderRows([row]);
-    const edit = () => chooseRecordAction(text('review.actions.edit'));
     const amount = () => screen.getByRole('textbox', { name: text('review.table.amount') });
-    await edit();
+    await editRow();
     fireEvent.change(screen.getByRole('textbox', { name: text('review.table.date') }), {
       target: { value: '2025-02-28' },
     });
@@ -330,7 +353,7 @@ describe('Import review decisions and selected-row edits', () => {
     expect(amount()).toHaveValue('14');
     fireEvent.click(screen.getByTitle(text('review.actions.cancel')));
     expect(reviewed()[0]).toEqual(row);
-    await edit();
+    await editRow();
     fireEvent.change(amount(), { target: { value: '-9-5' } });
     fireEvent.click(screen.getByTitle(text('review.actions.save')));
     expect(amount()).toBeInvalid();
@@ -349,7 +372,7 @@ describe('Import review decisions and selected-row edits', () => {
     const credit = { ...debit, amount: '20', payee: 'Savings' };
     const unrelated = { ...credit, sourceUploadId: 'second' };
     renderRows([debit, credit, unrelated]);
-    await chooseRecordAction(text('review.actions.edit'), 1);
+    await editRow(1);
     fireEvent.change(screen.getByRole('textbox', { name: text('review.table.amount') }), {
       target: { value: '25.75' },
     });
@@ -367,11 +390,11 @@ describe('Import review decisions and selected-row edits', () => {
   it('requires a nonzero transaction amount and allows a zero opening balance without a statement date', async () => {
     renderRows([row, { ...row, openingBalance: true, transactionDate: null }]);
     const amount = () => screen.getByRole('textbox', { name: text('review.table.amount') });
-    await chooseRecordAction(text('review.actions.edit'), 0);
+    await editRow();
     fireEvent.change(amount(), { target: { value: '0' } });
     expect(screen.getByTitle(text('review.actions.save'))).toBeDisabled();
     fireEvent.click(screen.getByTitle(text('review.actions.cancel')));
-    await chooseRecordAction(text('review.actions.edit'), 1);
+    await editRow(1);
     fireEvent.change(amount(), { target: { value: '0' } });
     fireEvent.click(screen.getByTitle(text('review.actions.save')));
     expect(reviewed()[1]).toMatchObject({ amount: '0', transactionDate: null });
@@ -540,6 +563,15 @@ describe('Import review decisions and selected-row edits', () => {
       ],
     };
     renderRows([opening, split]);
+    const balance = within(screen.getByRole('row', { name: /Source balance/ }));
+    expect(balance.getByRole('button', { name: text('review.actions.edit') })).toBeVisible();
+    expect(balance.queryByRole('button', { name: text('review.details.title') })).toBeNull();
+    const payment = within(screen.getByRole('row', { name: /Select transaction 2/i }));
+    expect(payment.getByRole('button', { name: text('review.actions.edit') })).toBeVisible();
+    expect(payment.getByRole('button', { name: text('review.details.title') })).toBeVisible();
+    expect(
+      payment.getByRole('button', { name: text('review.actions.expandSplits') })
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('checkbox', { name: /Select transaction 1/i }));
     expect(screen.getByRole('textbox', { name: 'Description' })).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '0' } });
@@ -564,7 +596,7 @@ describe('Import review decisions and selected-row edits', () => {
       { ...row, tags: ['Existing'], validationErrors: ['RULE_MATCH: keep', error] },
       row,
     ]);
-    await chooseRecordAction(text('review.details.title'), 0);
+    await userEvent.click(screen.getAllByRole('button', { name: text('review.details.title') })[0]);
     const dialog = within(screen.getByRole('dialog'));
     const tag = dialog.getByRole('textbox', { name: text('review.details.tags') });
     fireEvent.change(tag, { target: { value: 'Work trip' } });
@@ -626,7 +658,7 @@ describe('Import review decisions and selected-row edits', () => {
     };
     renderRows([original]);
     const open = async () => {
-      await chooseRecordAction(text('review.details.title'));
+      await userEvent.click(screen.getByRole('button', { name: text('review.details.title') }));
       return within(screen.getByRole('dialog'));
     };
     let dialog = await open();
@@ -658,7 +690,7 @@ describe('Import review decisions and selected-row edits', () => {
   it('allows transfer tags and appends unique bulk tags only to selected transactions', async () => {
     const first = { ...row, tags: ['Old'], transfer: true };
     renderRows([first, row]);
-    await chooseRecordAction(text('review.details.title'), 0);
+    await userEvent.click(screen.getAllByRole('button', { name: text('review.details.title') })[0]);
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.queryByRole('button', { name: 'Split transaction' })).not.toBeInTheDocument();
     expect(dialog.getByText('Old')).toBeInTheDocument();

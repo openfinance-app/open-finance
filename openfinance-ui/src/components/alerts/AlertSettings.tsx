@@ -288,7 +288,7 @@ function AlertSettingItem({
     <div
       role="group"
       aria-label={t('alerts.thresholdLabel', { threshold: alert.threshold })}
-      className="flex items-center gap-3 p-3 bg-surface rounded-lg border border-border"
+      className="record-item flex items-center gap-3 p-3 bg-surface rounded-lg border border-border"
     >
       {/* Enable Toggle */}
       <Switch

@@ -310,7 +310,7 @@ export function InstitutionManagementSettings() {
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
             {customInstitutions.map(inst => (
-              <Card key={inst.id} className="p-4">
+              <Card key={inst.id} className="record-item p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-[1_1_9rem] items-start gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">

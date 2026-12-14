@@ -306,7 +306,7 @@ export default function BackupPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {backups.map(backup => (
-                <tr key={backup.id} className="hover:bg-muted/30 transition-colors">
+                <tr key={backup.id} className="record-item hover:bg-muted/30 transition-colors">
                   <td className="px-6 py-4">
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-foreground">{backup.filename}</span>

@@ -110,6 +110,76 @@ async function removeSelected(page: Page, count: number): Promise<void> {
   await expect(page.getByText(`${count} completed · 0 failed`, { exact: true })).toBeVisible();
 }
 
+test('record menus stay visible while checkboxes follow hover, focus and bulk selection', async ({
+  page,
+}) => {
+  const api = await setup(page);
+  const first = await account(api, 'Everyday');
+  await account(api, 'Reserve');
+  await page.goto('/accounts');
+
+  const menu = page.locator(`[data-record-actions="account-${first.id}"]`);
+  const box = page.getByRole('checkbox', { name: 'Select Everyday' });
+  const firstSlot = box.locator('..');
+  const secondSlot = page.getByRole('checkbox', { name: 'Select Reserve' }).locator('..');
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS('opacity', '1');
+  await expect(firstSlot).toHaveCSS('opacity', '0');
+  const muted = await menu.evaluate(node => getComputedStyle(node).color);
+  const primary = await page.locator('body').evaluate(node => getComputedStyle(node).color);
+  expect(muted).not.toBe(primary);
+
+  await page.getByRole('heading', { name: /everyday/i }).hover();
+  await expect(firstSlot).toHaveCSS('opacity', '1');
+  await expect(secondSlot).toHaveCSS('opacity', '0');
+  await expect(menu).toHaveCSS('color', primary);
+  await page.mouse.move(0, 0);
+  await expect(firstSlot).toHaveCSS('opacity', '0');
+  await expect(menu).toHaveCSS('color', muted);
+
+  await box.focus();
+  await expect(firstSlot).toHaveCSS('opacity', '1');
+  await expect(menu).toHaveCSS('color', primary);
+  await menu.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(menu).toHaveCSS('color', primary);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+
+  await box.press('Space');
+  const clear = page.getByRole('button', { name: 'Clear selection' });
+  await clear.focus();
+  await expect(firstSlot).toHaveCSS('opacity', '1');
+  await expect(secondSlot).toHaveCSS('opacity', '1');
+  await expect(secondSlot).toHaveCSS('pointer-events', 'auto');
+  await expect(menu).toHaveCSS('color', muted);
+  await clear.press('Enter');
+  await expect(firstSlot).toHaveCSS('opacity', '0');
+  await expect(secondSlot).toHaveCSS('opacity', '0');
+});
+
+test.describe('Touch selection', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('record menus and checkboxes are available on the first tap', async ({ page }) => {
+    const api = await setup(page);
+    await account(api, 'Everyday');
+    await page.goto('/accounts');
+    const menu = page.getByRole('button', { name: 'Actions for Everyday' });
+    const box = page.getByRole('checkbox', { name: 'Select Everyday' });
+    for (const control of [menu, box.locator('..')]) {
+      await expect(control).toHaveCSS('opacity', '1');
+      await expect(control).toHaveCSS('width', '44px');
+      await expect(control).toHaveCSS('height', '44px');
+    }
+    await menu.tap();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await box.tap();
+    await expect(box).toBeChecked();
+  });
+});
+
 test('all five bulk editors persist only chosen fields, including clear and false', async ({
   page,
 }) => {

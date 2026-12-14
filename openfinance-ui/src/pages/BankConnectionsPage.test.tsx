@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { directory } from '@/test/mocks/bank-directory';
 import { server } from '@/test/mocks/server';
-import { chooseRecordAction } from '@/test/record-actions';
 import { createTestQueryClient, mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { PendingBankReviews } from '@/components/bank/BankLinks';
 import AccountsPage from '@/pages/AccountsPage';
@@ -1359,7 +1358,7 @@ describe('Saved bank reviews', () => {
     );
     renderWithProviders(<BankConnectionsPage />);
     await screen.findByText(entry.memo);
-    await chooseRecordAction('Edit transaction');
+    await user.click(screen.getByRole('button', { name: 'Edit transaction' }));
     const notes = screen.getByRole('textbox', { name: 'Notes' });
     await user.clear(notes);
     await user.type(notes, 'Updated note');

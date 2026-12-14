@@ -274,6 +274,14 @@ Use `Link` or `a` for navigation. Use `text-link` in prose and `buttonStyles` fo
 
 Use native checkbox inputs with an associated label. Shared styles cover focus, checked, mixed, disabled and forced colors. Keep the 16px box inside a label with at least 44px of height on touch screens. Set the input’s `indeterminate` property for partial selection.
 
+### Record actions
+
+Use `RecordActionsMenu` on standard rows and cards. Give the container the `selection-item` class for bulk selection or `record-item` for actions alone. Keep the three dots visible and muted at rest. Increase contrast when the pointer or focus enters the record and while the menu is open.
+
+On desktop, reveal the checkbox on hover or focus and keep every checkbox in the list visible during bulk selection. Show both controls on touch screens.
+
+Import and bank sync reviews use direct **Edit** and **Tags and splits** buttons for frequent corrections. Keep the buttons aligned across rows and show their labels on narrow screens. Opening balances only need Edit.
+
 ### Contextual help
 
 Keep instructions that affect a choice in view. Examples include file limits, payment effects, warnings and how to recover from an error. On `Input`, use `helperText` for inline guidance and `help` for an optional definition or example. A validation error takes priority.

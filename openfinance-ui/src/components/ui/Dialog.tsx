@@ -35,7 +35,7 @@ export const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
   const { t } = useTranslation('common');
-  const menuTrigger = React.useRef<HTMLElement | null>(null);
+  const opener = React.useRef<HTMLElement | null>(null);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -43,8 +43,9 @@ export const DialogContent = React.forwardRef<
         ref={ref}
         onOpenAutoFocus={event => {
           const active = document.activeElement;
-          menuTrigger.current =
-            active instanceof HTMLElement && active.hasAttribute('data-record-actions')
+          opener.current =
+            active instanceof HTMLElement &&
+            active.matches('[data-record-actions], [aria-haspopup="dialog"]')
               ? active
               : null;
           onOpenAutoFocus?.(event);
@@ -66,11 +67,11 @@ export const DialogContent = React.forwardRef<
         }}
         onCloseAutoFocus={event => {
           onCloseAutoFocus?.(event);
-          if (!event.defaultPrevented && menuTrigger.current?.isConnected) {
+          if (!event.defaultPrevented && opener.current?.isConnected) {
             event.preventDefault();
-            menuTrigger.current.focus();
+            opener.current.focus();
           }
-          menuTrigger.current = null;
+          opener.current = null;
         }}
         aria-modal="true"
         aria-describedby={undefined}

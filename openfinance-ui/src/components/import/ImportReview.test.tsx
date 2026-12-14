@@ -1,5 +1,5 @@
-import { chooseRecordAction } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
@@ -330,7 +330,7 @@ describe('ImportReview source categories', () => {
     expect(screen.getByText(/-\$12\.34/)).toBeInTheDocument();
     fireEvent.click(screen.getByTitle('Expand splits'));
     expect(screen.getAllByText(/\$6\.17/)).toHaveLength(2);
-    await chooseRecordAction('Edit transaction');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
     expect(screen.getByTitle('USD')).toHaveTextContent('$');
     expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveAccessibleDescription('USD');
   });
@@ -428,7 +428,7 @@ describe('ImportReview source categories', () => {
       />
     );
 
-    await chooseRecordAction('Edit transaction');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
     fireEvent.click(screen.getByRole('button', { name: 'Choose existing groceries' }));
     fireEvent.click(screen.getByTitle('Save'));
 
@@ -504,7 +504,7 @@ describe('ImportReview source categories', () => {
     }
     renderWithProviders(<ReviewSession />);
     expect(screen.getByLabelText('New categories')).toHaveTextContent('Old imported category');
-    await chooseRecordAction('Edit transaction');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
     fireEvent.click(screen.getByRole('button', { name: 'Choose existing groceries' }));
     fireEvent.click(screen.getByTitle('Save'));
     await waitFor(() =>

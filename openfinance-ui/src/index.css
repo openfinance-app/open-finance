@@ -473,6 +473,11 @@ h6 {
   color: var(--color-text-primary);
 }
 
+/* Keep the menu visible at rest and emphasize it from anywhere on the record. */
+:is(.selection-item, .record-item):is(:hover, :focus-within) [data-record-actions] {
+  color: var(--color-text-primary);
+}
+
 /* Instrument numerals: calibrated, tabular, evenly tracked */
 .number-display {
   font-family: var(--font-family-mono);

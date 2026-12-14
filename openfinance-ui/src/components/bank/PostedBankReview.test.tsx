@@ -3,7 +3,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
-import { chooseRecordAction } from '@/test/record-actions';
 import { createTestQueryClient, mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import BankConnectionsPage from '@/pages/BankConnectionsPage';
 import type { PostedReviewRow } from '@/types/bank';
@@ -56,7 +55,7 @@ async function confirm(name: string) {
 
 async function editNote(note: string) {
   const user = userEvent.setup();
-  await chooseRecordAction('Edit transaction');
+  await user.click(screen.getAllByRole('button', { name: 'Edit transaction' })[0]);
   const field = screen.getByRole('textbox', { name: 'Notes' });
   await user.clear(field);
   await user.type(field, note);
@@ -221,7 +220,7 @@ describe('Review after automatic posting', () => {
     const user = userEvent.setup();
     renderWithProviders(<BankConnectionsPage />);
     await screen.findByText('Original receipt');
-    await chooseRecordAction('Edit transaction');
+    await user.click(screen.getAllByRole('button', { name: 'Edit transaction' })[0]);
     const category = screen.getByLabelText('No category');
     await user.clear(category);
     await user.type(category, 'Home:Groceries');

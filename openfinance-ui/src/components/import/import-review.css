@@ -45,6 +45,8 @@
 
 .review-ledger {
   --review-checkbox-size: 1.5rem;
+  --review-action-size: 2rem;
+  --review-action-count: 2;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
@@ -52,6 +54,7 @@
 @media (max-width: 767px), (pointer: coarse) {
   .review-ledger {
     --review-checkbox-size: 2.75rem;
+    --review-action-size: 2.75rem;
   }
 }
 
@@ -99,8 +102,16 @@
 .review-ledger[data-posted] col.review-status {
   width: 5.5rem;
 }
+/* Keep Edit and Tags aligned when a split row needs a third control. */
+.review-ledger:has(.review-actions [aria-expanded]) {
+  --review-action-count: 3;
+}
 .review-ledger col.review-actions {
-  width: 5.75rem;
+  width: calc(var(--review-action-count) * var(--review-action-size) + 1rem);
+}
+.review-action {
+  width: var(--review-action-size);
+  height: var(--review-action-size);
 }
 .review-ledger th.review-amount {
   text-align: end;
@@ -121,6 +132,7 @@
   text-align: center;
 }
 .review-select-label,
+.review-action-label,
 .review-field-label {
   display: none;
 }
@@ -195,6 +207,7 @@
   .review-row .review-actions {
     grid-column: -2 / -1;
     justify-self: end;
+    width: calc(var(--review-action-count) * var(--review-action-size));
   }
   .review-field-label {
     display: block;
@@ -206,6 +219,9 @@
 }
 
 @container import-review (max-width: 38rem) {
+  .review-ledger {
+    --review-action-size: 2.75rem;
+  }
   .review-scroll {
     max-height: none;
     overflow: visible;
@@ -248,13 +264,25 @@
   .review-row .review-source > p {
     grid-column: 2;
   }
-  .review-action {
-    width: 2.75rem;
-    height: 2.75rem;
+  .review-action:has(.review-action-label) {
+    width: auto;
+    height: auto;
+    min-height: 2.75rem;
+    flex-shrink: 1;
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+  }
+  .review-action-label {
+    display: inline;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    overflow-wrap: normal;
+    text-wrap: balance;
   }
   .review-row .review-actions {
     grid-column: 1 / -1;
-    justify-self: start;
+    justify-self: stretch;
+    width: auto;
   }
   .review-row .review-status {
     grid-column: 1 / -1;
@@ -263,8 +291,8 @@
     display: none;
   }
   .review-row .review-actions > div {
-    justify-content: start;
-    gap: 0.7rem;
+    gap: 0.25rem;
+    flex-wrap: nowrap;
   }
 }
 

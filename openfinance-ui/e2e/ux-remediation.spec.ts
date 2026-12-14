@@ -540,9 +540,14 @@ test('import review saves transaction tags and both split lines through confirma
   await next.click();
   const table = page.getByRole('table', { name: 'Review Transactions' });
   const fare = table.getByRole('row', { name: /Travel desk/ });
+  const edit = fare.getByRole('button', { name: 'Edit transaction', exact: true });
+  const details = fare.getByRole('button', { name: 'Tags and splits', exact: true });
   for (const width of [1848, 1280, 820, 390, 320]) {
     await page.setViewportSize({ width, height: width > 900 ? 900 : 844 });
     await table.scrollIntoViewIfNeeded();
+    await expect(edit).toBeVisible();
+    await expect(details).toBeVisible();
+    await expect(fare.getByRole('button', { name: /^Actions for / })).toHaveCount(0);
     expect(
       await table
         .locator('..')
@@ -563,8 +568,7 @@ test('import review saves transaction tags and both split lines through confirma
     }
   }
   await page.setViewportSize({ width: 1280, height: 800 });
-  await fare.getByRole('button', { name: /^Actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Tags and splits', exact: true }).click();
+  await details.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Travel desk · DU 071026 TRAIN');
   await expect(dialog.getByText('Receipt', { exact: true })).toBeVisible();
@@ -600,8 +604,7 @@ test('import review saves transaction tags and both split lines through confirma
   });
   await save.click();
   await expect(page.getByRole('row', { name: /Travel desk/ })).toContainText('Reviewed');
-  await fare.getByRole('button', { name: /^Actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Edit transaction', exact: true }).click();
+  await edit.click();
   const editRow = table
     .getByRole('row')
     .filter({ has: page.getByRole('button', { name: 'Save', exact: true }) });
@@ -634,8 +637,7 @@ test('import review saves transaction tags and both split lines through confirma
   await expect(amount).toHaveValue('-12.99');
   await table.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(fare).toContainText('Train fare for the work trip');
-  await fare.getByRole('button', { name: /^Actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Tags and splits', exact: true }).click();
+  await details.click();
   await dialog.getByRole('textbox', { name: 'Split 2 amount' }).fill('5.74');
   await save.click();
   await next.click();
@@ -815,8 +817,7 @@ test('multi-file review keeps the source, notes and actions readable on a narrow
     expect(
       await table.locator('..').evaluate(node => node.scrollWidth <= node.clientWidth + 1)
     ).toBe(true);
-    await row.getByRole('button', { name: /^Actions for / }).click();
-    await page.getByRole('menuitem', { name: 'Edit transaction', exact: true }).click();
+    await row.getByRole('button', { name: 'Edit transaction', exact: true }).click();
     await expect(row.getByRole('textbox', { name: 'Notes' })).toHaveValue(reference);
     await row.getByTitle('Cancel').click();
   }
@@ -837,8 +838,7 @@ test('repairing an unbalanced QIF split in review makes the row importable', asy
   await page.locator('select').selectOption(String(account.id));
   const next = page.getByRole('button', { name: /^next$/i });
   await next.click();
-  await page.getByRole('button', { name: /^Actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Tags and splits', exact: true }).click();
+  await page.getByRole('button', { name: 'Tags and splits', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Split 2 amount' }).fill('5.50');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();

@@ -656,16 +656,21 @@ for (const width of [1440, 1280, 390]) {
           return Math.round(label.getBoundingClientRect().height / lineHeight);
         })
       ).toBe(1);
-      await item.getByRole('button', { name: /Actions / }).click();
-      await page
-        .getByRole('menuitem', { name: fr ? 'Modifier l’opération' : 'Edit transaction' })
-        .click();
+      const edit = item.getByRole('button', {
+        name: fr ? 'Modifier l’opération' : 'Edit transaction',
+      });
+      const details = item.getByRole('button', {
+        name: fr ? 'Étiquettes et ventilation' : 'Tags and splits',
+      });
+      await expect(edit).toBeVisible();
+      await expect(details).toBeVisible();
+      await expect(item.getByRole('button', { name: /^Actions / })).toHaveCount(0);
+      await edit.press('Enter');
+      await expect(item.getByRole('textbox', { name: 'Date', exact: true })).toBeFocused();
       await item.getByLabel('Notes', { exact: true }).fill('Reviewed in OpenFinance');
       await item.getByTitle(fr ? 'Enregistrer' : 'Save', { exact: true }).click();
-      await item.getByRole('button', { name: /Actions / }).click();
-      await page
-        .getByRole('menuitem', { name: fr ? 'Étiquettes et ventilation' : 'Tags and splits' })
-        .click();
+      await expect(edit).toBeFocused();
+      await details.press('Enter');
       const editor = page.getByRole('dialog');
       const tags = editor.getByLabel(fr ? 'Étiquettes de la transaction' : 'Transaction tags');
       await tags.fill('Work trip');
@@ -676,13 +681,34 @@ for (const width of [1440, 1280, 390]) {
       await editor.getByLabel(fr ? 'Montant de la ventilation 1' : 'Split 1 amount').fill('8.25');
       await editor.getByLabel(fr ? 'Montant de la ventilation 2' : 'Split 2 amount').fill('4.25');
       await editor.getByRole('button', { name: fr ? 'Enregistrer' : 'Save', exact: true }).click();
+      await expect(details).toBeFocused();
       await page
         .getByRole('button', { name: fr ? 'Enregistrer pour plus tard' : 'Save for later' })
         .click();
       await open.click();
       await expect(item).toContainText('Reviewed in OpenFinance');
       await expect(item).toContainText('Work trip');
-      await item.getByTitle(fr ? 'Afficher la ventilation' : 'Expand splits').click();
+      const expand = item.getByTitle(fr ? 'Afficher la ventilation' : 'Expand splits');
+      await expect(expand).toBeVisible();
+      for (const viewport of width === 390 ? [320, 390] : [width]) {
+        await page.setViewportSize({ width: viewport, height: 900 });
+        const actions = item.locator('.review-actions');
+        expect(await actions.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1)).toBe(true);
+        const buttons = await actions.getByRole('button').evaluateAll(nodes =>
+          nodes.map(node => {
+            const { top, width, height } = node.getBoundingClientRect();
+            return { top, width, height };
+          })
+        );
+        expect(buttons).toHaveLength(3);
+        for (const button of buttons) {
+          expect(button.top).toBeCloseTo(buttons[0].top, 0);
+          expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(
+            viewport < 768 ? 44 : 32
+          );
+        }
+      }
+      await expand.click();
       await expect(page.getByText(fr ? 'Lignes ventilées' : 'Split Lines')).toBeVisible();
       await capture(page, info, 'reopened');
       await page
@@ -1646,9 +1672,11 @@ for (const width of [1440, 390]) {
         cardBottom
       );
     }
-    await item.getByRole('button', { name: /Actions / }).click();
-    await page
-      .getByRole('menuitem', { name: fr ? 'Modifier l’opération' : 'Edit transaction' })
+    await expect(
+      item.getByRole('button', { name: fr ? 'Étiquettes et ventilation' : 'Tags and splits' })
+    ).toBeVisible();
+    await item
+      .getByRole('button', { name: fr ? 'Modifier l’opération' : 'Edit transaction' })
       .click();
     await item.getByLabel('Notes', { exact: true }).fill('Morning meeting');
     await capture(page, info, 'edit-posted');

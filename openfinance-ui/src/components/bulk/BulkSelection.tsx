@@ -174,7 +174,7 @@ export function SelectionCheckbox({ id, className }: { id: number; className?: s
         'selection-checkbox inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-surface-elevated focus-within:bg-surface-elevated',
         className
       )}
-      data-selected={context.selected.has(id)}
+      data-selection-active={context.selected.size > 0}
       onClick={event => event.stopPropagation()}
       onKeyDown={event => event.stopPropagation()}
     >
