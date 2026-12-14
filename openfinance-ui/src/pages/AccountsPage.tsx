@@ -628,7 +628,7 @@ export default function AccountsPage() {
                 className="stagger-item lg:row-span-2 lg:grid-rows-subgrid lg:gap-y-0"
                 style={{ '--stagger-index': index } as React.CSSProperties}
                 account={account}
-                bankLinked={linked.has(account.id)}
+                bankStatus={linked.get(account.id)?.status}
                 onEdit={handleEdit}
                 onDelete={a => confirmAccountAction(a, 'permanent-delete')}
                 onClose={a => confirmAccountAction(a, 'close')}
@@ -703,7 +703,7 @@ export default function AccountsPage() {
       {detailAccountId !== null && (
         <AccountDetailModal
           accountId={detailAccountId}
-          bankLinked={linked.has(detailAccountId)}
+          bankStatus={linked.get(detailAccountId)?.status}
           onClose={() => {
             setDetailAccountId(null);
             if (highlightId) {

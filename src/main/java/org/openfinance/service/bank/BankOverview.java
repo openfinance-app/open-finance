@@ -55,10 +55,13 @@ class BankOverview {
 
     private Connection view(
             BankConnection c, Map<Long, Account> ledger, BankInstitutions directory) {
+        Map<String, BankAccountLink> mapped = new HashMap<>();
+        store.links(c).forEach(link -> mapped.put(link.getRemoteKey(), link));
         BankState state;
         try {
             state = vault.open(c);
         } catch (BankSyncException e) {
+            // Ledger links survive a locked vault. Only use the owner's local accounts here.
             return new Connection(
                     c.getId(),
                     c.getProvider(),
@@ -74,37 +77,15 @@ class BankOverview {
                     false,
                     null,
                     null,
-                    List.of());
+                    unavailableAccounts(mapped.values(), ledger, Map.of()));
         }
-        Map<String, BankAccountLink> mapped = new HashMap<>();
-        store.links(c).forEach(link -> mapped.put(link.getRemoteKey(), link));
         List<BankApi.Account> rows = new ArrayList<>();
         for (Remote remote : state.accounts) {
             BankAccountLink link = mapped.remove(remote.key());
             Account target = link == null ? null : ledger.get(link.getAccountId());
             rows.add(account(c, remote, link, target, state, directory));
         }
-        for (BankAccountLink link : mapped.values()) {
-            Account target = ledger.get(link.getAccountId());
-            if (target == null) continue;
-            rows.add(
-                    new BankApi.Account(
-                            link.getRemoteKey(),
-                            target.getName(),
-                            target.getCurrency(),
-                            target.getType(),
-                            null,
-                            null,
-                            target.getId(),
-                            link.getStartDate(),
-                            link.getEarliestDate(),
-                            target.getBalance(),
-                            null,
-                            true,
-                            false,
-                            null,
-                            state.accountSyncs.get(link.getRemoteKey())));
-        }
+        rows.addAll(unavailableAccounts(mapped.values(), ledger, state.accountSyncs));
         String problem = c.getProblem();
         boolean expired = state.expired();
         if (expired) problem = Code.EXPIRED.name();
@@ -124,6 +105,35 @@ class BankOverview {
                 expired ? null : state.challenge,
                 state.job != null && !expired ? state.syncAccountKey : null,
                 rows);
+    }
+
+    private List<BankApi.Account> unavailableAccounts(
+            Iterable<BankAccountLink> links,
+            Map<Long, Account> ledger,
+            Map<String, BankApi.AccountSync> syncs) {
+        List<BankApi.Account> rows = new ArrayList<>();
+        for (BankAccountLink link : links) {
+            Account target = ledger.get(link.getAccountId());
+            if (target == null) continue;
+            rows.add(
+                    new BankApi.Account(
+                            link.getRemoteKey(),
+                            target.getName(),
+                            target.getCurrency(),
+                            target.getType(),
+                            null,
+                            null,
+                            target.getId(),
+                            link.getStartDate(),
+                            link.getEarliestDate(),
+                            target.getBalance(),
+                            null,
+                            true,
+                            false,
+                            null,
+                            syncs.get(link.getRemoteKey())));
+        }
+        return rows;
     }
 
     private BankApi.Account account(

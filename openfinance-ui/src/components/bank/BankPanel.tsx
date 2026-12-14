@@ -8,12 +8,13 @@ import type { BankFlow } from '@/components/bank/BankConnectionDialog';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { BankSyncOption } from '@/components/bank/BankSyncOption';
 import { Button } from '@/components/ui/Button';
-import { bankReviewPath, providerNames } from '@/constants/bank';
+import { bankReviewPath, bankStatusColor, providerNames } from '@/constants/bank';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useBankAction } from '@/hooks/useBankConnections';
 import { bankService } from '@/services/bankService';
 import type { Account } from '@/types/account';
 import type { BankConnection, BankOverview } from '@/types/bank';
+import { bankSyncStatus } from '@/utils/bank-status';
 
 export function BankPanel({
   bank,
@@ -36,26 +37,15 @@ export function BankPanel({
   const navigate = useNavigate();
   const busy = action.isPending || opening.isPending;
   const { id, provider, problem, name, daily, paused, challenge, polling, authorizing } = bank;
-  const locked = problem === 'LOCKED' || problem === 'CONFIGURATION';
-  const renewing = authorizing || problem === 'EXPIRED' || problem === 'AUTHORIZATION';
+  const connectionStatus = bankSyncStatus(bank);
+  const locked = connectionStatus === 'locked';
+  const renewing = connectionStatus === 'authorizing' || connectionStatus === 'reconnect';
   const available = bank.accounts.filter(row => !row.accountId);
   const mapped = bank.accounts.filter(row => row.accountId);
   const title = name ?? providerNames[provider];
   const { dateTime } = useDateFormatter();
   const notice = action.error?.message ?? opening.error?.message ?? problem;
-  const status = paused
-    ? 'paused'
-    : authorizing
-      ? 'authorizing'
-      : challenge
-        ? 'verification'
-        : polling
-          ? 'polling'
-          : problem
-            ? 'attention'
-            : mapped.length
-              ? 'ready'
-              : 'select';
+  const status = connectionStatus === 'ready' && !mapped.length ? 'select' : connectionStatus;
   const canSync = !locked && !paused && !polling && !challenge && !renewing;
   const syncingAll = !!syncing && !syncing.key;
   const autoAdd = bank.autoAdd ?? false;
@@ -106,7 +96,7 @@ export function BankPanel({
               >
                 <span
                   aria-hidden="true"
-                  className={`size-2 rounded-full ${status === 'ready' ? 'bg-success' : problem || challenge ? 'bg-warning' : 'bg-text-secondary'}`}
+                  className={`size-2 rounded-full bg-current ${bankStatusColor[status]}`}
                 />
                 {busy ? t(syncing ? 'syncing' : 'working') : t('status.' + status)}
               </span>
@@ -243,6 +233,7 @@ export function BankPanel({
                   reviewId => navigate(bankReviewPath(reviewId))
                 )
               }
+              locked={locked}
               unlink={() => setRemove({ key: remote.key })}
             />
           ))}

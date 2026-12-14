@@ -10,6 +10,7 @@ import { PendingBankReviews } from '@/components/bank/BankLinks';
 import AccountsPage from '@/pages/AccountsPage';
 import { consentKey } from '@/constants/bank';
 import type { BankAccount, BankConnection } from '@/types/bank';
+import { bankSyncStatus } from '@/utils/bank-status';
 import BankConnectionsPage from './BankConnectionsPage';
 
 const url = '/api/v1/bank-connections';
@@ -140,15 +141,22 @@ describe('Bank connections', () => {
     );
     window.history.replaceState({}, '', '/accounts');
     renderWithProviders(<AccountsPage />, { queryClient });
-    const badge = await screen.findByRole('button', { name: 'Bank sync' });
+    const badge = await screen.findByRole('link', {
+      name: 'Bank sync · Paused · Manage connection for Checking Account',
+    });
     expect(badge).toHaveTextContent(/^$/);
+    expect(badge).toHaveAttribute('href', '/bank-connections?highlight=1');
     await user.hover(badge);
-    expect(await screen.findByRole('tooltip', { name: 'Bank sync' })).toBeVisible();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Bank sync · Paused Manage connection'
+    );
     await user.unhover(badge);
     expect(screen.getByRole('button', { name: /Bank connections/ })).toHaveTextContent('5');
     await user.click(screen.getByRole('button', { name: 'Checking Account' }));
     const dialog = await screen.findByRole('dialog', { name: 'Checking Account' });
-    expect(within(dialog).getByRole('button', { name: 'Bank sync' })).toHaveTextContent(/^$/);
+    expect(within(dialog).getByRole('button', { name: 'Bank sync · Paused' })).toHaveTextContent(
+      /^$/
+    );
     expect(within(dialog).getByRole('link', { name: 'Manage connection' })).toHaveAttribute(
       'href',
       '/bank-connections?highlight=1'
@@ -156,9 +164,70 @@ describe('Bank connections', () => {
     linked = false;
     await queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Bank sync' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Bank sync ·/ })).not.toBeInTheDocument()
     );
+    expect(badge).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('link', { name: 'Manage connection' })).toBeNull();
+  });
+
+  it('updates the linked account badge after loss of access, a failed refresh and recovery', async () => {
+    const queryClient = createTestQueryClient();
+    const accounts = [{ ...remote, accountId: 1 }];
+    showBank({ ...bank, accounts });
+    window.history.replaceState({}, '', '/accounts');
+    renderWithProviders(<AccountsPage />, { queryClient });
+    const badge = await screen.findByRole('link', { name: /Bank sync · Connected/ });
+    expect(badge).toHaveClass('text-success');
+    showBank({ ...bank, problem: 'EXPIRED', accounts });
+    await queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
+    await waitFor(() => expect(badge).toHaveAccessibleName(/Bank sync · Reconnection required/));
+    expect(badge).toHaveClass('text-error');
+    server.use(http.get(url, () => new HttpResponse(null, { status: 503 })));
+    await queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
+    await waitFor(() => expect(badge).toHaveAccessibleName(/Bank sync · Status unavailable/));
+    showBank({ ...bank, accounts });
+    await queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
+    await waitFor(() => expect(badge).toHaveAccessibleName(/Bank sync · Connected/));
+    expect(badge).toHaveAttribute('href', '/bank-connections?highlight=1');
+  });
+
+  it('distinguishes connection failures from a single affected account', () => {
+    const healthy = { ...remote, accountId: 1 };
+    const missing = { ...remote, key: 'other', accountId: 2, unavailable: true };
+    const connection = { ...bank, accounts: [healthy, missing], problem: 'MISSING_ACCOUNT' };
+    expect(bankSyncStatus(connection, missing)).toBe('unavailable');
+    expect(bankSyncStatus(connection, healthy)).toBe('ready');
+    expect(
+      bankSyncStatus(bank, {
+        ...healthy,
+        sync: { time: '2026-03-26T14:00:00Z', count: 0, problem: 'RATE_LIMIT' },
+      })
+    ).toBe('attention');
+    const working = { ...bank, polling: true, syncingAccountKey: 'other' };
+    expect(bankSyncStatus(working, healthy)).toBe('ready');
+    expect(bankSyncStatus(working, { ...healthy, key: 'other' })).toBe('polling');
+    expect(bankSyncStatus({ ...bank, challenge: { kind: 'CODE', prompts: [] } }, healthy)).toBe(
+      'verification'
+    );
+    expect(bankSyncStatus({ ...bank, authorizing: true }, healthy)).toBe('authorizing');
+    expect(bankSyncStatus({ ...bank, problem: 'AUTHORIZATION' }, healthy)).toBe('reconnect');
+    expect(bankSyncStatus({ ...bank, problem: 'PROVIDER' }, healthy)).toBe('attention');
+  });
+
+  it('focuses a locked link without offering unavailable bank actions', async () => {
+    window.history.replaceState({}, '', '/bank-connections?highlight=1');
+    showBank({
+      ...bank,
+      problem: 'LOCKED',
+      accounts: [{ ...remote, accountId: 1, unavailable: true }],
+    });
+    renderWithProviders(<BankConnectionsPage />);
+    const row = await screen.findByRole('group', { name: remote.name });
+    expect(row).toHaveFocus();
+    expect(screen.getByText('Connection locked')).toBeVisible();
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(screen.queryByText(/no longer available/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeVisible();
   });
 
   it('targets the right account among multiple connections and lets the user change providers', async () => {

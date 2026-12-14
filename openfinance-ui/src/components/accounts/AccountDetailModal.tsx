@@ -52,7 +52,8 @@ import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
-import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
+import { AccountSyncBadge } from '@/components/bank/AccountSyncBadge';
+import type { BankSyncStatus } from '@/utils/bank-status';
 import { bankConnectionPath } from '@/constants/bank';
 import { InterestRateVariationsSection } from './InterestRateVariationsSection';
 import { AccountForm } from './AccountForm';
@@ -88,7 +89,7 @@ const periodOptions = [
 
 interface AccountDetailModalProps {
   accountId: number;
-  bankLinked?: boolean;
+  bankStatus?: BankSyncStatus;
   onClose: () => void;
   onEdit?: () => void;
 }
@@ -99,7 +100,7 @@ type Tab = 'overview' | 'interest' | 'attachments';
 
 export function AccountDetailModal({
   accountId,
-  bankLinked,
+  bankStatus,
   onClose: onClosed,
   onEdit,
 }: AccountDetailModalProps) {
@@ -222,7 +223,7 @@ export function AccountDetailModal({
                 <>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h2 className="text-xl font-bold text-foreground">{account?.name}</h2>
-                    {account && bankLinked && <BankSyncBadge />}
+                    {account && bankStatus && <AccountSyncBadge status={bankStatus} />}
                   </div>
                   <p className="text-sm text-muted-foreground">
                     {account ? t('form.types.' + account.type) : ''} · {account?.currency}
@@ -234,7 +235,7 @@ export function AccountDetailModal({
                         </Link>
                       </>
                     )}
-                    {account && bankLinked && (
+                    {account && bankStatus && (
                       <>
                         <span className="hidden sm:inline"> · </span>
                         <Link

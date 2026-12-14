@@ -4,7 +4,8 @@ import { LinkedText } from '@/components/ui/LinkedText';
 import { decimalValue } from '@/utils/exact-decimal';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
 import { AccountBalanceBreakdown } from '@/components/accounts/AccountBalanceBreakdown';
-import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
+import { AccountSyncBadge } from '@/components/bank/AccountSyncBadge';
+import type { BankSyncStatus } from '@/utils/bank-status';
 /**
  * AccountCard Component
  * Task 2.2.11: Create AccountCard component with edit/delete
@@ -38,7 +39,7 @@ import { cn } from '@/lib/utils';
 
 interface AccountCardProps {
   account: Account;
-  bankLinked?: boolean;
+  bankStatus?: BankSyncStatus;
   className?: string;
   style?: React.CSSProperties;
   onEdit: (account: Account) => void;
@@ -62,7 +63,7 @@ const accountTypeIcons: Record<AccountType, React.ReactNode> = {
 
 export function AccountCard({
   account,
-  bankLinked,
+  bankStatus,
   className,
   style,
   onEdit,
@@ -167,12 +168,12 @@ export function AccountCard({
             ]}
           />
         </div>
-        {(account.institution || bankLinked) && (
+        {(account.institution || bankStatus) && (
           <div className="col-start-2 col-end-4 mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {account.institution && (
               <p className="truncate text-sm text-text-tertiary">{account.institution.name}</p>
             )}
-            {bankLinked && <BankSyncBadge />}
+            {bankStatus && <AccountSyncBadge status={bankStatus} account={account} />}
           </div>
         )}
         {account.description && (

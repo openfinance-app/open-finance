@@ -22,6 +22,7 @@ export function BankAccountBalance({
   target,
   sync,
   syncing,
+  locked,
   unlink,
   reviewOpening,
   busy,
@@ -34,6 +35,7 @@ export function BankAccountBalance({
   target?: Account;
   sync?: () => void;
   syncing: boolean;
+  locked: boolean;
   unlink: () => void;
   reviewOpening: () => void;
   busy: boolean;
@@ -98,7 +100,7 @@ export function BankAccountBalance({
         </div>
         {account.unavailable ? (
           <p className="text-sm text-warning col-span-full xl:col-span-1">
-            {t('problem.MISSING_ACCOUNT')}
+            {t(locked ? 'balance.unavailable' : 'problem.MISSING_ACCOUNT')}
           </p>
         ) : (
           <dl className="col-span-full grid gap-x-4 gap-y-2 sm:grid-cols-3 sm:grid-rows-[auto_auto] sm:gap-y-1 xl:col-span-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]">
@@ -170,16 +172,18 @@ export function BankAccountBalance({
               />
             </Button>
           )}
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={unlink}
-            disabled={busy}
-            aria-label={t('balance.unlinkNamed', { name })}
-            title={t('balance.unlink')}
-          >
-            <Link2Off className="size-4 text-text-secondary" aria-hidden="true" />
-          </Button>
+          {!locked && (
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={unlink}
+              disabled={busy}
+              aria-label={t('balance.unlinkNamed', { name })}
+              title={t('balance.unlink')}
+            >
+              <Link2Off className="size-4 text-text-secondary" aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </div>
       {(dates.length > 0 ||

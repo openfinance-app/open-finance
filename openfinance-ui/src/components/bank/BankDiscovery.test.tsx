@@ -68,7 +68,8 @@ describe('Bank discovery dialog', () => {
     const user = open('FR');
     const input = await search();
     expect(input).toHaveFocus();
-    expect(screen.queryByRole('option')).toBeNull();
+    expect(await screen.findAllByRole('option')).toHaveLength(2);
+    expect(screen.getAllByRole('option', { name: /France/ })).toHaveLength(2);
     expect(
       screen.queryByRole('button', { name: /Bank country|SimpleFIN|Enable Banking/ })
     ).toBeNull();
@@ -101,6 +102,58 @@ describe('Bank discovery dialog', () => {
     expect(lookup).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith({ url: '', credentials: 'omit', key: null, token: null });
+  });
+
+  it('shows four local suggestions, restores them on clear and supports keyboard selection without a lookup', async () => {
+    const lookup = vi.fn();
+    server.use(
+      http.get(directoryUrl, () =>
+        HttpResponse.json({
+          ...directory,
+          banks: [
+            ...directory.banks,
+            ...['ABC', 'Riverside', 'Lake Bank', 'Central', 'First Bank'].map(name => ({
+              country: 'US',
+              name,
+              listed: ['SOPHTRON'],
+            })),
+          ],
+        })
+      ),
+      http.post(endpoint + '/discovery/:service', () => {
+        lookup();
+        return HttpResponse.json({ banks: [], limited: false });
+      })
+    );
+    const user = open('us');
+    const input = await search();
+    expect(await screen.findAllByRole('option')).toHaveLength(4);
+    expect(screen.getAllByRole('option', { name: /United States/ })).toHaveLength(4);
+    expect(input).toHaveValue('');
+    await user.type(input, 'a');
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(4);
+    await user.clear(input);
+    await user.type(input, 'societe');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await user.clear(input);
+    expect(screen.getAllByRole('option')).toHaveLength(4);
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByRole('button', { name: 'Connect with Sophtron' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Connect with SimpleFIN Bridge' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Change bank' }));
+    expect(await search()).toHaveFocus();
+    expect(screen.getAllByRole('option')).toHaveLength(4);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('does not silently select a single suggestion when pressing Enter in a blank search', async () => {
+    const user = open('GB');
+    await screen.findByRole('option', { name: 'Chase United Kingdom' });
+    await user.keyboard('{Enter}');
+    expect(await search()).toHaveFocus();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Connect with BankSync' })).toBeVisible();
   });
 
   it('shows separate coverage dates if only one provider was refreshed', async () => {
@@ -242,6 +295,17 @@ describe('Bank discovery dialog', () => {
     expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(
       serviceKeys.length
     );
+    for (const [provider, region] of [
+      ['Enable Banking', /EU, Iceland, Liechtenstein and Norway.*Free for personal use/],
+      ['Sophtron', /US and Canada.*Free for personal use/],
+      ['Lunch Flow', /Brazil, New Zealand and parts of Asia.*Paid subscription/],
+      ['BankSync', /Australia and New Zealand.*Paid subscription/],
+      ['SimpleFIN Bridge', /US and Canada.*Paid subscription/],
+    ] as const) {
+      expect(
+        screen.getByRole('button', { name: 'Connect with ' + provider })
+      ).toHaveAccessibleDescription(region);
+    }
     expect(screen.queryByText(/Listings checked/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await search()).toHaveFocus();

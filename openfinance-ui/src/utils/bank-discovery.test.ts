@@ -14,6 +14,7 @@ import {
   mergeLiveMatches,
   missingDirectories,
   serviceKeys,
+  suggestedBanks,
 } from '@/utils/bank-discovery';
 import { ALL_COUNTRIES } from '@/utils/countryUtils';
 
@@ -59,6 +60,22 @@ describe('bank discovery', () => {
       bankDirectory.safeParse({ ...data, banks: [{ name: 'Extra', listed: ['SIMPLEFIN'] }] })
         .success
     ).toBe(false);
+  });
+
+  it('only suggests existing country-labelled listings and leaves search order intact', () => {
+    const index = indexBanks(directory, []);
+    const initial = index.map(row => row.id);
+    expect(suggestedBanks(index, 'fr').map(row => row.bank.name)).toEqual([
+      'Société Générale',
+      'BoursoBank',
+    ]);
+    expect(suggestedBanks(index, 'GB').map(row => row.bank)).toMatchObject([directory.banks[0]]);
+    for (const country of [undefined, 'ZZ']) {
+      const suggestions = suggestedBanks(index, country);
+      expect(suggestions).toHaveLength(4);
+      expect(suggestions.every(row => row.bank.country && row.bank.listed.length > 0)).toBe(true);
+    }
+    expect(index.map(row => row.id)).toEqual(initial);
   });
 
   it('enriches listed banks locally without guessing coverage from a name, country or BIC', () => {

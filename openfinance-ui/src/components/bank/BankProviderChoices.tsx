@@ -80,12 +80,12 @@ export function BankProviderChoices({
               <button
                 type="button"
                 aria-label={t('discovery.connectVia', { service: name })}
-                aria-describedby={'plan-' + key}
+                aria-describedby={bank ? 'plan-' + key : `coverage-${key} plan-${key}`}
                 onClick={() => choose(key)}
                 className="group flex w-full items-center gap-3 text-left px-2 py-3 hover:bg-surface-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
               >
                 <BankLogo name={name} provider={provider} className="size-9 p-1.5" />
-                <span className="flex flex-1 min-w-0 max-sm:flex-col items-baseline sm:flex-wrap sm:justify-between gap-x-2">
+                <span className="grid min-w-0 flex-1 items-baseline gap-x-2 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <span className="font-medium break-words">{name}</span>
                   <span id={'plan-' + key} className="text-sm text-text-secondary sm:text-right">
                     {key === 'ENABLE_BANKING' && (extra ?? bank)?.beta && (
@@ -99,6 +99,14 @@ export function BankProviderChoices({
                       </span>
                     )}
                   </span>
+                  {!bank && (
+                    <span
+                      id={'coverage-' + key}
+                      className="text-xs text-text-secondary text-pretty sm:col-span-2"
+                    >
+                      {t('discovery.coverage.' + key)}
+                    </span>
+                  )}
                 </span>
                 <ChevronRight
                   className="size-4 shrink-0 text-text-secondary group-hover:text-primary"

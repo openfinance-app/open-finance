@@ -205,6 +205,38 @@ export interface BankMatch {
   matchedAlias?: string;
 }
 
+// Ordering hints for large directories where an alphabetical list starts with
+// obscure portals. Only real, country-matched listings can become suggestions.
+const suggestedOrder: Record<string, string[]> = {
+  FR: ['BNP Paribas', 'Société Générale', 'Crédit Agricole', 'BoursoBank', 'LCL'],
+  US: ['Chase', 'Bank of America', 'Wells Fargo', 'Citi', 'Capital One'],
+  CA: ['Royal Bank of Canada', 'TD Canada Trust', 'Scotiabank', 'BMO', 'CIBC'],
+  GB: ['Barclays', 'HSBC', 'Lloyds Bank', 'NatWest', 'Monzo'],
+  AU: ['CommBank', 'Westpac', 'ANZ', 'National Australia Bank', 'Macquarie Bank Limited'],
+  NZ: ['ANZ', 'ASB', 'BNZ', 'Kiwibank', 'Westpac'],
+};
+
+export function suggestedBanks(index: IndexedBank[], preferredCountry?: string): BankMatch[] {
+  const country = preferredCountry?.trim().toUpperCase();
+  const local = country ? index.filter(row => row.bank.country === country) : [];
+  const order = country && local.length ? (suggestedOrder[country] ?? []).map(searchKey) : [];
+  const rank = (row: IndexedBank) => {
+    const position = order.indexOf(row.name);
+    return position < 0 ? order.length : position;
+  };
+  // Keep the search index in its original order. Without a local listing, show
+  // country-labelled examples, never infer a country from the interface language.
+  const candidates = local.length ? local : index.filter(row => row.bank.country);
+  return candidates
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        Number(!!b.bank.logo) - Number(!!a.bank.logo) ||
+        b.bank.listed.length - a.bank.listed.length
+    )
+    .slice(0, 4);
+}
+
 // Each provider can finish independently. Never promote a countryless result
 // to a specific country or merge unrelated sign-in portals on a name alone.
 export function mergeLiveMatches(

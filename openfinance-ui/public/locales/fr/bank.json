@@ -1,6 +1,7 @@
 {
   "title": "Connexions bancaires",
   "manageConnection": "Gérer la connexion",
+  "manageAccountConnection": "{{status}} · Gérer la connexion du compte {{name}}",
   "viewAccount": "Voir le compte",
   "description": "Synchronisez les opérations comptabilisées et vérifiez vos soldes en lecture seule.",
   "add": "Connecter une banque",
@@ -37,6 +38,10 @@
     "verification": "Vérification requise",
     "polling": "En attente de la banque…",
     "attention": "Action requise",
+    "reconnect": "Reconnexion requise",
+    "locked": "Connexion verrouillée",
+    "unavailable": "Compte indisponible",
+    "unknown": "État indisponible",
     "paused": "Suspendue"
   },
   "discovery": {
@@ -61,6 +66,13 @@
     "missing": "Aucune banque trouvée. Essayez un autre nom, le BIC ou votre caisse régionale.",
     "manual": "Connexion manuelle",
     "manualHelp": "Choisissez un fournisseur compatible avec votre banque et votre type de compte.",
+    "coverage": {
+      "ENABLE_BANKING": "UE, Islande, Liechtenstein et Norvège",
+      "SOPHTRON": "États-Unis et Canada",
+      "LUNCH_FLOW": "UE, Royaume-Uni, États-Unis, Canada, Brésil, Nouvelle-Zélande et certains pays d’Asie",
+      "BANKSYNC": "UE, Royaume-Uni, Norvège, États-Unis, Canada, Australie et Nouvelle-Zélande",
+      "SIMPLEFIN_BRIDGE": "États-Unis et Canada"
+    },
     "changeBank": "Changer de banque",
     "compare": "Dates de vérification des fournisseurs",
     "compareHelp": "Ces fournisseurs répertorient la banque. La disponibilité dépend de l’agence et du type de compte.",

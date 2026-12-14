@@ -149,8 +149,20 @@ class BankServerKeyTest {
 
         // Losing the key must still allow removal and approval of the ordinary saved review.
         jdbc.update("UPDATE bank_connections SET payload=? WHERE id=?", "unreadable", id);
-        assertThat(sync.list(owner).connections().getFirst().problem()).isEqualTo("LOCKED");
+        BankApi.Connection locked = sync.list(owner).connections().getFirst();
+        assertThat(locked.problem()).isEqualTo("LOCKED");
+        assertThat(locked.accounts())
+                .singleElement()
+                .satisfies(
+                        linked -> {
+                            assertThat(linked.accountId()).isEqualTo(opening.accountId());
+                            assertThat(linked.name()).isEqualTo("Wallet");
+                            assertThat(linked.unavailable()).isTrue();
+                            assertThat(linked.balance()).isNull();
+                            assertThat(linked.sync()).isNull();
+                        });
         sync.disconnect(owner, id);
+        assertThat(sync.list(owner).connections()).isEmpty();
         imports.confirmImport(review.id(), owner, review.accountId(), Map.of(), true);
         assertThat(transactions.findByAccountId(review.accountId()))
                 .singleElement()

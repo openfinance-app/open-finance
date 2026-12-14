@@ -77,9 +77,7 @@ export default function BankConnectionsPage() {
 
   const connected = data?.connections ?? [];
   const highlight = Number(params.get('highlight'));
-  const highlightedBank = linked.has(highlight)
-    ? connected.find(bank => bank.accounts.some(account => account.accountId === highlight))
-    : undefined;
+  const highlightedBank = linked.get(highlight);
   const orphaned = new Set(
     [
       ...(data?.reviews ?? []).map(review => review.accountId),
@@ -233,7 +231,7 @@ export default function BankConnectionsPage() {
                 }}
                 ledger={ledger}
                 overview={data}
-                linked={linked}
+                linked={new Set(linked.keys())}
               />
             )}
           </BankLogoDirectory>

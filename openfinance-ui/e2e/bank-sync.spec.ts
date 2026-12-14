@@ -90,6 +90,14 @@ async function signedIn(page: Page, width = 1280, theme = 'light', language = 'e
           country: 'FR',
           logo: '/logos/institutions/societe-generale.png',
         },
+        {
+          id: 23,
+          name: 'Crédit Agricole',
+          country: 'FR',
+          logo: '/logos/institutions/credit-agricole.png',
+        },
+        { id: 24, name: 'LCL', country: 'FR', logo: '/logos/institutions/lcl.png' },
+        { id: 25, name: 'Boursorama', country: 'FR', logo: '/logos/institutions/boursorama.png' },
       ];
     else if (path === '/accounts')
       body = [
@@ -110,6 +118,8 @@ for (const width of [1440, 390]) {
     const name = fr ? 'Épargne voyage' : 'Travel savings';
     const badge = fr ? 'Synchro bancaire' : 'Bank sync';
     const manage = fr ? 'Gérer la connexion' : 'Manage connection';
+    const connected = badge + (fr ? ' · Connectée' : ' · Connected');
+    let expired = false;
     const account = {
       ...current,
       id: 4,
@@ -176,6 +186,7 @@ for (const width of [1440, 390]) {
               provider: 'SIMPLEFIN',
               name: 'Lunch Flow',
               daily: true,
+              problem: expired ? 'EXPIRED' : null,
               lastSync: '2026-04-04T11:04:00Z',
               lastCount: 6,
               accounts: [
@@ -183,6 +194,7 @@ for (const width of [1440, 390]) {
                   ...remote,
                   accountId: 3,
                   balance: '225.75',
+                  sync: { problem: 'RATE_LIMIT', time: '2026-04-04T11:05:00Z', count: 0 },
                   ledgerBalance: '225.75',
                   difference: '0',
                 },
@@ -205,32 +217,35 @@ for (const width of [1440, 390]) {
     );
     await page.goto('/accounts');
     const card = page.locator('.selection-item').filter({ hasText: name });
-    const badgeButton = page.getByRole('button', { name: badge, exact: true });
-    const cardBadge = card.getByRole('button', { name: badge, exact: true });
+    const cardBadge = card.getByRole('link', { name: badge });
     await expect(cardBadge.locator('svg')).toBeVisible();
     await expect(cardBadge).toHaveText('');
-    await expect(badgeButton).toHaveCount(2);
+    await expect(cardBadge).toHaveAccessibleName(new RegExp(connected + '.*' + name));
+    await expect(page.getByRole('link', { name: badge })).toHaveCount(2);
+    await expect(
+      page.getByRole('link', { name: fr ? /Action requise/ : /Needs attention/ })
+    ).toHaveCount(1);
     await expect(
       page
         .locator('.selection-item')
         .filter({ hasText: cash.name })
-        .getByRole('button', { name: badge })
+        .getByRole('link', { name: badge })
     ).toHaveCount(0);
     await expect(card).toContainText(fr ? '€10 000,00' : '€10,000.00');
     await capture(page, info, 'account-badges');
     await cardBadge.hover();
-    await expect(page.getByRole('tooltip')).toHaveText(badge);
+    await expect(page.getByRole('tooltip')).toHaveText(connected + ' ' + manage);
     await capture(page, info, 'account-tooltip');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await card.getByRole('button', { name, exact: true }).click();
     const detail = page.getByRole('dialog', { name });
-    const detailBadge = detail.getByRole('button', { name: badge, exact: true });
+    const detailBadge = detail.getByRole('button', { name: connected, exact: true });
     await expect(detailBadge.locator('svg')).toBeVisible();
     await expect(detailBadge).toHaveText('');
     await capture(page, info, 'account-detail');
     await detailBadge.focus();
-    await expect(page.getByRole('tooltip')).toHaveText(badge);
+    await expect(page.getByRole('tooltip')).toHaveText(connected);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await detail.getByRole('link', { name: manage }).click();
@@ -278,8 +293,69 @@ for (const width of [1440, 390]) {
     await row.getByRole('link', { name, exact: true }).click();
     await expect(page).toHaveURL(/accounts\?highlight=4$/);
     await expect(detail.getByRole('link', { name: manage })).toBeVisible();
+
+    expired = true;
+    await page.goto('/accounts');
+    await expect(cardBadge).toHaveAccessibleName(
+      fr ? /Reconnexion requise/ : /Reconnection required/
+    );
+    await expect(cardBadge).toHaveAttribute('href', '/bank-connections?highlight=4');
+    await cardBadge.focus();
+    await expect(page.getByRole('tooltip')).toContainText(manage);
+    await capture(page, info, 'account-reconnect');
+    if (fr) await cardBadge.click();
+    else await cardBadge.press('Enter');
+    await expect(page).toHaveURL(/bank-connections\?highlight=4$/);
+    await expect(page.getByRole('tab', { name: /SimpleFIN/, selected: true })).toBeVisible();
+    await expect(row).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: fr ? 'Reconnecter' : 'Reconnect' })
+    ).toBeVisible();
+    await expect(detail).toHaveCount(0);
+    await capture(page, info, 'manage-reconnect');
   });
 }
+
+test.describe('Bank sync on touch screens', () => {
+  test.use({ hasTouch: true });
+
+  test('one tap on the paused account badge opens its connection', async ({ page }, info) => {
+    await signedIn(page, 320, 'dark');
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.route('**/api/v1/accounts/search**', route =>
+      route.fulfill({
+        json: { content: [current], number: 0, totalPages: 1, totalElements: 1, size: 20 },
+      })
+    );
+    await page.route('**/api/v1/bank-connections', route =>
+      route.fulfill({
+        json: {
+          configured: true,
+          reviews: [],
+          connections: [
+            {
+              id: 1,
+              provider: 'ENABLE_BANKING',
+              name: 'BNP Paribas',
+              paused: true,
+              accounts: [{ ...remote, accountId: current.id }],
+            },
+          ],
+        },
+      })
+    );
+    await page.goto('/accounts');
+    const badge = page.getByRole('link', { name: /Bank sync · Paused/ });
+    await badge.scrollIntoViewIfNeeded();
+    await capture(page, info, 'account-paused');
+    await badge.tap();
+    await expect(page).toHaveURL(/bank-connections\?highlight=3$/);
+    await expect(page.getByRole('group', { name: current.name })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await capture(page, info, 'manage-paused');
+  });
+});
 
 for (const width of [1280, 390]) {
   test(`opening balance stays editable across a saved review at ${width}px`, async ({
@@ -1678,17 +1754,35 @@ for (const width of [1280, 390]) {
     await page.goto('/bank-connections');
     const input = page.getByRole('combobox', { name: fr ? 'Nom de la banque' : 'Bank name' });
     await expect(input).toBeFocused();
-    await expect(page.getByRole('option')).toHaveCount(0);
+    const suggestions = page.getByRole('option');
+    await expect(suggestions).toHaveCount(4);
+    await expect(suggestions.filter({ hasText: fr ? 'États-Unis' : 'France' })).toHaveCount(4);
+    await expect(suggestions.first()).toContainText(bank);
+    await expect(suggestions.last()).toBeInViewport({ ratio: 1 });
+    expect(lookups).toEqual([]);
     await expect(page.getByRole('button', { name: /SimpleFIN|Enable Banking/ })).toHaveCount(0);
     const manual = page.getByRole('button', {
       name: fr ? 'Connexion manuelle' : 'Manual connection',
     });
     await expect(manual).toBeInViewport({ ratio: 1 });
     await capture(page, info, 'discovery');
+    await suggestions.first().click();
+    await expect(page.getByRole('button', { name: new RegExp(provider + '$') })).toBeVisible();
+    await page.getByRole('button', { name: fr ? 'Changer de banque' : 'Change bank' }).click();
+    await expect(input).toHaveValue('');
+    await expect(suggestions).toHaveCount(4);
     await manual.click();
     await expect(
       page.getByRole('button', { name: fr ? /^Se connecter avec / : /^Connect with / })
     ).toHaveCount(5);
+    await expect(page.getByRole('button', { name: /BankSync$/ })).toContainText(
+      fr ? 'Australie et Nouvelle-Zélande' : 'Australia and New Zealand'
+    );
+    await expect(page.getByRole('button', { name: /Lunch Flow$/ })).toContainText(
+      fr
+        ? 'Brésil, Nouvelle-Zélande et certains pays d’Asie'
+        : 'Brazil, New Zealand and parts of Asia'
+    );
     await capture(page, info, 'manual-providers');
     await page.getByRole('button', { name: /SimpleFIN Bridge$/ }).click();
     await expect(

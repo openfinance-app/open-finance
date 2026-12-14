@@ -5,7 +5,8 @@ import { useAuthContext } from '@/context/AuthContext';
 import { useSecurityConfig } from '@/hooks/useSecurityConfig';
 import { invalidateImportData } from '@/hooks/useImportCompletion';
 import { bankService } from '@/services/bankService';
-import type { BankOverview } from '@/types/bank';
+import type { BankOverview, BankProvider } from '@/types/bank';
+import { bankSyncStatus, type BankSyncStatus } from '@/utils/bank-status';
 
 export const bankKey = ['bank-connections'] as const;
 
@@ -32,16 +33,21 @@ export function useBankConnections() {
   });
   // Only current mappings identify connected accounts. Reviews can outlive a link.
   const linked = useMemo(() => {
-    const ids = new Set<number>();
+    const links = new Map<number, { provider: BankProvider; status: BankSyncStatus }>();
     if (!demo) {
       for (const bank of query.data?.connections ?? []) {
         for (const account of bank.accounts) {
-          if (account.accountId != null) ids.add(account.accountId);
+          if (account.accountId == null) continue;
+          links.set(account.accountId, {
+            provider: bank.provider,
+            status:
+              query.isRefetchError || security.isError ? 'unknown' : bankSyncStatus(bank, account),
+          });
         }
       }
     }
-    return ids;
-  }, [demo, query.data?.connections]);
+    return links;
+  }, [demo, query.data?.connections, query.isRefetchError, security.isError]);
 
   // A background job may finish after the sync request, or between two polls.
   useEffect(() => {

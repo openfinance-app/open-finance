@@ -1,6 +1,7 @@
 {
   "title": "Bank connections",
   "manageConnection": "Manage connection",
+  "manageAccountConnection": "{{status}} · Manage connection for {{name}}",
   "viewAccount": "View account",
   "description": "Sync booked transactions and check your balances with read-only access.",
   "add": "Connect a bank",
@@ -37,6 +38,10 @@
     "verification": "Verification needed",
     "polling": "Waiting for the bank…",
     "attention": "Needs attention",
+    "reconnect": "Reconnection required",
+    "locked": "Connection locked",
+    "unavailable": "Account unavailable",
+    "unknown": "Status unavailable",
     "paused": "Paused"
   },
   "discovery": {
@@ -54,13 +59,20 @@
       "UNKNOWN": "Country not provided"
     },
     "placeholder": "Search by bank name or BIC",
-    "banks": "Bank suggestions",
+    "banks": "Suggested banks",
     "loading": "Loading banks…",
     "offline": "The bank directory couldn’t load. Try again or use Manual connection.",
     "typeName": "Select your bank to see which providers support it.",
     "missing": "No matching bank found. Try another name, a BIC or your regional branch.",
     "manual": "Manual connection",
     "manualHelp": "Choose a provider that supports your bank and account type.",
+    "coverage": {
+      "ENABLE_BANKING": "EU, Iceland, Liechtenstein and Norway",
+      "SOPHTRON": "US and Canada",
+      "LUNCH_FLOW": "EU, UK, US, Canada, Brazil, New Zealand and parts of Asia",
+      "BANKSYNC": "EU, UK, Norway, US, Canada, Australia and New Zealand",
+      "SIMPLEFIN_BRIDGE": "US and Canada"
+    },
     "changeBank": "Change bank",
     "compare": "Provider coverage dates",
     "compareHelp": "These providers list the bank. Availability can vary by branch and account type.",

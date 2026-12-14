@@ -18,6 +18,7 @@ import {
   findBanks,
   indexBanks,
   missingDirectories,
+  suggestedBanks,
   type BankMatch,
   type BankService,
   type DiscoveredBank,
@@ -66,7 +67,7 @@ export function BankDiscovery({
   const { t } = useTranslation('bank');
   const id = useId();
   const { locale } = useLocale();
-  const { data: settings } = useUserSettings();
+  const { data: settings, isLoading: loadingSettings } = useUserSettings();
   const { data: institutions } = useInstitutions();
   const directory = useDirectory();
   // Going back from the credential form should not repeat a live search.
@@ -79,13 +80,17 @@ export function BankDiscovery({
     () => (directory.data ? indexBanks(directory.data, institutions ?? []) : []),
     [directory.data, institutions]
   );
-  const local = useMemo(
-    () => findBanks(index, query, settings?.country),
-    [index, query, settings?.country]
-  );
+  const suggesting = !query.trim();
+  const local = useMemo(() => {
+    if (!suggesting) return findBanks(index, query, settings?.country);
+    return loadingSettings ? [] : suggestedBanks(index, settings?.country);
+  }, [index, query, settings?.country, suggesting, loadingSettings]);
   const selectedBank = state.selection === 'manual' ? undefined : state.selection?.bank;
   const gaps = missingDirectories(selectedBank);
-  const miss = !directory.isPending && !local.length && state.selection !== 'manual' ? query : '';
+  const miss =
+    !suggesting && !directory.isPending && !local.length && state.selection !== 'manual'
+      ? query
+      : '';
   const live = useLiveBankSearch(
     checkOthers && selectedBank ? selectedBank.name : miss,
     checkOthers ? selectedBank?.country : settings?.country,
@@ -95,7 +100,7 @@ export function BankDiscovery({
   const visible = matches.slice(0, limit);
   const open = !collapsed && visible.length > 0;
   const offline = directory.isError && !matches.length;
-  const missing = !!directory.data && !!query.trim() && !matches.length && !live.pending;
+  const missing = !!directory.data && !suggesting && !matches.length && !live.pending;
   const choose = (selection: BankMatch | 'manual') => onSelect({ query, selection });
   const navigation = useComboboxNavigation({
     open,
@@ -203,6 +208,7 @@ export function BankDiscovery({
           onKeyDown={event => {
             if (
               open &&
+              !suggesting &&
               matches.length === 1 &&
               event.key === 'Enter' &&
               !event.nativeEvent.isComposing &&
@@ -227,8 +233,11 @@ export function BankDiscovery({
         )
       ) : open ? (
         <>
-          <span className="sr-only" role="status">
-            {t('discovery.matches', { count: matches.length })}
+          <span
+            className={suggesting ? 'block text-sm text-text-secondary' : 'sr-only'}
+            role="status"
+          >
+            {suggesting ? t('discovery.banks') : t('discovery.matches', { count: matches.length })}
           </span>
           <div
             {...navigation.listProps}
@@ -258,7 +267,7 @@ export function BankDiscovery({
                     {[
                       bank.country && regions.of(bank.country),
                       bank.region && t('discovery.region.' + bank.region),
-                      bank.domain,
+                      !suggesting && bank.domain,
                       matchedAlias,
                       bank.bic,
                     ]
@@ -276,7 +285,11 @@ export function BankDiscovery({
         </>
       ) : live.pending ? null : (
         <p className="text-sm text-text-secondary" role="status">
-          {t(directory.isPending ? 'discovery.loading' : 'discovery.typeName')}
+          {t(
+            directory.isPending || (suggesting && loadingSettings)
+              ? 'discovery.loading'
+              : 'discovery.typeName'
+          )}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
