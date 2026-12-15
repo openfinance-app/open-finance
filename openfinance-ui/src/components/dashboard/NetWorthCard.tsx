@@ -1,11 +1,13 @@
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { TrendingUp, TrendingDown } from 'lucide-react';
-import type { INetWorthSummary } from '../../types/dashboard';
-import { formatDate } from '../../utils/date';
+import type { INetWorthSummary } from '@/types/dashboard';
+import { formatDate } from '@/utils/date';
 import { formatPercentage } from '@/utils/format';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { PrivateAmount } from '@/components/ui/PrivateAmount';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { cn } from '@/lib/utils';
+import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +25,12 @@ interface NetWorthCardProps {
   observedThrough?: string;
 }
 
+// JetBrains Mono glyphs are 0.6em wide. Leave a little room for rounding when
+// fitting a formatted amount to the width of its own column.
+function amountSize(characters: number, min: string, max: string): string {
+  return `clamp(${min}, 100cqi / ${characters * 0.625}, ${max})`;
+}
+
 /**
  * NetWorthCard — the master instrument plate of the vault wall.
  * Guilloché engraving behind one calibrated readout; brass delta markers;
@@ -36,6 +44,7 @@ export default function NetWorthCard({
   observedThrough,
 }: NetWorthCardProps) {
   const { t } = useTranslation('dashboard');
+  const { format } = useFormatCurrency();
   const { data: settings } = useUserSettings();
   const {
     convert: convertNumber,
@@ -56,111 +65,142 @@ export default function NetWorthCard({
   const changeColor = isPositiveChange ? 'gain-positive' : 'gain-negative';
   const ChangeIcon = isPositiveChange ? TrendingUp : TrendingDown;
 
+  const worth = decimalValue(netWorth, 'netWorth') ?? netWorth.netWorth;
+  const totals = [
+    {
+      label: t('metrics.totalAssets'),
+      help: t('metrics.totalAssetsTooltip'),
+      amount: decimalValue(netWorth, 'totalAssets') ?? netWorth.totalAssets,
+      color: 'text-text-primary',
+    },
+    {
+      label: t('metrics.totalLiabilities'),
+      help: t('metrics.totalLiabilitiesTooltip'),
+      amount: decimalValue(netWorth, 'totalLiabilities') ?? netWorth.totalLiabilities,
+      color: netWorth.totalLiabilities > 0 ? 'gain-negative' : 'text-text-primary',
+    },
+  ];
+
+  // Both totals use the same size, set by the longer formatted amount.
+  const characterCount = (amount: number | string): number =>
+    format(amount, netWorth.currency).length;
+  const totalCharacters = Math.max(...totals.map(({ amount }) => characterCount(amount)));
+
   return (
-    <div className="relative overflow-hidden bg-surface rounded-[var(--radius-card)] p-6 border border-border shadow-plate hover:border-border-strong transition-colors h-full flex flex-col justify-between">
-      {/* Engraved security rosette behind the readout */}
+    <section aria-label={t('metrics.netWorth')} className="h-full [container-type:size]">
       <div
-        aria-hidden="true"
-        className="bg-guilloche pointer-events-none absolute -right-10 -top-10 h-64 w-64 opacity-70"
-      />
-
-      {/* Date Label — engraved plate marking */}
-      <div className="plate-label relative mb-2">
-        {formatDate(netWorth.date, settings?.dateFormat)}
-      </div>
-
-      {/* Net Worth Value — the calibrated readout */}
-      <div className="relative mb-4">
-        <ConvertedAmount
-          amount={decimalValue(netWorth, 'netWorth') ?? netWorth.netWorth}
-          currency={netWorth.currency}
-          isConverted={false}
-          secondaryAmount={convert(decimalValue(netWorth, 'netWorth') ?? netWorth.netWorth)}
-          secondaryCurrency={secCurrency}
-          secondaryExchangeRate={secondaryExchangeRate}
-          animate
-          className="text-[32px] sm:text-[44px] leading-none font-bold text-text-primary font-mono tracking-[-0.02em]"
-        />
-        <div className="flex items-center gap-1 text-sm text-text-secondary mt-2">
-          {t('metrics.netWorth')}
-          <HelpTooltip text={t('metrics.netWorthTooltip')} side="right" />
+        className={cn(
+          '@container relative flex h-full flex-col justify-between',
+          'rounded-[var(--radius-card)] border border-border bg-surface shadow-plate transition-colors hover:border-border-strong',
+          'p-6 @max-[23rem]:px-4 [@container(height<14rem)]:py-3'
+        )}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-clip rounded-[inherit]"
+        >
+          <div className="bg-guilloche absolute -right-10 -top-10 size-64 opacity-70" />
         </div>
-      </div>
 
-      {/* Change Indicator */}
-      {hasComparison ? (
-        <div className={`relative flex flex-wrap sm:flex-nowrap items-center gap-2 ${changeColor}`}>
-          <ChangeIcon className="h-5 w-5 shrink-0" />
-          <span className="font-semibold font-mono inline-flex items-baseline gap-0">
-            {isPositiveChange ? '+' : ''}
-            <ConvertedAmount
-              amount={changeAmount!}
-              currency={netWorth.currency}
-              isConverted={false}
-              secondaryAmount={convert(changeAmount!)}
-              secondaryCurrency={secCurrency}
-              secondaryExchangeRate={secondaryExchangeRate}
-              inline
-            />
-          </span>
-          <PrivateAmount inline className="font-semibold">
-            ({isPositiveChange ? '+' : ''}
-            {formatPercentage(changePercentage!)})
-          </PrivateAmount>
-          <span className="text-text-secondary text-sm basis-full sm:basis-auto sm:ml-auto">
-            <PeriodLabel range={periodRange}>
-              {t('metrics.vsPeriod', { period: periodLabel })}
-            </PeriodLabel>
-          </span>
-        </div>
-      ) : (
-        <div className="relative flex items-center gap-2 text-text-muted text-sm">
-          <span>
-            {t(periodChange === null ? 'metrics.noPeriodComparison' : 'metrics.noComparisonData')}
-          </span>
-        </div>
-      )}
-      {observedThrough && (
-        <p className="relative mt-2 text-xs text-text-secondary">
-          {t('period.dataThrough', { date: formatDate(observedThrough, settings?.dateFormat) })}
-        </p>
-      )}
-
-      {/* Asset & Liability sub-plates */}
-      <div className="relative mt-6 pt-4 border-t border-border grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-x-4 gap-y-2">
-        <div>
-          <div className="flex items-center gap-1 plate-label mb-1.5">
-            {t('metrics.totalAssets')}
-            <HelpTooltip text={t('metrics.totalAssetsTooltip')} />
-          </div>
+        {/* In a four-row card the date and label share the first line. */}
+        <div
+          className={cn(
+            'relative grid items-center gap-x-4 gap-y-1 [@container(height<14rem)]:grid-cols-[auto_1fr]',
+            '[--readout:32px] sm:@xs:[--readout:44px] [@container(height<14rem)]:[--readout:28px]'
+          )}
+          style={{ fontSize: amountSize(characterCount(worth), '1.25rem', 'var(--readout)') }}
+        >
+          <div className="plate-label">{formatDate(netWorth.date, settings?.dateFormat)}</div>
           <ConvertedAmount
-            amount={decimalValue(netWorth, 'totalAssets') ?? netWorth.totalAssets}
+            amount={worth}
             currency={netWorth.currency}
             isConverted={false}
-            secondaryAmount={convert(decimalValue(netWorth, 'totalAssets') ?? netWorth.totalAssets)}
+            secondaryAmount={convert(worth)}
             secondaryCurrency={secCurrency}
             secondaryExchangeRate={secondaryExchangeRate}
-            className="text-lg font-semibold text-text-primary font-mono"
-          />
-        </div>
-        <div>
-          <div className="flex items-center gap-1 plate-label mb-1.5">
-            {t('metrics.totalLiabilities')}
-            <HelpTooltip text={t('metrics.totalLiabilitiesTooltip')} />
-          </div>
-          <ConvertedAmount
-            amount={decimalValue(netWorth, 'totalLiabilities') ?? netWorth.totalLiabilities}
-            currency={netWorth.currency}
-            isConverted={false}
-            secondaryAmount={convert(
-              decimalValue(netWorth, 'totalLiabilities') ?? netWorth.totalLiabilities
+            animate
+            className={cn(
+              'justify-self-start font-mono leading-none font-bold tracking-[-0.02em] wrap-anywhere text-text-primary',
+              '[@container(height<14rem)]:col-span-2 [@container(height<14rem)]:row-start-2'
             )}
-            secondaryCurrency={secCurrency}
-            secondaryExchangeRate={secondaryExchangeRate}
-            className={`text-lg font-semibold font-mono ${netWorth.totalLiabilities > 0 ? 'gain-negative' : 'text-text-primary'}`}
           />
+          <div className="flex items-center gap-1 text-sm text-text-secondary">
+            {t('metrics.netWorth')}
+            <HelpTooltip text={t('metrics.netWorthTooltip')} side="right" />
+          </div>
         </div>
+
+        {/* Change Indicator */}
+        {hasComparison ? (
+          <div
+            className={`relative flex flex-wrap items-center gap-x-2 text-sm @[22rem]:text-base ${changeColor}`}
+          >
+            <ChangeIcon className="h-5 w-5 shrink-0" />
+            <span className="font-semibold font-mono inline-flex items-baseline gap-0">
+              {isPositiveChange ? '+' : ''}
+              <ConvertedAmount
+                amount={changeAmount!}
+                currency={netWorth.currency}
+                isConverted={false}
+                secondaryAmount={convert(changeAmount!)}
+                secondaryCurrency={secCurrency}
+                secondaryExchangeRate={secondaryExchangeRate}
+                inline
+              />
+            </span>
+            <PrivateAmount inline className="font-semibold">
+              ({isPositiveChange ? '+' : ''}
+              {formatPercentage(changePercentage!)})
+            </PrivateAmount>
+            <span className="text-text-secondary text-sm @xs:ml-auto">
+              <PeriodLabel range={periodRange}>
+                {t('metrics.vsPeriod', { period: periodLabel })}
+              </PeriodLabel>
+            </span>
+          </div>
+        ) : (
+          <div className="relative flex items-center gap-2 text-text-muted text-sm">
+            <span>
+              {t(periodChange === null ? 'metrics.noPeriodComparison' : 'metrics.noComparisonData')}
+            </span>
+          </div>
+        )}
+        {observedThrough && (
+          <p className="relative text-xs text-text-secondary">
+            {t('period.dataThrough', { date: formatDate(observedThrough, settings?.dateFormat) })}
+          </p>
+        )}
+
+        <dl
+          className={cn(
+            'relative grid grid-cols-2 gap-x-1 gap-y-2 border-t border-border pt-2 @xs:gap-x-4 @xs:pt-3',
+            '[@container(height>20rem)_and_(width<22rem)]:grid-cols-1'
+          )}
+        >
+          {totals.map(({ label, help, amount, color }) => (
+            <div key={label} className="@container flex flex-col justify-between gap-0.5">
+              <dt className="plate-label flex items-center gap-1 @max-[10.75rem]:tracking-[0.1em]">
+                {label}
+                <HelpTooltip text={help} />
+              </dt>
+              <dd
+                className="leading-snug @max-[8rem]:tracking-tight"
+                style={{ fontSize: amountSize(totalCharacters, '0.75rem', '1.125rem') }}
+              >
+                <ConvertedAmount
+                  amount={amount}
+                  currency={netWorth.currency}
+                  isConverted={false}
+                  secondaryAmount={convert(amount)}
+                  secondaryCurrency={secCurrency}
+                  secondaryExchangeRate={secondaryExchangeRate}
+                  className={cn('number-display font-semibold wrap-anywhere', color)}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-    </div>
+    </section>
   );
 }

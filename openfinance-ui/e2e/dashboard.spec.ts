@@ -15,6 +15,94 @@
 import { test, expect } from '@playwright/test';
 import { loginAs } from './helpers/auth';
 import common from '../public/locales/en/common.json' with { type: 'json' };
+import dashboard from '../public/locales/fr/dashboard.json' with { type: 'json' };
+
+test('French net worth totals keep their bottom padding without scrolling', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(
+    keys => {
+      localStorage.setItem('auth_token', 'ui-test-token');
+      localStorage.setItem(
+        'auth_user',
+        JSON.stringify({ id: 1, username: 'test', baseCurrency: 'EUR' })
+      );
+      localStorage.setItem('openfinance_language', 'fr');
+      localStorage.setItem(
+        'open_finance_dashboard_card_visibility',
+        JSON.stringify(Object.fromEntries(keys.map(key => [key, key === 'netWorth'])))
+      );
+      sessionStorage.setItem('encryption_enabled', 'false');
+    },
+    [...Object.keys(dashboard.cards), 'financeNews']
+  );
+
+  const netWorth = {
+    date: '2026-06-15',
+    currency: 'EUR',
+    totalAssets: 132000,
+    totalLiabilities: 2100,
+    netWorth: 129900,
+  };
+  const responses: Record<string, unknown> = {
+    '/users/me/settings': { language: 'fr', dateFormat: 'DD/MM/YYYY', numberFormat: '1 234,56' },
+    '/dashboard': {
+      netWorth,
+      snapshotDate: netWorth.date,
+      baseCurrency: 'EUR',
+      totalAccounts: 1,
+      totalTransactions: 2,
+    },
+    '/dashboard/networth-history': [
+      { ...netWorth, date: '2026-06-01', netWorth: 128650 },
+      netWorth,
+    ],
+  };
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+    return route.fulfill({ json: responses[path] ?? [] });
+  });
+
+  for (const { width, rows } of [
+    { width: 1600, rows: 5 },
+    { width: 1490, rows: 5 },
+    { width: 320, rows: 7 },
+    { width: 1490, rows: 4 },
+  ]) {
+    if (rows === 4) {
+      await page.evaluate(() => {
+        localStorage.setItem(
+          'open_finance_dashboard_layouts',
+          JSON.stringify({
+            lg: [{ i: 'netWorth', x: 0, y: 0, w: 3, h: 4 }],
+          })
+        );
+      });
+    }
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/dashboard');
+    const card = page.getByRole('region', { name: dashboard.metrics.netWorth, exact: true });
+    await expect(card).toHaveCSS('height', `${rows * 40 + (rows - 1) * 16}px`);
+    await expect(card.getByRole('button', { name: 'vs 15 derniers jours' })).toBeVisible();
+    await expect(card.getByRole('definition')).toHaveText(['€132 000,00', '€2 100,00']);
+    await page.evaluate(() => document.fonts.ready);
+    const { bottomInset, overflow } = await card.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const totals = Array.from(element.querySelectorAll('dd'));
+      return {
+        bottomInset:
+          bounds.bottom - Math.max(...totals.map(total => total.getBoundingClientRect().bottom)),
+        overflow: [element, ...totals].some(
+          node => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight
+        ),
+      };
+    });
+    expect(overflow, `Overflow at ${width}px`).toBe(false);
+    expect(bottomInset, `Bottom padding at ${width}px`).toBeGreaterThanOrEqual(
+      rows === 4 ? 12 : 24
+    );
+  }
+});
 
 test.describe('Dashboard', () => {
   test.beforeEach(async ({ page }) => {
