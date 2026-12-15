@@ -116,6 +116,9 @@ export function BankSetupForm({
     return () => onBusyChange(false);
   }, [busy, onBusyChange]);
   const problem = connect.error ?? search.error;
+  const enableLookupFailed =
+    enable &&
+    (search.error?.message === 'AUTHORIZATION' || search.error?.message === 'INVALID_SETUP');
   const redirectUri = window.location.origin + ROUTES.BANK_CONNECTIONS;
 
   function submit(fields: z.infer<typeof setupSchema>) {
@@ -409,9 +412,11 @@ export function BankSetupForm({
       </fieldset>
       {(problem || Object.keys(errors).length > 0) && (
         <p role="alert" className="text-sm text-error">
-          {t('problem.' + (problem?.message ?? 'INVALID_SETUP'), {
-            defaultValue: t('problem.INVALID_SETUP'),
-          })}
+          {enableLookupFailed
+            ? t('setup.enableLookupFailed')
+            : t('problem.' + (problem?.message ?? 'INVALID_SETUP'), {
+                defaultValue: t('problem.INVALID_SETUP'),
+              })}
         </p>
       )}
       <div className="flex flex-wrap gap-2 justify-between pt-2">

@@ -94,6 +94,14 @@ class BankSyncServiceImpl implements BankSyncService {
                 id,
                 connection -> {
                     BankState state = vault.open(connection);
+                    boolean consent = connection.getProvider() == Provider.ENABLE_BANKING;
+                    if (consent && state.authState == null)
+                        throw new BankSyncException(Code.AUTHORIZATION);
+                    if (!consent
+                            && (reply.error() != null
+                                    || reply.code() != null
+                                    || reply.state() != null))
+                        throw new BankSyncException(Code.AUTHORIZATION);
                     if (!state.pending()) return null;
                     if (connection.isPaused() && state.job != null)
                         throw new BankSyncException(Code.PAUSED);
@@ -101,6 +109,17 @@ class BankSyncServiceImpl implements BankSyncService {
                     try {
                         connector.complete(state, reply);
                     } catch (BankSyncException ex) {
+                        if (consent && state.authState == null) {
+                            // Only a verified callback consumes the nonce. Never use the
+                            // requested expiry to extend a previous session after a failed renewal.
+                            state.validUntil = null;
+                            Code problem =
+                                    reply.error() == null ? Code.CONSENT_FAILED : ex.getCode();
+                            connection.setProblem(problem.name());
+                            store.save(connection, state);
+                            if (reply.error() != null) return null;
+                            throw new BankSyncException(problem);
+                        }
                         if (connection.getProvider() == Provider.SOPHTRON
                                 && ex.getCode() != Code.CHALLENGE) problem(connection, state, ex);
                         throw ex;
@@ -126,7 +145,7 @@ class BankSyncServiceImpl implements BankSyncService {
                 id,
                 connection -> {
                     BankState state = vault.open(connection);
-                    if (state.pending()) throw new BankSyncException(Code.BUSY);
+                    requireReady(state);
                     BankConnection selected = store.select(owner, connection, state, mapping);
                     if (!selected.isPaused()) startSync(selected, state);
                     return null;
@@ -192,12 +211,19 @@ class BankSyncServiceImpl implements BankSyncService {
                                                     .isAfter(
                                                             LocalDateTime.now(ZoneOffset.UTC)
                                                                     .minusDays(1)))) return null;
-                    if (state.pending()) throw new BankSyncException(Code.BUSY);
+                    requireReady(state);
                     state.syncAccountKey = key;
                     if (key != null) state.accountSyncs.remove(key);
                     startSync(connection, state);
                     return null;
                 });
+    }
+
+    private static void requireReady(BankState state) {
+        if (state.pending()) throw new BankSyncException(Code.BUSY);
+        if (state.provider == Provider.ENABLE_BANKING
+                && (state.session == null || state.validUntil == null))
+            throw new BankSyncException(Code.AUTHORIZATION);
     }
 
     private void startSync(BankConnection connection, BankState state) {

@@ -830,6 +830,111 @@ describe('Bank connections', () => {
     expect(sessionStorage.getItem(consentKey)).toBeNull();
   });
 
+  it.each([
+    ['server_error', 'server_error', 'CONSENT_UNAVAILABLE', /reported a server error/],
+    [
+      'temporarily_unavailable',
+      'temporarily_unavailable',
+      'CONSENT_UNAVAILABLE',
+      /reported a server error/,
+    ],
+    ['access_denied', 'access_denied', 'CONSENT_DENIED', /access wasn’t granted/],
+    ['private-value', 'other', 'CONSENT_FAILED', /couldn’t complete the connection/],
+  ] as const)(
+    'ends a matching %s callback without linking or exposing provider details',
+    async (value, error, problem, notice) => {
+      const received = vi.fn();
+      window.history.replaceState(
+        {},
+        '',
+        '/bank-connections?error=' +
+          value +
+          '&error_description=private-description&code=ignored-code&state=nonce'
+      );
+      sessionStorage.setItem(consentKey, '8');
+      const pending: BankConnection = { ...bank, provider: 'ENABLE_BANKING', authorizing: true };
+      server.use(
+        http.get(url, () =>
+          HttpResponse.json({
+            configured: true,
+            connections: [
+              received.mock.calls.length ? { ...pending, authorizing: false, problem } : pending,
+            ],
+            reviews: [],
+          })
+        ),
+        http.post(url + '/8/continue', async ({ request }) => {
+          received(await request.json());
+          return new HttpResponse(null, { status: 204 });
+        })
+      );
+      const queryClient = createTestQueryClient();
+      renderWithProviders(<BankConnectionsPage />, { queryClient });
+      expect(await screen.findByRole('alert')).toHaveTextContent(notice);
+      expect(received).toHaveBeenCalledExactlyOnceWith({ state: 'nonce', error });
+      expect(screen.getByText('Reconnection required')).toBeInTheDocument();
+      expect(screen.queryByText('Waiting for bank authorization')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/private-description|private-value|ignored-code/);
+      expect(
+        JSON.stringify(
+          queryClient
+            .getMutationCache()
+            .getAll()
+            .map(m => m.state)
+        )
+      ).not.toMatch(/private-description|private-value|ignored-code|nonce/);
+      expect(window.location.search).toBe('');
+      expect(sessionStorage.getItem(consentKey)).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+      expect(await screen.findByRole('dialog', { name: 'Reconnect' })).toBeInTheDocument();
+    }
+  );
+
+  it('leaves a pending consent untouched if an error callback has no state', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/bank-connections?error=server_error&error_description=private-description'
+    );
+    sessionStorage.setItem(consentKey, '8');
+    const received = vi.fn();
+    showBank({ ...bank, provider: 'ENABLE_BANKING', authorizing: true });
+    server.use(
+      http.post(url + '/8/continue', () => {
+        received();
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderWithProviders(<BankConnectionsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/authorization didn’t finish/);
+    expect(await screen.findByText('Waiting for bank authorization')).toBeInTheDocument();
+    expect(received).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('?interrupted=true');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed code exchange once on the connection that needs to be retried', async () => {
+    window.history.replaceState({}, '', '/bank-connections?code=spent&state=nonce');
+    sessionStorage.setItem(consentKey, '8');
+    const received = vi.fn();
+    showBank({ ...bank, provider: 'ENABLE_BANKING', problem: 'CONSENT_FAILED' });
+    server.use(
+      http.post(url + '/8/continue', async ({ request }) => {
+        received(await request.json());
+        return HttpResponse.json({ error: 'CONSENT_FAILED' }, { status: 400 });
+      })
+    );
+    renderWithProviders(<BankConnectionsPage />);
+    await waitFor(() =>
+      expect(received).toHaveBeenCalledExactlyOnceWith({ state: 'nonce', code: 'spent' })
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t complete the connection/);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.search).toBe('');
+  });
+
   it('sets the 30-day default and the latest selectable date on the reporting calendar', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {

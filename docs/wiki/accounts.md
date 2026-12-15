@@ -78,7 +78,12 @@ You can select a bank as soon as it appears. More providers may join the list wh
 | [Sophtron](https://sophtron.com/Manage/Developer) | Enter your Sophtron user ID and access key. Select **Verify bank**. Open-Finance uses the selected bank’s name to look up its current login options. Confirm the result or choose the correct institution, then sign in through Sophtron. Complete any verification steps. Open-Finance forwards the bank login and any answers to Sophtron without saving them. |
 | SimpleFIN | Share the desired accounts in [Lunch Flow](https://www.lunchflow.app/docs/guides/destinations/simplefin-bridge), [BankSync](https://banksync.io/docs/integrations/simplefin-setup) or [SimpleFIN Bridge](https://beta-bridge.simplefin.org/simplefin/create). Generate a one-time **SimpleFIN setup token** and paste it here. The service that issued the token determines which accounts and dates are available. If a read fails after setup, try **Sync now** before generating another token. |
 
-**Try it without a real bank.** Copy a fresh one-time demo token from the [SimpleFIN Bridge developer page](https://beta-bridge.simplefin.org/info/developers). In **Connect a bank**, select **Manual connection** and choose **SimpleFIN Bridge**. Paste the token and link a sample account to a new test account. Leave daily checks off. Disconnect when finished. Any transactions you approve will stay in that test account.
+**Try it without a real bank.** In **Connect a bank**, select **Manual connection** and choose a provider.
+
+- **Enable Banking** — Register a [sandbox application](https://enablebanking.com/docs/api/sandbox/) with **Account Information** enabled. Bank sync needs no payment settings. Enter the matching application ID and PEM file. For a test without a bank login, select **Finland**, choose **Find banks**, then select **Nordea**. Continue on Enable Banking and return in the same tab to link the sample accounts. If a sandbox bank returns a server error during authorization, select **Reconnect** to retry later or try another test bank. To use your own sample data, configure **Mock ASPSP** in the Enable Banking control panel and select it in Open-Finance.
+- **SimpleFIN Bridge** — Copy a fresh one-time demo token from the [SimpleFIN Bridge developer page](https://beta-bridge.simplefin.org/info/developers) and paste it into Open-Finance.
+
+Link a sample account to a new test account. Leave daily checks off. Disconnect when finished. Any transactions you approve will stay in that test account.
 
 ### Link accounts
 

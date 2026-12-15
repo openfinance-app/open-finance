@@ -34,12 +34,12 @@ export interface DiscoveryState {
 const pageSize = 30;
 
 function useDirectory() {
-  // The release bundles one directory. Keep queries and credentials out of the request.
+  // Let the shared download finish across dialog remounts. The bundled file
+  // contains no user data and the request carries no search terms or credentials.
   return useQuery({
     queryKey: ['bank-directory'],
-    queryFn: async ({ signal }) => {
+    queryFn: async () => {
       const file = await fetch('/bank-directory.json', {
-        signal,
         credentials: 'omit',
         mode: 'same-origin',
         redirect: 'error',

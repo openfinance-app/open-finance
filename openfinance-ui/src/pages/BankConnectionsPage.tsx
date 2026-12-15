@@ -21,6 +21,17 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { bankService } from '@/services/bankService';
 import type { BankProvider } from '@/types/bank';
 
+// Never forward a provider's free-form description or an unrecognized error value.
+function consentReply(params: URLSearchParams) {
+  const error = params.get('error');
+  if (error !== null) {
+    const known = ['server_error', 'temporarily_unavailable', 'access_denied'];
+    return { error: known.includes(error) ? error : 'other' };
+  }
+  const code = params.get('code');
+  return code ? { code } : null;
+}
+
 export default function BankConnectionsPage() {
   const { t } = useTranslation('bank');
   useDocumentTitle(t('title'));
@@ -31,36 +42,41 @@ export default function BankConnectionsPage() {
   const query = useBankConnections();
   const { data, linked } = query;
   const [flow, setFlow] = useState<BankFlow | null>();
-  const [provider, choose] = useState<BankProvider>();
+  const responding = params.has('code') || params.has('error');
+  const [provider, choose] = useState<BankProvider | undefined>(
+    responding ? 'ENABLE_BANKING' : undefined
+  );
   const addButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const rejected = params.has('interrupted');
   const { mutateAsync: completeConsent } = useBankAction();
   const handled = useRef(false);
-  const responding = params.has('code') || params.has('error');
   const [returning, setReturning] = useState(responding);
 
   useEffect(() => {
     if (!responding || handled.current) return;
     handled.current = true;
     const id = Number(sessionStorage.getItem(consentKey));
-    const code = params.get('code');
+    const reply = consentReply(params);
     const state = params.get('state');
     sessionStorage.removeItem(consentKey);
-    if (!code || !state || !Number.isSafeInteger(id) || id < 1) {
+    if (!reply || !state || !Number.isSafeInteger(id) || id < 1) {
       setParams({ interrupted: 'true' }, { replace: true });
       return;
     }
     setParams({}, { replace: true });
     // A redirect mounts the page with a one-use code. Await the promise directly so
     // resubscribing to the mutation cannot drop the transition to account linking.
-    void completeConsent({ execute: () => bankService.advance(id, { code, state }) })
+    void completeConsent({ execute: () => bankService.advance(id, { ...reply, state }) })
       .then(
         () => {
-          choose('ENABLE_BANKING');
-          setFlow({ step: 'link', id });
+          if (reply.code) setFlow({ step: 'link', id });
         },
-        () => setParams({ interrupted: 'true' }, { replace: true })
+        (failure: Error) => {
+          // A verified, failed exchange is already explained on the connection card.
+          if (failure.message !== 'CONSENT_FAILED')
+            setParams({ interrupted: 'true' }, { replace: true });
+        }
       )
       .finally(() => setReturning(false));
   }, [completeConsent, params, responding, setParams]);

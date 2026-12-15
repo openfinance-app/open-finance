@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,6 +25,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.KeyPairGenerator;
 import java.sql.Connection;
 import java.time.Clock;
 import java.time.Duration;
@@ -310,6 +312,135 @@ class BankSyncFlowTest {
 
     private BankApi.Connection connection() {
         return sync.list(owner).connections().getFirst();
+    }
+
+    private BankApi.Setup enableBankingSetup() throws Exception {
+        when(http.json(eq("GET"), any(), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"aspsps":[{"name":"Test Bank","maximum_consent_validity":15552000}]}
+                    """));
+        when(http.json(
+                        eq("POST"),
+                        eq(URI.create("https://api.enablebanking.com/auth")),
+                        anyString(),
+                        any()))
+                .thenReturn(
+                        json.createObjectNode()
+                                .put("url", "https://tilisy-sandbox.enablebanking.com/ais/start"));
+        var keys = KeyPairGenerator.getInstance("RSA").generateKeyPair();
+        return new BankApi.Setup(
+                BankConnection.Provider.ENABLE_BANKING,
+                "app",
+                Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded()),
+                "FR",
+                null,
+                "Test Bank",
+                "https://home.example/bank-connections",
+                null,
+                null,
+                null);
+    }
+
+    private String consentNonce(Long id) {
+        return vault.open(connections.findById(id).orElseThrow()).authState;
+    }
+
+    @Test
+    void enableBankingEndsOnlyTheMatchingConsentAndCanReconnectAfterFailure() throws Exception {
+        URI sessionsEndpoint = URI.create("https://api.enablebanking.com/sessions");
+        BankApi.Setup setup = enableBankingSetup();
+        Long id = sync.connect(owner, null, setup).id();
+        String nonce = consentNonce(id);
+        assertThat(connection().authorizing()).isTrue();
+        assertThatThrownBy(
+                        () ->
+                                sync.advance(
+                                        owner,
+                                        id,
+                                        new BankApi.Reply(null, "unrelated", null, "server_error")))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("AUTHORIZATION");
+        assertThat(connection().authorizing()).isTrue();
+        assertThat(connection().problem()).isNull();
+
+        mvc.perform(
+                        post(API + "/" + id + "/continue")
+                                .header("Authorization", "Bearer " + login.getToken())
+                                .header("X-Encryption-Session", login.getEncryptionKey())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        json.writeValueAsBytes(
+                                                new BankApi.Reply(
+                                                        null, nonce, null, "server_error"))))
+                .andExpect(status().isNoContent());
+        EncryptionContext.setKey(key);
+        assertThat(connection().authorizing()).isFalse();
+        assertThat(connection().problem()).isEqualTo("CONSENT_UNAVAILABLE");
+        assertThat(connection().validUntil()).isNull();
+        BankState failed = vault.open(connections.findById(id).orElseThrow());
+        assertThat(failed.authState).isNull();
+        assertThat(failed.started).isNull();
+        assertThat(failed.session).isNull();
+        assertThatThrownBy(() -> sync.advance(owner, id, new BankApi.Reply("late", nonce, null)))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("AUTHORIZATION");
+        verify(http, never()).json(eq("POST"), eq(sessionsEndpoint), anyString(), any());
+
+        sync.connect(owner, id, setup);
+        String retry = consentNonce(id);
+        assertThat(retry).isNotEqualTo(nonce);
+        assertThat(connection().problem()).isNull();
+        assertThat(connection().authorizing()).isTrue();
+    }
+
+    @Test
+    void enableBankingStopsAfterASpentCodeAndSkipsDailySyncAfterFailedRenewal() throws Exception {
+        URI sessionsEndpoint = URI.create("https://api.enablebanking.com/sessions");
+        BankApi.Setup setup = enableBankingSetup();
+        Long id = sync.connect(owner, null, setup).id();
+        String retry = consentNonce(id);
+        when(http.json(eq("POST"), eq(sessionsEndpoint), anyString(), any()))
+                .thenThrow(new BankSyncException(BankSyncException.Code.PROVIDER))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"session_id":"session","accounts":[{"uid":"uid","identification_hash":"hash","currency":"EUR"}]}
+                    """));
+        assertThatThrownBy(() -> sync.advance(owner, id, new BankApi.Reply("spent", retry, null)))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("CONSENT_FAILED");
+        assertThat(connection().authorizing()).isFalse();
+        assertThat(connection().problem()).isEqualTo("CONSENT_FAILED");
+
+        sync.connect(owner, id, setup);
+        String fresh = consentNonce(id);
+        sync.advance(owner, id, new BankApi.Reply("accepted", fresh, null));
+        assertThat(connection().authorizing()).isFalse();
+        assertThat(connection().problem()).isNull();
+        assertThat(connection().accounts()).hasSize(1);
+        assertThat(connection().validUntil()).isNotNull();
+
+        sync.schedule(owner, id, new BankApi.Schedule(true, true));
+        map(id, null);
+        sync.schedule(owner, id, new BankApi.Schedule(true, false));
+        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).plusDays(1);
+        assertThat(connections.findDue(cutoff)).hasSize(1);
+        assertThat(connections.findForDiscovery(owner, BankConnection.Provider.ENABLE_BANKING))
+                .isPresent();
+        Long linked = connection().accounts().getFirst().accountId();
+        sync.connect(owner, id, setup);
+        sync.advance(owner, id, new BankApi.Reply(null, consentNonce(id), null, "access_denied"));
+        assertThatThrownBy(() -> sync.sync(owner, id, false))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("AUTHORIZATION");
+        assertThat(connection().problem()).isEqualTo("CONSENT_DENIED");
+        assertThat(connection().accounts().getFirst().accountId()).isEqualTo(linked);
+        assertThat(connection().validUntil()).isNull();
+        assertThat(connections.findDue(cutoff)).isEmpty();
+        assertThat(connections.findForDiscovery(owner, BankConnection.Provider.ENABLE_BANKING))
+                .isEmpty();
     }
 
     private void map(Long id, Long accountId) {

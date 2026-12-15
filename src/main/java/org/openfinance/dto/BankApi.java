@@ -44,7 +44,12 @@ public final class BankApi {
     public record Reply(
             @Size(max = 4096) String code,
             @Size(max = 128) String state,
-            @Size(max = 12) List<@NotNull @Size(max = 1024) String> answers) {
+            @Size(max = 12) List<@NotNull @Size(max = 1024) String> answers,
+            @Size(max = 64) String error) {
+        public Reply(String code, String state, List<String> answers) {
+            this(code, state, answers, null);
+        }
+
         @Override
         public String toString() {
             return "Reply[redacted]";

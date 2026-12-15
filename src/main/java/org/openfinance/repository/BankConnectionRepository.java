@@ -19,7 +19,8 @@ public interface BankConnectionRepository extends JpaRepository<BankConnection, 
         select c from BankConnection c where c.id = (
             select max(b.id) from BankConnection b
             where b.userId = :userId and b.provider = :provider and b.paused = false
-            and (b.problem is null or b.problem not in ('AUTHORIZATION','EXPIRED'))
+            and (b.problem is null or b.problem not in (
+                'AUTHORIZATION','EXPIRED','CONSENT_DENIED','CONSENT_UNAVAILABLE','CONSENT_FAILED'))
         )
         """)
     Optional<BankConnection> findForDiscovery(Long userId, BankConnection.Provider provider);
@@ -36,7 +37,8 @@ public interface BankConnectionRepository extends JpaRepository<BankConnection, 
         select c.id as id, c.userId as userId from BankConnection c
         where c.daily = true and c.paused = false
         and exists (select l.id from BankAccountLink l where l.connectionId = c.id)
-        and (c.problem is null or c.problem not in ('AUTHORIZATION','EXPIRED'))
+        and (c.problem is null or c.problem not in (
+            'AUTHORIZATION','EXPIRED','CONSENT_DENIED','CONSENT_UNAVAILABLE','CONSENT_FAILED'))
         and (c.lastAttempt is null or c.lastAttempt <= :cutoff)
         """)
     List<Due> findDue(LocalDateTime cutoff);

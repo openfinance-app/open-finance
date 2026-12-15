@@ -16,7 +16,12 @@ export type BankSyncStatus =
 export function bankSyncStatus(bank: BankConnection, account?: BankAccount): BankSyncStatus {
   if (bank.problem === 'LOCKED' || bank.problem === 'CONFIGURATION') return 'locked';
   if (bank.authorizing) return 'authorizing';
-  if (bank.problem === 'EXPIRED' || bank.problem === 'AUTHORIZATION') return 'reconnect';
+  if (
+    bank.problem === 'EXPIRED' ||
+    bank.problem === 'AUTHORIZATION' ||
+    bank.problem?.startsWith('CONSENT_')
+  )
+    return 'reconnect';
   if (account?.unavailable || account?.sync?.problem === 'MISSING_ACCOUNT') return 'unavailable';
   if (bank.paused) return 'paused';
   if (bank.challenge) return 'verification';

@@ -52,6 +52,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class EnableBankingConnector implements BankConnector {
     private static final String API = "https://api.enablebanking.com";
+    // Enable Banking still issues Tilisy links for sandbox and some production flows.
+    private static final Set<String> CONSENT_HOSTS =
+            Set.of(
+                    "auth.enablebanking.com",
+                    "tilisy.enablebanking.com",
+                    "tilisy-sandbox.enablebanking.com");
     private static final List<String> BALANCES = List.of("ITBD", "CLBD", "XPCD", "ITAV", "CLAV");
     private final BankHttp http;
 
@@ -106,13 +112,10 @@ class EnableBankingConnector implements BankConnector {
                 duration = bank.path("maximum_consent_validity").asLong();
         }
         if (duration <= 0) throw new BankSyncException(Code.INVALID_SETUP);
-        state.institutionId = institution;
-        state.name = institution;
-        state.authState = UUID.randomUUID().toString();
-        state.started = Instant.now();
+        String authState = UUID.randomUUID().toString();
+        Instant started = Instant.now();
         Instant end =
-                state.started
-                        .plusSeconds(Math.min(duration, 180L * 86400))
+                started.plusSeconds(Math.min(duration, 180L * 86400))
                         .truncatedTo(ChronoUnit.SECONDS);
         Map<String, Object> requestBody =
                 Map.of(
@@ -127,17 +130,36 @@ class EnableBankingConnector implements BankConnector {
                         "aspsp",
                         Map.of("name", institution, "country", state.country),
                         "state",
-                        state.authState,
+                        authState,
                         "redirect_url",
                         required(request.redirectUri()),
                         "psu_type",
                         "personal");
         JsonNode response =
                 http.json("POST", URI.create(API + "/auth"), bearer(state), requestBody);
-        String destination = field(response, "url");
-        if (!destination.startsWith("https://auth.enablebanking.com/"))
-            throw new BankSyncException(Code.INVALID_DATA);
+        String destination = consentUrl(response);
+        state.institutionId = institution;
+        state.name = institution;
+        state.authState = authState;
+        state.started = started;
         state.validUntil = end;
+        return destination;
+    }
+
+    private static String consentUrl(JsonNode response) {
+        String destination = response.path("url").asText("").strip();
+        URI uri;
+        try {
+            uri = URI.create(destination);
+        } catch (IllegalArgumentException e) {
+            throw new BankSyncException(Code.INVALID_REDIRECT);
+        }
+        if (!"https".equalsIgnoreCase(uri.getScheme())
+                || uri.getRawUserInfo() != null
+                || uri.getHost() == null
+                || !CONSENT_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT))
+                || uri.getPort() != -1 && uri.getPort() != 443
+                || uri.getRawPath().isBlank()) throw new BankSyncException(Code.INVALID_REDIRECT);
         return destination;
     }
 
@@ -148,6 +170,18 @@ class EnableBankingConnector implements BankConnector {
                 || state.started == null
                 || state.started.plusSeconds(1800).isBefore(Instant.now()))
             throw new BankSyncException(Code.AUTHORIZATION);
+        // A matching callback ends this attempt, even if the provider returned an error
+        // or the one-use code cannot be exchanged. Leave unrelated attempts untouched.
+        state.authState = null;
+        state.started = null;
+        if (reply.error() != null) {
+            throw new BankSyncException(
+                    switch (reply.error()) {
+                        case "server_error", "temporarily_unavailable" -> Code.CONSENT_UNAVAILABLE;
+                        case "access_denied" -> Code.CONSENT_DENIED;
+                        default -> Code.CONSENT_FAILED;
+                    });
+        }
         JsonNode response =
                 http.json(
                         "POST",
@@ -179,10 +213,10 @@ class EnableBankingConnector implements BankConnector {
                             "SVGS".equals(kind) ? AccountType.SAVINGS : AccountType.CHECKING,
                             state.name));
         }
-        state.replaceAccounts(found);
-        state.session = field(response, "session_id");
-        state.authState = null;
+        String session = field(response, "session_id");
         Instant expiry = instant(text(response.path("access"), "valid_until"));
+        state.replaceAccounts(found);
+        state.session = session;
         if (expiry != null) state.validUntil = expiry;
     }
 
@@ -309,7 +343,8 @@ class EnableBankingConnector implements BankConnector {
                             .keyId(state.clientId)
                             .and()
                             .issuer("enablebanking.com")
-                            .claim("aud", "api.enablebanking.com")
+                            .audience()
+                            .single("api.enablebanking.com")
                             .issuedAt(Date.from(now))
                             .expiration(Date.from(now.plusSeconds(300)))
                             .signWith(key, Jwts.SIG.RS256)

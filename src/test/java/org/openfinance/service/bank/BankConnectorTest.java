@@ -25,6 +25,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -288,34 +291,108 @@ class BankConnectorTest {
         assertThat(connector.directory(state, null).get(0).get("country").asText()).isEqualTo("DE");
         ArgumentCaptor<String> auth = ArgumentCaptor.forClass(String.class);
         verify(http).json(eq("GET"), eq(endpoint), auth.capture(), isNull());
+        String jwt = auth.getValue().substring("Bearer ".length());
         assertThat(
                         Jwts.parser()
                                 .verifyWith(keys.getPublic())
                                 .build()
-                                .parseSignedClaims(auth.getValue().substring(7))
+                                .parseSignedClaims(jwt)
                                 .getHeader()
                                 .getKeyId())
                 .isEqualTo("directory-app");
+        // JJWT normalizes both audience formats on read. Check the actual signed JSON.
+        JsonNode claims = json.readTree(Base64.getUrlDecoder().decode(jwt.split("\\.")[1]));
+        assertThat(claims.path("aud").textValue()).isEqualTo("api.enablebanking.com");
         assertThat(state.country).isEqualTo("FR");
+    }
+
+    private Setup enableBankingSetup(KeyPair keys) {
+        return new Setup(
+                Provider.ENABLE_BANKING,
+                "app",
+                Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded()),
+                "FR",
+                null,
+                "Test Bank",
+                "https://home.example/bank-connections",
+                null,
+                null,
+                null);
+    }
+
+    private String startEnableBankingConsent(String url) throws Exception {
+        Setup setup = enableBankingSetup(KeyPairGenerator.getInstance("RSA").generateKeyPair());
+        when(http.json(eq("GET"), any(), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"aspsps":[{"name":"Test Bank","maximum_consent_validity":15552000}]}
+                    """));
+        when(http.json(eq("POST"), any(), anyString(), any()))
+                .thenReturn(json.createObjectNode().put("url", url));
+        return new EnableBankingConnector(http).begin(state, setup);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "tilisy-sandbox.enablebanking.com",
+                "tilisy.enablebanking.com",
+                "auth.enablebanking.com"
+            })
+    void enableBankingPreservesSandboxAndProductionConsentLinks(String host) throws Exception {
+        String url = "https://" + host + "/ais/start?sessionid=test%2Bsession&lang=fr";
+        assertThat(startEnableBankingConsent(url)).isEqualTo(url);
+        assertThat(state.pending()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "http://tilisy-sandbox.enablebanking.com/ais/start",
+                "https://tilisy-sandbox.enablebanking.com.example.org/ais/start",
+                "https://unknown.enablebanking.com/ais/start",
+                "https://auth.enablebanking.com@example.org/ais/start",
+                "https://user@tilisy.enablebanking.com/ais/start",
+                "https://auth.enablebanking.com:8443/ais/start",
+                "https://auth.enablebanking.com/bad path",
+                "//auth.enablebanking.com/ais/start",
+                ""
+            })
+    void enableBankingRejectsInvalidConsentLinksBeforeStartingConsent(String url) {
+        assertThatThrownBy(() -> startEnableBankingConsent(url))
+                .isInstanceOfSatisfying(
+                        BankSyncException.class,
+                        error ->
+                                assertThat(error.getCode())
+                                        .isEqualTo(BankSyncException.Code.INVALID_REDIRECT));
+        assertThat(state.pending()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "server_error,CONSENT_UNAVAILABLE",
+        "temporarily_unavailable,CONSENT_UNAVAILABLE",
+        "access_denied,CONSENT_DENIED",
+        "private-message,CONSENT_FAILED"
+    })
+    void enableBankingNeverExchangesAnErrorCallback(String error, String problem) {
+        state.authState = "nonce";
+        state.started = Instant.now();
+        Reply callback = new Reply("ignored", "nonce", null, error);
+        assertThatThrownBy(() -> new EnableBankingConnector(http).complete(state, callback))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage(problem);
+        assertThat(state.pending()).isFalse();
+        assertThat(callback.toString()).isEqualTo("Reply[redacted]");
+        verify(http, never()).json(any(), any(), any(), any());
     }
 
     @Test
     void enableBankingBindsConsentSignsJwtAndReadsAllBookedPages() throws Exception {
         EnableBankingConnector connector = new EnableBankingConnector(http);
         KeyPair keys = KeyPairGenerator.getInstance("RSA").generateKeyPair();
-        String key = Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded());
-        Setup setup =
-                new Setup(
-                        Provider.ENABLE_BANKING,
-                        "app",
-                        key,
-                        "FR",
-                        null,
-                        "Test Bank",
-                        "https://home.example/bank-connections",
-                        null,
-                        null,
-                        null);
+        Setup setup = enableBankingSetup(keys);
         when(http.json(eq("GET"), any(), anyString(), isNull()))
                 .thenReturn(
                         json.readTree(

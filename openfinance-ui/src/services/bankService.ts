@@ -41,7 +41,7 @@ export const bankService = {
 
   async advance(
     id: number,
-    reply: { state?: string; code?: string; answers?: string[] }
+    reply: { state?: string; code?: string; error?: string; answers?: string[] }
   ): Promise<void> {
     await apiClient.post(`${endpoint}/${id}/continue`, reply, readOptions);
   },

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { ArrowRight, Check, Loader2 } from 'lucide-react';
 import { BankDiscovery, type DiscoveryState } from '@/components/bank/BankDiscovery';
 import { services, type BankService } from '@/utils/bank-discovery';
+import { bankSyncStatus } from '@/utils/bank-status';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { AccountDetailsLink } from '@/components/bank/BankLinks';
 import { BankMapping } from '@/components/bank/BankMapping';
@@ -173,14 +174,11 @@ export function BankConnectionDialog({
     flow.step === 'choose' ? undefined : overview.connections.find(row => row.id === flow.id);
   const provider = flow.step === 'setup' ? flow.provider : bank?.provider;
   const available = bank?.accounts.filter(row => !row.accountId) ?? [];
+  const status = bank && bankSyncStatus(bank);
   const isMapping =
     flow.step === 'link' &&
     bank &&
-    !bank.challenge &&
-    !bank.polling &&
-    !bank.paused &&
-    !bank.authorizing &&
-    !['EXPIRED', 'AUTHORIZATION', 'LOCKED', 'CONFIGURATION'].includes(bank.problem ?? '') &&
+    (status === 'ready' || status === 'attention') &&
     available.length > 0;
   const title =
     flow.step === 'choose'

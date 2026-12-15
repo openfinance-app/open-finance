@@ -46,6 +46,16 @@ async function choose(term: string, bank: RegExp, service: string) {
   return user;
 }
 
+async function findEnableBankingBanks() {
+  const user = open('FR');
+  await user.click(await screen.findByRole('button', { name: 'Manual connection' }));
+  await user.click(screen.getByRole('button', { name: 'Connect with Enable Banking' }));
+  await user.type(screen.getByLabelText(/^Application ID/), 'app');
+  await user.type(screen.getByLabelText(/^Private key/), 'test');
+  await user.click(screen.getByRole('button', { name: 'Find banks' }));
+  return user;
+}
+
 describe('Bank discovery dialog', () => {
   it('starts with one focused global search and discloses only listed providers after selection', async () => {
     const request = vi.fn();
@@ -201,6 +211,41 @@ describe('Bank discovery dialog', () => {
       clientId: 'app',
       secret: 'test',
     });
+    expect(screen.getByRole('button', { name: 'Continue to bank' })).toBeEnabled();
+  });
+
+  it.each(['AUTHORIZATION', 'INVALID_SETUP'])(
+    'explains how to check the Enable Banking application when manual lookup fails with %s',
+    async error => {
+      server.use(
+        http.post(endpoint + '/institutions', () => HttpResponse.json({ error }, { status: 400 }))
+      );
+      const user = await findEnableBankingBanks();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(/application ID.*PEM file.*Account Information/);
+      expect(alert).not.toHaveTextContent(/token|reconnect/i);
+      await user.clear(screen.getByLabelText(/^Application ID/));
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  );
+
+  it('keeps the selected bank and explains an unverified Enable Banking link', async () => {
+    server.use(
+      http.post(endpoint + '/institutions', () =>
+        HttpResponse.json([{ id: 'BBVA', name: 'BBVA' }])
+      ),
+      http.post(endpoint, () => HttpResponse.json({ error: 'INVALID_REDIRECT' }, { status: 400 }))
+    );
+    const user = await findEnableBankingBanks();
+    await user.click(await screen.findByRole('combobox', { name: 'Bank' }));
+    await user.click(await screen.findByRole('option', { name: 'BBVA' }));
+    await user.click(screen.getByRole('button', { name: 'Continue to bank' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /authorization link from Enable Banking/
+    );
+    expect(screen.getByRole('combobox', { name: 'Bank' })).toHaveTextContent('BBVA');
     expect(screen.getByRole('button', { name: 'Continue to bank' })).toBeEnabled();
   });
 
