@@ -456,6 +456,70 @@ describe('Bank connections', () => {
     expect(action).toBeEnabled();
   });
 
+  it('disables manual checks while waiting for the bank and opens the next prompt automatically', async () => {
+    const user = userEvent.setup();
+    const queryClient = createTestQueryClient();
+    const advance = vi.fn();
+    showBank({ ...bank, polling: true });
+    server.use(
+      http.post(url + '/8/continue', () => {
+        advance();
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderWithProviders(<BankConnectionsPage />, { queryClient });
+
+    const open = await screen.findByRole('button', { name: 'Check verification' });
+    await user.click(open);
+    const waiting = within(await screen.findByRole('dialog', { name: /Waiting for the bank/ }));
+    const check = waiting.getByRole('button', { name: 'Check verification' });
+    expect(check).toBeDisabled();
+    expect(check).toHaveAttribute('aria-busy', 'true');
+    await user.click(check);
+    await user.click(waiting.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(open);
+    showBank({ ...bank, challenge: { kind: 'CODE', prompts: [] } });
+    await queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
+    expect(await screen.findByLabelText(/^Verification code/)).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    expect(advance).not.toHaveBeenCalled();
+  });
+
+  it('keeps waiting for one account despite an error from a previous full sync', async () => {
+    showBank({
+      ...bank,
+      polling: true,
+      syncingAccountKey: remote.key,
+      accounts: [{ ...remote, accountId: 7 }],
+      problem: 'MISSING_ACCOUNT',
+    });
+    renderWithProviders(<BankConnectionsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Check verification' }));
+    const dialog = within(await screen.findByRole('dialog', { name: /Waiting for the bank/ }));
+    expect(dialog.getByRole('button', { name: 'Check verification' })).toBeDisabled();
+    expect(dialog.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('allows a retry when the bank reports an error during verification', async () => {
+    const user = userEvent.setup();
+    showBank({ ...bank, polling: true, problem: 'PROVIDER' });
+    server.use(
+      http.post(url + '/8/continue', () => {
+        showBank({ ...bank, polling: true });
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderWithProviders(<BankConnectionsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Check verification' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Needs attention' }));
+    expect(dialog.getByRole('alert')).toHaveTextContent(/bank service is unavailable/);
+    await user.click(dialog.getByRole('button', { name: 'Try again' }));
+    expect(await dialog.findByRole('button', { name: 'Check verification' })).toBeDisabled();
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('keeps the Sophtron result and review scoped to the selected account after verification', async () => {
     const user = userEvent.setup();
     let verified = false;

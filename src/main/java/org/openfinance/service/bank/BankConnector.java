@@ -36,7 +36,8 @@ interface BankConnector {
     /** Returns the consent URL for redirect-based providers only. */
     String begin(BankState state, Setup request);
 
-    default void complete(BankState state, Reply reply) {
+    /** Returns false only when a background poll left the same job waiting unchanged. */
+    default boolean complete(BankState state, Reply reply) {
         throw new BankSyncException(Code.INVALID_SETUP);
     }
 

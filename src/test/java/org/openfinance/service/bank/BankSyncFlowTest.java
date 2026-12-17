@@ -37,6 +37,11 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -2022,6 +2027,107 @@ class BankSyncFlowTest {
     }
 
     @Test
+    void completedSophtronLoginStepKeepsPollingWithoutRewritingTheConnection() throws Exception {
+        when(http.json(eq("POST"), any(URI.class), anyString(), any()))
+                .thenReturn(
+                        json.readTree(
+                                "[{\"InstitutionID\":\"123\",\"InstitutionName\":\"Test Bank\"}]"),
+                        json.readTree("{\"UserInstitutionID\":\"login-id\",\"JobID\":\"job-id\"}"),
+                        json.readTree("{\"LastStep\":\"LogInPanel\",\"LastStatus\":\"Completed\"}"),
+                        json.readTree(
+                                "{\"LastStep\":\"AccountList\",\"LastStatus\":\"AccountsReady\",\"SuccessFlag\":null}"),
+                        json.readTree(
+                                "{\"SuccessFlag\":true,\"LastStep\":\"AccountList\",\"LastStatus\":\"Started\"}"),
+                        json.readTree(
+                                "[{\"AccountID\":\"one\",\"AccountName\":\"Daily\",\"Balance\":1000.00}]"));
+        Long id = connectSophtron();
+        long version = connections.findById(id).orElseThrow().getVersion();
+        BankApi.Reply poll = new BankApi.Reply(null, null, null);
+        sync.advance(owner, id, poll);
+        sync.advance(owner, id, poll);
+        assertThat(connection().polling()).isTrue();
+        assertThat(connection().accounts()).isEmpty();
+        assertThat(connections.findById(id).orElseThrow().getVersion()).isEqualTo(version);
+
+        sync.advance(owner, id, poll);
+        assertThat(connection().polling()).isFalse();
+        assertThat(connection().accounts()).hasSize(1);
+        assertThat(connection().problem()).isNull();
+    }
+
+    @Test
+    void successfulSophtronRetryClearsTheErrorWhileTheBankIsStillProcessing() throws Exception {
+        when(http.json(eq("POST"), any(URI.class), anyString(), any()))
+                .thenReturn(
+                        json.readTree(
+                                "[{\"InstitutionID\":\"123\",\"InstitutionName\":\"Test Bank\"}]"),
+                        json.readTree("{\"UserInstitutionID\":\"login-id\",\"JobID\":\"job-id\"}"))
+                .thenThrow(new BankSyncException(BankSyncException.Code.PROVIDER))
+                .thenReturn(
+                        json.readTree("{\"LastStep\":\"AccountList\",\"LastStatus\":\"Started\"}"));
+        Long id = connectSophtron();
+        BankApi.Reply poll = new BankApi.Reply(null, null, null);
+        assertThatThrownBy(() -> sync.advance(owner, id, poll)).hasMessage("PROVIDER");
+        assertThat(connection().problem()).isEqualTo("PROVIDER");
+
+        sync.advance(owner, id, poll);
+        assertThat(connection().polling()).isTrue();
+        assertThat(connection().problem()).isNull();
+    }
+
+    @Test
+    void simultaneousSophtronPollsCommitBothAccountLists() throws Exception {
+        JsonNode bank =
+                json.readTree("[{\"InstitutionID\":\"123\",\"InstitutionName\":\"Test Bank\"}]");
+        JsonNode start = json.readTree("{\"UserInstitutionID\":\"login-id\",\"JobID\":\"job-id\"}");
+        JsonNode done = json.readTree("{\"SuccessFlag\":true}");
+        JsonNode rows =
+                json.readTree(
+                        "[{\"AccountID\":\"one\",\"AccountName\":\"Daily\",\"Balance\":250.00}]");
+        CyclicBarrier bothReady = new CyclicBarrier(2);
+        when(http.json(eq("POST"), any(URI.class), anyString(), any()))
+                .thenAnswer(
+                        call -> {
+                            URI uri = call.getArgument(1);
+                            return switch (uri.getPath()) {
+                                case "/api/Institution/GetInstitutionByName" -> bank;
+                                case "/api/UserInstitution/CreateUserInstitution" -> start;
+                                case "/api/Job/GetJobInformationByID" -> done;
+                                case "/api/UserInstitution/GetUserInstitutionAccounts" -> {
+                                    bothReady.await(5, TimeUnit.SECONDS);
+                                    yield rows;
+                                }
+                                default -> throw new AssertionError(uri.getPath());
+                            };
+                        });
+        Long first = connectSophtron();
+        Long second = connectSophtron();
+        try (ExecutorService workers = Executors.newFixedThreadPool(2)) {
+            Future<?> a = workers.submit(() -> pollAsOwner(first));
+            Future<?> b = workers.submit(() -> pollAsOwner(second));
+            a.get(10, TimeUnit.SECONDS);
+            b.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(sync.list(owner).connections())
+                .hasSize(2)
+                .allSatisfy(
+                        c -> {
+                            assertThat(c.polling()).isFalse();
+                            assertThat(c.problem()).isNull();
+                            assertThat(c.accounts()).hasSize(1);
+                        });
+    }
+
+    private void pollAsOwner(Long id) {
+        EncryptionContext.setKey(key);
+        try {
+            sync.advance(owner, id, new BankApi.Reply(null, null, null));
+        } finally {
+            EncryptionContext.clear();
+        }
+    }
+
+    @Test
     void sophtronKeepsAccountSelectionAcrossPollingAndVerification() throws Exception {
         JsonNode bank =
                 json.readTree("[{\"InstitutionID\":\"123\",\"InstitutionName\":\"Test Bank\"}]");
@@ -2051,7 +2157,19 @@ class BankSyncFlowTest {
         sync.advance(owner, id, poll);
         linkPair(id, false);
         sync.advance(owner, id, poll);
+        assertThat(connection().polling()).isTrue();
         sync.advance(owner, id, poll);
+        assertThat(connection().polling()).isFalse();
+        for (String account : List.of("one", "two")) {
+            verify(http)
+                    .json(
+                            eq("POST"),
+                            eq(
+                                    URI.create(
+                                            "https://api.sophtron.com/api/UserInstitutionAccount/RefreshUserInstitutionAccount")),
+                            anyString(),
+                            eq(Map.of("AccountID", account)));
+        }
         BankApi.Connection before = connection();
         BankApi.Account selected = before.accounts().get(1);
         ((ObjectNode) rows.get(0)).put("Balance", 888);

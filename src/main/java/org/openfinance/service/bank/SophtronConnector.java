@@ -21,10 +21,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +46,16 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class SophtronConnector implements BankConnector {
     private static final String API = "https://api.sophtron.com/api/";
+    // https://github.com/sophtron/ucw-app/blob/18a06e8a23375fdf5b3f3518413fdb4d425f1e9e/packages/sophtron-adapter/src/testInstitutions.ts
+    private static final Set<String> TEST_BANKS =
+            Set.of(
+                    "926623ca-5952-4921-8f77-2023f1cdde8e", // NoMFA
+                    "8d0d9991-5e35-4b82-afa4-e93695e5ca7d", // All challenges
+                    "8ad00f00-72b7-4642-a0de-b3f31e08510a", // Captcha
+                    "8809dee7-9e23-4039-a723-02bc01fce0f2", // SecurityQuestion
+                    "8f32ccc1-acaf-4e6b-93b8-1f2cd398647d", // Multiple questions
+                    "337fe0c2-476e-46f5-a360-bf33f9fe1937", // Token
+                    "0fe7236b-079a-4fe6-aed9-cf194790a553"); // TokenRead
     private final BankHttp http;
     private final ObjectMapper json;
 
@@ -124,6 +136,8 @@ class SophtronConnector implements BankConnector {
 
     @Override
     public void refresh(BankState state, List<String> keys) {
+        // Refresh each linked ID. An institution refresh can finish without populating
+        // transaction history for the accounts returned by the original login.
         state.refreshQueue = new ArrayList<>(keys);
         startNext(state);
     }
@@ -140,7 +154,7 @@ class SophtronConnector implements BankConnector {
     }
 
     @Override
-    public void complete(BankState state, Reply reply) {
+    public boolean complete(BankState state, Reply reply) {
         if (state.job == null
                 || state.started == null
                 || state.started.plusSeconds(900).isBefore(Instant.now()))
@@ -148,24 +162,25 @@ class SophtronConnector implements BankConnector {
         if (state.challenge != null) {
             answer(state, reply.answers());
             state.challenge = null;
-            return;
+            return true;
         }
         JsonNode job = post(state, "Job/GetJobInformationByID", Map.of("JobID", state.job));
         if (!job.isObject() || job.isEmpty()) throw new BankSyncException(Code.INVALID_DATA);
         String status = Objects.toString(text(job, "LastStatus"), "");
-        if (job.path("SuccessFlag").asBoolean()
-                || "Completed".equals(status) && !job.path("SuccessFlag").isBoolean()) {
+        // LastStatus describes one step. "LogInPanel" can be completed while the job
+        // is still waiting for MFA or downloading the account history.
+        if (job.path("SuccessFlag").asBoolean()) {
             state.job = null;
             startNext(state);
-            return;
+            return true;
         }
         // SuccessFlag is nullable while a job is still running. An explicit failure is terminal.
         if (job.path("SuccessFlag").isBoolean()) throw new BankSyncException(Code.AUTHORIZATION);
         state.challenge = challenge(job);
         if (state.challenge == null
-                && status.toLowerCase(Locale.ROOT)
-                        .matches(".*(completed|timeout|failed|failure|error).*"))
+                && status.toLowerCase(Locale.ROOT).matches(".*(timeout|failed|failure|error).*"))
             throw new BankSyncException(Code.AUTHORIZATION);
+        return state.challenge != null;
     }
 
     private Challenge challenge(JsonNode job) {
@@ -265,6 +280,16 @@ class SophtronConnector implements BankConnector {
             accounts.add(remote);
             LocalDate since = starts.get(remote.key());
             if (since != null) entries.put(remote.key(), transactions(state, remote, since, today));
+        }
+        if (state.institutionId != null
+                && TEST_BANKS.contains(state.institutionId.toLowerCase(Locale.ROOT))) {
+            // These simulators append a fresh copy of the same sample accounts on
+            // every refresh. Keep existing links even if a copy appears first.
+            Set<String> shown = new HashSet<>();
+            for (Remote account : accounts) {
+                if (starts.containsKey(account.key())) shown.add(account.name());
+            }
+            accounts.removeIf(a -> !starts.containsKey(a.key()) && !shown.add(a.name()));
         }
         state.replaceAccounts(accounts);
         return new Snapshot(entries);

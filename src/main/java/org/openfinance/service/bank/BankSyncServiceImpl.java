@@ -107,7 +107,15 @@ class BankSyncServiceImpl implements BankSyncService {
                         throw new BankSyncException(Code.PAUSED);
                     BankConnector connector = connector(connection.getProvider());
                     try {
-                        connector.complete(state, reply);
+                        // A successful retry must clear the previous error even when the
+                        // provider is still processing the same job.
+                        boolean retrying =
+                                state.syncAccountKey == null && connection.getProblem() != null;
+                        if (!connector.complete(state, reply) && !retrying) {
+                            // Poll again without rewriting the vault on every unchanged step.
+                            pollIfNeeded(connection, state);
+                            return null;
+                        }
                     } catch (BankSyncException ex) {
                         if (consent && state.authState == null) {
                             // Only a verified callback consumes the nonce. Never use the
@@ -124,9 +132,9 @@ class BankSyncServiceImpl implements BankSyncService {
                                 && ex.getCode() != Code.CHALLENGE) problem(connection, state, ex);
                         throw ex;
                     }
-                    if (state.syncAccountKey != null && !state.pending()) {
-                        // Finish the job and save its result together, so no idle connection
-                        // retains a single-account scope if this process stops mid-read.
+                    if (!consent && !state.pending() && !connection.isPaused()) {
+                        // Finish a Sophtron job and save its result together. A failed write
+                        // leaves the pending job available to resume.
                         read(connection, state, connector);
                         return null;
                     }

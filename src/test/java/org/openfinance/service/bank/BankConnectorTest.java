@@ -10,8 +10,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import io.jsonwebtoken.Jwts;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -23,10 +25,13 @@ import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -552,6 +557,144 @@ class BankConnectorTest {
                             assertThat(entry.amount()).isEqualByComparingTo("-20.53");
                             assertThat(entry.booked()).isEqualTo(today);
                         });
+    }
+
+    static Stream<Arguments> sophtronChallenges() {
+        return Stream.of(
+                Arguments.of(
+                        Map.of("CaptchaImage", "image"),
+                        ChallengeKind.CAPTCHA,
+                        List.of("abcd"),
+                        "UpdateJobCaptcha",
+                        "CaptchaInput",
+                        "abcd"),
+                Arguments.of(
+                        Map.of("SecurityQuestion", "[\"City?\"]"),
+                        ChallengeKind.QUESTIONS,
+                        List.of("Paris"),
+                        "UpdateJobSecurityAnswer",
+                        "SecurityAnswer",
+                        "[\"Paris\"]"),
+                Arguments.of(
+                        Map.of("SecurityQuestion", "[\"City?\",\"Color?\"]"),
+                        ChallengeKind.QUESTIONS,
+                        List.of("Paris", "Blue"),
+                        "UpdateJobSecurityAnswer",
+                        "SecurityAnswer",
+                        "[\"Paris\",\"Blue\"]"),
+                Arguments.of(
+                        Map.of("TokenRead", "12345", "VerifyPhoneFlag", false),
+                        ChallengeKind.PHONE,
+                        List.of("true"),
+                        "UpdateJobTokenInput",
+                        "VerifyPhoneFlag",
+                        true));
+    }
+
+    @ParameterizedTest
+    @MethodSource("sophtronChallenges")
+    void sophtronCanAskForVerificationAfterACompletedLoginStep(
+            Map<String, Object> prompt,
+            ChallengeKind kind,
+            List<String> answers,
+            String endpoint,
+            String field,
+            Object value)
+            throws Exception {
+        SophtronConnector connector = new SophtronConnector(http, json);
+        state.secret = "dGVzdA==";
+        state.clientId = "user";
+        state.job = "job";
+        state.started = Instant.now();
+        when(http.json(eq("POST"), any(), anyString(), any()))
+                .thenReturn(
+                        json.readTree("{\"LastStep\":\"LogInPanel\",\"LastStatus\":\"Completed\"}"),
+                        json.valueToTree(prompt),
+                        json.nullNode(),
+                        json.readTree("{\"SuccessFlag\":true}"));
+
+        assertThat(connector.complete(state, empty)).isFalse();
+        assertThat(connector.complete(state, empty)).isTrue();
+        assertThat(state.challenge.kind()).isEqualTo(kind);
+        assertThat(connector.complete(state, new Reply(null, null, answers))).isTrue();
+        verify(http)
+                .json(
+                        eq("POST"),
+                        eq(URI.create("https://api.sophtron.com/api/Job/" + endpoint)),
+                        anyString(),
+                        eq(Map.of("JobID", "job", field, value)));
+        assertThat(state.challenge).isNull();
+        assertThat(state.pending()).isTrue();
+        assertThat(connector.complete(state, empty)).isTrue();
+        assertThat(state.pending()).isFalse();
+    }
+
+    @Test
+    void sophtronReadsBalancesAndTransactionsWithNormalizedJsonDecimals() throws Exception {
+        SophtronConnector connector = new SophtronConnector(http, json);
+        state.secret = "dGVzdA==";
+        state.clientId = "user";
+        state.session = "mock";
+        String key = BankData.hash("deposit");
+        ObjectReader reader = json.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+        when(http.json(eq("POST"), any(), anyString(), any()))
+                .thenReturn(
+                        reader.readTree(
+                                """
+                        [{"AccountID":"deposit","AccountType":"Checking","AccountName":"Primary",
+                          "BalanceCurrency":"","Balance":1000.00,"LastUpdated":"2026-01-16T11:00:00.123Z"}]
+                        """),
+                        reader.readTree(
+                                """
+                        [{"TransactionID":"one","Type":"Debit","Amount":20.00,"PostDate":"2026-01-16"},
+                         {"TransactionID":"two","Type":"Credit","Amount":0.000000000000000001,"PostDate":"2026-01-16"}]
+                        """));
+
+        Snapshot result = connector.read(state, Map.of(key, today), today);
+
+        assertThat(state.accounts.getFirst().balance().toPlainString()).isEqualTo("1000");
+        assertThat(state.accounts.getFirst().currency()).isEqualTo("USD");
+        assertThat(result.entries().get(key).getFirst().amount()).isEqualByComparingTo("-20");
+        assertThat(result.entries().get(key).getLast().amount())
+                .isEqualByComparingTo("0.000000000000000001");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1E+26", "1.1E-18", "1E-19", "-1E+999999999", "1E+", "NaN", "1,23"})
+    void rejectsMalformedAndOutOfRangeBankAmounts(String value) {
+        assertThatThrownBy(() -> BankData.money(value))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("INVALID_DATA");
+    }
+
+    @Test
+    void sophtronKeepsLinkedDemoAccountsAndNeverMergesLookalikeRealAccounts() throws Exception {
+        SophtronConnector connector = new SophtronConnector(http, json);
+        state.secret = "dGVzdA==";
+        state.clientId = "user";
+        state.session = "mock";
+        state.institutionId = "926623ca-5952-4921-8f77-2023f1cdde8e";
+        state.name = "Sophtron Bank NoMFA";
+        JsonNode rows =
+                json.readTree(
+                        """
+            [{"AccountID":"copy","AccountType":"Checking","AccountName":"Daily","AccountNumber":"1234"},
+             {"AccountID":"linked","AccountType":"Checking","AccountName":"Daily","AccountNumber":"1234"},
+             {"AccountID":"s1","AccountType":"Savings","AccountName":"Savings","AccountNumber":"5678"},
+             {"AccountID":"s2","AccountType":"Savings","AccountName":"Savings","AccountNumber":"5678"}]
+            """);
+        when(http.json(eq("POST"), any(), anyString(), any()))
+                .thenReturn(rows, json.createArrayNode(), rows);
+        String key = BankData.hash("linked");
+        Snapshot result = connector.read(state, Map.of(key, today), today);
+        assertThat(result.entries()).containsOnlyKeys(key);
+        assertThat(state.accounts).extracting(Remote::id).containsExactly("linked", "s1");
+
+        state.institutionId = "different-institution";
+        connector.read(state, Map.of(), today);
+        assertThat(state.accounts)
+                .extracting(Remote::id)
+                .containsExactly("copy", "linked", "s1", "s2");
     }
 
     @Test

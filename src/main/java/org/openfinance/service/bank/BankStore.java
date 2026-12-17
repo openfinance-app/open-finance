@@ -31,6 +31,7 @@ import org.openfinance.service.AccountService;
 import org.openfinance.service.bank.BankConnector.Snapshot;
 import org.openfinance.service.bank.BankState.Remote;
 import org.openfinance.util.ReportingClock;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,6 +50,7 @@ class BankStore {
     private final InstitutionRepository institutions;
     private final BankVault vault;
     private final BankInbox inbox;
+    private final JdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
     public BankConnection owned(Long owner, Long id) {
@@ -72,11 +74,28 @@ class BankStore {
     }
 
     public BankConnection save(BankConnection connection, BankState state) {
+        if (connection.getId() != null) reserveWrite(connection);
+        return persist(connection, state);
+    }
+
+    // Take the SQLite writer lock before a merge or snapshot read. Concurrent polls of
+    // different banks can otherwise invalidate each other's WAL snapshots mid-transaction.
+    private void reserveWrite(BankConnection connection) {
+        if (jdbc.update(
+                        "UPDATE bank_connections SET version = version WHERE id = ? AND user_id = ? AND version = ?",
+                        connection.getId(),
+                        connection.getUserId(),
+                        connection.getVersion())
+                != 1) throw new BankSyncException(Code.BUSY);
+    }
+
+    private BankConnection persist(BankConnection connection, BankState state) {
         vault.seal(connection, state);
         return connections.saveAndFlush(connection);
     }
 
     public void schedule(BankConnection connection, Schedule schedule) {
+        reserveWrite(connection);
         connection.setPaused(schedule.paused());
         connection.setDaily(schedule.daily());
         if (schedule.autoAdd() != null) connection.setAutoAdd(schedule.autoAdd());
@@ -84,13 +103,15 @@ class BankStore {
     }
 
     public void remove(BankConnection connection) {
+        reserveWrite(connection);
         connections.delete(connection);
     }
 
     public void unlink(Long userId, BankConnection connection, BankState state, String key) {
         if (!userId.equals(connection.getUserId())) throw new BankSyncException(Code.MAPPING);
+        reserveWrite(connection);
         links.delete(linked(connection, key));
-        if (state.accountSyncs.remove(key) != null) save(connection, state);
+        if (state.accountSyncs.remove(key) != null) persist(connection, state);
     }
 
     private BankAccountLink linked(BankConnection connection, String key) {
@@ -103,6 +124,7 @@ class BankStore {
     public Long reviewOpening(BankConnection connection, String key) {
         BankState state = vault.open(connection);
         if (state.pending()) throw new BankSyncException(Code.BUSY);
+        reserveWrite(connection);
         BankAccountLink link = linked(connection, key);
         Remote remote = state.account(key);
         Account account = requireAccount(connection.getUserId(), link.getAccountId(), remote);
@@ -111,6 +133,7 @@ class BankStore {
 
     public BankConnection select(
             Long userId, BankConnection connection, BankState state, Mapping mapping) {
+        reserveWrite(connection);
         Set<String> keys = new HashSet<>();
         Set<Long> selected = new HashSet<>();
         links(connection).forEach(link -> keys.add(link.getRemoteKey()));
@@ -178,6 +201,7 @@ class BankStore {
             BankState state,
             Snapshot snapshot,
             LocalDate today) {
+        reserveWrite(connection);
         List<BankAccountLink> mapped = syncLinks(connection, state);
         List<Long> autoAddIds = new ArrayList<>();
         // Never post ahead of an unfinished opening review or another in-flight batch.
@@ -227,7 +251,7 @@ class BankStore {
             if (issue == null) connection.setLastSync(connection.getLastAttempt());
             connection.setProblem(issue == null ? null : issue.name());
         }
-        save(connection, state);
+        persist(connection, state);
         return autoAddIds;
     }
 }

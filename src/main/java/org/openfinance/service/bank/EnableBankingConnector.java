@@ -164,7 +164,7 @@ class EnableBankingConnector implements BankConnector {
     }
 
     @Override
-    public void complete(BankState state, Reply reply) {
+    public boolean complete(BankState state, Reply reply) {
         if (state.authState == null
                 || !state.authState.equals(reply.state())
                 || state.started == null
@@ -218,6 +218,7 @@ class EnableBankingConnector implements BankConnector {
         state.replaceAccounts(found);
         state.session = session;
         if (expiry != null) state.validUntil = expiry;
+        return true;
     }
 
     @Override

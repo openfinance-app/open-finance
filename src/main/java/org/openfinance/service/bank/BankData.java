@@ -68,9 +68,14 @@ final class BankData {
 
     static BigDecimal money(String value) {
         if (value == null) return null;
-        if (!value.matches("[+-]?\\d{1,26}(?:\\.\\d{1,18})?"))
+        // Jackson can render JSON decimals such as 1000.00 as 1E+3. Bound the exponent
+        // before parsing and enforce the digit limits on the resulting amount.
+        if (!value.matches("[+-]?\\d{1,26}(?:\\.\\d{1,18})?(?:[eE][+-]?\\d{1,2})?"))
             throw new BankSyncException(Code.INVALID_DATA);
-        return new BigDecimal(value);
+        BigDecimal amount = new BigDecimal(value);
+        if (amount.scale() > 18 || amount.precision() - amount.scale() > 26)
+            throw new BankSyncException(Code.INVALID_DATA);
+        return amount.scale() < 0 ? amount.setScale(0) : amount;
     }
 
     static LocalDate date(String value) {

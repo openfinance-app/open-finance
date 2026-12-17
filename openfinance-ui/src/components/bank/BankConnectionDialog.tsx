@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { ArrowRight, Check, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { BankDiscovery, type DiscoveryState } from '@/components/bank/BankDiscovery';
 import { services, type BankService } from '@/utils/bank-discovery';
 import { bankSyncStatus } from '@/utils/bank-status';
@@ -173,6 +173,8 @@ export function BankConnectionDialog({
   const bank =
     flow.step === 'choose' ? undefined : overview.connections.find(row => row.id === flow.id);
   const provider = flow.step === 'setup' ? flow.provider : bank?.provider;
+  // An individual account refresh can still show a problem from the last full sync.
+  const pollingProblem = bank?.polling && !bank.syncingAccountKey ? bank.problem : null;
   const available = bank?.accounts.filter(row => !row.accountId) ?? [];
   const status = bank && bankSyncStatus(bank);
   const isMapping =
@@ -192,7 +194,7 @@ export function BankConnectionDialog({
         : bank?.challenge
           ? t('verification.title')
           : bank?.polling
-            ? t('status.polling')
+            ? t(pollingProblem ? 'status.attention' : 'status.polling')
             : isMapping
               ? t('mapping.heading')
               : t('syncResult');
@@ -295,20 +297,29 @@ export function BankConnectionDialog({
           />
         ) : bank.polling ? (
           <div className="space-y-5">
-            <p className="text-sm text-text-secondary" role="status">
-              {t('verification.wait')}
-            </p>
+            {pollingProblem ? (
+              <p role="alert" className="text-sm text-warning">
+                {t('problem.' + pollingProblem, { defaultValue: t('problem.PROVIDER') })}
+              </p>
+            ) : (
+              <p className="text-sm text-text-secondary" role="status">
+                {t('verification.wait')}
+              </p>
+            )}
             <div className="flex flex-wrap justify-between gap-2">
               <Button variant="ghost" disabled={busy} onClick={close}>
                 {t('done')}
               </Button>
-              <Button
-                isLoading={busy}
-                onClick={() => action.run(() => bankService.advance(bank.id, {}))}
-              >
-                {t('checkVerification')}
-                <ArrowRight className="ml-2 size-4" aria-hidden="true" />
-              </Button>
+              {pollingProblem ? (
+                <Button
+                  isLoading={busy}
+                  onClick={() => action.run(() => bankService.advance(bank.id, {}))}
+                >
+                  {t('retry')}
+                </Button>
+              ) : (
+                <Button isLoading>{t('checkVerification')}</Button>
+              )}
             </div>
           </div>
         ) : isMapping ? (
@@ -346,7 +357,7 @@ export function BankConnectionDialog({
             close={close}
           />
         )}
-        {action.error && (
+        {action.error && action.error.message !== pollingProblem && (
           <p role="alert" className="text-sm text-error">
             {t('problem.' + action.error.message, { defaultValue: t('problem.PROVIDER') })}
           </p>
