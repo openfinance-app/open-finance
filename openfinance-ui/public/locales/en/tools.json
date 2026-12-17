@@ -227,9 +227,34 @@
   },
   "premium": {
     "title": "Premium",
-    "description": "Unlock advanced features and personalized insights",
-    "comingSoon": "Premium plans coming soon",
-    "comingSoonDescription": "We're finalizing premium features like advanced analytics and priority support."
+    "description": "Try every OpenFinance Cloud feature, including bank sync, during your one-month free trial. Self-hosting stays free.",
+    "monthly": {
+      "name": "Monthly",
+      "period": "per month",
+      "detail": "Pay month to month. Cancel anytime."
+    },
+    "founder": {
+      "name": "Founding member",
+      "period": "first year",
+      "limit": "First {{count}} subscribers.",
+      "detail": "Save {{discount}} on your first year. Renews at {{yearly}} a year."
+    },
+    "yearly": {
+      "name": "Yearly",
+      "period": "per year",
+      "detail": "{{monthly}} a month, billed yearly. Save {{saving}} a year compared with monthly billing."
+    },
+    "join": "Join the waitlist",
+    "waitlist": "Joining the waitlist is free. Your trial starts when you accept an invitation and complete checkout. The founding discount is confirmed at checkout.",
+    "included": "Included in every plan",
+    "benefits": {
+      "hosting": "Managed hosting and updates",
+      "backups": "Encrypted off-site backups and help with recovery",
+      "emails": "Optional financial recap emails and alerts",
+      "ai": "Managed AI assistant with a monthly request allowance"
+    },
+    "bankSync": "Bank sync for up to 3 accounts",
+    "syncDetails": "Daily transaction updates at supported banks start on the first day of your trial. US accounts get up to 4 balance refreshes per account each month, including manual refreshes."
   },
   "community": {
     "title": "Community",

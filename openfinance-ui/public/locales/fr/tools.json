@@ -227,9 +227,34 @@
   },
   "premium": {
     "title": "Premium",
-    "description": "Débloquez des fonctionnalités avancées et des insights personnalisés",
-    "comingSoon": "Offres premium bientôt disponibles",
-    "comingSoonDescription": "Nous finalisons les fonctionnalités premium telles que l'analyse avancée et le support prioritaire."
+    "description": "Profitez d’un mois d’essai gratuit avec toutes les fonctionnalités d’OpenFinance Cloud, y compris la synchronisation bancaire. L’auto-hébergement reste gratuit.",
+    "monthly": {
+      "name": "Mensuel",
+      "period": "par mois",
+      "detail": "Paiement mensuel. Résiliez à tout moment."
+    },
+    "founder": {
+      "name": "Membre fondateur",
+      "period": "la première année",
+      "limit": "Pour les {{count}} premiers abonnés.",
+      "detail": "Économisez {{discount}} la première année. Puis {{yearly}} par an."
+    },
+    "yearly": {
+      "name": "Annuel",
+      "period": "par an",
+      "detail": "Soit {{monthly}} par mois en un paiement annuel. Économisez {{saving}} par an par rapport au tarif mensuel."
+    },
+    "join": "Rejoindre la liste d’attente",
+    "waitlist": "L’inscription sur la liste d’attente est gratuite. Après réception de l’invitation, l’essai démarre à la validation de la souscription. La remise fondateur est confirmée à cette étape.",
+    "included": "Inclus dans toutes les offres",
+    "benefits": {
+      "hosting": "Hébergement et mises à jour gérés",
+      "backups": "Sauvegardes chiffrées hors site et aide à la restauration",
+      "emails": "Bilans et alertes par e-mail sur demande",
+      "ai": "Assistant IA géré avec un quota mensuel de requêtes"
+    },
+    "bankSync": "Synchronisation de 3 comptes bancaires maximum",
+    "syncDetails": "Dès le premier jour de l’essai, les opérations des banques compatibles sont mises à jour quotidiennement. Pour les comptes américains, le solde peut être actualisé 4 fois par compte et par mois, actualisations manuelles comprises."
   },
   "community": {
     "title": "Communauté",

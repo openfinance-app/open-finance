@@ -70,7 +70,7 @@ buy-vs-rent), and back up / restore their data. Demo account exists (demo/demo12
 Real demo dataset (accounts, transactions, budgets, assets) served at
 http://localhost:3000 with demo/demo123. Wiki docs in `docs/wiki/` with screenshots.
 No testimonials, press, or commercial claims exist — none may be fabricated.
-"Community" and "Premium" routes are declared placeholders ("coming soon").
+Community is a placeholder. Premium compares OpenFinance Cloud subscriptions and opens the localized waitlist with the selected plan. The one-month trial includes all paid features, including bank sync for up to three accounts, with the same usage limits.
 
 ## Product Principles
 
