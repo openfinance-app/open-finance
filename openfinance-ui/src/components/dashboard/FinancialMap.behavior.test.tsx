@@ -74,7 +74,8 @@ describe('Geographic totals and unavailable conversions', () => {
     error => {
       state[error] = new Error('Portfolio unavailable');
       mount();
-      expect(screen.getByText('Portfolio unavailable')).toBeInTheDocument();
+      expect(screen.getByText(i18n.t('dashboard:financialMap.loadError'))).toBeVisible();
+      expect(screen.queryByText('Portfolio unavailable')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Toggle legend' })).not.toBeInTheDocument();
     }
   );

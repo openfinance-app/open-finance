@@ -83,7 +83,7 @@ export default function BackupPage() {
   );
 
   // Handlers
-  const refreshRestoredPreferences = async (message: string) => {
+  const refreshRestoredPreferences = async () => {
     try {
       const [profile, settings] = await Promise.all([
         queryClient.fetchQuery({
@@ -105,7 +105,7 @@ export default function BackupPage() {
       alert(t('alerts.restoreRefreshFailed'));
       return;
     }
-    alert(t('alerts.restoreSuccess', { message }));
+    alert(t('alerts.restoreSuccess'));
   };
 
   const handleCreateBackup = async () => {
@@ -122,13 +122,13 @@ export default function BackupPage() {
     if (!restoringBackup) return;
 
     try {
-      const message = await restoreBackup.mutateAsync({
+      await restoreBackup.mutateAsync({
         backupId: restoringBackup.id,
         masterPassword: masterPassword || undefined,
       });
       setMasterPassword('');
       setRestoringBackup(null);
-      await refreshRestoredPreferences(message);
+      await refreshRestoredPreferences();
     } catch (error) {
       console.error('Failed to restore backup:', error);
       alert(t('alerts.restoreFailed'));
@@ -139,14 +139,14 @@ export default function BackupPage() {
     if (!selectedFile) return;
 
     try {
-      const message = await uploadAndRestore.mutateAsync({
+      await uploadAndRestore.mutateAsync({
         file: selectedFile,
         masterPassword: masterPassword || undefined,
       });
       setMasterPassword('');
       setIsUploadDialogOpen(false);
       setSelectedFile(null);
-      await refreshRestoredPreferences(message);
+      await refreshRestoredPreferences();
     } catch (error) {
       console.error('Failed to upload and restore backup:', error);
       alert(t('alerts.restoreFailed'));
@@ -318,7 +318,7 @@ export default function BackupPage() {
                       {backup.errorMessage && (
                         <div className="flex items-center gap-1 mt-1 text-xs text-error">
                           <AlertCircle className="h-3 w-3" />
-                          {backup.errorMessage}
+                          {t('alerts.createFailed')}
                         </div>
                       )}
                     </div>

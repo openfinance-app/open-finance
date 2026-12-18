@@ -33,14 +33,15 @@
       "balanceAsc": "Balance (Low to High)",
       "newestFirst": "Newest First",
       "oldestFirst": "Oldest First"
-    }
+    },
+    "selectedAccount": "Selected account"
   },
   "totalBalance": "Total Balance",
   "filtered": "Filtered:",
   "filteredCount": "({{filtered}} of {{total}} accounts)",
   "decryptError": {
-    "title": "Cannot Decrypt Account Data",
-    "description": "Your master password appears to be incorrect. Account data cannot be decrypted.",
+    "title": "Can’t unlock your accounts",
+    "description": "Sign out and try again with your master password.",
     "logoutButton": "Logout and Try Again"
   },
   "loadError": "Failed to load accounts. Please try again later.",
@@ -224,5 +225,10 @@
     "duplicateName": "An account with this name already exists"
   },
   "allAccountsTotal": "All accounts · {{currency}}",
-  "totalUnavailable": "Total unavailable: some balances could not be converted."
+  "totalUnavailable": "Total unavailable: some balances could not be converted.",
+  "actionFailed": {
+    "close": "Failed to close account. Please try again.",
+    "reopen": "Failed to reopen account. Please try again.",
+    "permanent-delete": "Failed to delete account. Please try again."
+  }
 }

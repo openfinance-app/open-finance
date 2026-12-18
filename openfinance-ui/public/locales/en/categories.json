@@ -72,7 +72,7 @@
     "amount": "Net total"
   },
   "badges": {
-    "system": "System",
+    "system": "Built-in",
     "expand": "Expand",
     "collapse": "Collapse",
     "subcategory": "Subcategory"
@@ -96,7 +96,7 @@
     "noCategories": "No categories yet",
     "noActivity": "No categories with transactions",
     "hiddenEmpty": "Empty categories are hidden. Show them to include categories without transactions.",
-    "adjustSearch": "Try adjusting your search query.",
+    "adjustSearch": "Try a different search term.",
     "addFirst": "Create your first category to organize your transactions."
   },
   "form": {
@@ -143,7 +143,7 @@
       "budgets_one": "The linked budget and its alerts will also be deleted.",
       "budgets_other": "All {{count}} linked budgets and their alerts will also be deleted.",
       "blocked": "This category is still in use. Reassign or remove these links before deleting it.",
-      "system": "System categories cannot be deleted.",
+      "system": "You can’t delete a built-in category.",
       "children": "Subcategories",
       "transactions_one": "{{count}} transaction",
       "transactions_other": "{{count}} transactions",

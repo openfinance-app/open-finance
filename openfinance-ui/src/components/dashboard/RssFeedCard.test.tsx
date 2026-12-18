@@ -56,6 +56,7 @@ describe('RssFeedCard', () => {
 
     renderWithProviders(<RssFeedCard />);
     expect(screen.getByText('Failed to load news')).toBeInTheDocument();
+    expect(screen.queryByText('network failed')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetchMock).toHaveBeenCalled();

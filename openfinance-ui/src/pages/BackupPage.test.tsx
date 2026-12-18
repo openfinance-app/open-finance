@@ -36,7 +36,7 @@ const mockBackups = [
     createdAt: '2024-01-02T10:00:00Z',
     backupType: 'AUTOMATIC' as const,
     status: 'FAILED' as const,
-    errorMessage: 'Disk full',
+    errorMessage: 'java.nio.file.FileSystemException: Disk full',
   },
 ];
 
@@ -106,7 +106,8 @@ describe('BackupPage', () => {
     expect(screen.getByText('backup-2024-01-01.ofbak')).toBeInTheDocument();
     expect(screen.getByText('Daily backup')).toBeInTheDocument();
     expect(screen.getByText('5.2 MB')).toBeInTheDocument();
-    expect(screen.getByText('Disk full')).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t create this backup. Try creating a new one.')).toBeVisible();
+    expect(screen.queryByText(/FileSystemException/)).not.toBeInTheDocument();
   });
 
   it('shows status and type badges', () => {
@@ -133,11 +134,11 @@ describe('BackupPage', () => {
     renderWithProviders(<BackupPage />);
     const buttons = screen.getAllByRole('button', { name: /upload backup/i });
     await user.click(buttons[0]);
-    expect(screen.getByText(/import your user data/i)).toBeVisible();
+    expect(screen.getByText(/Choose an OpenFinance backup file/i)).toBeVisible();
     const chooser = screen.getByLabelText(/Click to select backup file/i);
     expect(chooser).toHaveFocus();
     expect(chooser).toHaveAccessibleDescription(/Only .ofbak files up to 100 MB/);
-    expect(screen.getByText(/This replaces your current user data/)).toBeVisible();
+    expect(screen.getByText(/This replaces your current data/)).toBeVisible();
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 

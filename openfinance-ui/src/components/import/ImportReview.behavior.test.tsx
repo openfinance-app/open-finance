@@ -203,6 +203,22 @@ describe('Import review decisions and selected-row edits', () => {
     expect(screen.getByText(translation ? text(translation) : message!)).toBeInTheDocument();
   });
 
+  it('keeps internal matching details out of the corrections shown for a row', () => {
+    renderRows([
+      {
+        ...row,
+        validationErrors: [
+          'RULE_MATCH: 123',
+          'AI_MATCH: category',
+          'DUPLICATE: 456',
+          'Transaction date is required',
+        ],
+      },
+    ]);
+    expect(screen.getByText(text('validation.dateRequired'))).toBeVisible();
+    expect(screen.getByRole('table')).not.toHaveTextContent(/RULE_MATCH:|AI_MATCH:|DUPLICATE:/);
+  });
+
   it('filters real errors while informational rule and AI annotations remain reviewable', () => {
     renderRows([
       { ...row, payee: 'Error row', validationErrors: ['Problem'] },

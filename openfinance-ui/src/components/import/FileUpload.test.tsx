@@ -113,7 +113,8 @@ describe('transaction file selection and upload', () => {
       target: { files: [first, second] },
     });
     await userEvent.click(screen.getByRole('button', { name: tr('upload.startBatch') }));
-    await screen.findByText('second.csv: Offline');
+    await screen.findByText(`second.csv: ${tr('upload.failed')}`);
+    expect(screen.queryByText(/Offline/)).not.toBeInTheDocument();
     expect(success).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: tr('upload.tryAgain') }));
     expect(screen.getByText('first.csv')).toBeInTheDocument();
@@ -159,6 +160,7 @@ describe('transaction file selection and upload', () => {
 
   it('shows server validation failures and permits recovery with a different file', async () => {
     vi.spyOn(apiClient, 'post').mockRejectedValue({
+      isAxiosError: true,
       response: { data: { message: 'Invalid CSV columns' } },
     });
     const error = vi.fn();

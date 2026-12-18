@@ -216,9 +216,7 @@ export default function BudgetsPage() {
       const fieldErrors = response?.validationErrors ?? {};
       setFormFieldErrors(fieldErrors);
       setFormError(
-        Object.values(fieldErrors).some(Boolean)
-          ? null
-          : response?.message || (err instanceof Error ? err.message : t('saveError'))
+        Object.values(fieldErrors).some(Boolean) ? null : response?.message || t('saveError')
       );
     }
   };

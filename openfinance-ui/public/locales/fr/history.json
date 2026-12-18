@@ -1,6 +1,6 @@
 {
   "title": "Historique des Opérations",
-  "description": "Consultez vos modifications de toutes les sessions. Les opérations prises en charge peuvent être annulées ou rétablies pendant 30 jours, si les enregistrements liés le permettent.",
+  "description": "Consultez vos modifications récentes. Vous pouvez annuler ou rétablir certaines modifications pendant 30 jours, sauf si des éléments associés ont changé.",
   "entityType": "Type d'Entité",
   "name": "Nom / Libellé",
   "operation": "Opération",

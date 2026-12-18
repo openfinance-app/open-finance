@@ -179,11 +179,14 @@ class InstitutionControllerTest {
         // Act & Assert
         mockMvc.perform(
                         get("/api/v1/institutions/{id}", 999L)
-                                .header("Accept-Language", "en")
+                                .header("Accept-Language", "fr")
                                 .with(authentication(createAuthentication(USER_ID))))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.message").value("Institution not found with id: 999"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Cet établissement n’est pas disponible. Actualisez la page et réessayez."));
 
         verify(institutionService).getInstitutionById(999L, 1L);
     }
@@ -391,7 +394,9 @@ class InstitutionControllerTest {
                                 .content(objectMapper.writeValueAsString(validRequest)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.message").value("Institution not found with id: 999"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This institution is unavailable. Refresh and try again."));
 
         verify(institutionService)
                 .updateInstitution(eq(999L), any(InstitutionRequest.class), eq(USER_ID));
@@ -449,7 +454,9 @@ class InstitutionControllerTest {
                                 .with(authentication(createAuthentication(USER_ID))))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.message").value("Institution not found with id: 999"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This institution is unavailable. Refresh and try again."));
 
         verify(institutionService).deleteInstitution(999L, USER_ID);
     }

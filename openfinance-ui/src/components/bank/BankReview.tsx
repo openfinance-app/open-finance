@@ -139,6 +139,13 @@ export function BankReview({
     );
 
   const accountName = account?.name ?? formatBankBatchName(session.fileName, date);
+  const skipped = session.totalTransactions - counts.importable;
+  const postingSummary = t('review.confirmHint', {
+    count: counts.importable,
+    account: accountName,
+  });
+  const reviewHint =
+    skipped > 0 ? `${postingSummary} ${t('review.skipped', { count: skipped })}` : postingSummary;
   return (
     <div className="xl:p-8">
       <PageHeader
@@ -275,18 +282,18 @@ export function BankReview({
                 ? t(balanceOnly ? 'opening.dismissHint' : 'review.discardHint')
                 : balanceOnly
                   ? t('opening.confirmOnly', { account: accountName })
-                  : t('review.confirmHint', {
-                      count: counts.importable,
-                      account: accountName,
-                      skipped: session.totalTransactions - counts.importable,
-                    })
+                  : reviewHint
             }
             confirmText={t(
               dialog === 'discard'
                 ? balanceOnly
                   ? 'opening.dismiss'
                   : 'review.discard'
-                : 'review.confirm'
+                : balanceOnly
+                  ? 'opening.apply'
+                  : counts.importable
+                    ? 'review.confirm'
+                    : 'review.finish'
             )}
           >
             {dialog === 'approve' && opening && (

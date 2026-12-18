@@ -10,7 +10,7 @@ const useRegisterMock = vi.fn(() => ({
   isPending: false,
   isError: false,
   isSuccess: false,
-  error: null,
+  error: null as unknown,
 }));
 vi.mock('@/hooks/useAuth', () => ({ useRegister: () => useRegisterMock() }));
 
@@ -205,22 +205,26 @@ describe('RegisterPage', () => {
     }
   });
 
-  it('should show API error message when mutation has error', async () => {
-    // Simulate error state from useRegister
-    const apiError = { response: { data: { message: 'Email already in use' } } } as any;
+  it.each([
+    [
+      { isAxiosError: true, response: { data: { message: 'Email already in use' } } },
+      'Email already in use',
+    ],
+    [
+      new Error('Request failed with status code 502'),
+      'Couldn’t create your account. Check your details and try again.',
+    ],
+  ] as const)('shows useful registration guidance for %j', async (error, message) => {
     useRegisterMock.mockReturnValue({
       mutateAsync,
       isPending: false,
       isError: true,
       isSuccess: false,
-      error: apiError,
+      error,
     });
 
-    // Render the page with error state
-    renderPage();
-
-    // Check that error message is displayed
-    const errorMessage = await screen.findByText('Email already in use');
-    expect(errorMessage).toBeInTheDocument();
+    await renderPage();
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByText(/status code 502/)).not.toBeInTheDocument();
   });
 });

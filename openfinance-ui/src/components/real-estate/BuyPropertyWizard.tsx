@@ -3,6 +3,7 @@ import { useToday } from '@/hooks/useReportingCalendar';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isAxiosError } from 'axios';
+import { apiErrorMessage } from '@/utils/api-error';
 import { Building2, Home, Landmark, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useLiabilities } from '@/hooks/useLiabilities';
@@ -225,13 +226,17 @@ export function BuyPropertyWizard({
   });
 
   const handleConfirm = async () => {
+    if (!fundingAmountsValid || accountRouteMissingAccount) {
+      setError(t('wizard.fundingMismatch'));
+      return;
+    }
+    if (!fundingCurrencyValid) {
+      setError(t('wizard.fundingCurrency', { currency: property.currency }));
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
-      if (!fundingAmountsValid || accountRouteMissingAccount)
-        throw new Error(t('wizard.fundingMismatch'));
-      if (!fundingCurrencyValid)
-        throw new Error(t('wizard.fundingCurrency', { currency: property.currency }));
       const request = pendingRequest ?? purchaseRequest();
       setPendingRequest(request);
       const result = await purchase.mutateAsync(request);
@@ -241,13 +246,7 @@ export function BuyPropertyWizard({
       if (isAxiosError(e) && e.response && e.response.status >= 400 && e.response.status < 500) {
         setPendingRequest(null);
       }
-      setError(
-        isAxiosError<{ message?: string }>(e) && e.response?.data?.message
-          ? e.response.data.message
-          : e instanceof Error
-            ? e.message
-            : t('wizard.error')
-      );
+      setError(apiErrorMessage(e, t('wizard.error')));
     } finally {
       setIsSubmitting(false);
     }

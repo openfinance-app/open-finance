@@ -6,13 +6,11 @@
   },
   "search": {
     "failed": "Search Failed",
-    "error": "{{error}}",
+    "error": "Check your connection and try searching again.",
     "noResults": "No results found",
     "noResultsDescription": "No results found for \"{{query}}\". Try a different search term or adjust your filters.",
     "found_one": "Found {{count}} result",
     "found_other": "Found {{count}} results",
-    "foundWithTime_one": "Found {{count}} result in {{ms}}ms",
-    "foundWithTime_other": "Found {{count}} results in {{ms}}ms",
     "placeholder": "Search across all your financial data",
     "types": {
       "TRANSACTION": "Transactions",

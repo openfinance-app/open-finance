@@ -241,7 +241,10 @@ export function TrancheDrawdownsTab({ liability }: { liability: Liability }) {
               )}
               {tranche.realEstateId != null && (
                 <span className="text-xs text-text-tertiary">
-                  {t('drawdowns.linkedProperty', { id: tranche.realEstateId })}
+                  {liability.linkedPropertyId === tranche.realEstateId &&
+                  liability.linkedPropertyName
+                    ? liability.linkedPropertyName
+                    : t('drawdowns.linkedProperty')}
                 </span>
               )}
               {(tranche.capitalizedAmount ?? 0) > 0 && (

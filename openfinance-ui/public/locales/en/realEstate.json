@@ -189,7 +189,6 @@
     "equityPercent": "{{percentage}}% equity",
     "percentOfValue": "{{percentage}}% of property value",
     "noMortgage": "This property has no allocated financing debt.",
-    "mortgageId": "Mortgage ID: {{id}}",
     "loadEquityError": "Failed to load equity data.",
     "totalROI": "Total Return on Investment",
     "annualizedReturn": "Annualized return: {{value}}% per year",
@@ -216,7 +215,8 @@
       "hint": "Manage images in the Attachments tab."
     },
     "sections": "Property sections",
-    "performanceBasis": "Performance basis (including improvements)"
+    "performanceBasis": "Performance basis (including improvements)",
+    "viewMortgage": "View mortgage"
   },
   "propertySelector": {
     "selectProperty": "Select an existing property...",
@@ -336,8 +336,8 @@
     "no": "No",
     "exportCSVFilename": "buy-rent-simulation",
     "exportJSONFilename": "buy-rent-simulation",
-    "invalidFormat": "Invalid format: missing metadata or data",
-    "jsonParseError": "JSON parse error",
+    "invalidFormat": "This file is missing simulation details. Choose a complete OpenFinance export.",
+    "jsonParseError": "Couldn’t read this file. Choose a simulation exported from OpenFinance.",
     "allowPopups": "Please allow pop-ups to print to PDF",
     "winner": "Winning scenario",
     "winnerBuy": "Buy",
@@ -640,11 +640,11 @@
   },
   "calculationError": {
     "title": "Calculation Error",
-    "description": "An error occurred during calculation. This may be due to invalid values or an incompatible combination of parameters.",
+    "description": "We couldn’t calculate these results. Check the amounts, rates and dates you entered.",
     "retry": "Retry",
     "reloadPage": "Reload page",
     "backToTools": "Back to tools",
-    "persistenceMessage": "If the problem persists, try resetting the parameters or contact support."
+    "persistenceMessage": "If the problem continues, try resetting your entries or contact support."
   },
   "movements": {
     "costsTitle": "Costs",
@@ -676,14 +676,14 @@
     "downPaymentAccount": "Down payment account",
     "downPaymentAmount": "Own contribution",
     "downPaymentDescription": "Down payment for {{name}}",
-    "error": "The purchase could not be completed. Please try again.",
+    "error": "We couldn’t confirm the purchase.",
     "existingMortgage": "Existing mortgage",
     "funding": {
       "new": "My money + a new loan",
       "existing": "My money + an existing loan",
       "none": "My money"
     },
-    "fundingLocked": "We couldn’t confirm the purchase. Your details are locked so you can retry the same purchase without creating a duplicate.",
+    "fundingLocked": "Retry the same purchase to avoid creating a duplicate. Your details are locked until then.",
     "fundingSource": "Funding source",
     "interestRate": "Interest rate (%)",
     "loanAmount": "Loan amount",

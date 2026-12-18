@@ -9,7 +9,7 @@
     },
     "ofx": {
       "name": "OFX/QFX (Open Financial Exchange)",
-      "description": "XML files from banks and card issuers"
+      "description": "Statements from banks and card issuers"
     },
     "csv": {
       "name": "CSV (Comma-Separated Values)",
@@ -86,17 +86,17 @@
       "failed": "Cancellation failed. Please try again."
     },
     "accountSelection": {
-      "description": "Choose the account for these transactions, or leave blank to let the wizard create one automatically.",
+      "description": "Choose an account for these transactions, or leave this blank to create a new one.",
       "matched": "Account matched automatically:",
       "matchedSuffix": "has been pre-selected below. You can change it if needed.",
       "detected": "Account detected but not matched:",
       "detectedSuffix": "Select an existing account below, or leave blank and a new account named “{{name}}” will be created automatically.",
       "noneFound": "No account information was found in the file. Select an existing account below, or leave blank and a new account named “{{name}}” will be created automatically.",
-      "parsing": "Parsing file and detecting account details… please wait",
+      "parsing": "Looking for account details in your file…",
       "uploadFailed": "Upload Failed",
       "uploadFailedDesc": "Could not start the import. Please check your connection and try again.",
-      "parsingFailed": "Parsing Failed",
-      "parsingFailedDesc": "The file could not be parsed. It may be corrupted, in an unsupported format, or missing required tags.",
+      "parsingFailed": "Couldn’t read this file",
+      "parsingFailedDesc": "Check the file format or export a new copy and try again.",
       "startOver": "Start Over",
       "applying": "Applying account…",
       "autoCreateLabel": "Auto-create: \"{{name}}\"",
@@ -119,16 +119,16 @@
     "acceptedFormats": "Accepted formats: {{formats}}",
     "maxSize": "Maximum size per file: {{size}}MB",
     "uploading": "Uploading...",
-    "validating": "Please wait while we validate your file",
+    "validating": "Checking your file…",
     "success": "Upload Successful!",
-    "successDesc": "Your file has been uploaded and validated",
+    "successDesc": "Your file is ready to import.",
     "uploadAnother": "Upload Another File",
     "failed": "Upload Failed",
     "tryAgain": "Try Again",
     "removeFile": "Remove file",
     "invalidFormat": "Invalid file format. Accepted formats: {{formats}}",
     "fileTooLarge": "File size exceeds {{max}}MB limit ({{actual}}MB)",
-    "fileEmpty": "The selected file is empty (0 bytes). Please select a valid file.",
+    "fileEmpty": "This file is empty. Choose another file.",
     "selected_one": "{{count}} file selected",
     "selected_other": "{{count}} files selected",
     "batchHint": "All files are uploaded together. Check their matched accounts, then review all transactions in one preview.",
@@ -137,12 +137,12 @@
     "removeNamedFile": "Remove {{name}}"
   },
   "review": {
-    "loadingTitle": "Analyzing transactions",
-    "loadingDescription": "Applying rules, matching categories and checking for duplicates.",
-    "autoAssignedCount": "{{count}} transaction(s) automatically assigned.",
-    "autoAssignedDescription": "Categories were assigned based on your transaction history. You can adjust any assignment below.",
-    "adjustAny": "You can adjust any assignment below.",
-    "categorizationHint": "{{count}} transaction(s) still need a category assignment.",
+    "loadingTitle": "Preparing your transactions for review",
+    "loadingDescription": "You’ll be able to check categories and possible duplicates.",
+    "autoAssignedCount": "Transactions categorized automatically ({{count}})",
+    "autoAssignedDescription": "Check the categories below and change any that don’t fit.",
+    "adjustAny": "You can change any category below.",
+    "categorizationHint": "Transactions without a category ({{count}})",
     "stats": {
       "transactions": "transactions",
       "categorized": "categorized",
@@ -163,12 +163,12 @@
     },
     "mappings": {
       "title": "Category Assignments ({{count}} unique categories)",
-      "notMapped": "not mapped",
-      "help": "Category mappings are applied automatically when you confirm the import. Unmapped categories will be left unassigned on the imported transactions."
+      "notMapped": "no category selected",
+      "help": "Confirm the import to apply your choices. Transactions without a match will have no category."
     },
     "categoryAssignments": {
       "title": "Category Assignments ({{count}} unique categories)",
-      "notMapped": "not mapped",
+      "notMapped": "no category selected",
       "footer": "Selected categories are reused. New categories are created only for transactions that are imported.",
       "title_one": "Category Assignments ({{count}} unique category)",
       "title_other": "Category Assignments ({{count}} unique categories)"
@@ -205,16 +205,16 @@
       "description": "Description",
       "notes": "Notes",
       "status": "Status",
-      "validationErrors": "Validation Errors",
+      "validationErrors": "What to fix",
       "splitLines": "Split Lines",
       "missingDate": "Missing date",
       "missingAmount": "Missing amount",
       "source": "File / Account"
     },
-    "autoAssignedCount_one": "{{count}} transaction automatically assigned.",
-    "autoAssignedCount_other": "{{count}} transactions automatically assigned.",
-    "categorizationHint_one": "{{count}} transaction still needs a category assignment.",
-    "categorizationHint_other": "{{count}} transactions still need a category assignment.",
+    "autoAssignedCount_one": "{{count}} transaction categorized automatically.",
+    "autoAssignedCount_other": "{{count}} transactions categorized automatically.",
+    "categorizationHint_one": "{{count}} transaction has no category yet.",
+    "categorizationHint_other": "{{count}} transactions have no category yet.",
     "labels": {
       "mapExisting": "Map to existing",
       "willCreate": "Will be created",
@@ -243,7 +243,7 @@
     },
     "aiUnavailable": "AI suggestions could not be generated for some transactions. You can choose their categories manually and continue importing.",
     "aiProcessing": "AI categorization in progress ({{current}}/{{total}})...",
-    "aiProcessingDescription": "Generating suggestions for uncategorized transactions. This may take a few minutes.",
+    "aiProcessingDescription": "Suggesting categories for the remaining transactions. This may take a few minutes.",
     "details": {
       "editCategories": "Edit split categories",
       "title": "Tags and splits",
@@ -255,13 +255,13 @@
   },
   "progress": {
     "preparing": "Preparing import...",
-    "parsing": "Parsing transactions...",
+    "parsing": "Reading transactions…",
     "importing": "Importing transactions ({{current}}/{{total}})...",
     "success": "Import completed successfully!",
     "failed": "Import failed",
     "cancelled": "Import cancelled",
     "processing": "Processing...",
-    "skipped": "{{count}} rows were skipped (duplicates, rules, or validation errors)",
+    "skipped": "{{count}} rows skipped because of duplicates, rules or missing or incorrect details.",
     "viewTransactions": "View Transactions",
     "completedAt": "Completed at {{date}}",
     "stats": {
@@ -271,7 +271,8 @@
       "errors": "Errors"
     },
     "finalizing": "Finalizing import...",
-    "pendingCommit": "Changes are saved when the import completes."
+    "pendingCommit": "Changes are saved when the import completes.",
+    "failedHelp": "Check the file and the selected account, then try importing again."
   },
   "validation": {
     "dateRequired": "Transaction date is required",
@@ -290,8 +291,8 @@
     "createNew": "+ Create new category",
     "skip": "Skip (no category)",
     "createNewTitle": "Create new category",
-    "mappedTo": "Mapped to:",
-    "notMapped": "Not mapped",
+    "mappedTo": "Use category",
+    "notMapped": "No category selected",
     "unknown": "Unknown",
     "createDialogTitle": "Create New Category",
     "categoryName": "Category Name",
@@ -323,15 +324,15 @@
       "skipped": "Skipped source rules"
     },
     "scope": "Rules are saved on confirmation and used for future imports. Open Finance applies the first matching rule.",
-    "details": "Mapping details",
+    "details": "Review imported rules",
     "rule": "Rule {{id}}",
     "warnings": {
-      "importScope": "The imported-status condition is covered by running these rules during imports.",
-      "unsupportedAction": "Skipped: unsupported action (for example, payment mode).",
-      "unsupportedCondition": "Skipped: a condition or logical expression cannot be mapped.",
-      "emptyCondition": "Skipped: no usable condition remains.",
-      "invalidXml": "Skipped: invalid or unsupported XML definition.",
-      "unresolvedCategory": "Skipped: the target category could not be resolved."
+      "importScope": "This rule will only run when you import transactions.",
+      "unsupportedAction": "Skipped because an action, such as setting a payment method, isn’t supported.",
+      "unsupportedCondition": "Skipped because a condition isn’t supported.",
+      "emptyCondition": "Skipped because there are no usable conditions.",
+      "invalidXml": "Couldn’t read this rule. Check it in Skrooge and export it again.",
+      "unresolvedCategory": "Skipped because the category couldn’t be found."
     }
   },
   "skroogeInterest": {
@@ -347,7 +348,7 @@
       "skipped": "Skipped"
     },
     "warnings": {
-      "unsupported": "Unsupported or invalid interest settings; this rate was skipped.",
+      "unsupported": "Rate skipped. Check the interest settings in Skrooge.",
       "accountMissing": "The source account could not be matched.",
       "conflict": "A different rate already exists for this effective date; it was kept."
     }

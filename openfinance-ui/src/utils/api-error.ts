@@ -5,7 +5,8 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
     return fallback;
   const data = error.response?.data;
   const fieldMessage = Object.values(data?.validationErrors ?? {})
-    .filter(Boolean)
+    .filter(value => typeof value === 'string' && value.trim())
     .join(' ');
-  return fieldMessage || data?.message || fallback;
+  if (fieldMessage) return fieldMessage;
+  return typeof data?.message === 'string' && data.message.trim() ? data.message : fallback;
 }

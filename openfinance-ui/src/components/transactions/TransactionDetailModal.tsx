@@ -298,7 +298,7 @@ export function TransactionDetailModal({
                       >
                         {transaction.account?.name ||
                           transaction.accountName ||
-                          `Account #${transaction.accountId}`}
+                          t('detail.aria.viewAccount')}
                       </button>
                     </dd>
                   </div>

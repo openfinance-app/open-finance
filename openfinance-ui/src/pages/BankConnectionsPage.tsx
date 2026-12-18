@@ -185,16 +185,15 @@ export default function BankConnectionsPage() {
             {!data.configured && (
               <div role="status" className="max-w-3xl text-sm space-y-2">
                 <p className="text-warning">{t('problem.CONFIGURATION')}</p>
-                {connected.length ? (
-                  <p>{t('setup.restoreKey')}</p>
-                ) : (
-                  <>
-                    <p>{t('setup.configureKey')}</p>
-                    <code className="inline-block px-3 py-2 bg-surface-elevated rounded-md select-all">
-                      openssl rand -hex 32
-                    </code>
-                  </>
-                )}
+                <p>{t(connected.length ? 'setup.restoreKey' : 'setup.configureKey')}</p>
+                <a
+                  className="inline-flex min-h-11 items-center text-link underline"
+                  href="https://github.com/openfinance-app/open-finance/blob/main/docs/wiki/accounts.md#before-connecting"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t('setup.guide')}
+                </a>
               </div>
             )}
             {data.configured && empty && (

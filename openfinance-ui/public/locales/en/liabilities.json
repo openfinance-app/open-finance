@@ -242,7 +242,7 @@
     "planned": "Planned",
     "drawn": "Drawn",
     "remaining": "Outstanding principal",
-    "linkedProperty": "Property #{{id}}",
+    "linkedProperty": "Linked property",
     "interestOnly": "Interest-only",
     "empty": "This liability has no planned drawdowns (tranches) yet.",
     "loading": "Loading drawdowns…",
@@ -336,7 +336,7 @@
     "linkedCount_one": "{{count}} transaction linked",
     "linkedCount_other": "{{count}} transactions linked",
     "total": "total",
-    "transaction": "Transaction #{{id}}",
+    "transaction": "Transaction",
     "title": "{{name}} — Details",
     "sections": "Loan sections",
     "assets": "Linked assets",
@@ -454,5 +454,6 @@
   },
   "wizard": {
     "next": "Next"
-  }
+  },
+  "selectedLiability": "Selected liability"
 }

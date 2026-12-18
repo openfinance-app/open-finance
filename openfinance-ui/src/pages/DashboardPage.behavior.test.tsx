@@ -114,11 +114,11 @@ describe('dashboard request and presentation boundaries', () => {
     ],
     [
       { isAxiosError: true, response: { status: 503, data: { message: 42 } } },
-      'An unexpected error occurred',
+      'Check your connection and try again.',
     ],
-    [{ isAxiosError: true }, 'An unexpected error occurred'],
-    [new Error('Offline'), 'Offline'],
-    ['unknown', 'An unexpected error occurred'],
+    [{ isAxiosError: true }, 'Check your connection and try again.'],
+    [new Error('Request failed with status code 500'), 'Check your connection and try again.'],
+    ['unknown', 'Check your connection and try again.'],
   ])('shows a safe message for summary failures %j', (error, expected) => {
     state.queries.summary = { data: undefined, isLoading: false, error };
     renderWithProviders(<DashboardPage />);

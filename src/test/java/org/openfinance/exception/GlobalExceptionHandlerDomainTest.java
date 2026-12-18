@@ -54,6 +54,38 @@ class GlobalExceptionHandlerDomainTest {
     }
 
     @Test
+    @DisplayName("A transfer problem names the missing choice without exposing account or user IDs")
+    void transferProblemsDescribeTheAction() {
+        InvalidTransactionException unavailable =
+                InvalidTransactionException.accountNotOwnedByUser(8174L, 4412L);
+        assertThat(unavailable.getMessage()).contains("8174", "4412");
+        assertThat(handler.handleInvalidTransaction(unavailable, request).getBody().getMessage())
+                .isEqualTo("Choose an account you have access to.");
+
+        LocaleContextHolder.setLocale(Locale.FRENCH);
+        assertThat(
+                        handler.handleInvalidTransaction(
+                                        InvalidTransactionException.transferMissingDestination(),
+                                        request)
+                                .getBody()
+                                .getMessage())
+                .isEqualTo("Choisissez le compte à créditer.");
+    }
+
+    @Test
+    @DisplayName("A currency mismatch keeps both currencies and omits the linked liability ID")
+    void currencyMismatchPreservesUsefulDetails() {
+        InvalidTransactionException mismatch =
+                InvalidTransactionException.liabilityCurrencyMismatch("EUR", "USD", 8174L);
+        for (Locale locale : new Locale[] {Locale.ENGLISH, Locale.FRENCH}) {
+            LocaleContextHolder.setLocale(locale);
+            assertThat(handler.handleInvalidTransaction(mismatch, request).getBody().getMessage())
+                    .contains("EUR", "USD")
+                    .doesNotContain("8174");
+        }
+    }
+
+    @Test
     @DisplayName("Account with transactions maps to 400 with the detailed guard message")
     void accountHasTransactionsMapsTo400() {
         ResponseEntity<ErrorResponse> response =

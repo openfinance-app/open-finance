@@ -208,10 +208,7 @@ export default function SearchResultsPage() {
           title={t('common:search')}
           description={
             searchResults
-              ? t('errors:search.foundWithTime', {
-                  count: searchResults.totalResults,
-                  ms: searchResults.executionTimeMs,
-                })
+              ? t('errors:search.found', { count: searchResults.totalResults })
               : t('errors:search.placeholder')
           }
         />
@@ -278,9 +275,7 @@ export default function SearchResultsPage() {
               <AlertCircle className="h-5 w-5 flex-shrink-0" />
               <div>
                 <h3 className="font-semibold">{t('errors:search.failed')}</h3>
-                <p className="text-sm text-text-secondary mt-1">
-                  {error instanceof Error ? error.message : t('errors:generic.description')}
-                </p>
+                <p className="text-sm text-text-secondary mt-1">{t('errors:search.error')}</p>
               </div>
             </div>
           </Card>

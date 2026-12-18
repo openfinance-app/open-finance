@@ -337,14 +337,16 @@ describe('Liability details preserve recorded payments and incomplete schedules'
     });
     expect(drawdowns).toHaveTextContent(label('payments.openingPrincipal'));
     expect(drawdowns).toHaveTextContent('T2');
-    expect(drawdowns).toHaveTextContent('#99');
+    expect(drawdowns).toHaveTextContent(label('drawdowns.tranche'));
+    expect(drawdowns).not.toHaveTextContent('#99');
     expect(screen.getByRole('link', { name: 'Current account' })).toHaveAttribute(
       'href',
       '/accounts?highlight=2'
     );
-    expect(
-      screen.getByRole('link', { name: label('detail.transaction', { id: 3 }) })
-    ).toHaveAttribute('href', expect.stringContaining('highlight=3'));
+    expect(screen.getByRole('link', { name: label('detail.transaction') })).toHaveAttribute(
+      'href',
+      expect.stringContaining('highlight=3')
+    );
   });
 
   it('converts exact payment amounts and totals without changing foreign transaction currencies', () => {

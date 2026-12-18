@@ -162,7 +162,7 @@ describe('TransactionDetailModal', () => {
         />
       );
       expect(screen.getByRole('button', { name: 'Open account details' })).toHaveTextContent(
-        'Account #10'
+        'Open account details'
       );
       expect(screen.getByText(nested ? 'Holiday' : 'Travel')).toBeVisible();
       if (nested) expect(screen.getByText('☀')).toBeVisible();

@@ -17,9 +17,7 @@ export function TransactionScope({
   const { data: asset } = useAsset(filters.assetId ?? null);
   const { data: property } = useProperty(filters.realEstateId ?? 0);
   const { data: liability } = useLiability(filters.liabilityId ?? null);
-  const importLabel = filters.importSessionId
-    ? t('scope.importBatch', { id: filters.importSessionId })
-    : undefined;
+  const importLabel = filters.importSessionId ? t('scope.importBatch') : undefined;
   const scopes = [
     { key: 'assetId', id: filters.assetId, name: asset?.name, path: '/assets', label: 'asset' },
     {
@@ -41,7 +39,7 @@ export function TransactionScope({
     <>
       {filters.recordId && (
         <FilterChip
-          label={t('common:formLayout.selectedRecord', { id: filters.recordId })}
+          label={t('scope.selectedTransaction')}
           onRemove={() => onChange({ ...filters, recordId: undefined })}
         />
       )}
@@ -68,7 +66,9 @@ export function TransactionScope({
         .map(scope => (
           <FilterChip
             key={scope.key}
-            label={`${t(`scope.${scope.label}`)}: ${scope.name ?? `#${scope.id}`}`}
+            label={
+              scope.name ? `${t(`scope.${scope.label}`)}: ${scope.name}` : t(`scope.${scope.label}`)
+            }
             to={`${scope.path}?highlight=${scope.id}`}
             onRemove={() => onChange({ ...filters, [scope.key]: undefined })}
           />

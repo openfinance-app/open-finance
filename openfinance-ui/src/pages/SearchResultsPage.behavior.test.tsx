@@ -186,9 +186,10 @@ describe('Search query transitions and advanced results', () => {
       expect(screen.queryByRole('button', { name: 'Matching account' })).not.toBeInTheDocument();
       if (mode === 'empty')
         expect(screen.getByText(i18n.t('errors:search.noResults'))).toBeInTheDocument();
-      if (mode === 'error') expect(screen.getByText('Filtered request failed')).toBeInTheDocument();
-      if (mode === 'unexpected-error')
-        expect(screen.getByText(i18n.t('errors:generic.description'))).toBeInTheDocument();
+      if (mode === 'error' || mode === 'unexpected-error') {
+        expect(screen.getByText(i18n.t('errors:search.error'))).toBeInTheDocument();
+        expect(screen.queryByText('Filtered request failed')).not.toBeInTheDocument();
+      }
     }
   );
 

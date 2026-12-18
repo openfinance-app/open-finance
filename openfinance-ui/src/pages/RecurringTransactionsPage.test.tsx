@@ -73,7 +73,8 @@ describe('RecurringTransactionsPage', () => {
   it('shows error state', () => {
     mockError = new Error('Network error');
     renderWithProviders(<RecurringTransactionsPage />);
-    expect(screen.getByText(/network error/i)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn’t load recurring transactions/)).toBeInTheDocument();
+    expect(screen.queryByText(/network error/i)).not.toBeInTheDocument();
   });
 
   it('renders recurring transaction cards with data', () => {

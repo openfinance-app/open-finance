@@ -149,10 +149,16 @@ describe('TrancheDrawdownsTab', () => {
     expect(screen.getAllByText('$50,000.00').length).toBeGreaterThanOrEqual(1); // planned amount of T2
   });
 
-  it('shows the linked property label when a tranche carries a realEstateId', () => {
-    renderWithProviders(<TrancheDrawdownsTab liability={mockLiability} />);
+  it('shows the property name only on its own tranche and keeps other IDs out of the label', () => {
+    renderWithProviders(
+      <TrancheDrawdownsTab
+        liability={{ ...mockLiability, linkedPropertyId: 7, linkedPropertyName: 'Harbor house' }}
+      />
+    );
 
-    expect(screen.getByText('Property #7')).toBeInTheDocument();
+    expect(screen.getByText('Harbor house')).toBeVisible();
+    expect(screen.getByText('Linked property')).toBeVisible();
+    expect(screen.queryByText(/Property #/)).not.toBeInTheDocument();
   });
 
   it('shows the interest-only flag on interest-only tranches', () => {

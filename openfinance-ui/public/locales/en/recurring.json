@@ -58,7 +58,7 @@
     }
   },
   "saveError": "Failed to save recurring transaction. Please check your input and try again.",
-  "loadError": "Error loading recurring transactions: {{message}}",
+  "loadError": "Couldn’t load recurring transactions. Please try again.",
   "form": {
     "type": "Type",
     "amount": "Amount",

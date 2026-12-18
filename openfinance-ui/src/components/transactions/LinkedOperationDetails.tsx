@@ -94,9 +94,7 @@ export function LinkedOperationDetails({
             onClick={onNavigate}
             className="text-link"
           >
-            {booked.assetName ||
-              asset?.name ||
-              t('linkedOperation.details.assetFallback', { id: booked.assetId })}
+            {booked.assetName || asset?.name || t('linkedOperation.details.assetFallback')}
           </Link>
         </>
       )}
@@ -108,8 +106,7 @@ export function LinkedOperationDetails({
             onClick={onNavigate}
             className="text-link"
           >
-            {liability?.name ||
-              t('linkedOperation.details.loanFallback', { id: booked.liabilityId })}
+            {liability?.name || t('linkedOperation.details.loanFallback')}
           </Link>
         </>
       )}
@@ -121,8 +118,7 @@ export function LinkedOperationDetails({
             onClick={onNavigate}
             className="text-link"
           >
-            {property?.name ||
-              t('linkedOperation.details.propertyFallback', { id: booked.realEstateId })}
+            {property?.name || t('linkedOperation.details.propertyFallback')}
           </Link>
         </>
       )}

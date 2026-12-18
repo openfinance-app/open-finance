@@ -13,8 +13,8 @@
   "closeChat": "Fermer le chat",
   "openChat": "Ouvrir l'assistant IA",
   "unavailable": {
-    "title": "Service IA indisponible",
-    "description": "Le service d’IA configuré est indisponible. Vérifiez la connexion et réessayez.",
+    "title": "L’assistant est indisponible",
+    "description": "Vérifiez votre connexion et réessayez.",
     "retry": "Réessayer la connexion"
   },
   "welcome": {
@@ -30,9 +30,9 @@
   "suggestedQuestions": "Questions suggérées",
   "inputPlaceholder": "Posez-moi une question sur vos finances...",
   "sendError": "Impossible d'envoyer le message. Veuillez réessayer.",
-  "processingError": "Désolé, une erreur s'est produite lors du traitement de votre demande. Veuillez réessayer.",
+  "processingError": "Je n’ai pas pu répondre à cette question. Réessayez.",
   "networkError": "Le service IA est temporairement inaccessible. Veuillez vérifier votre connexion et réessayer.",
-  "serverError": "Le service IA a rencontré une erreur interne. Veuillez réessayer dans quelques instants.",
+  "serverError": "L’assistant est temporairement indisponible. Réessayez dans un instant.",
   "prompts": {
     "analyzeSpending": {
       "label": "Analyser mes dépenses",

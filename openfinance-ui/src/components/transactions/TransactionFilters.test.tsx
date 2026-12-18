@@ -131,7 +131,7 @@ describe('TransactionFilters', () => {
     ).toBeVisible();
     expect(within(badges).getByRole('button', { name: /groceries/i })).toBeVisible();
     await userEvent.click(
-      within(badges).getByRole('button', { name: 'Remove filter: Import #42' })
+      within(badges).getByRole('button', { name: 'Remove filter: Selected import' })
     );
     expect(mockOnFiltersChange).toHaveBeenCalledWith({
       importSessionId: undefined,

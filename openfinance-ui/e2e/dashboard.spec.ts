@@ -213,7 +213,9 @@ test.describe('Dashboard', () => {
 
   test('dashboard does not show a decryption error on valid login', async ({ page }) => {
     // If there is a decryption error, the page shows a red error panel
-    const errorPanel = page.locator('.bg-red-500\\/10').or(page.getByText(/cannot decrypt/i));
+    const errorPanel = page
+      .locator('.bg-red-500\\/10')
+      .or(page.getByText(/can’t unlock your accounts/i));
     await expect(errorPanel).not.toBeVisible({ timeout: 15_000 });
   });
 });

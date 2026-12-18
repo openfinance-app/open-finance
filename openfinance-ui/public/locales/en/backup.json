@@ -1,6 +1,6 @@
 {
   "title": "Backup & Restore",
-  "description": "Back up your complete user data and restore it into another SQLite instance.",
+  "description": "Back up your financial data or restore it in OpenFinance.",
   "createBackup": "Create Backup",
   "uploadBackup": "Upload Backup",
   "table": {
@@ -43,17 +43,17 @@
   },
   "uploadDialog": {
     "title": "Upload and Restore Backup",
-    "description": "Import your user data from a portable SQLite backup (.ofbak).",
+    "description": "Choose an OpenFinance backup file (.ofbak) to restore your data.",
     "selectFile": "Click to select backup file",
     "fileRestriction": "Only .ofbak files up to 100 MB",
-    "warning": "This replaces your current user data. A safety backup will be created automatically.",
+    "warning": "This replaces your current data. OpenFinance will save a copy first.",
     "cancel": "Cancel",
     "restoring": "Restoring...",
     "upload": "Upload & Restore"
   },
   "restoreDialog": {
     "title": "Restore Backup?",
-    "description": "Replace your user data with the backup from {{date}}. A safety backup will be created automatically.",
+    "description": "Replace your current data with the backup from {{date}}? OpenFinance will save a copy of your current data first.",
     "confirmText": "Restore Backup"
   },
   "deleteDialog": {
@@ -64,16 +64,17 @@
   "alerts": {
     "invalidFileType": "Invalid file type. Please select a .ofbak file.",
     "fileTooLarge": "File is too large. Maximum size is 100 MB.",
-    "restoreSuccess": "Success: {{message}}",
+    "restoreSuccess": "Your data has been restored.",
     "restoreRefreshFailed": "Your data was restored, but preferences could not be refreshed. Sign out and sign back in to reload them.",
     "restoreFailed": "Restore failed. Check the backup file and the master password used when it was created.",
-    "downloadFailed": "This backup cannot be downloaded. Create a new portable user backup; legacy whole-instance files are not supported."
+    "downloadFailed": "Couldn’t download this backup. Try again or create a new backup.",
+    "createFailed": "Couldn’t create this backup. Try creating a new one."
   },
   "overview": {
     "sectionTitle": "Backup & Restore",
-    "sectionDescription": "Manage your database backups",
+    "sectionDescription": "Manage backups of your financial data",
     "cardTitle": "Backup Overview",
-    "cardDescription": "Create and manage backups of your financial data. Backups are compressed and include integrity verification for secure restoration.",
+    "cardDescription": "Save a copy of your financial data, attachments and settings so you can restore them later.",
     "totalBackups": "Total Backups",
     "automatic": "{{count}} automatic",
     "lastBackup": "Last Backup",
@@ -86,8 +87,8 @@
     "tipText": "Automatic backups are created daily by default. You can manually create backups at any time and restore from previous versions.",
     "manageBackups": "Manage Backups",
     "aboutTitle": "About Backups",
-    "aboutGzip": "Backups are compressed (GZIP) to save disk space",
-    "aboutChecksum": "Each backup includes SHA-256 checksum for integrity verification",
+    "aboutGzip": "Backups are compressed to save space",
+    "aboutChecksum": "OpenFinance checks saved backups for damage before restoring them",
     "aboutSafety": "A safety backup is automatically created before restoring",
     "aboutRetention": "Automatic backups are retained for the last 7 versions by default",
     "aboutDownload": "You can download backups to store them externally",

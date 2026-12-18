@@ -248,9 +248,7 @@ export default function FinancialMap({ baseCurrency = DEFAULT_CURRENCY }: Financ
           <Globe2 className="h-5 w-5 text-red-500" />
           <h3 className="plate-label ">{t('financialMap.title')}</h3>
         </div>
-        <p className="text-sm text-red-500">
-          {error instanceof Error ? error.message : t('financialMap.loadError')}
-        </p>
+        <p className="text-sm text-red-500">{t('financialMap.loadError')}</p>
       </div>
     );
   }

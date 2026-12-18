@@ -144,10 +144,7 @@ export default function RssFeedCard() {
         <CardContent className="flex-1 overflow-y-auto scrollbar-thin min-h-0 pr-2">
           <div className="text-center py-8">
             <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-3" />
-            <p className="text-red-500 font-semibold mb-2">{t('cards.rssFeed.loadError')}</p>
-            <p className="text-text-secondary text-sm mb-4">
-              {error instanceof Error ? error.message : t('errors.unexpected')}
-            </p>
+            <p className="text-red-500 font-semibold mb-4">{t('cards.rssFeed.loadError')}</p>
             <Button onClick={handleRetry} variant="secondary" size="sm">
               <RefreshCw className="h-4 w-4 mr-2" />
               {t('insightsCard.retry')}

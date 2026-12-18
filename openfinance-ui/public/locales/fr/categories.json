@@ -72,7 +72,7 @@
     "amount": "Total net"
   },
   "badges": {
-    "system": "Système",
+    "system": "Par défaut",
     "expand": "Développer",
     "collapse": "Réduire",
     "subcategory": "Sous-catégorie"
@@ -96,7 +96,7 @@
     "noCategories": "Aucune catégorie pour l'instant",
     "noActivity": "Aucune catégorie avec des transactions",
     "hiddenEmpty": "Les catégories vides sont masquées. Affichez-les pour inclure les catégories sans transactions.",
-    "adjustSearch": "Essayez d'ajuster votre recherche.",
+    "adjustSearch": "Essayez un autre terme.",
     "addFirst": "Créez votre première catégorie pour organiser vos transactions."
   },
   "form": {
@@ -143,7 +143,7 @@
       "budgets_one": "Le budget lié et ses alertes seront également supprimés.",
       "budgets_other": "Les {{count}} budgets liés et leurs alertes seront également supprimés.",
       "blocked": "Cette catégorie est encore utilisée. Réaffectez ou supprimez ces liens avant de la supprimer.",
-      "system": "Les catégories système ne peuvent pas être supprimées.",
+      "system": "Vous ne pouvez pas supprimer une catégorie par défaut.",
       "children": "Sous-catégories",
       "transactions_one": "{{count}} transaction",
       "transactions_other": "{{count}} transactions",

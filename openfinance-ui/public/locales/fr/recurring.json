@@ -58,7 +58,7 @@
     }
   },
   "saveError": "Impossible d'enregistrer la transaction récurrente. Veuillez vérifier vos données et réessayer.",
-  "loadError": "Erreur lors du chargement des transactions récurrentes : {{message}}",
+  "loadError": "Impossible de charger les opérations récurrentes. Réessayez.",
   "form": {
     "type": "Type",
     "amount": "Montant",

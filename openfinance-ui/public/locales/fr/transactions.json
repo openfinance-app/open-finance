@@ -328,9 +328,9 @@
     "details": {
       "asset": "Actif",
       "property": "Bien immobilier",
-      "assetFallback": "Actif n° {{id}}",
-      "loanFallback": "Emprunt n° {{id}}",
-      "propertyFallback": "Bien immobilier n° {{id}}",
+      "assetFallback": "Voir l’actif",
+      "loanFallback": "Voir le prêt",
+      "propertyFallback": "Voir le bien immobilier",
       "unitsAdded": "Unités ajoutées",
       "unitsRemoved": "Unités retirées",
       "recordedValue": "Valeur du placement enregistrée",
@@ -392,10 +392,11 @@
     "quantityInvalid": "Saisissez une quantité positive avec au maximum 18 décimales."
   },
   "scope": {
-    "importBatch": "Import n° {{id}}",
+    "importBatch": "Import sélectionné",
     "asset": "Actif",
     "property": "Bien immobilier",
-    "liability": "Passif"
+    "liability": "Passif",
+    "selectedTransaction": "Opération sélectionnée"
   },
   "tagInput": {
     "tooLong": "Utilisez au maximum 50 caractères par étiquette.",

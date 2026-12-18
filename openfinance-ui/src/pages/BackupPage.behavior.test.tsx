@@ -137,7 +137,7 @@ describe('backup dialog lifecycle', () => {
     await waitFor(() =>
       expect(state.upload).toHaveBeenCalledWith({ file, masterPassword: undefined })
     );
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Success: Restored'));
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Your data has been restored.'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -158,7 +158,7 @@ describe('Finance news feed boundaries', () => {
   it('allows retrying an unknown fetch error without exposing its raw object', () => {
     state.query.mockReturnValue({ error: { message: 'Internal payload' }, refetch: state.refresh });
     renderWithProviders(<RssFeedCard />);
-    expect(screen.getByText(i18n.t('dashboard:errors.unexpected'))).toBeVisible();
+    expect(screen.getByText(i18n.t('dashboard:cards.rssFeed.loadError'))).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: i18n.t('dashboard:insightsCard.retry') }));
     expect(state.refresh).toHaveBeenCalledOnce();
   });

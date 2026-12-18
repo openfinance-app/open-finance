@@ -143,7 +143,7 @@ describe('Security settings form boundaries', () => {
       openForm(true);
       fillForm(true);
       submit(true);
-      expect(await screen.findByText(/master password changed successfully/i)).toBeVisible();
+      expect(await screen.findByText(/master password has been changed/i)).toBeVisible();
       expect(sessionStorage.getItem(STORAGE_KEYS.ENCRYPTION_SESSION)).toBe(
         response?.data?.encryptionKey || 'original-key'
       );
@@ -161,11 +161,11 @@ describe('Security settings form boundaries', () => {
     fillForm(true);
     submit(true);
     await waitFor(() =>
-      expect(screen.getByText(/master password changed successfully/i)).toBeVisible()
+      expect(screen.getByText(/master password has been changed/i)).toBeVisible()
     );
     await act(async () => {
       vi.advanceTimersByTime(8000);
     });
-    expect(screen.queryByText(/master password changed successfully/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/master password has been changed/i)).not.toBeInTheDocument();
   });
 });

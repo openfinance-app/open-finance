@@ -57,18 +57,16 @@ Serve Open-Finance over HTTPS. In an installation with field encryption enabled,
 
 Select **Connect a bank**. On your first visit, the dialog opens automatically. If you already know which provider to use, select **Manual connection** to see all providers and go straight to setup. You can do this before typing or while search results are visible. **Back** returns to your search.
 
-To compare providers for a specific bank, use the search field.
+Enter only your bank’s name or BIC. Keep account numbers, login details and setup tokens out of the search field.
 
-1. Type your bank’s name, a familiar abbreviation or a BIC. Search covers all countries. Your saved country puts local matches first among equally good results.
+1. Search for your bank by name, abbreviation or BIC. You can find banks in other countries too.
 2. Select your bank. Check the country, branch or sign-in domain if several results share a name.
-3. Choose a provider. The list shows the services that reported support for that entry, with free personal access first and paid subscriptions below. **Beta** indicates experimental Enable Banking support. The list shows when it was checked. If providers were checked on different dates, use the information icon for their individual dates.
+3. Compare the available providers. Free options appear first. **Beta** indicates experimental support. Use the information icon to check when support was last verified.
 4. Follow the selected provider’s instructions. **Back** returns to the choices and **Change bank** restores your search.
 
-Open-Finance first checks the [directory included with your release](../../openfinance-ui/public/bank-directory.json). If it finds no match or the file is unavailable, your server checks the providers after you pause typing. Some providers receive your search term. Enter only a bank name or BIC. Keep bank logins, account numbers and setup tokens for the appropriate setup screen.
+Select your bank as soon as it appears. If you see **Check other providers**, you can share the bank’s name with them to find more options. **Try again** keeps the results you already have.
 
-You can select a bank as soon as it appears. More providers may join the list while you compare them. For a local result, **Check other providers** appears when a relevant directory is partial and has no listing for the bank. This sends the selected bank’s name to those providers. **Try again** retries a failed lookup without losing the other results. **United States or Canada** means the provider does not identify a single country for this listing.
-
-[Coverage varies by provider](../../scripts/bank-directory/README.md). Some providers limit live results by country or number of matches. If your bank is missing, try the regional name or select **Manual connection**. Verify support for your branch and account type before subscribing.
+If you can’t find your bank, try its regional name or select **Manual connection**. Check that the provider supports your branch and account type before subscribing.
 
 ### Choose a provider
 
@@ -84,7 +82,7 @@ You can select a bank as soon as it appears. More providers may join the list wh
 - **Sophtron** — Enter your own [Sophtron user ID and access key](https://sophtron.com/Manage/Developer). Search for `Sophtron Bank`, select **Find banks**, then choose **Sophtron Bank NoMFA**. Enter `asdf` for both the [sample bank username and password](https://github.com/sophtron/ucw-app/blob/18a06e8a23375fdf5b3f3518413fdb4d425f1e9e/packages/utils-e2e/cypress/sophtron.ts). Leave the PIN blank. Choose **Connect** and wait for **Savings** and **Primary Checking**. The simulator can generate new transactions on each refresh, even for dates you already synced.
 - **SimpleFIN Bridge** — Copy a fresh one-time demo token from the [SimpleFIN Bridge developer page](https://beta-bridge.simplefin.org/info/developers) and paste it into Open-Finance.
 
-Link a sample account to a new test account. Leave daily checks off. Disconnect when finished. Any transactions you approve will stay in that test account.
+Link a sample account to a new test account. Leave daily checks off. Disconnect when finished. Any transactions you post will stay in that test account.
 
 ### Link accounts
 
@@ -103,12 +101,12 @@ Open the account and select **Manage connection** to go straight to its row on t
 
 | Setting | What happens after a sync |
 | --- | --- |
-| **Automatically add to ledger** off (default) | New entries wait for approval. Select **Review transactions** on the bank connections or transactions page. Check categories and possible duplicates, change or remove rows, or **Save for later**. Approving adds the reviewed entries without a badge. |
+| **Automatically add to ledger** off (default) | Select **Review transactions** on the bank connections or transactions page. Check categories and possible duplicates, edit or remove transactions, or **Save for later**. The **Post** button shows how many transactions will enter your ledger. Posted transactions need no further confirmation. |
 | **Automatically add to ledger** on | Open-Finance runs the same import rules, duplicate checks and categorization, including AI categorization if enabled. It skips duplicates and rows excluded by rules. Posted transactions affect your balance immediately and show a **Bank sync** badge until you confirm them. |
 
-While a batch is processing, select **View progress** beside its account in the sync result dialog or the provider tab. You can close the dialog and leave the page while Open-Finance finishes the import.
+To follow an import, select **View progress** beside the account in **Sync result** or on the provider tab. You can close the dialog and leave the page while the import finishes.
 
-Turning on automatic posting leaves saved drafts untouched. Finish any outstanding review for the account first. Incomplete provider data or a failed import may require manual review. If the server stops during processing, an interrupted automatic batch returns to review after its one-hour reservation expires and the next background check runs.
+Turning on automatic posting keeps your saved reviews open. Finish them to resume automatic posting for those accounts. If an import is interrupted or bank information is incomplete, check **Bank connections** for transactions that need your review.
 
 Select **Review posted transactions** beside an account in **Sync result** or **Bank connections**. The review button in **Transactions** opens the same table across all accounts. These entries are already in your ledger. Edit a row, adjust its tags and splits, or select several rows to apply a change in bulk.
 
@@ -121,7 +119,7 @@ In the provider tab, compare the first entry and the bank's balance timestamp wi
 
 Balances in **Link accounts** and **Bank connections** follow your currency display, number format and decimal preferences. If a conversion rate is unavailable, you’ll see the original currency. Open-Finance calculates the difference in the account currency before converting it for display. Review and edit amounts in the original currency, as you would for a file import.
 
-Dates follow your date format. Open-Finance uses your reporting time zone to determine today’s date and display sync times, access expiry and balance timestamps. If you follow device time, background sync uses the last device time zone seen by the server. Booking dates and balances reported with only a date stay on the day supplied by the bank.
+Dates follow your date format. Open-Finance uses your reporting time zone to determine today’s date and display sync times, access expiry and balance timestamps. If you follow device time, daily checks use your last known device time zone. Booking dates and balances reported with only a date stay on the day supplied by the bank.
 
 ### First opening balance
 
@@ -129,11 +127,11 @@ When you create an account through **Link and sync**, the first complete sync es
 
 With **Automatically add to ledger** on, a usable estimate is applied as part of the first import, even if the account has no booked transactions. Leave the option off to check the estimate before posting.
 
-Check the estimate against your statement, especially when the bank limits the history it shares or omits the balance date. You can edit the amount, enter **0** to keep the current opening balance, or **Save for later**. Approving sets the opening balance and adds the reviewed transactions together. It creates no extra income or expense. Changes to transaction amounts and skipped rows remain visible as differences.
+Check the estimate against your statement, especially when the bank limits the history it shares or omits the balance date. You can edit the amount, enter **0** to keep the current opening balance, or **Save for later**. Selecting **Post** sets the opening balance and adds the reviewed transactions together. It creates no extra income or expense. Changes to transaction amounts and skipped rows remain visible as differences.
 
 With automatic posting off, choose **Review opening balance** if there is a balance but no activity. An incomplete first read waits for a successful sync. If the balance is missing, covers a different period or includes activity in a different currency, you may only see the transactions.
 
-Linking an existing account and running later syncs leave its opening balance unchanged. If you linked an account before opening balance reviews were added, **Review opening balance** may appear beside its balance difference. This one-time option is available for a zero opening balance with a single fully imported bank batch and no other activity. It uses the approved amounts. Verify the estimate before approving. Your existing transactions stay in place.
+Linking an existing account and running later syncs leave its opening balance unchanged. If you see **Review opening balance** beside a balance difference, check the estimate against your statement. Select **Set opening balance** to use it or **Dismiss estimate** to keep your current balance. Your existing transactions stay in place.
 
 ### Subsequent checks
 
@@ -141,11 +139,11 @@ Choose the **Enable Banking**, **Sophtron** or **SimpleFIN** tab to manage its c
 
 - Use **Sync now** in the connection header to check all linked accounts. The header shows the last full sync and its transaction count.
 - Use the **Sync this account** icon next to **Unlink account** to check just one account. Its result appears on that row. This leaves other accounts and the next daily check unchanged.
-- Turn on **Check once a day** to check all linked accounts in the background. OpenFinance checks for eligible connections every 15 minutes, starting 24 hours after the last full sync attempt. After a server restart, encrypted installations wait for you to unlock your data.
+- Turn on **Check once a day** to check all linked accounts in the background, starting 24 hours after the last full sync attempt. You may need to sign in again to unlock your data after a restart.
 
-All three options use the connection’s **Automatically add to ledger** setting. Each account starts at the **Import from** date you chose. Subsequent checks include a seven-day overlap with the previous successful read to catch late bookings and skip transactions already seen. If a provider needs verification or renewed consent, return to **Bank connections**.
+All three options use the connection’s **Automatically add to ledger** setting. Each account starts at the **Import from** date you chose. Subsequent checks include the previous seven days to catch late bookings and skip transactions already seen. If a provider needs verification or renewed consent, return to **Bank connections**.
 
-**Pause** stops checks. **Unlink account** removes one mapping. **Disconnect** removes the saved connection and its credentials. Your local accounts, posted transactions and outstanding reviews remain available. Revoke access at the provider as well.
+**Pause** stops checks. **Unlink account** stops syncing that account. **Disconnect** removes the saved connection and its credentials. Your local accounts, posted transactions and outstanding reviews remain available. Revoke access at the provider as well.
 
 ---
 

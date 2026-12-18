@@ -11,6 +11,7 @@
  *   4. Confirm Import  — summary + skip-duplicates toggle
  *   5. Importing       — live progress feedback
  */
+import { apiErrorMessage } from '@/utils/api-error';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useBeforeUnload } from 'react-router';
 import { ROUTES } from '@/constants/routes';
@@ -752,9 +753,10 @@ export function ImportWizard() {
                       {t('wizard.accountSelection.uploadFailed')}
                     </span>
                     <span>
-                      {startImport.error?.message
-                        ? startImport.error.message
-                        : t('wizard.accountSelection.uploadFailedDesc')}
+                      {apiErrorMessage(
+                        startImport.error,
+                        t('wizard.accountSelection.uploadFailedDesc')
+                      )}
                     </span>
                   </div>
                 </div>

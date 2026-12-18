@@ -454,7 +454,7 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
                         to={buildTransactionsLink({ liabilityId: liability.id, highlight: tx.id })}
                         className="text-link truncate after:absolute after:inset-0"
                       >
-                        {tx.description || tx.payee || t('detail.transaction', { id: tx.id })}
+                        {tx.description || tx.payee || t('detail.transaction')}
                       </Link>
                       {tx.movementType && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-elevated text-text-secondary border border-border text-xs font-medium flex-shrink-0">
@@ -475,7 +475,7 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
                           {allocation.trancheId == null
                             ? t('payments.openingPrincipal')
                             : (trancheLabelById.get(allocation.trancheId) ??
-                              `#${allocation.trancheId}`)}
+                              t('drawdowns.tranche'))}
                           {': '}
                           <CurrencyAmount
                             amount={decimalValue(allocation, 'amount') ?? allocation.amount}

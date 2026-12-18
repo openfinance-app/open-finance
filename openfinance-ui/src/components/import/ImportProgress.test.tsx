@@ -80,18 +80,20 @@ describe('ImportProgress', () => {
     );
     expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
   });
-  it('retains a failed import explanation and the count of intentionally skipped rows', () => {
+  it('shows recovery advice without exposing the import error and keeps the skipped count', () => {
     renderWithProviders(
       <ImportProgress
         session={{
           ...session,
           status: 'FAILED',
-          errorMessage: 'Invalid bank statement',
+          errorMessage: 'Unexpected error: java.io.IOException',
           skippedCount: 3,
         }}
       />
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Invalid bank statement');
+    expect(screen.getByRole('status')).toHaveTextContent(i18n.t('import:progress.failed'));
+    expect(screen.getByText(i18n.t('import:progress.failedHelp'))).toBeVisible();
+    expect(screen.queryByText(/IOException/)).not.toBeInTheDocument();
     expect(screen.getByText(i18n.t('import:progress.skipped', { count: 3 }))).toBeVisible();
   });
   it('offers navigation after completion and uses the account timezone for the completion time', () => {
@@ -180,7 +182,7 @@ describe('ImportProgress', () => {
     ]) {
       expect(rules.getByText(label).parentElement).toHaveTextContent(count);
     }
-    expect(rules.getByText(/Rule 5: Skipped: unsupported action/)).toBeInTheDocument();
+    expect(rules.getByText(/Rule 5: Skipped because an action/)).toBeInTheDocument();
     expect(rules.queryByText(/Open Finance rules ready/)).not.toBeInTheDocument();
   });
 

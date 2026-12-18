@@ -338,7 +338,7 @@ describe('CategoriesPage', () => {
 
   it('shows system badge on system categories', () => {
     renderWithProviders(<CategoriesPage />);
-    expect(screen.getByText('System')).toBeInTheDocument();
+    expect(screen.getByText('Built-in')).toBeInTheDocument();
   });
 
   it('retains the category group while categories reload on a return visit', async () => {

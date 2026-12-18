@@ -287,6 +287,7 @@ function TransactionItem({
 
   // Resolve the source account (for its institution logo)
   const accountObj = transaction.accountId ? accountsMap.get(transaction.accountId) : undefined;
+  const accountName = transaction.account?.name || transaction.accountName || accountObj?.name;
 
   // Category info — prefer full category object, fall back to denormalized backend fields
   const categoryName = transaction.category?.name || transaction.categoryName;
@@ -511,7 +512,7 @@ function TransactionItem({
           <TransactionAmount transaction={transaction} inline />
         </p>
         {/* Account (logo + name) shown below amount as tertiary info */}
-        {(transaction.account?.name || transaction.accountName) && (
+        {accountName && (
           <div className="mt-0.5 flex items-center min-[480px]:justify-end gap-1 text-xs text-text-tertiary">
             {accountObj?.institution?.logo && (
               <img
@@ -529,23 +530,14 @@ function TransactionItem({
                 type="button"
                 onClick={() => onFilterByAccount(transaction.accountId!)}
                 aria-label={tl('list.aria.filterByAccount', {
-                  account:
-                    transaction.account?.name ||
-                    transaction.accountName ||
-                    `Account #${transaction.accountId}`,
+                  account: accountName,
                 })}
                 className="text-link min-h-6 max-w-32 truncate"
               >
-                {transaction.account?.name ||
-                  transaction.accountName ||
-                  `Account #${transaction.accountId}`}
+                {accountName}
               </button>
             ) : (
-              <span className="truncate max-w-32">
-                {transaction.account?.name ||
-                  transaction.accountName ||
-                  `Account #${transaction.accountId}`}
-              </span>
+              <span className="truncate max-w-32">{accountName}</span>
             )}
           </div>
         )}

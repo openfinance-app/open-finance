@@ -192,7 +192,7 @@ describe('Linked operation display', () => {
   it('keeps a navigable fallback when a linked item name is unavailable', () => {
     vi.mocked(useProperty).mockReturnValue({ data: undefined } as ReturnType<typeof useProperty>);
     renderDetails({ ...base, realEstateId: 9, movementType: 'MAINTENANCE' });
-    expect(screen.getByRole('link', { name: 'Property #9' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'View property' })).toHaveAttribute(
       'href',
       '/real-estate?highlight=9'
     );

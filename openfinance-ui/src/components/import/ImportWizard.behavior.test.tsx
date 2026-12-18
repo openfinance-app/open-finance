@@ -218,8 +218,9 @@ describe('Import wizard failures and destination choices', () => {
       await screen.findByText(i18n.t('import:errors.start'));
       expect(screen.getByRole('button', { name: /^next$/i })).toBeDisabled();
       expect(
-        screen.getByText(message || i18n.t('import:wizard.accountSelection.uploadFailedDesc'))
+        screen.getByText(i18n.t('import:wizard.accountSelection.uploadFailedDesc'))
       ).toBeInTheDocument();
+      if (message) expect(screen.queryByText(message)).not.toBeInTheDocument();
       fireEvent.click(
         screen.getByRole('button', { name: i18n.t('import:wizard.accountSelection.startOver') })
       );

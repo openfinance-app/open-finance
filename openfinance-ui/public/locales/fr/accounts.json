@@ -33,14 +33,15 @@
       "balanceAsc": "Solde (croissant)",
       "newestFirst": "Plus récent d'abord",
       "oldestFirst": "Plus ancien d'abord"
-    }
+    },
+    "selectedAccount": "Compte sélectionné"
   },
   "totalBalance": "Solde total",
   "filtered": "Filtré :",
   "filteredCount": "({{filtered}} sur {{total}} comptes)",
   "decryptError": {
-    "title": "Impossible de déchiffrer les données du compte",
-    "description": "Votre mot de passe maître semble incorrect. Les données du compte ne peuvent pas être déchiffrées.",
+    "title": "Impossible de déverrouiller vos comptes",
+    "description": "Déconnectez-vous, puis réessayez avec votre mot de passe maître.",
     "logoutButton": "Se déconnecter et réessayer"
   },
   "loadError": "Impossible de charger les comptes. Veuillez réessayer ultérieurement.",
@@ -224,5 +225,10 @@
     "duplicateName": "Un compte avec ce nom existe déjà"
   },
   "allAccountsTotal": "Tous les comptes · {{currency}}",
-  "totalUnavailable": "Total indisponible : certains soldes n’ont pas pu être convertis."
+  "totalUnavailable": "Total indisponible : certains soldes n’ont pas pu être convertis.",
+  "actionFailed": {
+    "close": "Impossible de clôturer ce compte. Réessayez.",
+    "reopen": "Impossible de rouvrir ce compte. Réessayez.",
+    "permanent-delete": "Impossible de supprimer ce compte. Réessayez."
+  }
 }

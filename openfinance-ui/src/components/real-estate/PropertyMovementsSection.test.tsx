@@ -452,7 +452,7 @@ describe('PropertyMovementsSection', () => {
       error: null,
     } as unknown as ReturnType<typeof useTransactionsModule.useTransactions>);
     renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
-    expect(screen.getByRole('link', { name: /Transaction #101/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Transaction\b/ })).toHaveAttribute(
       'href',
       '/transactions?realEstateId=7&highlight=101'
     );

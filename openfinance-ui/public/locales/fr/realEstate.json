@@ -189,7 +189,6 @@
     "equityPercent": "{{percentage}}% de capitaux propres",
     "percentOfValue": "{{percentage}}% de la valeur du bien",
     "noMortgage": "Aucune dette de financement n’est affectée à ce bien.",
-    "mortgageId": "ID d'hypothèque : {{id}}",
     "loadEquityError": "Échec du chargement des données de capitaux propres.",
     "totalROI": "Rendement total du placement",
     "annualizedReturn": "Rendement annualisé : {{value}}% par an",
@@ -216,7 +215,8 @@
       "hint": "Gérez les images dans l’onglet Pièces jointes."
     },
     "sections": "Rubriques du bien",
-    "performanceBasis": "Base de performance (améliorations incluses)"
+    "performanceBasis": "Base de performance (améliorations incluses)",
+    "viewMortgage": "Voir le prêt immobilier"
   },
   "propertySelector": {
     "selectProperty": "Sélectionner un bien existant...",
@@ -336,8 +336,8 @@
     "no": "Non",
     "exportCSVFilename": "simulation-achat-location",
     "exportJSONFilename": "simulation-achat-location",
-    "invalidFormat": "Format invalide: métadonnées ou données manquantes",
-    "jsonParseError": "Erreur de parsing JSON",
+    "invalidFormat": "Des informations sur la simulation manquent dans ce fichier. Choisissez un export OpenFinance complet.",
+    "jsonParseError": "Impossible de lire ce fichier. Choisissez une simulation exportée depuis OpenFinance.",
     "allowPopups": "Veuillez autoriser les pop-ups pour imprimer en PDF",
     "winner": "Scénario gagnant",
     "winnerBuy": "Achat",
@@ -640,11 +640,11 @@
   },
   "calculationError": {
     "title": "Erreur de calcul",
-    "description": "Une erreur est survenue lors du calcul. Cela peut être dû à des valeurs invalides ou une combinaison de paramètres incompatible.",
+    "description": "Impossible de calculer ces résultats. Vérifiez les montants, les taux et les dates saisis.",
     "retry": "Réessayer",
     "reloadPage": "Recharger la page",
     "backToTools": "Retour aux outils",
-    "persistenceMessage": "Si le problème persiste, essayez de réinitialiser les paramètres ou contactez le support."
+    "persistenceMessage": "Si le problème persiste, réinitialisez les valeurs saisies ou contactez l’assistance."
   },
   "movements": {
     "costsTitle": "Coûts",
@@ -676,14 +676,14 @@
     "downPaymentAccount": "Compte de l'apport",
     "downPaymentAmount": "Montant de l'apport",
     "downPaymentDescription": "Apport pour {{name}}",
-    "error": "L'achat n'a pas pu être finalisé. Veuillez réessayer.",
+    "error": "Impossible de confirmer l’achat.",
     "existingMortgage": "Prêt existant",
     "funding": {
       "new": "Mon apport + un nouveau prêt",
       "existing": "Mon apport + un prêt existant",
       "none": "Mon argent"
     },
-    "fundingLocked": "Impossible de confirmer l’achat. Les informations sont verrouillées pour que vous puissiez réessayer sans créer de doublon.",
+    "fundingLocked": "Réessayez avec les mêmes informations pour éviter un doublon. Elles restent verrouillées jusque-là.",
     "fundingSource": "Source de financement",
     "interestRate": "Taux d'intérêt (%)",
     "loanAmount": "Montant du prêt",

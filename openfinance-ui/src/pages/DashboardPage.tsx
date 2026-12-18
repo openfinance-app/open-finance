@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '@/utils/api-error';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
@@ -296,14 +297,6 @@ function DashboardGrid({
       )}
     </div>
   );
-}
-
-function requestErrorMessage(error: unknown, fallback: string): string {
-  if (isAxiosError<{ message?: unknown }>(error)) {
-    const message = error.response?.data?.message;
-    if (typeof message === 'string') return message;
-  }
-  return error instanceof Error ? error.message : fallback;
 }
 
 export default function DashboardPage() {
@@ -702,7 +695,7 @@ export default function DashboardPage() {
         render: () =>
           historyError ? (
             <p role="alert" className="text-red-500 p-4">
-              {requestErrorMessage(historyError, t('errors.loadFailed'))}
+              {apiErrorMessage(historyError, t('errors.loadFailed'))}
             </p>
           ) : netWorthHistory ? (
             <NetWorthTrendChart
@@ -902,7 +895,7 @@ export default function DashboardPage() {
 
   // ── Error states ────────────────────────────────────────────────────────────
   if (summaryError) {
-    const message = requestErrorMessage(summaryError, t('errors.unexpected'));
+    const message = apiErrorMessage(summaryError, t('errors.unexpected'));
     const isDecryptionError =
       isAxiosError(summaryError) &&
       summaryError.response?.status === 400 &&

@@ -55,10 +55,13 @@ async function submitForm() {
   await waitFor(() => expect(state.submit).toHaveBeenCalled());
 }
 const errors = [
-  [{ response: { data: { message: 'Locked account', error: 'ignored' } } }, 'Locked account'],
-  [{ response: { data: { error: 'Invalid credentials' } } }, 'Invalid credentials'],
-  [new Error('Connection failed'), 'Connection failed'],
-  [{ response: {} }, null],
+  [
+    { isAxiosError: true, response: { data: { message: 'Locked account', error: 'ignored' } } },
+    'Locked account',
+  ],
+  [{ isAxiosError: true, response: { data: { error: 'Unauthorized' } } }, null],
+  [new Error('Encryption session missing from login response'), null],
+  [{ isAxiosError: true, response: {} }, null],
   [null, null],
 ] as const;
 

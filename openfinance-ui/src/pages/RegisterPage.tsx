@@ -9,6 +9,7 @@
  *
  * Requirements: REQ-2.1.1, REQ-2.1.2 (User Registration)
  */
+import { apiErrorMessage } from '@/utils/api-error';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
@@ -73,12 +74,10 @@ export default function RegisterPage() {
   // Extract error message from API response (robust to different error shapes)
   const getErrorMessage = (): string | null => {
     if (!registerMutation.isError || !registerMutation.error) return null;
-    const err: any = registerMutation.error;
-    const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
-    if (err?.response?.status === 409) {
+    if (registerMutation.error.response?.status === 409) {
       return t('register.errors.conflict');
     }
-    return apiMessage || err?.message || 'Registration failed. Please try again.';
+    return apiErrorMessage(registerMutation.error, t('register.errors.failed'));
   };
 
   if (securityConfig.data?.registrationEnabled === false) {

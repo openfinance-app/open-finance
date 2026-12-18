@@ -81,7 +81,7 @@ describe('LoginPage', () => {
       liveDemoEnabled: true,
       registrationEnabled: true,
     });
-    mockMutateAsync.mockRejectedValueOnce(new Error('Demo temporarily unavailable'));
+    mockMutateAsync.mockRejectedValueOnce(new Error('Unexpected authentication response'));
     renderWithProviders(<LoginPage />);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -89,7 +89,9 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('link', { name: /create one/i })).not.toBeInTheDocument();
     const enter = screen.getByRole('button', { name: /enter the demo/i });
     fireEvent.click(enter);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Demo temporarily unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t open the demo. Try again in a moment.'
+    );
     fireEvent.click(enter);
     await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(2));
     expect(mockMutateAsync).toHaveBeenLastCalledWith({
@@ -186,7 +188,7 @@ describe('LoginPage', () => {
 
   it('should display API error message when mutation has error', async () => {
     // Make hook return an error state
-    const error = { response: { data: { message: 'Invalid credentials' } } };
+    const error = { isAxiosError: true, response: { data: { message: 'Invalid credentials' } } };
     mockUseLogin.mockReturnValue({
       mutateAsync: mockMutateAsync,
       isPending: false,
@@ -329,7 +331,7 @@ describe('LoginPage', () => {
   });
 
   it('should handle submit error and show fallback message', async () => {
-    mockMutateAsync.mockRejectedValue(new Error('Network error'));
+    mockMutateAsync.mockRejectedValue(new Error('Encryption session missing from login response'));
     renderWithProviders(<LoginPage />);
 
     fireEvent.input(screen.getByPlaceholderText('Enter your username'), {
@@ -345,7 +347,8 @@ describe('LoginPage', () => {
 
       await waitFor(() => {
         const alert = screen.getByRole('alert');
-        expect(alert).toBeInTheDocument();
+        expect(alert).toHaveTextContent('Couldn’t sign in');
+        expect(alert).not.toHaveTextContent(/Encryption session/);
       });
       expect(consoleErrorSpy).not.toHaveBeenCalled();
     } finally {

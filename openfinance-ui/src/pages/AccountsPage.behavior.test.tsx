@@ -351,17 +351,22 @@ describe('account page decisions', () => {
 
   it.each([
     [
-      { response: { data: { message: 'Account has linked loans' } }, message: 'Network failure' },
+      {
+        isAxiosError: true,
+        response: { data: { message: 'Account has linked loans' } },
+        message: 'Network failure',
+      },
       'Account has linked loans',
     ],
-    [new Error('Connection lost'), 'Connection lost'],
-  ])('preserves the most specific action error', async (error, message) => {
+    [new Error('Request failed with status code 502'), 'Failed to reopen account'],
+  ])('shows the account problem or the action to retry', async (error, message) => {
     reopen.mockRejectedValue(error);
     const user = userEvent.setup();
     renderWithProviders(<AccountsPage />);
     await user.click(screen.getByRole('button', { name: 'Reopen Account 1' }));
     await user.click(screen.getByRole('button', { name: 'Confirm action' }));
     expect(await screen.findByText(new RegExp(String(message)))).toBeInTheDocument();
+    expect(screen.queryByText(/status code 502|Network failure/)).not.toBeInTheDocument();
   });
 
   it('cancels a destructive action without sending a request', async () => {
@@ -421,7 +426,7 @@ describe('account page decisions', () => {
     (status, message, decrypt) => {
       searchError = { response: { status, data: { message } } };
       renderWithProviders(<AccountsPage />);
-      expect(screen.queryByText('Cannot Decrypt Account Data') !== null).toBe(decrypt);
+      expect(screen.queryByText('Can’t unlock your accounts') !== null).toBe(decrypt);
       expect(screen.queryByText(/Failed to load accounts/) !== null).toBe(!decrypt);
     }
   );

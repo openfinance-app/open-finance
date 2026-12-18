@@ -88,7 +88,7 @@ describe('InsightsCard', () => {
         i18n.t('dashboard:insightsCard.partialRefresh')
       );
       if (state === 'error')
-        expect(screen.getByText(i18n.t('dashboard:errors.unexpected'))).toBeVisible();
+        expect(screen.getByText(i18n.t('dashboard:insightsCard.loadFailed'))).toBeVisible();
     }
   );
 
@@ -409,7 +409,7 @@ describe('InsightsCard', () => {
     await waitFor(() => expect(mockDismissMutateAsync).toHaveBeenCalledWith(1), { timeout: 500 });
   });
 
-  it('renders error message from Error instance', () => {
+  it('shows a localized failure message instead of technical details', () => {
     mockUseTopInsightsReturn = {
       data: undefined,
       isLoading: false,
@@ -417,7 +417,8 @@ describe('InsightsCard', () => {
       refetch: mockRefetch,
     };
     renderWithProviders(<InsightsCard />);
-    expect(screen.getByText('Custom error message')).toBeInTheDocument();
+    expect(screen.getByText('Failed to load insights')).toBeInTheDocument();
+    expect(screen.queryByText('Custom error message')).not.toBeInTheDocument();
   });
 
   it('renders unusual transaction insight type', () => {

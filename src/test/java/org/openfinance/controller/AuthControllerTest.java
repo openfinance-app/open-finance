@@ -213,7 +213,8 @@ class AuthControllerTest {
                                 .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(
+                        jsonPath("$.message").value("Check the highlighted details and try again."))
                 .andExpect(jsonPath("$.validationErrors.username").exists());
     }
 

@@ -242,7 +242,7 @@
     "planned": "Prévu",
     "drawn": "Tiré",
     "remaining": "Capital restant dû",
-    "linkedProperty": "Bien #{{id}}",
+    "linkedProperty": "Bien immobilier associé",
     "interestOnly": "Intérêts seuls",
     "empty": "Ce passif n’a aucune tranche de tirage planifiée pour le moment.",
     "loading": "Chargement des tirages…",
@@ -336,7 +336,7 @@
     "linkedCount_one": "{{count}} opération liée",
     "linkedCount_other": "{{count}} opérations liées",
     "total": "au total",
-    "transaction": "Opération n° {{id}}",
+    "transaction": "Opération",
     "title": "{{name}} — Détails",
     "sections": "Rubriques de l’emprunt",
     "assets": "Biens liés",
@@ -454,5 +454,6 @@
   },
   "wizard": {
     "next": "Suivant"
-  }
+  },
+  "selectedLiability": "Passif sélectionné"
 }

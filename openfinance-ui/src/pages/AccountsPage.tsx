@@ -262,13 +262,9 @@ export default function AccountsPage() {
 
       setActionAccount(null);
       setActionType(null);
-    } catch (error: any) {
+    } catch (error) {
       console.error(`Failed to ${actionType} account:`, error);
-      const errorMessage =
-        error?.response?.data?.message ||
-        error?.message ||
-        `Failed to ${actionType === 'close' ? 'close' : actionType === 'reopen' ? 'reopen' : 'delete'} account. Please try again.`;
-      setActionError(errorMessage);
+      setActionError(apiErrorMessage(error, t(`actionFailed.${actionType}`)));
     }
   };
 

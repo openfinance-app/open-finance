@@ -395,7 +395,15 @@ test('dashboard contributing records open filtered details and mixed groups', as
     await expect(dialog).toContainText(name);
     await page.keyboard.press('Escape');
     await expect(
-      page.getByRole('button', { name: 'Remove filter: Selected record #' + id })
+      page.getByRole('button', {
+        name:
+          'Remove filter: Selected ' +
+          (endpoint === 'accounts/search'
+            ? 'account'
+            : endpoint === 'liabilities/paged'
+              ? 'liability'
+              : 'transaction'),
+      })
     ).toBeVisible();
   };
   await page.goto('/dashboard');
@@ -472,9 +480,7 @@ test('dashboard contributing records open filtered details and mixed groups', as
   const summary = page.getByRole('region', { name: 'Matching transactions' });
   await expect(summary.locator('dd').first()).toHaveText('1');
   await expect(page.getByText('Other expense', { exact: true })).toHaveCount(0);
-  await page
-    .getByRole('button', { name: 'Remove filter: Selected record #' + movement.id })
-    .click();
+  await page.getByRole('button', { name: 'Remove filter: Selected transaction' }).click();
   await expect(page.getByText('Other expense', { exact: true })).toBeVisible();
 
   await page.goto('/dashboard');

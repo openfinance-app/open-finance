@@ -13,7 +13,7 @@
   },
   "system": {
     "title": "Institutions par défaut ({{count}})",
-    "description": "Ce sont des institutions européennes préchargées et ne peuvent pas être modifiées.",
+    "description": "Vous pouvez utiliser ces établissements par défaut, mais vous ne pouvez pas les modifier.",
     "andMore": "Et {{count}} de plus...",
     "showFewer": "Afficher moins"
   },

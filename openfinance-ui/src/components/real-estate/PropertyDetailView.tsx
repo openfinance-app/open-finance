@@ -649,7 +649,7 @@ export function PropertyDetailView({
                                 to={`/liabilities?highlight=${equity.mortgageId}`}
                                 className="text-link"
                               >
-                                {t('propertyDetail.mortgageId', { id: equity.mortgageId })}
+                                {t('propertyDetail.viewMortgage')}
                               </Link>
                             </p>
                           )}

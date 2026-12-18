@@ -9,7 +9,7 @@
     },
     "ofx": {
       "name": "OFX/QFX (Open Financial Exchange)",
-      "description": "Fichiers XML des banques et émetteurs de cartes"
+      "description": "Relevés de banques et d’émetteurs de cartes"
     },
     "csv": {
       "name": "CSV (valeurs séparées par des virgules)",
@@ -86,17 +86,17 @@
       "failed": "L’annulation a échoué. Veuillez réessayer."
     },
     "accountSelection": {
-      "description": "Choisissez le compte pour ces transactions, ou laissez vide pour laisser l'assistant en créer un automatiquement.",
+      "description": "Choisissez un compte pour ces opérations ou laissez ce champ vide pour en créer un.",
       "matched": "Compte mis en correspondance automatiquement :",
       "matchedSuffix": "a été présélectionné ci-dessous. Vous pouvez le modifier si nécessaire.",
       "detected": "Compte détecté mais non mis en correspondance :",
       "detectedSuffix": "Sélectionnez un compte existant ci-dessous, ou laissez vide et un nouveau compte nommé « {{name}} » sera créé automatiquement.",
       "noneFound": "Aucune information de compte n'a été trouvée dans le fichier. Sélectionnez un compte existant ci-dessous, ou laissez vide et un nouveau compte nommé « {{name}} » sera créé automatiquement.",
-      "parsing": "Analyse du fichier et détection des détails du compte… veuillez patienter",
+      "parsing": "Recherche des comptes dans votre fichier…",
       "uploadFailed": "Échec du téléversement",
       "uploadFailedDesc": "Impossible de démarrer l'importation. Veuillez vérifier votre connexion et réessayer.",
-      "parsingFailed": "Échec de l'analyse",
-      "parsingFailedDesc": "Le fichier n'a pas pu être analysé. Il est peut-être corrompu, dans un format non pris en charge ou des balises requises sont manquantes.",
+      "parsingFailed": "Impossible de lire ce fichier",
+      "parsingFailedDesc": "Vérifiez le format du fichier ou exportez une nouvelle copie, puis réessayez.",
       "startOver": "Recommencer",
       "applying": "Application du compte…",
       "autoCreateLabel": "Création automatique : \"{{name}}\"",
@@ -119,16 +119,16 @@
     "acceptedFormats": "Formats acceptés : {{formats}}",
     "maxSize": "Taille maximale par fichier : {{size}} Mo",
     "uploading": "Téléversement en cours...",
-    "validating": "Veuillez patienter pendant que nous validons votre fichier",
+    "validating": "Vérification du fichier…",
     "success": "Téléversement réussi !",
-    "successDesc": "Votre fichier a été téléversé et validé",
+    "successDesc": "Votre fichier est prêt à être importé.",
     "uploadAnother": "Téléverser un autre fichier",
     "failed": "Échec du téléversement",
     "tryAgain": "Réessayer",
     "removeFile": "Supprimer le fichier",
     "invalidFormat": "Format de fichier non valide. Formats acceptés : {{formats}}",
     "fileTooLarge": "La taille du fichier dépasse la limite de {{max}} Mo ({{actual}} Mo)",
-    "fileEmpty": "Le fichier sélectionné est vide (0 octet). Veuillez sélectionner un fichier valide.",
+    "fileEmpty": "Ce fichier est vide. Choisissez-en un autre.",
     "selected_one": "{{count}} fichier sélectionné",
     "selected_other": "{{count}} fichiers sélectionnés",
     "batchHint": "Tous les fichiers sont téléversés ensemble. Vérifiez les comptes associés, puis toutes les opérations dans un aperçu commun.",
@@ -137,38 +137,38 @@
     "removeNamedFile": "Retirer {{name}}"
   },
   "review": {
-    "loadingTitle": "Analyse des transactions",
-    "loadingDescription": "Application des règles, recherche des catégories et vérification des doublons.",
-    "autoAssignedCount": "{{count}} transaction(s) automatiquement assignée(s).",
-    "autoAssignedDescription": "Les catégories ont été assignées en fonction de votre historique de transactions. Vous pouvez ajuster n'importe quelle affectation ci-dessous.",
-    "adjustAny": "Vous pouvez ajuster n'importe quelle affectation ci-dessous.",
-    "categorizationHint": "{{count}} transaction(s) nécessite(nt) encore une affectation de catégorie.",
+    "loadingTitle": "Préparation des opérations à vérifier",
+    "loadingDescription": "Vous pourrez vérifier les catégories et les éventuels doublons.",
+    "autoAssignedCount": "Opérations catégorisées automatiquement ({{count}})",
+    "autoAssignedDescription": "Vérifiez les catégories ci-dessous et modifiez celles qui ne conviennent pas.",
+    "adjustAny": "Vous pouvez modifier chaque catégorie ci-dessous.",
+    "categorizationHint": "Opérations sans catégorie ({{count}})",
     "stats": {
-      "transactions": "transactions",
+      "transactions": "opérations",
       "categorized": "catégorisées",
       "duplicates_one": "doublon",
       "duplicates_other": "doublons",
       "errors_one": "erreur",
       "errors_other": "erreurs",
-      "transactions_one": "transaction",
-      "transactions_other": "transactions"
+      "transactions_one": "opération",
+      "transactions_other": "opérations"
     },
     "filters": {
       "all": "Tout",
       "duplicates": "Doublons ({{count}})",
       "errors": "Erreurs ({{count}})",
       "uncategorized": "Non catégorisé ({{count}})",
-      "viewThese": "Voir ces transactions",
+      "viewThese": "Voir ces opérations",
       "showAll": "Tout afficher"
     },
     "mappings": {
       "title": "Affectations de catégories ({{count}} catégories uniques)",
-      "notMapped": "non mappé",
-      "help": "Les mappages de catégories sont appliqués automatiquement lorsque vous confirmez l'importation. Les catégories non mappées resteront non assignées sur les transactions importées."
+      "notMapped": "aucune catégorie choisie",
+      "help": "Confirmez l’import pour appliquer vos choix. Les opérations sans correspondance resteront sans catégorie."
     },
     "categoryAssignments": {
       "title": "Affectations de catégories ({{count}} catégories uniques)",
-      "notMapped": "non mappé",
+      "notMapped": "aucune catégorie choisie",
       "footer": "Les catégories sélectionnées sont réutilisées. Les nouvelles catégories sont créées uniquement pour les opérations importées.",
       "title_one": "Affectations de catégories ({{count}} catégorie unique)",
       "title_other": "Affectations de catégories ({{count}} catégories uniques)"
@@ -193,8 +193,8 @@
     "table": {
       "sharedTransferAmount": "Modifie aussi le montant de la contrepartie du virement.",
       "sharedTransferDirection": "Changer le signe inverse aussi le sens de la contrepartie du virement.",
-      "noMatches": "aucune transaction ne correspond au filtre sélectionné.",
-      "noResults": "Aucune transaction ne correspond au filtre sélectionné.",
+      "noMatches": "aucune opération ne correspond au filtre sélectionné.",
+      "noResults": "Aucune opération ne correspond au filtre sélectionné.",
       "assign": "+ Assigner",
       "noCategory": "Pas de catégorie",
       "selectAll": "Tout sélectionner",
@@ -205,16 +205,16 @@
       "description": "Description",
       "notes": "Notes",
       "status": "État",
-      "validationErrors": "Erreurs de validation",
+      "validationErrors": "Points à corriger",
       "splitLines": "Lignes ventilées",
       "missingDate": "Date manquante",
       "missingAmount": "Montant manquant",
       "source": "Fichier / Compte"
     },
-    "autoAssignedCount_one": "{{count}} transaction automatiquement assignée.",
-    "autoAssignedCount_other": "{{count}} transactions automatiquement assignées.",
-    "categorizationHint_one": "{{count}} transaction nécessite encore une affectation de catégorie.",
-    "categorizationHint_other": "{{count}} transactions nécessitent encore une affectation de catégorie.",
+    "autoAssignedCount_one": "{{count}} opération catégorisée automatiquement.",
+    "autoAssignedCount_other": "{{count}} opérations catégorisées automatiquement.",
+    "categorizationHint_one": "{{count}} opération n’a pas encore de catégorie.",
+    "categorizationHint_other": "{{count}} opérations n’ont pas encore de catégorie.",
     "labels": {
       "mapExisting": "Associer à une catégorie existante",
       "willCreate": "Sera créée",
@@ -243,7 +243,7 @@
     },
     "aiUnavailable": "Les suggestions IA sont indisponibles pour certaines opérations. Vous pouvez choisir leurs catégories manuellement et poursuivre l’import.",
     "aiProcessing": "Catégorisation par IA en cours ({{current}}/{{total}})...",
-    "aiProcessingDescription": "Génération de suggestions pour les transactions sans catégorie. Cela peut prendre quelques minutes.",
+    "aiProcessingDescription": "Recherche de catégories pour les opérations restantes. Cela peut prendre quelques minutes.",
     "details": {
       "editCategories": "Modifier les catégories ventilées",
       "title": "Étiquettes et ventilation",
@@ -255,13 +255,13 @@
   },
   "progress": {
     "preparing": "Préparation de l'importation...",
-    "parsing": "Analyse des transactions...",
+    "parsing": "Lecture des opérations…",
     "importing": "Importation des transactions ({{current}}/{{total}})...",
     "success": "Importation terminée avec succès !",
     "failed": "Échec de l'importation",
     "cancelled": "Importation annulée",
     "processing": "Traitement...",
-    "skipped": "{{count}} lignes ignorées (doublons, règles ou erreurs de validation)",
+    "skipped": "{{count}} lignes ignorées à cause de doublons, de règles ou de données manquantes ou incorrectes.",
     "viewTransactions": "Voir les transactions",
     "completedAt": "Terminé à {{date}}",
     "stats": {
@@ -271,7 +271,8 @@
       "errors": "Erreurs"
     },
     "finalizing": "Finalisation de l’import...",
-    "pendingCommit": "Les modifications seront enregistrées à la fin de l’import."
+    "pendingCommit": "Les modifications seront enregistrées à la fin de l’import.",
+    "failedHelp": "Vérifiez le fichier et le compte choisi, puis relancez l’import."
   },
   "validation": {
     "dateRequired": "La date de la transaction est requise",
@@ -290,8 +291,8 @@
     "createNew": "+ Créer une catégorie",
     "skip": "Ignorer (sans catégorie)",
     "createNewTitle": "Créer une catégorie",
-    "mappedTo": "Associée à :",
-    "notMapped": "Non associée",
+    "mappedTo": "Utiliser la catégorie",
+    "notMapped": "Aucune catégorie choisie",
     "unknown": "Inconnue",
     "createDialogTitle": "Créer une catégorie",
     "categoryName": "Nom de la catégorie",
@@ -323,15 +324,15 @@
       "skipped": "Règles source ignorées"
     },
     "scope": "Les règles sont enregistrées à la confirmation et utilisées pour les prochains imports. Open Finance applique la première règle correspondante.",
-    "details": "Détails de la conversion",
+    "details": "Vérifier les règles importées",
     "rule": "Règle {{id}}",
     "warnings": {
-      "importScope": "La condition sur le statut d’import est couverte par l’exécution des règles lors des imports.",
-      "unsupportedAction": "Ignorée : action non prise en charge (par exemple, le mode de paiement).",
-      "unsupportedCondition": "Ignorée : une condition ou une expression logique ne peut pas être convertie.",
-      "emptyCondition": "Ignorée : aucune condition exploitable ne reste.",
-      "invalidXml": "Ignorée : définition XML invalide ou non prise en charge.",
-      "unresolvedCategory": "Ignorée : la catégorie cible n’a pas pu être résolue."
+      "importScope": "Cette règle s’appliquera uniquement lors de l’import d’opérations.",
+      "unsupportedAction": "Règle ignorée car une action, comme le choix du moyen de paiement, n’est pas prise en charge.",
+      "unsupportedCondition": "Règle ignorée car l’une de ses conditions n’est pas prise en charge.",
+      "emptyCondition": "Règle ignorée car aucune condition ne peut être utilisée.",
+      "invalidXml": "Impossible de lire cette règle. Vérifiez-la dans Skrooge et exportez-la à nouveau.",
+      "unresolvedCategory": "Règle ignorée car sa catégorie est introuvable."
     }
   },
   "skroogeInterest": {
@@ -347,7 +348,7 @@
       "skipped": "Ignorés"
     },
     "warnings": {
-      "unsupported": "Paramètres non pris en charge ou invalides ; ce taux a été ignoré.",
+      "unsupported": "Taux ignoré. Vérifiez les paramètres d’intérêts dans Skrooge.",
       "accountMissing": "Le compte source n’a pas pu être associé.",
       "conflict": "Un taux différent existe déjà à cette date ; il a été conservé."
     }

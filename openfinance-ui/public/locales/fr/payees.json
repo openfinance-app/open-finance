@@ -27,7 +27,7 @@
   },
   "system": {
     "title": "Bénéficiaires par défaut ({{count}})",
-    "description": "Ce sont des bénéficiaires courants préchargés. Vous pouvez les masquer/afficher mais pas les modifier ni les supprimer.",
+    "description": "Vous pouvez afficher ou masquer ces tiers par défaut, mais vous ne pouvez pas les modifier ni les supprimer.",
     "andMore": "Et {{count}} de plus...",
     "showFewer": "Afficher moins",
     "hidePayee": "Masquer le bénéficiaire",

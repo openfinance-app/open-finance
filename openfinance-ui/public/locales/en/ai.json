@@ -13,8 +13,8 @@
   "closeChat": "Close chat",
   "openChat": "Open AI Assistant",
   "unavailable": {
-    "title": "AI Service Unavailable",
-    "description": "The configured AI service is unavailable. Check the connection and try again.",
+    "title": "The assistant is unavailable",
+    "description": "Check your connection and try again.",
     "retry": "Retry Connection"
   },
   "welcome": {
@@ -30,9 +30,9 @@
   "suggestedQuestions": "Suggested Questions",
   "inputPlaceholder": "Ask me about your finances...",
   "sendError": "Failed to send message. Please try again.",
-  "processingError": "Sorry, I encountered an error processing your request. Please try again.",
+  "processingError": "I couldn’t answer that question. Please try again.",
   "networkError": "The AI service is temporarily unreachable. Please check your connection and try again.",
-  "serverError": "The AI service encountered an internal error. Please try again in a moment.",
+  "serverError": "The assistant is temporarily unavailable. Try again in a moment.",
   "prompts": {
     "analyzeSpending": {
       "label": "Analyze My Spending",

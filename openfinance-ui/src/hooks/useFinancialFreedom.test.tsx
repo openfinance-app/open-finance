@@ -254,7 +254,7 @@ describe('useFinancialFreedom', () => {
         }
       });
 
-      expect(result.current.error).toBe('API Error');
+      expect(result.current.error).toBe(toolsEnglish.validation.calculationFailed);
       expect(result.current.isLoading).toBe(false);
     });
 
@@ -271,7 +271,7 @@ describe('useFinancialFreedom', () => {
         }
       });
 
-      expect(result.current.error).toBe('Calculation failed. Please check your inputs.');
+      expect(result.current.error).toBe(toolsEnglish.validation.calculationFailed);
     });
   });
 

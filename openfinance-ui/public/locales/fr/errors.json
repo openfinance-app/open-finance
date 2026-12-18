@@ -6,13 +6,11 @@
   },
   "search": {
     "failed": "Recherche échouée",
-    "error": "{{error}}",
+    "error": "Vérifiez votre connexion et relancez la recherche.",
     "noResults": "Aucun résultat trouvé",
     "noResultsDescription": "Aucun résultat trouvé pour « {{query}} ». Essayez un autre terme de recherche ou ajustez vos filtres.",
     "found_one": "{{count}} résultat trouvé",
     "found_other": "{{count}} résultats trouvés",
-    "foundWithTime_one": "{{count}} résultat trouvé en {{ms}} ms",
-    "foundWithTime_other": "{{count}} résultats trouvés en {{ms}} ms",
     "placeholder": "Rechercher dans toutes vos données financières",
     "types": {
       "TRANSACTION": "Transactions",

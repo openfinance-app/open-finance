@@ -63,7 +63,7 @@ export function ImportProgress({
       case 'COMPLETED':
         return t('progress.success');
       case 'FAILED':
-        return session.errorMessage || t('progress.failed');
+        return t('progress.failed');
       case 'CANCELLED':
         return t('progress.cancelled');
       default:
@@ -178,9 +178,9 @@ export function ImportProgress({
       )}
 
       {/* Error Message */}
-      {isFailed && session.errorMessage && (
+      {isFailed && (
         <div className="bg-red-500/5 border border-red-500/20 rounded-lg p-4">
-          <p className="text-sm text-red-500">{session.errorMessage}</p>
+          <p className="text-sm text-red-500">{t('progress.failedHelp')}</p>
         </div>
       )}
 

@@ -328,9 +328,9 @@
     "details": {
       "asset": "Asset",
       "property": "Property",
-      "assetFallback": "Asset #{{id}}",
-      "loanFallback": "Loan #{{id}}",
-      "propertyFallback": "Property #{{id}}",
+      "assetFallback": "View asset",
+      "loanFallback": "View loan",
+      "propertyFallback": "View property",
       "unitsAdded": "Units added",
       "unitsRemoved": "Units withdrawn",
       "recordedValue": "Recorded investment value",
@@ -392,10 +392,11 @@
     "quantityInvalid": "Enter a positive quantity with at most 18 decimal places."
   },
   "scope": {
-    "importBatch": "Import #{{id}}",
+    "importBatch": "Selected import",
     "asset": "Asset",
     "property": "Property",
-    "liability": "Liability"
+    "liability": "Liability",
+    "selectedTransaction": "Selected transaction"
   },
   "tagInput": {
     "tooLong": "Use up to 50 characters per tag.",

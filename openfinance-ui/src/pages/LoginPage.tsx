@@ -9,6 +9,7 @@
  *
  * Requirements: REQ-2.1.3, REQ-2.1.4 (User Login & Authentication)
  */
+import { apiErrorMessage } from '@/utils/api-error';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +18,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ROUTES } from '@/constants/routes';
 import { Lock, User, Shield, AlertCircle, AlertTriangle } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { AuthHeader } from '@/components/layout/AuthHeader';
@@ -40,6 +41,12 @@ export default function LoginPage() {
   const securityConfig = useSecurityConfig();
   const encryptionEnabled = resolveEncryptionEnabled(securityConfig.data, securityConfig.isError);
   const loginSchema = createLoginSchema(encryptionEnabled);
+  const liveDemo = securityConfig.data?.liveDemoEnabled === true;
+  const signInError = useCallback(
+    (error: unknown) =>
+      liveDemo ? t('login.demoFailed') : apiErrorMessage(error, t('login.failedDefault')),
+    [liveDemo, t]
+  );
 
   // Get success message from navigation state (e.g., after registration).
   // Prefer a translation key (messageKey) so the message renders in the active language;
@@ -56,20 +63,6 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema) as any,
     mode: 'onSubmit',
   });
-
-  // Sync mutation error → local error state so the error banner always renders
-  // on login failure regardless of the submission path.
-  useEffect(() => {
-    if (loginMutation.isError && loginMutation.error) {
-      const error = loginMutation.error as any;
-      const msg =
-        error?.response?.data?.message ||
-        error?.response?.data?.error ||
-        error?.message ||
-        t('login.failedDefault');
-      setLoginError(msg);
-    }
-  }, [loginMutation.isError, loginMutation.error, t]);
 
   // Expose a testable submit helper in development so E2E automation can
   // trigger a real login attempt directly via the mutation (bypasses RHF DOM issues).
@@ -95,13 +88,8 @@ export default function LoginPage() {
             } else {
               navigate(ROUTES.DASHBOARD, { replace: true });
             }
-          } catch (error: any) {
-            const msg =
-              error?.response?.data?.message ||
-              error?.response?.data?.error ||
-              error?.message ||
-              t('login.failedDefault');
-            setLoginError(msg);
+          } catch (error) {
+            setLoginError(signInError(error));
           }
         },
       };
@@ -109,7 +97,7 @@ export default function LoginPage() {
         delete (window as any).__loginTestHelper;
       };
     }
-  }, [encryptionEnabled, loginMutation, navigate, t]);
+  }, [encryptionEnabled, loginMutation, navigate, signInError]);
 
   /**
    * Handle form submission
@@ -134,40 +122,13 @@ export default function LoginPage() {
         const from = (location.state as any)?.from?.pathname || ROUTES.DASHBOARD;
         navigate(from, { replace: true });
       }
-    } catch (error: any) {
-      // Extract error message and store in state for display
-      const errorMessage =
-        error?.response?.data?.message ||
-        error?.response?.data?.error ||
-        error?.message ||
-        t('login.failedDefault');
-
-      setLoginError(errorMessage);
+    } catch (error) {
+      setLoginError(signInError(error));
     }
   };
 
-  // Extract error message from API response or local state
-  const getErrorMessage = (): string | null => {
-    // First check local error state (set explicitly in catch block)
-    if (loginError) {
-      return loginError;
-    }
-
-    // Fallback to mutation error state (may not persist across re-renders)
-    if (loginMutation.isError && loginMutation.error) {
-      const error = loginMutation.error as any;
-      return (
-        error?.response?.data?.message ||
-        error?.response?.data?.error ||
-        error?.message ||
-        t('login.failedDefault')
-      );
-    }
-    return null;
-  };
-
-  const errorMessage = getErrorMessage();
-  const liveDemo = securityConfig.data?.liveDemoEnabled === true;
+  const errorMessage =
+    loginError ?? (loginMutation.isError ? signInError(loginMutation.error) : null);
 
   return (
     <div className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-4 sm:py-8">

@@ -27,7 +27,7 @@
   },
   "system": {
     "title": "Default Payees ({{count}})",
-    "description": "These are pre-loaded common payees. You can hide/show them but cannot modify or delete them.",
+    "description": "You can show or hide these default payees. You can’t edit or delete them.",
     "andMore": "And {{count}} more...",
     "showFewer": "Show fewer",
     "hidePayee": "Hide payee",

@@ -1326,9 +1326,13 @@ export function ImportReview({
                                   {t('review.table.validationErrors')}
                                 </div>
                                 <ul className="list-disc list-inside text-red-600 space-y-0.5">
-                                  {transaction.validationErrors.map((err, i) => (
-                                    <li key={i}>{translateValidationError(err)}</li>
-                                  ))}
+                                  {transaction.validationErrors
+                                    .filter(
+                                      err => !INFO_PREFIXES.some(prefix => err.startsWith(prefix))
+                                    )
+                                    .map((err, i) => (
+                                      <li key={i}>{translateValidationError(err)}</li>
+                                    ))}
                                 </ul>
                               </div>
                             </div>

@@ -13,7 +13,7 @@
   },
   "system": {
     "title": "Default Institutions ({{count}})",
-    "description": "These are pre-loaded EU institutions and cannot be modified.",
+    "description": "You can use these default institutions but can’t edit them.",
     "andMore": "And {{count}} more...",
     "showFewer": "Show fewer"
   },

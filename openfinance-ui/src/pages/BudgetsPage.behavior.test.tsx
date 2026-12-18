@@ -238,12 +238,13 @@ describe('Budget page mutations and recovery boundaries', () => {
       const expected = {
         validation: 'amount: Too high',
         message: 'Category already budgeted',
-        exception: 'Disconnected',
+        exception: i18n.t('budgets:saveError'),
         unknown: i18n.t('budgets:saveError'),
         network: i18n.t('budgets:saveError'),
       }[kind]!;
       await screen.findByText(expected);
       expect(screen.queryByText('Do not duplicate this')).not.toBeInTheDocument();
+      expect(screen.queryByText('Disconnected')).not.toBeInTheDocument();
       save();
       await waitFor(() => expect(screen.queryByLabelText('Budget editor')).not.toBeInTheDocument());
       expect(state.create).toHaveBeenCalledTimes(2);

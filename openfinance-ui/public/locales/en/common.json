@@ -318,7 +318,7 @@
     "progress": "Processed {{completed}} of {{count}} records…",
     "result": "{{succeeded}} completed · {{failed}} failed",
     "retryHint": "Records that failed remain selected. Review the reasons below, adjust the selection or values, then retry.",
-    "requestFailed": "The request failed. Check your connection and try again.",
+    "requestFailed": "Couldn’t make this change. Check your connection and try again.",
     "tagsHint": "Separate tags with commas.",
     "transactionHint": "Category changes cannot be applied to transfers or split transactions. Those records stay unchanged if category is included in this edit.",
     "payeeHint": "This changes the default category for future transactions. Existing transactions keep their categories.",
@@ -381,7 +381,6 @@
   },
   "unsavedForm": "Discard your unsaved changes?",
   "formLayout": {
-    "selectedRecord": "Selected record #{{id}}",
     "needsAttention": "Check fields",
     "activeCount_one": "{{count}} active",
     "activeCount_other": "{{count}} active",

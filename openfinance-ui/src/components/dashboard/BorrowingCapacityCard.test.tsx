@@ -122,7 +122,7 @@ describe('BorrowingCapacityCard', () => {
   });
 
   it.each([
-    ['en', 'Personal loan · 10y · 7.82% fixed (fallback)'],
+    ['en', 'Personal loan · 10 years · 7.82% default fixed rate'],
     ['fr', 'Prêt perso · 10 ans · 7,82 % fixe par défaut'],
   ])('labels the fallback beside the estimated rate in %s', async (language, label) => {
     await i18n.changeLanguage(language);

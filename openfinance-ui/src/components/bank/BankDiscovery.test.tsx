@@ -78,6 +78,9 @@ describe('Bank discovery dialog', () => {
     const user = open('FR');
     const input = await search();
     expect(input).toHaveFocus();
+    expect(
+      screen.getByRole('button', { name: 'Enter only your bank’s name or BIC.' })
+    ).toBeVisible();
     expect(await screen.findAllByRole('option')).toHaveLength(2);
     expect(screen.getAllByRole('option', { name: /France/ })).toHaveLength(2);
     expect(
@@ -101,7 +104,7 @@ describe('Bank discovery dialog', () => {
     ]);
     expect(providers[0]).toHaveAccessibleDescription('Free for personal use');
     expect(providers[1]).toHaveAccessibleDescription('Paid subscription');
-    expect(screen.getByText('Listings checked on 27/01/2026')).toBeVisible();
+    expect(screen.getByText('Availability checked on 27/01/2026')).toBeVisible();
     expect(screen.queryByRole('link')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Change bank' }));
     expect(await search()).toHaveValue('chase');
@@ -351,7 +354,7 @@ describe('Bank discovery dialog', () => {
         screen.getByRole('button', { name: 'Connect with ' + provider })
       ).toHaveAccessibleDescription(region);
     }
-    expect(screen.queryByText(/Listings checked/)).toBeNull();
+    expect(screen.queryByText(/Availability checked/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await search()).toHaveFocus();
     await user.type(await search(), 'bours');
@@ -398,7 +401,7 @@ describe('Bank discovery dialog', () => {
     await waitFor(() => expect(started).toHaveBeenCalled(), { timeout: 3000 });
     await user.click(screen.getByRole('button', { name: 'Manual connection' }));
     finish();
-    expect(screen.queryByText(/Checking with providers/)).toBeNull();
+    expect(screen.queryByText(/Looking for matches/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Connect with SimpleFIN Bridge' }));
     expect(screen.getByLabelText(/^SimpleFIN setup token/)).toHaveValue('');
     expect(screen.getByRole('dialog')).not.toHaveTextContent('Late result');
@@ -442,7 +445,7 @@ describe('Bank discovery dialog', () => {
     );
     const user = open('FR');
     await user.type(await search(), 'Aster Harbor');
-    expect(await screen.findByText(/Checking with providers/)).toBeVisible();
+    expect(await screen.findByText(/Looking for matches/)).toBeVisible();
     await user.click(
       await screen.findByRole('option', { name: 'Aster Harbor France' }, { timeout: 3000 })
     );
@@ -454,7 +457,7 @@ describe('Bank discovery dialog', () => {
     const free = await screen.findByRole('button', { name: 'Connect with Enable Banking' });
     expect(free).toHaveAccessibleDescription('Free for personal use');
     expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(2);
-    expect(screen.getByText('Checked with providers just now')).toBeVisible();
+    expect(screen.getByText('Availability checked just now')).toBeVisible();
     await user.click(free);
     expect(screen.getByLabelText(/^Application ID/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Back' }));
@@ -550,7 +553,7 @@ describe('Bank discovery dialog', () => {
     const user = open('US');
     await user.type(await search(), 'Aster Harbor');
     await screen.findByText(/Couldn’t check BankSync/, {}, { timeout: 3000 });
-    expect(screen.getByText(/Some providers limit/)).toBeVisible();
+    expect(screen.getByText(/Some banks may be missing/)).toBeVisible();
     expect(
       screen.getByRole('option', { name: 'Aster Harbor United States or Canada' })
     ).toBeVisible();
@@ -588,7 +591,7 @@ describe('Bank discovery dialog', () => {
     await user.type(input, 'societe');
     finish();
     expect(await screen.findByRole('option', { name: 'Société Générale France' })).toBeVisible();
-    expect(screen.queryByText(/Old Harbor|Checking with providers/)).toBeNull();
+    expect(screen.queryByText(/Old Harbor|Looking for matches/)).toBeNull();
   });
 
   it('can find a bank live if the bundled file fails to load', async () => {
@@ -612,7 +615,7 @@ describe('Bank discovery dialog', () => {
   it('can reload a corrupt resource before a live search is sent', async () => {
     server.use(http.get(directoryUrl, () => HttpResponse.json({ version: 0 })));
     const user = open('FR');
-    await screen.findByText(/directory couldn’t load/);
+    await screen.findByText(/Couldn’t load the list of banks/);
     await user.type(await search(), 'bourse');
     expect(screen.getByRole('button', { name: 'Manual connection' })).toBeVisible();
     server.use(http.get(directoryUrl, () => HttpResponse.json(directory)));

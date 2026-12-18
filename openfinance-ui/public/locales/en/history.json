@@ -1,6 +1,6 @@
 {
   "title": "Operation History",
-  "description": "Review your changes across sessions. Supported actions can be undone or redone for 30 days when related records allow it.",
+  "description": "Review recent changes. You can undo or redo eligible changes for 30 days, unless related items have changed.",
   "entityType": "Entity Type",
   "name": "Name / Label",
   "operation": "Operation",

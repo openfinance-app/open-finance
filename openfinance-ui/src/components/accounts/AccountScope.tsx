@@ -14,7 +14,7 @@ export function AccountScope({
     <>
       {filters.recordId && (
         <FilterChip
-          label={t('common:formLayout.selectedRecord', { id: filters.recordId })}
+          label={t('filters.selectedAccount')}
           onRemove={() => onChange({ ...filters, recordId: undefined })}
         />
       )}

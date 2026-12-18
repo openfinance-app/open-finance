@@ -4,6 +4,7 @@
  *
  * Provides a drag-and-drop file upload interface for importing transactions
  */
+import { apiErrorMessage } from '@/utils/api-error';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import React, { useState, useRef, useCallback } from 'react';
 import { Upload, X, File, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
@@ -162,8 +163,7 @@ export function FileUpload({
       setUploadStatus('success');
       onUploadSuccess?.(responses[0], responses.slice(1));
     } catch (error) {
-      const detail = error as { message?: string; response?: { data?: { message?: string } } };
-      const message = `${currentFile?.name}: ${detail.response?.data?.message || detail.message || t('upload.failed')}`;
+      const message = `${currentFile?.name}: ${apiErrorMessage(error, t('upload.failed'))}`;
       setErrorMessage(message);
       setUploadStatus('error');
       onUploadError?.(message);

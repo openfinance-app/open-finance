@@ -25,6 +25,8 @@ import {
 } from '../utils/financialCalculations';
 import { percentage } from '@/utils/money';
 import { calculatedAmounts, ExactDecimal } from '@/utils/exact-decimal';
+import i18n from '@/i18n';
+import { apiErrorMessage } from '@/utils/api-error';
 import { validateFreedom } from '@/validators/calculatorValidation';
 
 /**
@@ -137,8 +139,10 @@ export function useFinancialFreedom() {
 
         return result;
       } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : 'Calculation failed. Please check your inputs.';
+        const errorMessage = apiErrorMessage(
+          error,
+          i18n.t('validation.calculationFailed', { ns: 'tools' })
+        );
 
         setState(prev => ({
           ...prev,

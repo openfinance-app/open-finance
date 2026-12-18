@@ -25,6 +25,9 @@ const MOVEMENTS_PAGE_SIZE = 200;
 
 function CostRow({ tx, label, currency }: { tx: Transaction; label: string; currency: string }) {
   const { date: formatDate } = useDateFormatter();
+  const { t } = useTranslation('transactions');
+  const description = tx.description || tx.payee || t('detail.title');
+  const date = formatDate(tx.date);
   return (
     <div className="group relative flex flex-col items-stretch gap-2 px-4 py-3 bg-background hover:bg-surface transition-colors sm:flex-row sm:items-center sm:justify-between">
       <Link
@@ -34,14 +37,12 @@ function CostRow({ tx, label, currency }: { tx: Transaction; label: string; curr
         <span className="absolute inset-0" aria-hidden="true" />
         <div className="min-w-0">
           <div className="flex min-w-0 flex-col items-start gap-1 text-sm text-foreground sm:flex-row sm:items-center sm:gap-2">
-            <span className="max-w-full truncate group-hover:underline">
-              {tx.description || `Transaction #${tx.id}`}
-            </span>
+            <span className="max-w-full truncate group-hover:underline">{description}</span>{' '}
             <span className="inline-flex max-w-full items-center px-2 py-0.5 rounded-md bg-surface text-muted-foreground border border-border text-xs font-medium flex-shrink-0">
               {label}
             </span>
           </div>
-          <div className="text-xs text-muted-foreground">{formatDate(tx.date)}</div>
+          <div className="text-xs text-muted-foreground">{date}</div>
         </div>
       </Link>
       <div className="relative self-end text-sm font-mono font-semibold text-foreground flex-shrink-0 sm:ml-4 sm:self-auto">

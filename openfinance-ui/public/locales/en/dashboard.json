@@ -132,7 +132,7 @@
       "discard": "Discard this feed item",
       "recently": "Recently",
       "unknownSource": "Unknown Source",
-      "rssTooltip": "Latest top finance news items from configured RSS sources.",
+      "rssTooltip": "The latest financial headlines from several news sources.",
       "description": "Latest finance news from top sources"
     },
     "balanceVariation": {
@@ -148,11 +148,11 @@
   },
   "errors": {
     "cannotDecrypt": {
-      "title": "Cannot Decrypt Account Data",
-      "description": "Your master password appears to be incorrect."
+      "title": "Can’t unlock your accounts",
+      "description": "Sign out and try again with your master password."
     },
     "loadFailed": "Error loading dashboard",
-    "unexpected": "An unexpected error occurred"
+    "unexpected": "Check your connection and try again."
   },
   "metrics": {
     "netWorth": "Net Worth",
@@ -185,7 +185,7 @@
     "tooltip": "AI-powered insights analyse your transactions and spending patterns to surface personalized recommendations, warnings, and opportunities.",
     "refreshFailed": "Refresh failed. Your previous insights have been kept.",
     "dismissFailed": "Could not dismiss this insight. Please try again.",
-    "partialRefresh": "Local insights were refreshed. Some external AI analyses are unavailable; previous results from those sources were kept.",
+    "partialRefresh": "Some AI insights couldn’t be updated. You can still see the previous results.",
     "clearAll": "Clear all insights",
     "clearTitle": "Clear all insights?",
     "clearDescription": "Dismiss all current insights, including insights not shown on this card.",
@@ -396,10 +396,10 @@
       "PERSONAL_LOAN_other": "Personal loan · {{count}} years at {{rate}}% fixed",
       "MORTGAGE_one": "Mortgage · {{count}} year at {{rate}}% fixed",
       "MORTGAGE_other": "Mortgage · {{count}} years at {{rate}}% fixed",
-      "PERSONAL_LOAN_fallback_one": "Personal loan · {{count}}y · {{rate}}% fixed (fallback)",
-      "PERSONAL_LOAN_fallback_other": "Personal loan · {{count}}y · {{rate}}% fixed (fallback)",
-      "MORTGAGE_fallback_one": "Mortgage · {{count}}y · {{rate}}% fixed (fallback)",
-      "MORTGAGE_fallback_other": "Mortgage · {{count}}y · {{rate}}% fixed (fallback)"
+      "PERSONAL_LOAN_fallback_one": "Personal loan · {{count}} year · {{rate}}% default fixed rate",
+      "PERSONAL_LOAN_fallback_other": "Personal loan · {{count}} years · {{rate}}% default fixed rate",
+      "MORTGAGE_fallback_one": "Mortgage · {{count}} year · {{rate}}% default fixed rate",
+      "MORTGAGE_fallback_other": "Mortgage · {{count}} years · {{rate}}% default fixed rate"
     },
     "totalRepayable": "Repay",
     "excludedCosts": "excl. fees & insurance",

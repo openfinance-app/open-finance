@@ -434,7 +434,10 @@ for (const width of [1280, 390]) {
     expect(saved).toBe('756.23');
     await expect(amount).toHaveValue(fr ? '756,23' : '756.23');
     await page
-      .getByRole('button', { name: fr ? /Vérifier et ajouter 1/ : /Review and add 1/ })
+      .getByRole('button', {
+        name: fr ? 'Comptabiliser 1 opération' : 'Post 1 transaction',
+        exact: true,
+      })
       .click();
     await expect(page.getByRole('dialog')).toContainText(fr ? '756,23' : '756.23');
     await capture(page, info, 'confirm-opening');
@@ -712,11 +715,14 @@ for (const width of [1440, 1280, 390]) {
       await expect(page.getByText(fr ? 'Lignes ventilées' : 'Split Lines')).toBeVisible();
       await capture(page, info, 'reopened');
       await page
-        .getByRole('button', { name: fr ? /Vérifier et ajouter 1/ : /Review and add 1/ })
+        .getByRole('button', {
+          name: fr ? 'Comptabiliser 1 opération' : 'Post 1 transaction',
+          exact: true,
+        })
         .click();
       await page
         .getByRole('dialog')
-        .getByRole('button', { name: fr ? 'Valider' : 'Approve', exact: true })
+        .getByRole('button', { name: fr ? 'Comptabiliser' : 'Post', exact: true })
         .click();
       await page
         .getByRole('button', { name: fr ? 'Voir les transactions' : 'View Transactions' })
@@ -746,7 +752,7 @@ for (const width of [1440, 1280, 390]) {
   }
 }
 
-test('unconfigured installations explain the key before asking for credentials', async ({
+test('unconfigured installations link to setup help without exposing server commands', async ({
   page,
 }) => {
   await signedIn(page, 390);
@@ -760,7 +766,12 @@ test('unconfigured installations explain the key before asking for credentials',
     })
   );
   await page.goto('/bank-connections');
-  await expect(page.getByText('openssl rand -hex 32')).toBeVisible();
+  await expect(page.getByText('Bank sync isn’t set up yet.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Bank sync setup guide' })).toHaveAttribute(
+    'href',
+    /accounts\.md#before-connecting$/
+  );
+  await expect(page.getByText(/openssl|BANK_SYNC_KEY|hexadecimal/)).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Connect a bank' })).toHaveCount(0);
   await expect(page.locator('input[type=password]')).toHaveCount(0);
@@ -1927,7 +1938,7 @@ test('bank discovery retries an unavailable resource and checks a specific branc
   await page.goto('/bank-connections');
   const input = page.getByRole('combobox', { name: 'Bank name' });
   await input.fill('credit agricole alpes');
-  await expect(page.getByText(/directory couldn’t load/)).toBeVisible();
+  await expect(page.getByText(/Couldn’t load the list of banks/)).toBeVisible();
   await capture(page, info, 'offline');
   await page.context().unroute('**/bank-directory.json');
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -1998,9 +2009,7 @@ for (const width of [1280, 390]) {
     const entry = page.getByRole('option', { name: 'Aster Harbor France', exact: true });
     await expect(entry).toBeVisible();
     await expect(page.getByRole('option', { name: 'Aster Harbor bank.example' })).toBeVisible();
-    await expect(
-      page.getByText(fr ? /Consultation des fournisseurs/ : /Checking with providers/)
-    ).toBeVisible();
+    await expect(page.getByText(fr ? /Recherche en cours/ : /Looking for matches/)).toBeVisible();
     await capture(page, info, 'live-search');
     await entry.click();
     const choice = (service: string) =>

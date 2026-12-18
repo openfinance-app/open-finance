@@ -247,7 +247,8 @@ class FinanceRoundTwoIntegrationTest extends AuditApiTestSupport {
         long transaction = json("POST", "/transactions", expense, owner, 201).path("id").asLong();
         jdbc.update("UPDATE assets SET valuation_recorded_at = NULL WHERE id = ?", id);
         JsonNode rejected = json("DELETE", "/transactions/" + transaction, null, owner, 409);
-        assertThat(rejected.path("message").asText()).contains("valuation");
+        assertThat(rejected.path("message").asText())
+                .contains("Confirm and save the asset’s current value");
         money(json("GET", "/accounts/" + cash, null, owner, 200), "ownBalance", "900");
         money(json("GET", "/assets/" + id, null, owner, 200), "totalValue", "1100");
         // Confirming the same numeric value must still establish the missing boundary.

@@ -318,7 +318,7 @@
     "progress": "{{completed}} éléments traités sur {{count}}…",
     "result": "{{succeeded}} réussis · {{failed}} échecs",
     "retryHint": "Les éléments en échec restent sélectionnés. Consultez les raisons ci-dessous, ajustez la sélection ou les valeurs, puis réessayez.",
-    "requestFailed": "La requête a échoué. Vérifiez votre connexion et réessayez.",
+    "requestFailed": "Impossible d’appliquer cette modification. Vérifiez votre connexion et réessayez.",
     "tagsHint": "Séparez les étiquettes par des virgules.",
     "transactionHint": "Les catégories des virements et des transactions ventilées ne peuvent pas être modifiées ici. Ces transactions restent inchangées si la catégorie fait partie de cette modification.",
     "payeeHint": "Cette modification concerne la catégorie par défaut des prochaines transactions. Les transactions existantes conservent leur catégorie.",
@@ -381,7 +381,6 @@
   },
   "unsavedForm": "Abandonner les modifications non enregistrées ?",
   "formLayout": {
-    "selectedRecord": "Élément sélectionné nº {{id}}",
     "needsAttention": "Vérifier les champs",
     "activeCount_one": "{{count}} actif",
     "activeCount_other": "{{count}} actifs",

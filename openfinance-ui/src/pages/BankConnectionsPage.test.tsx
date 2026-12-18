@@ -747,7 +747,7 @@ describe('Bank connections', () => {
     await user.click(screen.getByRole('button', { name: 'Connect with SimpleFIN Bridge' }));
     await user.type(screen.getByLabelText(/^SimpleFIN setup token/), token);
     await user.click(screen.getByRole('button', { name: 'Connect' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/request limit/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Too many attempts/);
     expect(received).toHaveBeenCalledWith({ provider: 'SIMPLEFIN', secret: token });
     expect(screen.queryByText(token)).not.toBeInTheDocument();
     const cache = queryClient
@@ -895,12 +895,12 @@ describe('Bank connections', () => {
   });
 
   it.each([
-    ['server_error', 'server_error', 'CONSENT_UNAVAILABLE', /reported a server error/],
+    ['server_error', 'server_error', 'CONSENT_UNAVAILABLE', /couldn’t complete the authorization/],
     [
       'temporarily_unavailable',
       'temporarily_unavailable',
       'CONSENT_UNAVAILABLE',
-      /reported a server error/,
+      /couldn’t complete the authorization/,
     ],
     ['access_denied', 'access_denied', 'CONSENT_DENIED', /access wasn’t granted/],
     ['private-value', 'other', 'CONSENT_FAILED', /couldn’t complete the connection/],
@@ -1415,6 +1415,37 @@ describe('Saved bank reviews', () => {
     );
   });
 
+  it('shows the number to post separately from transactions that will be skipped', async () => {
+    server.use(
+      http.get(path, () => HttpResponse.json({ ...review, totalTransactions: 3 })),
+      http.get(path + '/review', () =>
+        HttpResponse.json([
+          entry,
+          { ...entry, lineNumber: 2, referenceNumber: 'second' },
+          { ...entry, lineNumber: 3, referenceNumber: 'duplicate', potentialDuplicate: true },
+        ])
+      )
+    );
+    renderWithProviders(<BankConnectionsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Post 2 transactions' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('2 transactions will be posted');
+    expect(dialog).toHaveTextContent('1 transaction will be skipped and won’t be offered again.');
+    expect(within(dialog).getByRole('button', { name: 'Post' })).toBeVisible();
+  });
+
+  it('finishes the review without offering to post when only duplicates remain', async () => {
+    server.use(
+      http.get(path + '/review', () => HttpResponse.json([{ ...entry, potentialDuplicate: true }]))
+    );
+    renderWithProviders(<BankConnectionsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish review' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('No transactions will be posted');
+    expect(within(dialog).getByRole('button', { name: 'Finish review' })).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
+  });
+
   it('uses the reporting calendar for the review heading, opening and transaction dates', async () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(['user', 'settings', 1], {
@@ -1536,9 +1567,11 @@ describe('Saved bank reviews', () => {
     await user.click(await screen.findByRole('button', { name: 'Review transactions' }));
     try {
       expect(saved).toMatchObject({ category: 'Food:Bakeries', memo: 'Updated note' });
-      expect(await screen.findByText('Analyzing transactions')).toBeVisible();
+      expect(await screen.findByText('Preparing your transactions for review')).toBeVisible();
       expect(screen.queryByText(entry.memo)).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Review and add/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /^Post \d+ transactions?/ })
+      ).not.toBeInTheDocument();
     } finally {
       reload.release();
     }
@@ -1552,7 +1585,7 @@ describe('Saved bank reviews', () => {
     server.use(http.get(path, () => HttpResponse.json(draft)));
     renderWithProviders(<BankConnectionsPage />);
     const amount = await screen.findByLabelText('Opening balance (EUR)');
-    const approve = screen.getByRole('button', { name: 'Review and add 1 transaction' });
+    const approve = screen.getByRole('button', { name: 'Post 1 transaction' });
     await user.type(amount, 'abc');
     await user.click(approve);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1601,7 +1634,7 @@ describe('Saved bank reviews', () => {
     await user.click(set);
     const prompt = await screen.findByRole('dialog');
     expect(prompt).toHaveTextContent(/won’t add income or expenses/);
-    await user.click(within(prompt).getByRole('button', { name: 'Approve' }));
+    await user.click(within(prompt).getByRole('button', { name: 'Set opening balance' }));
     try {
       await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
       expect(prompt).toBeVisible();
@@ -1646,12 +1679,12 @@ describe('Saved bank reviews', () => {
     );
     renderWithProviders(<BankConnectionsPage />);
     expect(await screen.findByText('Already edited')).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Approval failed/);
-    await user.click(screen.getByRole('button', { name: 'Dismiss batch' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Couldn’t finish the review/);
+    await user.click(screen.getByRole('button', { name: 'Dismiss all' }));
     const prompt = await screen.findByRole('dialog');
     expect(prompt).toHaveTextContent(/will be added or offered again/);
     expect(dismiss).not.toHaveBeenCalled();
-    await user.click(within(prompt).getByRole('button', { name: 'Dismiss batch' }));
+    await user.click(within(prompt).getByRole('button', { name: 'Dismiss all' }));
     await waitFor(() => expect(window.location.search).toBe(''));
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
@@ -1671,9 +1704,9 @@ describe('Saved bank reviews', () => {
       })
     );
     renderWithProviders(<BankConnectionsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Review and add 1 transaction' }));
+    await user.click(await screen.findByRole('button', { name: 'Post 1 transaction' }));
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' })
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Post' })
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(/save your review/);
     expect(save).toHaveBeenCalledWith(

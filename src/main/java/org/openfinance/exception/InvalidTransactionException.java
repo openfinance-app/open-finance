@@ -103,7 +103,8 @@ public class InvalidTransactionException extends RuntimeException implements Loc
      */
     public static InvalidTransactionException accountNotOwnedByUser(Long accountId, Long userId) {
         return new InvalidTransactionException(
-                String.format("Account with ID %d does not belong to user %d", accountId, userId));
+                String.format("Account with ID %d does not belong to user %d", accountId, userId),
+                "error.transaction.accountUnavailable");
     }
 
     /**
@@ -116,7 +117,8 @@ public class InvalidTransactionException extends RuntimeException implements Loc
         return new InvalidTransactionException(
                 String.format(
                         "Transfer source and destination accounts cannot be the same (account ID: %d)",
-                        accountId));
+                        accountId),
+                "error.transaction.sameAccounts");
     }
 
     /**
@@ -126,7 +128,8 @@ public class InvalidTransactionException extends RuntimeException implements Loc
      */
     public static InvalidTransactionException transferWithCategory() {
         return new InvalidTransactionException(
-                "TRANSFER transactions should not have a category assigned");
+                "TRANSFER transactions should not have a category assigned",
+                "error.transaction.transferCategory");
     }
 
     /**
@@ -136,7 +139,8 @@ public class InvalidTransactionException extends RuntimeException implements Loc
      */
     public static InvalidTransactionException transferMissingDestination() {
         return new InvalidTransactionException(
-                "TRANSFER transactions must have a destination account (toAccountId)");
+                "TRANSFER transactions must have a destination account (toAccountId)",
+                "error.transaction.transferDestination");
     }
 
     /**
@@ -148,8 +152,8 @@ public class InvalidTransactionException extends RuntimeException implements Loc
     public static InvalidTransactionException invalidAmount(String amount) {
         return new InvalidTransactionException(
                 String.format(
-                        "Invalid transaction amount: %s. Amount must be greater than zero",
-                        amount));
+                        "Invalid transaction amount: %s. Amount must be greater than zero", amount),
+                "error.transaction.amount");
     }
 
     /**
@@ -164,7 +168,10 @@ public class InvalidTransactionException extends RuntimeException implements Loc
         return new InvalidTransactionException(
                 String.format(
                         "Transaction currency %s does not match account currency %s",
-                        transactionCurrency, accountCurrency));
+                        transactionCurrency, accountCurrency),
+                "error.transaction.currencyMismatch",
+                transactionCurrency,
+                accountCurrency);
     }
 
     /**
@@ -175,7 +182,8 @@ public class InvalidTransactionException extends RuntimeException implements Loc
     public static InvalidTransactionException incompleteConversionDetails() {
         return new InvalidTransactionException(
                 "Conversion details must be provided together and valid: originalAmount (> 0),"
-                        + " originalCurrency (3 to 10 letters), and conversionRate (> 0).");
+                        + " originalCurrency (3 to 10 letters), and conversionRate (> 0).",
+                "error.transaction.conversionDetails");
     }
 
     /**
@@ -191,7 +199,10 @@ public class InvalidTransactionException extends RuntimeException implements Loc
         return new InvalidTransactionException(
                 String.format(
                         "Transaction currency %s does not match currency %s of liability %d",
-                        transactionCurrency, liabilityCurrency, liabilityId));
+                        transactionCurrency, liabilityCurrency, liabilityId),
+                "error.transaction.liabilityCurrency",
+                transactionCurrency,
+                liabilityCurrency);
     }
 
     /**
@@ -212,7 +223,10 @@ public class InvalidTransactionException extends RuntimeException implements Loc
         return new InvalidTransactionException(
                 String.format(
                         "Transaction currency %s does not match currency %s of the linked %s %d",
-                        movementCurrency, instrumentCurrency, instrumentType, instrumentId));
+                        movementCurrency, instrumentCurrency, instrumentType, instrumentId),
+                "error.transaction.improvementCurrency",
+                movementCurrency,
+                instrumentCurrency);
     }
 
     /**
@@ -229,7 +243,10 @@ public class InvalidTransactionException extends RuntimeException implements Loc
                 String.format(
                         "No exchange rate available to convert %s to %s — update exchange rates"
                                 + " and try again",
-                        fromCurrency, toCurrency));
+                        fromCurrency, toCurrency),
+                "error.transaction.exchangeRateUnavailable",
+                fromCurrency,
+                toCurrency);
     }
 
     @Override

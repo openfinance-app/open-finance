@@ -1,6 +1,6 @@
 {
   "title": "Sauvegarde et restauration",
-  "description": "Sauvegardez toutes vos données et restaurez-les dans une autre instance SQLite.",
+  "description": "Sauvegardez vos données financières ou restaurez-les dans OpenFinance.",
   "createBackup": "Créer une sauvegarde",
   "uploadBackup": "Téléverser une sauvegarde",
   "table": {
@@ -43,17 +43,17 @@
   },
   "uploadDialog": {
     "title": "Téléverser et restaurer une sauvegarde",
-    "description": "Importez vos données depuis une sauvegarde SQLite portable (.ofbak).",
+    "description": "Choisissez une sauvegarde OpenFinance (.ofbak) pour restaurer vos données.",
     "selectFile": "Cliquez pour sélectionner le fichier de sauvegarde",
     "fileRestriction": "Fichiers .ofbak uniquement, jusqu'à 100 Mo",
-    "warning": "Vos données actuelles seront remplacées. Une sauvegarde de sécurité sera créée automatiquement.",
+    "warning": "Vos données actuelles seront remplacées. OpenFinance en sauvegardera d’abord une copie.",
     "cancel": "Annuler",
     "restoring": "Restauration en cours...",
     "upload": "Téléverser et restaurer"
   },
   "restoreDialog": {
     "title": "Restaurer la sauvegarde ?",
-    "description": "Remplacer vos données par la sauvegarde du {{date}}. Une sauvegarde de sécurité sera créée automatiquement.",
+    "description": "Remplacer vos données actuelles par la sauvegarde du {{date}} ? OpenFinance sauvegardera d’abord vos données actuelles.",
     "confirmText": "Restaurer la sauvegarde"
   },
   "deleteDialog": {
@@ -64,16 +64,17 @@
   "alerts": {
     "invalidFileType": "Type de fichier invalide. Veuillez sélectionner un fichier .ofbak.",
     "fileTooLarge": "Le fichier est trop volumineux. La taille maximale est de 100 Mo.",
-    "restoreSuccess": "Succès : {{message}}",
+    "restoreSuccess": "Vos données ont été restaurées.",
     "restoreRefreshFailed": "Vos données ont été restaurées, mais les préférences n’ont pas pu être actualisées. Déconnectez-vous puis reconnectez-vous pour les recharger.",
     "restoreFailed": "Échec de la restauration. Vérifiez le fichier et le mot de passe maître utilisé à sa création.",
-    "downloadFailed": "Cette sauvegarde ne peut pas être téléchargée. Créez une nouvelle sauvegarde portable ; les anciens fichiers de l’instance complète ne sont pas pris en charge."
+    "downloadFailed": "Impossible de télécharger cette sauvegarde. Réessayez ou créez une nouvelle sauvegarde.",
+    "createFailed": "Impossible de créer cette sauvegarde. Réessayez d’en créer une."
   },
   "overview": {
     "sectionTitle": "Sauvegarde et restauration",
-    "sectionDescription": "Gérez les sauvegardes de votre base de données",
+    "sectionDescription": "Gérez les sauvegardes de vos données financières",
     "cardTitle": "Aperçu des sauvegardes",
-    "cardDescription": "Créez et gérez des sauvegardes de vos données financières. Les sauvegardes sont compressées et incluent une vérification d'intégrité pour une restauration sécurisée.",
+    "cardDescription": "Conservez une copie de vos données financières, pièces jointes et paramètres pour les restaurer plus tard.",
     "totalBackups": "Total des sauvegardes",
     "automatic": "{{count}} automatique",
     "lastBackup": "Dernière sauvegarde",
@@ -86,8 +87,8 @@
     "tipText": "Les sauvegardes automatiques sont créées chaque jour par défaut. Vous pouvez créer manuellement des sauvegardes à tout moment et restaurer à partir de versions précédentes.",
     "manageBackups": "Gérer les sauvegardes",
     "aboutTitle": "À propos des sauvegardes",
-    "aboutGzip": "Les sauvegardes sont compressées (GZIP) pour économiser l'espace disque",
-    "aboutChecksum": "Chaque sauvegarde inclut une somme de contrôle SHA-256 pour la vérification de l'intégrité",
+    "aboutGzip": "Les sauvegardes sont compressées pour prendre moins de place",
+    "aboutChecksum": "OpenFinance vérifie que les sauvegardes enregistrées sont intactes avant de les restaurer",
     "aboutSafety": "Une sauvegarde de sécurité est automatiquement créée avant toute restauration",
     "aboutRetention": "Les sauvegardes automatiques conservent les 7 dernières versions par défaut",
     "aboutDownload": "Vous pouvez télécharger les sauvegardes pour les stocker en externe",

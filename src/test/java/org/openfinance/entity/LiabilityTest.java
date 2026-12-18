@@ -76,7 +76,8 @@ class LiabilityTest {
         // Then
         // userId IS validated at entity level with @NotNull
         assertThat(violations).hasSize(1);
-        assertThat(violations.iterator().next().getMessage()).isEqualTo("User ID is required");
+        assertThat(violations.iterator().next().getMessage())
+                .isEqualTo("Sign in again to continue.");
     }
 
     @Test

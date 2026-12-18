@@ -4,6 +4,7 @@
  *
  * Drag-and-drop file upload component with preview and progress tracking
  */
+import { apiErrorMessage } from '@/utils/api-error';
 import { useCallback, useId, useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { Upload, X, FileText, Image as ImageIcon, File, AlertCircle } from 'lucide-react';
@@ -123,9 +124,7 @@ export function AttachmentUpload({
       setFiles([]);
       onUploadComplete?.();
     } catch (error) {
-      setUploadError(
-        (error instanceof Error && error.message) || t('attachmentUpload.errorUploadFailed')
-      );
+      setUploadError(apiErrorMessage(error, t('attachmentUpload.errorUploadFailed')));
     }
   };
 

@@ -117,7 +117,7 @@ describe('Review after automatic posting', () => {
     expect(screen.getByText('Meals:Lunch')).toBeVisible();
     expect(button('Save changes')).toBeDisabled();
     expect(
-      screen.queryByRole('button', { name: /Review and add|Dismiss batch/ })
+      screen.queryByRole('button', { name: /^Post \d+ transactions?|Dismiss all/ })
     ).not.toBeInTheDocument();
     await editNote('New receipt');
     await user.click(button('Save changes'));

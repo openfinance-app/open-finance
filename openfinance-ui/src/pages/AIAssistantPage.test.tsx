@@ -62,7 +62,9 @@ describe('AIAssistantPage', () => {
 
   it('renders the unavailable heading when AI is down', () => {
     renderWithProviders(<AIAssistantPage />);
-    expect(screen.getByText('AI Service Unavailable')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'The assistant is unavailable' })
+    ).toBeInTheDocument();
   });
 
   it('shows retry button', () => {
@@ -117,6 +119,8 @@ describe('AIAssistantPage', () => {
   it('shows unavailable state with health error', () => {
     mockHealthError = 'Connection refused';
     renderWithProviders(<AIAssistantPage />);
-    expect(screen.getByText('AI Service Unavailable')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'The assistant is unavailable' })
+    ).toBeInTheDocument();
   });
 });

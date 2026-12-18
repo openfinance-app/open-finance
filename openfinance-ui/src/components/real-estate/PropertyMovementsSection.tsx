@@ -46,6 +46,9 @@ function MovementRow({
   realEstateId?: number;
 }) {
   const { date: formatDate } = useDateFormatter();
+  const { t } = useTranslation('transactions');
+  const description = tx.description || tx.payee || t('detail.title');
+  const date = formatDate(tx.date);
   return (
     <div className="group relative flex items-center justify-between px-4 py-3 bg-surface hover:bg-surface-elevated transition-colors">
       <Link
@@ -60,14 +63,12 @@ function MovementRow({
         <span className="absolute inset-0" aria-hidden="true" />
         <div className="min-w-0">
           <div className="flex min-w-0 flex-col items-start gap-1 text-sm text-text-primary sm:flex-row sm:items-center sm:gap-2">
-            <span className="max-w-full truncate group-hover:underline">
-              {tx.description || `Transaction #${tx.id}`}
-            </span>
+            <span className="max-w-full truncate group-hover:underline">{description}</span>{' '}
             <span className="inline-flex max-w-full items-center px-2 py-0.5 rounded-md bg-surface-elevated text-text-secondary border border-border text-xs font-medium flex-shrink-0">
               {label}
             </span>
           </div>
-          <div className="text-xs text-text-tertiary">{formatDate(tx.date)}</div>
+          <div className="text-xs text-text-tertiary">{date}</div>
         </div>
       </Link>
       <div className="relative text-sm font-mono font-semibold text-text-primary ml-4 flex-shrink-0">

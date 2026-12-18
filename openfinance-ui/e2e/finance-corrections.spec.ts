@@ -190,7 +190,7 @@ test('lost purchase response retries once and the complete purchase can be undon
     else await route.fulfill({ response });
   });
   await page.getByRole('button', { name: 'Confirm purchase', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Network Error');
+  await expect(page.getByRole('alert')).toContainText('We couldn’t confirm the purchase.');
   await evidence(page, info, 'lost-committed-response');
   await page.getByRole('button', { name: 'Confirm purchase', exact: true }).click();
   const purchased = page.getByRole('dialog', { name: 'Retry home', exact: true });
@@ -214,7 +214,9 @@ test('lost purchase response retries once and the complete purchase can be undon
     .click();
   await page.getByRole('menuitem', { name: 'Delete liability', exact: true }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText(/Cannot delete liability/);
+  await expect(page.getByRole('alert')).toHaveText(
+    'You can’t delete this liability while it has linked transactions or disbursements. See Linked Payments and Staged funding for details.'
+  );
   await expect(page.getByRole('dialog')).toBeVisible();
   await evidence(page, info, 'deletion-guard-visible');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();

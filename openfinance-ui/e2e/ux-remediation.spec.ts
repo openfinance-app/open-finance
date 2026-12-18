@@ -673,7 +673,7 @@ test('import review saves transaction tags and both split lines through confirma
   const importId = new URL(page.url()).searchParams.get('importSessionId');
   const filters = page.getByRole('region', { name: 'Filter results' });
   const toggle = page.getByRole('button', { name: 'Filters', exact: true });
-  const removeLabel = `Remove filter: Import #${importId}`;
+  const removeLabel = 'Remove filter: Selected import';
   const removeFilter = filters.getByRole('button', { name: removeLabel });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(removeFilter).toBeVisible();
@@ -745,7 +745,7 @@ test('applied badges follow the primary controls on desktop and mobile', async (
       {
         path: '/transactions?noCategory=1&noPayee=1&importSessionId=42',
         lastControl: 'This year',
-        badges: [/no category/i, /no payee/i, /Import #42/],
+        badges: [/no category/i, /no payee/i, /Selected import/],
       },
       {
         path: '/accounts?lowBalance=1',

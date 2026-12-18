@@ -236,7 +236,7 @@ export default function LiabilitiesPage() {
       {filters.recordId && (
         <ActiveFilterRow className="mb-4">
           <FilterChip
-            label={t('common:formLayout.selectedRecord', { id: filters.recordId })}
+            label={t('selectedLiability')}
             onRemove={() => handleFiltersChange({ ...filters, recordId: undefined })}
           />
         </ActiveFilterRow>

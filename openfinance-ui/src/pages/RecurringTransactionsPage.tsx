@@ -225,7 +225,7 @@ export default function RecurringTransactionsPage() {
   if (error) {
     return (
       <div className="container mx-auto xl:px-4 xl:py-8">
-        <div className="text-center text-red-500">{t('loadError', { message: error.message })}</div>
+        <div className="text-center text-red-500">{t('loadError')}</div>
       </div>
     );
   }

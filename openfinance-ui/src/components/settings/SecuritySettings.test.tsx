@@ -169,7 +169,7 @@ describe('SecuritySettings', () => {
         newMasterPassword: 'newmaster12',
       });
     });
-    expect(screen.getByText(/master password changed successfully/i)).toBeInTheDocument();
+    expect(screen.getByText(/master password has been changed/i)).toBeInTheDocument();
   });
 
   it('toggles password visibility', async () => {

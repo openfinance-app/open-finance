@@ -136,8 +136,8 @@ describe('Floating chat response and history boundaries', () => {
             kind === 'network' || kind === 'no-response'
               ? /temporarily unreachable/
               : kind === 'server'
-                ? /internal error/
-                : /error processing your request/
+                ? /assistant is temporarily unavailable/
+                : /couldn’t answer that question/
           )
         ).toBeInTheDocument()
       );
@@ -168,7 +168,7 @@ describe('Floating chat response and history boundaries', () => {
         else pending.reject(new Error('Old request'));
       });
       expect(screen.queryByText('Verified answer')).not.toBeInTheDocument();
-      expect(screen.queryByText(/error processing/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/couldn’t answer that question/)).not.toBeInTheDocument();
       expect(screen.getByRole('combobox', { name: 'Conversation history' })).toHaveValue('b');
       expect(sessionStorage.getItem('ai.conversation.7')).toBe('b');
     }
