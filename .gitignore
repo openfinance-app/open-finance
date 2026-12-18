@@ -160,6 +160,12 @@ docs/*
 docs/wiki/*
 !docs/wiki/screenshots/
 docs/wiki/screenshots/*
+!docs/wiki/screenshots/hero-mobile.png
+!docs/wiki/screenshots/bank-search.png
+!docs/wiki/screenshots/recent-transactions.png
+!docs/wiki/screenshots/cash-flow.png
+!docs/wiki/screenshots/asset-allocation.png
+!docs/wiki/screenshots/borrowing-capacity.png
 !docs/wiki/screenshots/search.png
 !docs/wiki/screenshots/history.png
 !docs/wiki/screenshots/backup.png
