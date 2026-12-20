@@ -67,6 +67,7 @@ export interface BankAccount {
   key: string;
   name: string;
   currency: string;
+  currencyConfirmedManually?: boolean;
   type: BankAccountType;
   balance: string | null;
   balanceAt: string | null;
@@ -125,6 +126,7 @@ export interface BankOverview {
 
 export interface BankSelection {
   key: string;
+  confirmedCurrency?: string;
   accountId?: number;
   institutionId?: number;
   skipInstitution?: boolean;

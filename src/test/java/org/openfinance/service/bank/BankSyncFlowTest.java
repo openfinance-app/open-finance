@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
@@ -62,6 +63,7 @@ import org.openfinance.entity.AccountType;
 import org.openfinance.entity.BankConnection;
 import org.openfinance.entity.Category;
 import org.openfinance.entity.Currency;
+import org.openfinance.entity.CurrencyType;
 import org.openfinance.entity.EntityType;
 import org.openfinance.entity.ImportSession;
 import org.openfinance.entity.Institution;
@@ -350,6 +352,459 @@ class BankSyncFlowTest {
 
     private String consentNonce(Long id) {
         return vault.open(connections.findById(id).orElseThrow()).authState;
+    }
+
+    private Long authorizeUnknownCurrency(BankApi.Setup setup) throws Exception {
+        Long id = sync.connect(owner, null, setup).id();
+        when(http.json(
+                        eq("POST"),
+                        eq(URI.create("https://api.enablebanking.com/sessions")),
+                        anyString(),
+                        any()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                            {"session_id":"session","accounts":[{"uid":"checking","currency":"XXX",
+                             "name":"Everyday","identification_hash":"persistent"}]}
+                            """));
+        sync.advance(owner, id, new BankApi.Reply("accepted", consentNonce(id), null));
+        return id;
+    }
+
+    @Test
+    void enableBankingResolvesCurrencyBeforeLinkingAndKeepsItThroughSync() throws Exception {
+        BankApi.Setup setup = enableBankingSetup();
+        URI balances = URI.create("https://api.enablebanking.com/accounts/checking/balances");
+        URI transactions =
+                URI.create(
+                        "https://api.enablebanking.com/accounts/checking/transactions?transaction_status=BOOK&date_from="
+                                + today.minusDays(30)
+                                + "&date_to="
+                                + today);
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                            {"balances":[{"balance_type":"ITBD","balance_amount":{"amount":"42.15","currency":"EUR"}}]}
+                            """));
+        Long id = authorizeUnknownCurrency(setup);
+        BankApi.Account remote = connection().accounts().getFirst();
+        assertThat(remote.currency()).isEqualTo("EUR");
+        assertThat(remote.balance()).isEqualByComparingTo("42.15");
+        assertThat(remote.accountId()).isNull();
+        assertThat(sync.list(owner).reviews()).isEmpty();
+        verify(http, never()).json(eq("GET"), eq(transactions), anyString(), isNull());
+
+        when(http.json(eq("GET"), eq(transactions), anyString(), isNull()))
+                .thenReturn(json.readTree("{\"transactions\":[]}"));
+        map(id, null);
+        BankApi.Account linked = connection().accounts().getFirst();
+        assertThat(connection().problem()).isNull();
+        assertThat(linked.key()).isEqualTo(remote.key());
+        assertThat(accountService.getAccountById(linked.accountId(), owner).getCurrency())
+                .isEqualTo("EUR");
+        verify(http).json(eq("GET"), eq(transactions), anyString(), isNull());
+    }
+
+    @Test
+    void enableBankingDiscoversNewAccountsOnRenewalAlongsideLinkedAccounts() throws Exception {
+        BankApi.Setup setup = enableBankingSetup();
+        URI balances = URI.create("https://api.enablebanking.com/accounts/checking/balances");
+        URI reserve = URI.create("https://api.enablebanking.com/accounts/reserve/balances");
+        JsonNode euro =
+                json.readTree(
+                        """
+                {"balances":[{"balance_type":"ITBD","balance_amount":{"amount":"0","currency":"EUR"}}]}
+                """);
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull())).thenReturn(euro);
+        when(http.json(
+                        eq("GET"),
+                        argThat(uri -> uri.getPath().equals("/accounts/checking/transactions")),
+                        anyString(),
+                        isNull()))
+                .thenReturn(json.readTree("{\"transactions\":[]}"));
+        Long id = authorizeUnknownCurrency(setup);
+        map(id, null);
+        Long linkedId = connection().accounts().getFirst().accountId();
+        assertThat(linkedId).isNotNull();
+
+        sync.connect(owner, id, setup);
+        when(http.json(
+                        eq("POST"),
+                        eq(URI.create("https://api.enablebanking.com/sessions")),
+                        anyString(),
+                        any()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                        {"session_id":"renewed","accounts":[
+                          {"uid":"checking","identification_hash":"persistent","currency":"XXX"},
+                          {"uid":"reserve","identification_hash":"new","currency":"XXX"}]}
+                        """));
+        when(http.json(eq("GET"), eq(reserve), anyString(), isNull())).thenReturn(euro);
+        sync.advance(owner, id, new BankApi.Reply("renewed", consentNonce(id), null));
+        BankApi.Connection renewed = connection();
+        assertThat(renewed.problem()).isNull();
+        assertThat(renewed.accounts().getFirst().accountId()).isEqualTo(linkedId);
+        assertThat(renewed.accounts().getLast().accountId()).isNull();
+        assertThat(renewed.accounts().getLast().currency()).isEqualTo("EUR");
+        sync.sync(owner, id, false);
+        verify(http).json(eq("GET"), eq(reserve), anyString(), isNull());
+        verify(http, never())
+                .json(
+                        eq("GET"),
+                        argThat(uri -> uri.getPath().equals("/accounts/reserve/transactions")),
+                        anyString(),
+                        isNull());
+    }
+
+    @Test
+    void enableBankingRechecksUnknownCurrencyOnReauthorizationBeforeLinking() throws Exception {
+        BankApi.Setup setup = enableBankingSetup();
+        URI balances = URI.create("https://api.enablebanking.com/accounts/checking/balances");
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenThrow(new BankSyncException(BankSyncException.Code.PROVIDER))
+                .thenReturn(
+                        json.readTree(
+                                """
+                            {"balances":[{"balance_type":"CLBD","balance_amount":{"amount":"0","currency":"EUR"}}]}
+                            """));
+        Long id = authorizeUnknownCurrency(setup);
+        BankApi.Connection saved = connection();
+        BankApi.Account remote = saved.accounts().getFirst();
+        assertThat(remote.currency()).isEqualTo("XXX");
+        assertThat(remote.sync().problem()).isEqualTo("PROVIDER");
+        assertThat(saved.authorizing()).isFalse();
+        assertThat(saved.problem()).isNull();
+        currencies.save(Currency.builder().code("XXX").name("Unknown").symbol("¤").build());
+        assertThatThrownBy(() -> map(id, null))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("CURRENCY_UNKNOWN");
+
+        sync.connect(owner, id, setup);
+        sync.advance(owner, id, new BankApi.Reply("renewed", consentNonce(id), null));
+        BankApi.Connection checked = connection();
+        BankApi.Account updated = checked.accounts().getFirst();
+        assertThat(updated.key()).isEqualTo(remote.key());
+        assertThat(updated.currency()).isEqualTo("EUR");
+        assertThat(updated.sync()).isNull();
+        assertThat(updated.balance()).isEqualByComparingTo("0");
+        assertThat(updated.accountId()).isNull();
+        assertThat(checked.authorizing()).isFalse();
+        assertThat(checked.problem()).isNull();
+        assertThat(sync.list(owner).reviews()).isEmpty();
+        verify(http, never())
+                .json(
+                        eq("GET"),
+                        argThat(uri -> uri.getPath().endsWith("/transactions")),
+                        anyString(),
+                        isNull());
+    }
+
+    @Test
+    void enableBankingKeepsMultiCurrencyAccountsUnlinked() throws Exception {
+        BankApi.Setup setup = enableBankingSetup();
+        URI balances = URI.create("https://api.enablebanking.com/accounts/checking/balances");
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"balances":[
+                        {"balance_type":"ITBD","balance_amount":{"amount":"4","currency":"EUR"}},
+                        {"balance_type":"ITAV","balance_amount":{"amount":"3","currency":"USD"}}]}
+                    """));
+        Long id = authorizeUnknownCurrency(setup);
+        BankApi.Account account = connection().accounts().getFirst();
+        assertThat(account.currency()).isEqualTo("XXX");
+        assertThat(account.sync().problem()).isEqualTo("MULTIPLE_CURRENCIES");
+        assertThat(account.balance()).isNull();
+        assertThatThrownBy(() -> map(id, 1L))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("MULTIPLE_CURRENCIES");
+        assertThatThrownBy(() -> confirm(id, account, "EUR"))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("MULTIPLE_CURRENCIES");
+        assertThat(connection().accounts().getFirst()).isEqualTo(account);
+    }
+
+    private BankApi.Selection confirmed(BankApi.Account remote, String currency) {
+        return new BankApi.Selection(
+                remote.key(),
+                null,
+                remote.name(),
+                remote.type(),
+                today.minusDays(30),
+                null,
+                false,
+                currency);
+    }
+
+    private void confirm(Long id, BankApi.Account remote, String currency) {
+        sync.select(owner, id, new BankApi.Mapping(List.of(confirmed(remote, currency))));
+    }
+
+    @Test
+    void enableBankingHonorsConfirmationUntilReauthorizationContradictsIt() throws Exception {
+        BankApi.Setup setup = enableBankingSetup();
+        URI balances = URI.create("https://api.enablebanking.com/accounts/checking/balances");
+        URI details = URI.create("https://api.enablebanking.com/accounts/checking/details");
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenReturn(json.readTree("{\"balances\":[]}"));
+        when(http.json(eq("GET"), eq(details), anyString(), isNull()))
+                .thenReturn(json.readTree("{\"currency\":\"XXX\"}"));
+        when(http.json(
+                        eq("GET"),
+                        argThat(uri -> uri.getPath().endsWith("/transactions")),
+                        anyString(),
+                        isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"transactions":[{"status":"BOOK","booking_date":"%s","credit_debit_indicator":"CRDT",
+                    "entry_reference":"income","transaction_amount":{"amount":"18.00","currency":"EUR"}}]}
+                    """
+                                        .formatted(day)));
+        Long id = authorizeUnknownCurrency(setup);
+        BankApi.Account discovered = connection().accounts().getFirst();
+        confirm(id, discovered, "EUR");
+        BankApi.Account linked = connection().accounts().getFirst();
+        assertThat(linked.currencyConfirmedManually()).isTrue();
+        assertThat(linked.currency()).isEqualTo("EUR");
+        assertThat(linked.sync()).isNull();
+        assertThat(syncedThrough(linked.accountId())).isEqualTo(today.toString());
+        assertThat(sync.list(owner).reviews()).extracting(BankApi.Review::count).containsExactly(1);
+
+        sync.connect(owner, id, setup);
+        when(http.json(
+                        eq("POST"),
+                        eq(URI.create("https://api.enablebanking.com/sessions")),
+                        anyString(),
+                        any()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"session_id":"renewed","accounts":[{"uid":"checking","currency":"GBP",
+                        "name":"Everyday","identification_hash":"persistent"}]}
+                    """));
+        sync.advance(owner, id, new BankApi.Reply("renewed", consentNonce(id), null));
+        assertThat(connection().accounts()).hasSize(1);
+        BankApi.Account changed = connection().accounts().getFirst();
+        assertThat(changed.key()).isEqualTo(discovered.key());
+        assertThat(changed.accountId()).isEqualTo(linked.accountId());
+        assertThat(changed.sync().problem()).isEqualTo("CURRENCY_CONFLICT");
+        assertThat(changed.canReviewOpening()).isFalse();
+        verify(http)
+                .json(
+                        eq("GET"),
+                        argThat(uri -> uri.getPath().endsWith("/transactions")),
+                        anyString(),
+                        isNull());
+    }
+
+    @Test
+    void enableBankingManualChoiceWorksAfterFailedDetailsAndStopsForADifferentBookedCurrency()
+            throws Exception {
+        BankApi.Setup setup = enableBankingSetup();
+        when(http.json(
+                        eq("GET"),
+                        eq(URI.create("https://api.enablebanking.com/accounts/checking/balances")),
+                        anyString(),
+                        isNull()))
+                .thenReturn(json.readTree("{\"balances\":[]}"));
+        when(http.json(
+                        eq("GET"),
+                        eq(URI.create("https://api.enablebanking.com/accounts/checking/details")),
+                        anyString(),
+                        isNull()))
+                .thenThrow(new BankSyncException(BankSyncException.Code.PROVIDER));
+        when(http.json(
+                        eq("GET"),
+                        argThat(uri -> uri.getPath().endsWith("/transactions")),
+                        anyString(),
+                        isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"transactions":[{"status":"BOOK","booking_date":"%s","credit_debit_indicator":"CRDT",
+                    "entry_reference":"foreign","transaction_amount":{"amount":"18.00","currency":"USD"}}]}
+                    """
+                                        .formatted(day)));
+        Long id = authorizeUnknownCurrency(setup);
+        BankApi.Account remote = connection().accounts().getFirst();
+        assertThat(remote.sync().problem()).isEqualTo("PROVIDER");
+        confirm(id, remote, "EUR");
+        BankApi.Account linked = connection().accounts().getFirst();
+        assertThat(connection().problem()).isNull();
+        assertThat(linked.sync().problem()).isEqualTo("CURRENCY_CONFLICT");
+        assertThat(syncedThrough(linked.accountId())).isNull();
+        assertThat(sync.list(owner).reviews()).isEmpty();
+    }
+
+    @Test
+    void confirmationRequiresAnActiveSupportedCurrencyAndCannotOverrideTheBank() throws Exception {
+        ObjectNode response = multipleBanks();
+        ((ObjectNode) response.at("/accounts/0")).remove("currency");
+        Long id = connect();
+        BankApi.Account remote = connection().accounts().getFirst();
+        assertThat(remote.currency()).isEqualTo("XXX");
+        assertThat(remote.balance()).isNull();
+        currencies.save(Currency.builder().code("XXX").name("Unknown").symbol("?").build());
+        currencies.save(
+                Currency.builder().code("GBP").name("Pound").symbol("£").isActive(false).build());
+        currencies.save(
+                Currency.builder()
+                        .code("CAD")
+                        .name("Token")
+                        .symbol("$")
+                        .type(CurrencyType.CRYPTO)
+                        .build());
+        for (String invalid : List.of("XXX", "ZZZ", "USD", "GBP", "CAD", "XTS", "$", " ", "eur")) {
+            assertThatThrownBy(() -> confirm(id, remote, invalid))
+                    .isInstanceOf(BankSyncException.class)
+                    .hasMessage("CURRENCY_UNKNOWN");
+        }
+        assertThatThrownBy(() -> map(id, null)).hasMessage("CURRENCY_UNKNOWN");
+        assertThatThrownBy(() -> confirm(id, connection().accounts().get(1), "EUR"))
+                .hasMessage("MAPPING");
+        assertThat(accounts.findByUserId(owner)).isEmpty();
+        assertThat(connection().accounts().getFirst()).isEqualTo(remote);
+    }
+
+    @Test
+    void manualCurrencySurvivesAPausedLinkAndSyncAndIsForgottenWhenUnlinked() throws Exception {
+        currencies.save(Currency.builder().code("CAD").name("Canadian dollar").symbol("$").build());
+        ObjectNode response = multipleBanks();
+        ((ObjectNode) response.at("/accounts/0")).put("currency", "$");
+        Long id = connect();
+        BankApi.Account remote = connection().accounts().getFirst();
+        sync.schedule(owner, id, new BankApi.Schedule(false, true));
+
+        mvc.perform(
+                        post(API + "/" + id + "/accounts")
+                                .header("Authorization", "Bearer " + login.getToken())
+                                .header("X-Encryption-Session", login.getEncryptionKey())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        json.writeValueAsString(
+                                                new BankApi.Mapping(
+                                                        List.of(confirmed(remote, "CAD"))))))
+                .andExpect(status().isNoContent());
+        EncryptionContext.setKey(key);
+        BankApi.Account linked = connection().accounts().getFirst();
+        assertThat(linked.currencyConfirmedManually()).isTrue();
+        assertThat(linked.currency()).isEqualTo("CAD");
+        assertThat(accountService.getAccountById(linked.accountId(), owner).getCurrency())
+                .isEqualTo("CAD");
+        assertThat(sync.list(owner).reviews()).isEmpty();
+        sync.schedule(owner, id, new BankApi.Schedule(false, false));
+        sync.sync(owner, id, false);
+        sync.syncAccount(owner, id, remote.key());
+        BankApi.Review review = sync.list(owner).reviews().getFirst();
+        assertThat(imports.reviewTransactions(review.id(), owner))
+                .hasSize(2)
+                .extracting(ImportedTransaction::getCurrency)
+                .containsOnly("CAD");
+        assertThat(connection().accounts().getFirst().currency()).isEqualTo("CAD");
+
+        sync.unlink(owner, id, remote.key());
+        BankApi.Account unlinked = connection().accounts().getFirst();
+        assertThat(unlinked.currencyConfirmedManually()).isFalse();
+        assertThat(unlinked.currency()).isEqualTo("XXX");
+        assertThatThrownBy(() -> map(id, linked.accountId())).hasMessage("CURRENCY_UNKNOWN");
+        BankApi.Selection wrong =
+                new BankApi.Selection(
+                        remote.key(), linked.accountId(), null, null, day, null, false, "EUR");
+        assertThatThrownBy(() -> sync.select(owner, id, new BankApi.Mapping(List.of(wrong))))
+                .hasMessage("MAPPING");
+        assertThat(connection().accounts().getFirst().currency()).isEqualTo("XXX");
+    }
+
+    @Test
+    void autoAddWaitsForACurrencyMatchBeforeTheFirstImport() throws Exception {
+        ObjectNode response = multipleBanks();
+        ObjectNode checking = (ObjectNode) response.at("/accounts/0");
+        checking.remove("currency");
+        Long id = connect();
+        List<BankApi.Account> rows = connection().accounts();
+        // The bank starts reporting a currency between discovery and the first read.
+        checking.put("currency", "GBP");
+        sync.select(
+                owner,
+                id,
+                new BankApi.Mapping(
+                        List.of(confirmed(rows.getFirst(), "EUR"), confirmed(rows.get(1), null)),
+                        true));
+        awaitPosting();
+        BankApi.Account blocked = connection().accounts().getFirst();
+        assertThat(blocked.sync().problem()).isEqualTo("CURRENCY_CONFLICT");
+        assertThat(syncedThrough(blocked.accountId())).isNull();
+        assertThat(transactions.findByAccountId(blocked.accountId())).isEmpty();
+        assertThat(transactions.findByAccountId(connection().accounts().get(1).accountId()))
+                .hasSize(1);
+        assertThat(sync.list(owner).reviews()).isEmpty();
+
+        checking.put("currency", "EUR");
+        sync.syncAccount(owner, id, blocked.key());
+        awaitPosting();
+        assertThat(connection().accounts().getFirst().sync().problem()).isNull();
+        assertThat(syncedThrough(blocked.accountId())).isEqualTo(today.toString());
+        assertThat(transactions.findByAccountId(blocked.accountId())).hasSize(2);
+        assertThat(accountService.getAccountById(blocked.accountId(), owner).getBalance())
+                .isEqualByComparingTo("100.01");
+    }
+
+    @Test
+    void conflictFreezesOnlyThatLinkUntilTheBankConfirmsTheCurrency() throws Exception {
+        ObjectNode response = multipleBanks();
+        ObjectNode checking = (ObjectNode) response.at("/accounts/0");
+        checking.remove("currency");
+        Long id = connect();
+        List<BankApi.Account> rows = connection().accounts();
+        sync.select(
+                owner,
+                id,
+                new BankApi.Mapping(
+                        List.of(confirmed(rows.getFirst(), "EUR"), confirmed(rows.get(1), null))));
+        BankApi.Account linked = connection().accounts().getFirst();
+        Long savings = connection().accounts().get(1).accountId();
+        jdbc.update(
+                "UPDATE bank_account_links SET synced_through=? WHERE connection_id=?",
+                day.toString(),
+                id);
+        for (int i = 0; i < 2; i++) {
+            ((ArrayNode) response.at("/accounts/" + i + "/transactions"))
+                    .addObject()
+                    .put("id", "fresh")
+                    .put("amount", "3.25")
+                    .put("posted", today.atStartOfDay().toEpochSecond(ZoneOffset.UTC));
+        }
+        checking.put("currency", "USD");
+        sync.sync(owner, id, false);
+        BankApi.Account blocked = connection().accounts().getFirst();
+        assertThat(blocked.sync().problem()).isEqualTo("CURRENCY_CONFLICT");
+        assertThat(blocked.balance()).isNull();
+        assertThat(blocked.difference()).isNull();
+        assertThat(blocked.canReviewOpening()).isFalse();
+        assertThatThrownBy(() -> sync.reviewOpening(owner, id, blocked.key()))
+                .hasMessage("CURRENCY_CONFLICT");
+        assertThat(syncedThrough(linked.accountId())).isEqualTo(day.toString());
+        assertThat(syncedThrough(savings)).isEqualTo(today.toString());
+        assertThat(sync.list(owner).reviews())
+                .extracting(BankApi.Review::accountId)
+                .containsExactlyInAnyOrder(linked.accountId(), savings, savings);
+        checking.put("currency", "XXX");
+        sync.syncAccount(owner, id, linked.key());
+        assertThat(connection().accounts().getFirst().sync().problem())
+                .isEqualTo("CURRENCY_CONFLICT");
+        assertThat(syncedThrough(linked.accountId())).isEqualTo(day.toString());
+        checking.put("currency", "EUR");
+        sync.syncAccount(owner, id, linked.key());
+        assertThat(connection().accounts().getFirst().sync().problem()).isNull();
+        assertThat(syncedThrough(linked.accountId())).isEqualTo(today.toString());
+        assertThat(sync.list(owner).reviews())
+                .extracting(BankApi.Review::accountId)
+                .containsExactlyInAnyOrder(
+                        linked.accountId(), linked.accountId(), savings, savings);
     }
 
     @Test
@@ -2083,7 +2538,7 @@ class BankSyncFlowTest {
         JsonNode done = json.readTree("{\"SuccessFlag\":true}");
         JsonNode rows =
                 json.readTree(
-                        "[{\"AccountID\":\"one\",\"AccountName\":\"Daily\",\"Balance\":250.00}]");
+                        "[{\"AccountID\":\"one\",\"AccountName\":\"Daily\",\"BalanceCurrency\":\"EUR\",\"Balance\":250.00}]");
         CyclicBarrier bothReady = new CyclicBarrier(2);
         when(http.json(eq("POST"), any(URI.class), anyString(), any()))
                 .thenAnswer(
@@ -2125,6 +2580,66 @@ class BankSyncFlowTest {
         } finally {
             EncryptionContext.clear();
         }
+    }
+
+    @Test
+    void sophtronUsesConfirmedCurrencyAfterPollingAndChecksTheNextAccountDetails()
+            throws Exception {
+        JsonNode bank =
+                json.readTree("[{\"InstitutionID\":\"123\",\"InstitutionName\":\"Test Bank\"}]");
+        JsonNode start = json.readTree("{\"UserInstitutionID\":\"login-id\",\"JobID\":\"job-id\"}");
+        JsonNode done = json.readTree("{\"SuccessFlag\":true}");
+        JsonNode rows =
+                json.readTree(
+                        """
+                [{"AccountID":"one","AccountName":"Daily","BalanceCurrency":"$","Balance":50}]
+                """);
+        JsonNode unknown = json.readTree("{\"AccountID\":\"one\",\"BalanceCurrency\":\"XXX\"}");
+        JsonNode transactions =
+                json.readTree(
+                        """
+                [{"TransactionID":"1","Type":"Credit","Amount":50,"PostDate":"%s"}]
+                """
+                                .formatted(day));
+        JsonNode conflict = json.readTree("{\"AccountID\":\"one\",\"BalanceCurrency\":\"USD\"}");
+        when(http.json(eq("POST"), any(URI.class), anyString(), any()))
+                .thenReturn(
+                        bank,
+                        start,
+                        done,
+                        rows,
+                        unknown,
+                        start,
+                        done,
+                        rows,
+                        unknown,
+                        transactions,
+                        start,
+                        done,
+                        rows,
+                        conflict);
+        BankApi.Reply poll = new BankApi.Reply(null, null, null);
+        Long id = connectSophtron();
+        sync.advance(owner, id, poll);
+        BankApi.Account remote = connection().accounts().getFirst();
+        assertThat(remote.currency()).isEqualTo("XXX");
+        confirm(id, remote, "EUR");
+        assertThat(connection().polling()).isTrue();
+        sync.advance(owner, id, poll);
+        BankApi.Account linked = connection().accounts().getFirst();
+        assertThat(linked.currency()).isEqualTo("EUR");
+        assertThat(linked.currencyConfirmedManually()).isTrue();
+        assertThat(sync.list(owner).reviews()).extracting(BankApi.Review::count).containsExactly(1);
+        sync.syncAccount(owner, id, remote.key());
+        sync.advance(owner, id, poll);
+        assertThat(connection().accounts().getFirst().sync().problem())
+                .isEqualTo("CURRENCY_CONFLICT");
+        verify(http)
+                .json(
+                        eq("POST"),
+                        argThat(uri -> uri.getPath().contains("/Transaction/")),
+                        anyString(),
+                        any());
     }
 
     @Test

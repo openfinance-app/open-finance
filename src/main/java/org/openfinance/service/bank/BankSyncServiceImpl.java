@@ -83,7 +83,7 @@ class BankSyncServiceImpl implements BankSyncService {
         // Commit the exchanged one-time token before discovery so failed reads are retryable.
         BankConnection saved = store.save(connection, state);
         if (state.pending()) pollIfNeeded(saved, state);
-        else if (!saved.isPaused()) read(saved, state, connector);
+        else if (!saved.isPaused()) read(saved, state, connector, false);
         return new Result(saved.getId(), redirect);
     }
 
@@ -135,13 +135,13 @@ class BankSyncServiceImpl implements BankSyncService {
                     if (!consent && !state.pending() && !connection.isPaused()) {
                         // Finish a Sophtron job and save its result together. A failed write
                         // leaves the pending job available to resume.
-                        read(connection, state, connector);
+                        read(connection, state, connector, false);
                         return null;
                     }
                     if (state.syncAccountKey == null) connection.setProblem(null);
                     BankConnection saved = store.save(connection, state);
                     if (state.pending()) pollIfNeeded(saved, state);
-                    else if (!saved.isPaused()) read(saved, state, connector);
+                    else if (!saved.isPaused()) read(saved, state, connector, consent);
                     return null;
                 });
     }
@@ -221,7 +221,8 @@ class BankSyncServiceImpl implements BankSyncService {
                                                                     .minusDays(1)))) return null;
                     requireReady(state);
                     state.syncAccountKey = key;
-                    if (key != null) state.accountSyncs.remove(key);
+                    if (key != null && state.currencyBlock(key) == null)
+                        state.accountSyncs.remove(key);
                     startSync(connection, state);
                     return null;
                 });
@@ -252,15 +253,21 @@ class BankSyncServiceImpl implements BankSyncService {
                 connection.setProblem(null);
             }
             pollIfNeeded(store.save(connection, state), state);
-        } else read(connection, state, connector);
+        } else read(connection, state, connector, false);
     }
 
-    private void read(BankConnection connection, BankState state, BankConnector connector) {
+    private void read(
+            BankConnection connection,
+            BankState state,
+            BankConnector connector,
+            boolean afterConsent) {
         LocalDate today = ReportingClock.today();
         List<Long> autoAddIds;
         try {
             Map<String, LocalDate> starts = startDates(store.syncLinks(connection, state));
             Snapshot snapshot = connector.read(state, starts, today);
+            if (afterConsent || starts.isEmpty())
+                connector.discoverAccounts(state, starts.keySet());
             autoAddIds = store.apply(connection.getUserId(), connection, state, snapshot, today);
         } catch (BankSyncException ex) {
             problem(connection, state, ex);

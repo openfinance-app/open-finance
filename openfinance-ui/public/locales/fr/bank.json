@@ -149,6 +149,12 @@
     "wait": "En attente de votre banque. Vous pouvez fermer cette fenêtre et revenir plus tard."
   },
   "mapping": {
+    "currencyUnknown": "Devise à confirmer",
+    "confirmCurrency": "Confirmer la devise de {{name}}",
+    "chooseCurrency": "Choisir la devise",
+    "currencyHint": "Choisissez la devise de votre relevé bancaire. Elle sera conservée pour les prochaines synchronisations.",
+    "currencyUnavailable": "Impossible de charger les devises disponibles. Réessayez avant d’associer ce compte.",
+    "confirmedManually": "Confirmée manuellement",
     "title_one": "{{count}} compte à associer",
     "title_other": "{{count}} comptes à associer",
     "hint": "Choisissez ou créez un compte de même devise. N’associez pas les espèces, les cartes de crédit, les prêts ni les placements.",
@@ -257,6 +263,9 @@
     "INVALID_DATA": "Les données bancaires sont illisibles. Vérifiez la connexion et réessayez.",
     "INCOMPLETE": "Certaines données bancaires manquent. Vérifiez les accès auprès du fournisseur et relancez la synchronisation.",
     "MISSING_ACCOUNT": "Un compte associé n’est plus disponible. Vérifiez les accès ou dissociez le compte.",
+    "CURRENCY_UNKNOWN": "La banque n’a pas confirmé la devise du compte. Vérifiez votre relevé et confirmez la devise lors de l’association du compte.",
+    "CURRENCY_CONFLICT": "Les importations de ce compte sont suspendues car la banque indique une autre devise. Vérifiez votre relevé avant de réassocier ce compte.",
+    "MULTIPLE_CURRENCIES": "La banque indique plusieurs devises pour ce compte. Seuls les comptes à devise unique peuvent être associés.",
     "MAPPING": "Choisissez un compte actif, non associé et de même devise (Courant, Épargne, Capital bloqué ou Autre).",
     "PAUSED": "Réactivez la connexion avant la synchronisation.",
     "BUSY": "Une opération bancaire est en cours. Réessayez après sa fin.",

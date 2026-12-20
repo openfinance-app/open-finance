@@ -1,7 +1,6 @@
 package org.openfinance.service.bank;
 
 import static org.openfinance.service.bank.BankData.array;
-import static org.openfinance.service.bank.BankData.currency;
 import static org.openfinance.service.bank.BankData.field;
 import static org.openfinance.service.bank.BankData.hash;
 import static org.openfinance.service.bank.BankData.money;
@@ -115,9 +114,8 @@ class SimpleFinConnector implements BankConnector {
         LocalDate from = starts.values().stream().min(LocalDate::compareTo).orElse(today);
         String accountId = state.syncAccountId();
         int days = "api.banksync.io".equals(access.getHost()) ? 365 : 90;
-        Map<String, List<Entry>> entries = new LinkedHashMap<>();
+        History history = new History();
         boolean partial = false;
-        List<Remote> accounts = new ArrayList<>();
         // Many bridges restrict the history in a single request. Use half-open, non-overlapping
         // windows.
         do {
@@ -132,56 +130,118 @@ class SimpleFinConnector implements BankConnector {
                 query += "&account=" + URLEncoder.encode(accountId, StandardCharsets.UTF_8);
             JsonNode response = http.json("GET", URI.create(base + query), auth, null);
             partial |= hasErrors(response, accountId);
-            Map<String, String> institutions = institutions(response);
-            accounts.clear();
-            for (JsonNode node : array(response, "accounts")) {
-                // Some bridges may return the whole account set even for a filtered request.
-                if (accountId != null && !accountId.equals(text(node, "id"))) continue;
-                String institution = text(node.path("org"), "name");
-                if (institution == null) institution = institutions.get(text(node, "conn_id"));
-                Remote remote = remote(node, access.getHost(), institution);
-                if (remote == null) continue;
-                accounts.add(remote);
-                LocalDate start = starts.get(remote.key());
-                if (start == null) continue;
-                List<Entry> rows =
-                        entries.computeIfAbsent(remote.key(), ignored -> new ArrayList<>());
-                // The protocol allows omission when no transactions are available.
-                if (!node.hasNonNull("transactions")) continue;
-                for (JsonNode tx : array(node, "transactions")) {
-                    if (tx.path("pending").asBoolean()) continue;
-                    if (!tx.path("posted").canConvertToLong())
-                        throw new BankSyncException(Code.INVALID_DATA);
-                    if (tx.path("posted").asLong() == 0) continue;
-                    LocalDate posted =
-                            Instant.ofEpochSecond(tx.path("posted").asLong())
-                                    .atZone(ZoneOffset.UTC)
-                                    .toLocalDate();
-                    if (posted.isBefore(start) || posted.isBefore(from) || !posted.isBefore(until))
-                        continue;
-                    rows.add(
-                            new Entry(
-                                    field(tx, "id"),
-                                    posted,
-                                    money(field(tx, "amount")),
-                                    remote.currency(),
-                                    text(tx, "payee"),
-                                    text(tx, "description"),
-                                    text(tx, "memo")));
-                }
-            }
+            history.addWindow(response, access.getHost(), accountId, starts, from, until);
             // If one account is absent from an earlier window, keep its cursor for a retry.
             for (String key : starts.keySet()) {
                 if (starts.get(key).isBefore(until)
-                        && accounts.stream().noneMatch(a -> key.equals(a.key()))) partial = true;
+                        && history.accounts.stream().noneMatch(a -> key.equals(a.key())))
+                    partial = true;
             }
             from = until;
         } while (!from.isAfter(today));
         if (accountId != null && partial)
             throw new BankSyncException(
-                    accounts.isEmpty() ? Code.MISSING_ACCOUNT : Code.INCOMPLETE);
-        state.replaceAccounts(accounts);
-        return new Snapshot(entries, partial);
+                    history.accounts.isEmpty() ? Code.MISSING_ACCOUNT : Code.INCOMPLETE);
+        return history.snapshot(state, partial);
+    }
+
+    /** Evidence belongs to one read and one account, even when a bridge paginates history. */
+    private final class History {
+        private final List<Remote> accounts = new ArrayList<>();
+        private final Map<String, List<Entry>> entries = new LinkedHashMap<>();
+        private final Map<String, String> units = new HashMap<>();
+        private final Map<String, Code> issues = new HashMap<>();
+
+        void addWindow(
+                JsonNode response,
+                String host,
+                String accountId,
+                Map<String, LocalDate> starts,
+                LocalDate from,
+                LocalDate until) {
+            Map<String, String> institutions = institutions(response);
+            accounts.clear();
+            for (JsonNode node : array(response, "accounts")) {
+                // Some bridges return the whole account set even for a filtered request.
+                if (accountId != null && !accountId.equals(text(node, "id"))) continue;
+                String institution = text(node.path("org"), "name");
+                if (institution == null) institution = institutions.get(text(node, "conn_id"));
+                Remote remote = remote(node, host, institution);
+                if (remote == null) continue;
+                String key = remote.key();
+                if (!remote.needsCurrency()) {
+                    String previous = units.putIfAbsent(key, remote.currency());
+                    if (previous != null && !previous.equals(remote.currency()))
+                        issues.put(key, Code.MULTIPLE_CURRENCIES);
+                }
+                accounts.add(remote);
+                LocalDate start = starts.get(key);
+                if (start == null || issues.containsKey(key)) continue;
+                List<Entry> rows = entries.computeIfAbsent(key, ignored -> new ArrayList<>());
+                addTransactions(
+                        rows, node, remote.currency(), start.isAfter(from) ? start : from, until);
+            }
+        }
+
+        Snapshot snapshot(BankState state, boolean partial) {
+            // SimpleFIN amounts use the account currency. A later window can supply
+            // the missing code, but conflicting windows cannot be combined.
+            for (int i = 0; i < accounts.size(); i++) {
+                Remote remote = accounts.get(i);
+                String key = remote.key();
+                if (issues.containsKey(key)) {
+                    accounts.set(i, remote.withCurrency(Remote.UNKNOWN_CURRENCY));
+                    entries.remove(key);
+                    continue;
+                }
+                if (remote.needsCurrency() && units.containsKey(key)) {
+                    remote = remote.withCurrency(units.get(key));
+                    accounts.set(i, remote);
+                }
+                if (!entries.containsKey(key)) continue;
+                Code issue = state.currencyIssue(remote);
+                if (issue != null) {
+                    issues.put(key, issue);
+                    entries.remove(key);
+                    continue;
+                }
+                String unit = state.resolved(remote).currency();
+                entries.get(key)
+                        .replaceAll(
+                                row ->
+                                        Remote.UNKNOWN_CURRENCY.equals(row.currency())
+                                                ? row.withCurrency(unit)
+                                                : row);
+            }
+            state.replaceAccounts(accounts);
+            return new Snapshot(entries, partial, issues);
+        }
+    }
+
+    private void addTransactions(
+            List<Entry> rows, JsonNode node, String unit, LocalDate from, LocalDate until) {
+        // The protocol allows omission when no transactions are available.
+        if (!node.hasNonNull("transactions")) return;
+        for (JsonNode tx : array(node, "transactions")) {
+            if (tx.path("pending").asBoolean()) continue;
+            if (!tx.path("posted").canConvertToLong())
+                throw new BankSyncException(Code.INVALID_DATA);
+            if (tx.path("posted").asLong() == 0) continue;
+            LocalDate posted =
+                    Instant.ofEpochSecond(tx.path("posted").asLong())
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate();
+            if (posted.isBefore(from) || !posted.isBefore(until)) continue;
+            rows.add(
+                    new Entry(
+                            field(tx, "id"),
+                            posted,
+                            money(field(tx, "amount")),
+                            unit,
+                            text(tx, "payee"),
+                            text(tx, "description"),
+                            text(tx, "memo")));
+        }
     }
 
     private boolean hasErrors(JsonNode response, String accountId) {
@@ -213,6 +273,10 @@ class SimpleFinConnector implements BankConnector {
     private Remote remote(JsonNode node, String host, String institutionName) {
         String id = field(node, "id");
         String name = field(node, "name");
+        // The protocol uses URLs for custom units such as reward points. They cannot
+        // be assigned a fiat currency, and the URL is never followed.
+        String unit = text(node, "currency");
+        if (unit != null && unit.matches("(?i)https?://.+")) return null;
         String type =
                 Objects.toString(
                         text(
@@ -235,15 +299,13 @@ class SimpleFinConnector implements BankConnector {
                 || BankData.excluded(subtype)
                 || type.isBlank() && BankData.excluded(name)
                 || !node.path("holdings").isEmpty() && !deposit) return null;
-        String unit = text(node, "currency");
-        if (unit == null || !unit.matches("[a-zA-Z]{3}")) return null;
         long at = node.path("balance-date").asLong();
         BigDecimal value = money(text(node, "balance"));
         return new Remote(
                 hash(bridge(URI.create("https://" + host)), id),
                 id,
                 name,
-                currency(unit),
+                unit,
                 label.contains("saving") || label.contains("livret") || label.contains("pargne")
                         ? AccountType.SAVINGS
                         : AccountType.CHECKING,
@@ -251,6 +313,7 @@ class SimpleFinConnector implements BankConnector {
                 at > 0 ? Instant.ofEpochSecond(at) : null,
                 null,
                 false,
-                institutionName);
+                institutionName,
+                false);
     }
 }

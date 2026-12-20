@@ -272,14 +272,21 @@ class SophtronConnector implements BankConnector {
                         Map.of("UserInstitutionID", state.session));
         List<Remote> accounts = new ArrayList<>();
         Map<String, List<Entry>> entries = new HashMap<>();
+        Map<String, Code> issues = new HashMap<>();
         for (JsonNode node : array(response, "Accounts", "accounts")) {
-            if (accountId != null && !accountId.equals(text(node, "AccountID", "AccountId")))
+            if (accountId != null
+                    && !accountId.equals(text(node, "AccountID", "AccountId", "accountID")))
                 continue;
-            Remote remote = remote(node, state.name);
+            Remote remote = remote(node, state, issues);
             if (remote == null) continue;
             accounts.add(remote);
             LocalDate since = starts.get(remote.key());
-            if (since != null) entries.put(remote.key(), transactions(state, remote, since, today));
+            if (since == null || issues.containsKey(remote.key())) continue;
+            Code issue = state.currencyIssue(remote);
+            if (issue != null) issues.put(remote.key(), issue);
+            else
+                entries.put(
+                        remote.key(), transactions(state, state.resolved(remote), since, today));
         }
         if (state.institutionId != null
                 && TEST_BANKS.contains(state.institutionId.toLowerCase(Locale.ROOT))) {
@@ -292,42 +299,78 @@ class SophtronConnector implements BankConnector {
             accounts.removeIf(a -> !starts.containsKey(a.key()) && !shown.add(a.name()));
         }
         state.replaceAccounts(accounts);
-        return new Snapshot(entries);
+        return new Snapshot(entries, false, issues);
     }
 
-    private Remote remote(JsonNode node, String institutionName) {
-        String id = field(node, "AccountID", "AccountId");
+    private Remote remote(JsonNode node, BankState state, Map<String, Code> issues) {
+        String id = field(node, "AccountID", "AccountId", "accountID");
+        String key = hash(id);
+        String accountType = text(node, "AccountType", "accountType");
         String kind =
-                Objects.toString(text(node, "AccountType"), "")
+                Objects.toString(accountType, "")
                         + " "
-                        + Objects.toString(text(node, "AccountSubType", "SubType"), "");
-        if (BankData.excluded(text(node, "AccountType"))
+                        + Objects.toString(
+                                text(node, "AccountSubType", "SubType", "accountSubType"), "");
+        if (BankData.excluded(accountType)
                 || BankData.excluded(kind)
-                || kind.isBlank() && BankData.excluded(text(node, "AccountName", "Name")))
+                || kind.isBlank()
+                        && BankData.excluded(text(node, "AccountName", "Name", "accountName")))
             return null;
-        String unit = currency(Objects.toString(text(node, "BalanceCurrency", "Currency"), "USD"));
-        String name = field(node, "AccountName", "Name");
-        String number = text(node, "AccountNumber");
+        String unit = accountCurrency(node, key, issues);
+        if (Remote.UNKNOWN_CURRENCY.equals(unit) && !issues.containsKey(key))
+            unit = detailCurrency(state, id, key, issues);
+        String name = field(node, "AccountName", "Name", "accountName");
+        String number = text(node, "AccountNumber", "accountNumber");
         if (number != null && number.length() > 4)
             name += " ••" + number.substring(number.length() - 4);
         return new Remote(
-                        hash(id),
+                        key,
                         id,
                         name,
                         unit,
                         kind.toLowerCase(Locale.ROOT).contains("saving")
                                 ? AccountType.SAVINGS
                                 : AccountType.CHECKING,
-                        institutionName)
+                        state.name)
                 .withBalance(
-                        money(text(node, "AccountBalance", "Balance")),
+                        money(text(node, "AccountBalance", "Balance", "balance")),
                         text(
                                 node,
                                 "BalanceDate",
                                 "LastUpdated",
+                                "lastUpdated",
                                 "LastUpdatedDate",
                                 "LastUpdateDate"),
                         false);
+    }
+
+    private String accountCurrency(JsonNode node, String key, Map<String, Code> issues) {
+        String balance = currency(text(node, "BalanceCurrency", "balanceCurrency"));
+        String account = currency(text(node, "Currency", "currency"));
+        if (Remote.UNKNOWN_CURRENCY.equals(balance)) return account;
+        if (Remote.UNKNOWN_CURRENCY.equals(account) || balance.equals(account)) return balance;
+        issues.put(key, Code.MULTIPLE_CURRENCIES);
+        return Remote.UNKNOWN_CURRENCY;
+    }
+
+    private String detailCurrency(
+            BankState state, String id, String key, Map<String, Code> issues) {
+        // BalanceCurrency can be just a symbol. Only accept codes for this exact account.
+        if (issues.containsValue(Code.RATE_LIMIT)) return Remote.UNKNOWN_CURRENCY;
+        try {
+            JsonNode details =
+                    post(
+                            state,
+                            "UserInstitutionAccount/GetUserInstitutionAccountByID",
+                            Map.of("AccountID", id));
+            String accountId = text(details, "AccountID", "AccountId", "accountID");
+            if (accountId != null && !id.equals(accountId)) return Remote.UNKNOWN_CURRENCY;
+            return accountCurrency(details, key, issues);
+        } catch (BankSyncException ex) {
+            if (ex.getCode() == Code.AUTHORIZATION) throw ex;
+            if (ex.getCode() == Code.RATE_LIMIT) issues.put(key, ex.getCode());
+            return Remote.UNKNOWN_CURRENCY;
+        }
     }
 
     private List<Entry> transactions(
@@ -356,11 +399,10 @@ class SophtronConnector implements BankConnector {
             String type = Objects.toString(text(tx, "Type", "TransactionType"), "");
             if (type.equalsIgnoreCase("Debit")) amount = amount.abs().negate();
             if (type.equalsIgnoreCase("Credit")) amount = amount.abs();
-            String unit =
-                    currency(
-                            Objects.toString(
-                                    text(tx, "Currency", "TransactionCurrency"),
-                                    account.currency()));
+            String unit = currency(text(tx, "Currency", "currency"));
+            if (Remote.UNKNOWN_CURRENCY.equals(unit))
+                unit = currency(text(tx, "TransactionCurrency", "transactionCurrency"));
+            if (Remote.UNKNOWN_CURRENCY.equals(unit)) unit = account.currency();
             entries.add(
                     new Entry(
                             text(tx, "TransactionID", "TransactionId", "ID"),

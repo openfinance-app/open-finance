@@ -149,6 +149,12 @@
     "wait": "Waiting for your bank. You can close this window and come back later."
   },
   "mapping": {
+    "currencyUnknown": "Currency unconfirmed",
+    "confirmCurrency": "Confirm currency for {{name}}",
+    "chooseCurrency": "Choose currency",
+    "currencyHint": "Choose the currency on your bank statement. Linking saves it for future syncs.",
+    "currencyUnavailable": "Couldn’t load the available currencies. Try again before linking this account.",
+    "confirmedManually": "Confirmed manually",
     "title_one": "{{count}} account available to link",
     "title_other": "{{count}} accounts available to link",
     "hint": "Choose or create an account in the same currency. Leave cash, credit cards, loans and investments unlinked.",
@@ -257,6 +263,9 @@
     "INVALID_DATA": "The bank data could not be read. Check the connection and try again.",
     "INCOMPLETE": "Some bank data is missing. Check access with the provider and sync again.",
     "MISSING_ACCOUNT": "A linked account is no longer available. Check access or unlink the account.",
+    "CURRENCY_UNKNOWN": "The bank did not confirm the account currency. Check your statement and confirm the currency when linking the account.",
+    "CURRENCY_CONFLICT": "Imports for this account are on hold because the bank reported a different currency. Check your statement before linking it again.",
+    "MULTIPLE_CURRENCIES": "The bank reports more than one currency for this account. Only single-currency accounts can be linked.",
     "MAPPING": "Choose an active, unlinked account in the same currency (Checking, Savings, Locked Capital or Other).",
     "PAUSED": "Resume the connection before syncing.",
     "BUSY": "A bank operation is already in progress. Try again after it finishes.",

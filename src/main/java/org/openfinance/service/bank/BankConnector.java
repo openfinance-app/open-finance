@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.openfinance.dto.BankApi.Institution;
 import org.openfinance.dto.BankApi.Reply;
 import org.openfinance.dto.BankApi.Setup;
@@ -19,13 +20,14 @@ interface BankConnector {
             String currency,
             String payee,
             String description,
-            String memo) {}
-
-    record Snapshot(Map<String, List<Entry>> entries, boolean partial) {
-        Snapshot(Map<String, List<Entry>> entries) {
-            this(entries, false);
+            String memo) {
+        Entry withCurrency(String unit) {
+            return new Entry(id, booked, amount, unit, payee, description, memo);
         }
     }
+
+    record Snapshot(
+            Map<String, List<Entry>> entries, boolean partial, Map<String, Code> currencyIssues) {}
 
     Provider provider();
 
@@ -43,6 +45,9 @@ interface BankConnector {
 
     /** Asynchronous refresh can ask for more input before the read. */
     default void refresh(BankState state, List<String> keys) {}
+
+    /** Complete discovery after consent is saved. Linked accounts are read by the normal sync. */
+    default void discoverAccounts(BankState state, Set<String> linked) {}
 
     /** Fetch the current account list and booked entries for selected accounts. */
     Snapshot read(BankState state, Map<String, LocalDate> starts, LocalDate today);

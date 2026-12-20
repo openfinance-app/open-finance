@@ -131,7 +131,8 @@ class BankOverview {
                             true,
                             false,
                             null,
-                            syncs.get(link.getRemoteKey())));
+                            syncs.get(link.getRemoteKey()),
+                            false));
         }
         return rows;
     }
@@ -143,13 +144,21 @@ class BankOverview {
             Account target,
             BankState state,
             BankInstitutions directory) {
+        boolean manual =
+                link != null
+                        && remote.needsCurrency()
+                        && state.confirmedCurrencies.containsKey(remote.key());
+        remote = state.resolved(remote);
         boolean unavailable =
                 link != null
                         && (target == null
                                 || !Boolean.TRUE.equals(target.getIsActive())
-                                || !remote.currency().equals(target.getCurrency())
                                 || !target.getType().supportsBankSync());
-        BigDecimal balance = target == null || unavailable ? null : target.getBalance();
+        boolean blocked =
+                remote.needsCurrency()
+                        || state.currencyBlock(remote.key()) != null
+                        || target != null && !remote.currency().equals(target.getCurrency());
+        BigDecimal balance = target == null || unavailable || blocked ? null : target.getBalance();
         BigDecimal delta =
                 remote.balance() != null && balance != null
                         ? remote.balance().subtract(balance)
@@ -159,8 +168,8 @@ class BankOverview {
                 remote.name(),
                 remote.currency(),
                 remote.type(),
-                remote.balance(),
-                remote.reportedAt(),
+                blocked ? null : remote.balance(),
+                blocked ? null : remote.reportedAt(),
                 link == null ? null : link.getAccountId(),
                 link == null ? null : link.getStartDate(),
                 link == null ? null : link.getEarliestDate(),
@@ -169,10 +178,12 @@ class BankOverview {
                 unavailable,
                 link != null
                         && !unavailable
+                        && !blocked
                         && !state.pending()
                         && openings.correction(connection, link, target, remote) != null,
                 link == null ? directory.suggest(state, remote) : null,
-                link == null ? null : state.accountSyncs.get(remote.key()));
+                state.accountSyncs.get(remote.key()),
+                manual);
     }
 
     private Instant utc(LocalDateTime value) {

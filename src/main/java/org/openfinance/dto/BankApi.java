@@ -98,7 +98,19 @@ public final class BankApi {
             AccountType type,
             @NotNull @PastOrPresent LocalDate since,
             @Positive Long institutionId,
-            boolean skipInstitution) {
+            boolean skipInstitution,
+            @Pattern(regexp = "[A-Z]{3}") String confirmedCurrency) {
+        public Selection(
+                String key,
+                Long accountId,
+                String name,
+                AccountType type,
+                LocalDate since,
+                Long institutionId,
+                boolean skipInstitution) {
+            this(key, accountId, name, type, since, institutionId, skipInstitution, null);
+        }
+
         public Selection(
                 String key, Long accountId, String name, AccountType type, LocalDate since) {
             this(key, accountId, name, type, since, null, false);
@@ -174,7 +186,8 @@ public final class BankApi {
             boolean unavailable,
             boolean canReviewOpening,
             InstitutionMatch institution,
-            AccountSync sync) {}
+            AccountSync sync,
+            boolean currencyConfirmedManually) {}
 
     public record Connection(
             Long id,

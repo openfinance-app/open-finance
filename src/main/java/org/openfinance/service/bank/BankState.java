@@ -38,6 +38,8 @@ final class BankState {
     // Keep the selected account through asynchronous refresh, polling and verification.
     public String syncAccountKey;
     public Map<String, AccountSync> accountSyncs = new HashMap<>();
+    // Keep confirmations separate from provider data so a refresh cannot overwrite either.
+    public Map<String, String> confirmedCurrencies = new HashMap<>();
     public List<Remote> accounts = new ArrayList<>();
 
     record Remote(
@@ -50,14 +52,14 @@ final class BankState {
             Instant balanceAt,
             LocalDate balanceDate,
             boolean availableOnly,
-            String institutionName) {
+            String institutionName,
+            boolean inferredCurrency) {
+        static final String UNKNOWN_CURRENCY = "XXX";
+
         Remote {
-            if (key == null
-                    || id == null
-                    || name == null
-                    || currency == null
-                    || !currency.matches("[A-Z]{3}"))
+            if (key == null || id == null || name == null)
                 throw new BankSyncException(Code.INVALID_DATA);
+            currency = BankData.currency(currency);
         }
 
         Remote(
@@ -67,7 +69,42 @@ final class BankState {
                 String currency,
                 AccountType type,
                 String institutionName) {
-            this(key, id, name, currency, type, null, null, null, false, institutionName);
+            this(key, id, name, currency, type, null, null, null, false, institutionName, false);
+        }
+
+        boolean needsCurrency() {
+            return UNKNOWN_CURRENCY.equals(currency);
+        }
+
+        Remote withInferredCurrency(String unit) {
+            // The original key identifies the link and its imported transactions across renewals.
+            return new Remote(
+                    key,
+                    id,
+                    name,
+                    unit,
+                    type,
+                    null,
+                    null,
+                    null,
+                    false,
+                    institutionName,
+                    !UNKNOWN_CURRENCY.equals(unit));
+        }
+
+        Remote withCurrency(String unit) {
+            return new Remote(
+                    key,
+                    id,
+                    name,
+                    unit,
+                    type,
+                    balance,
+                    balanceAt,
+                    balanceDate,
+                    availableOnly,
+                    institutionName,
+                    inferredCurrency);
         }
 
         Remote withBalance(BigDecimal value, String reported, boolean availableOnly) {
@@ -83,7 +120,8 @@ final class BankState {
                     dateOnly ? null : BankData.instant(reported),
                     dateOnly ? BankData.date(reported) : null,
                     availableOnly,
-                    institutionName);
+                    institutionName,
+                    inferredCurrency);
         }
 
         String reportedAt() {
@@ -96,6 +134,34 @@ final class BankState {
                 .filter(a -> a.key().equals(key))
                 .findFirst()
                 .orElseThrow(() -> new BankSyncException(Code.MISSING_ACCOUNT));
+    }
+
+    Remote resolved(Remote remote) {
+        String confirmed = confirmedCurrencies.get(remote.key());
+        return remote.needsCurrency() && confirmed != null
+                ? remote.withCurrency(confirmed)
+                : remote;
+    }
+
+    Code currencyBlock(String key) {
+        AccountSync sync = accountSyncs.get(key);
+        if (sync == null) return null;
+        if (Code.MULTIPLE_CURRENCIES.name().equals(sync.problem())) return Code.MULTIPLE_CURRENCIES;
+        if (Code.CURRENCY_CONFLICT.name().equals(sync.problem())) return Code.CURRENCY_CONFLICT;
+        return null;
+    }
+
+    Code currencyIssue(Remote remote) {
+        String confirmed = confirmedCurrencies.get(remote.key());
+        if (remote.needsCurrency()) {
+            // A blank response after a conflict is not evidence that the conflict went away.
+            Code block = currencyBlock(remote.key());
+            if (block != null) return block;
+            return confirmed == null ? Code.CURRENCY_UNKNOWN : null;
+        }
+        return confirmed != null && !confirmed.equals(remote.currency())
+                ? Code.CURRENCY_CONFLICT
+                : null;
     }
 
     String syncAccountId() {
@@ -122,10 +188,16 @@ final class BankState {
     }
 
     void finishAccountSync(int count, Code issue) {
-        accountSyncs.put(
-                syncAccountKey,
-                new AccountSync(Instant.now(), count, issue == null ? null : issue.name()));
+        recordAccountSync(syncAccountKey, count, issue);
         clearJob();
+    }
+
+    void recordAccountSync(String key, int count, Code issue) {
+        // A temporary provider error must not clear an earlier currency conflict.
+        Code blocked = currencyBlock(key);
+        if (blocked != null && issue != null && issue != Code.MULTIPLE_CURRENCIES) issue = blocked;
+        accountSyncs.put(
+                key, new AccountSync(Instant.now(), count, issue == null ? null : issue.name()));
     }
 
     void replaceAccounts(List<Remote> updated) {

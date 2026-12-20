@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
+import java.util.Currency;
 import java.util.HexFormat;
 import java.util.Locale;
 import org.openfinance.exception.BankSyncException;
@@ -60,10 +61,17 @@ final class BankData {
         throw new BankSyncException(Code.INVALID_DATA);
     }
 
-    static String currency(String currency) {
-        if (currency == null || !currency.matches("[a-zA-Z]{3}"))
-            throw new BankSyncException(Code.INVALID_DATA);
-        return currency.toUpperCase(Locale.ROOT);
+    /** A symbol, a provider-specific unit or an ISO placeholder is not an account currency. */
+    static String currency(String value) {
+        if (value != null && value.strip().matches("[a-zA-Z]{3}")) {
+            try {
+                Currency unit = Currency.getInstance(value.strip().toUpperCase(Locale.ROOT));
+                if (unit.getDefaultFractionDigits() >= 0) return unit.getCurrencyCode();
+            } catch (IllegalArgumentException ignored) {
+                // Keep the account available for another source of currency information.
+            }
+        }
+        return BankState.Remote.UNKNOWN_CURRENCY;
     }
 
     static BigDecimal money(String value) {

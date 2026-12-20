@@ -12,8 +12,12 @@ import { Button } from '@/components/ui/Button';
 import { DateInput } from '@/components/ui/DateInput';
 import { Input } from '@/components/ui/Input';
 import { SimpleSelect } from '@/components/ui/SimpleSelect';
+import { useCurrencies } from '@/hooks/useCurrency';
 import { useInstitutions } from '@/hooks/useInstitutions';
 import { useToday } from '@/hooks/useReportingCalendar';
+import { cn } from '@/lib/utils';
+import { canLinkBankAccount, hasBankCurrency } from '@/utils/bank-status';
+import { getCurrencyDisplayName } from '@/utils/currency';
 import { getDaysAgo } from '@/utils/date';
 import type { Account } from '@/types/account';
 import { BANK_ACCOUNT_TYPES, type BankAccount, type BankSelection } from '@/types/bank';
@@ -28,6 +32,7 @@ const mappingSchema = z.object({
     z
       .object({
         target: z.string(),
+        confirmedCurrency: z.string(),
         institution: z.string(),
         name: z.string().max(255),
         type: z.enum(BANK_ACCOUNT_TYPES),
@@ -122,6 +127,80 @@ function InstitutionPicker({
   );
 }
 
+export function BankCurrencyWarnings({ accounts }: { accounts: BankAccount[] }) {
+  const { t } = useTranslation('bank');
+  return accounts
+    .filter(account => !account.accountId && !canLinkBankAccount(account))
+    .map(account => (
+      <p key={account.key} role="alert" className="text-sm break-words text-warning">
+        <strong>{account.name}</strong> ·{' '}
+        {t('problem.' + (account.sync?.problem ?? 'CURRENCY_UNKNOWN'), {
+          defaultValue: t('problem.CURRENCY_UNKNOWN'),
+        })}
+      </p>
+    ));
+}
+
+const fiatCodes =
+  typeof Intl.supportedValuesOf === 'function' ? new Set(Intl.supportedValuesOf('currency')) : null;
+
+function BankCurrencyPicker({
+  id,
+  descriptionId,
+  name,
+  value,
+  onChange,
+  busy,
+}: {
+  id: string;
+  descriptionId: string;
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  busy: boolean;
+}) {
+  const { t } = useTranslation('bank');
+  const { t: translateCurrency } = useTranslation('currencies');
+  const { data = [], isLoading, isError } = useCurrencies();
+  const options = data
+    .filter(
+      row =>
+        row.isActive &&
+        row.type === 'FIAT' &&
+        row.code !== 'XXX' &&
+        (fiatCodes?.has(row.code) ?? /^[A-Z]{3}$/.test(row.code))
+    )
+    .map(row => ({
+      id: row.code,
+      icon: (
+        <span aria-hidden="true" className="font-mono font-medium text-text-secondary">
+          {row.symbol}
+        </span>
+      ),
+      name: row.code + ' · ' + getCurrencyDisplayName(row, translateCurrency),
+    }));
+  if (isError || (!isLoading && !options.length)) {
+    return (
+      <p role="alert" className="text-sm text-warning">
+        {t('mapping.currencyUnavailable')}
+      </p>
+    );
+  }
+  return (
+    <BankPicker
+      id={id}
+      descriptionId={descriptionId}
+      label={t('mapping.confirmCurrency', { name })}
+      value={value}
+      onChange={onChange}
+      disabled={busy || isLoading}
+      placeholder={isLoading ? t('common:loading') : t('mapping.chooseCurrency')}
+      searchLabel={t('common:lastUpdated.searchCurrency')}
+      options={options}
+    />
+  );
+}
+
 export function BankMapping({
   available,
   ledger,
@@ -148,6 +227,7 @@ export function BankMapping({
   const defaultSince = getDaysAgo(30, today);
   const {
     register,
+    setValue,
     control,
     handleSubmit,
     formState: { errors },
@@ -158,6 +238,7 @@ export function BankMapping({
       since: null,
       choices: available.map(row => ({
         target: '',
+        confirmedCurrency: '',
         type: row.type,
         name: row.name.slice(0, 255),
         institution: defaultInstitution(row),
@@ -175,23 +256,34 @@ export function BankMapping({
         const since = chosenDate ?? defaultSince;
         const selections = choices.flatMap<BankSelection>((choice, index) => {
           if (!choice.target) return [];
-          const key = available[index].key;
+          const remote = available[index];
+          const manual = !hasBankCurrency(remote);
+          if (manual && !choice.confirmedCurrency) return [];
+          const selection = {
+            key: remote.key,
+            since,
+            ...(manual && { confirmedCurrency: choice.confirmedCurrency }),
+          };
           return [
             choice.target === 'new'
               ? {
-                  key,
-                  since,
+                  ...selection,
                   name: choice.name.trim(),
                   type: choice.type,
-                  ...institutionSelection(available[index], choice.institution),
+                  ...institutionSelection(remote, choice.institution),
                 }
-              : { key, since, accountId: Number(choice.target) },
+              : { ...selection, accountId: Number(choice.target) },
           ];
         });
         if (selections.length) onSelect(selections, autoAdd);
       })}
     >
       <p className="text-sm text-text-secondary max-w-prose">{t('mapping.hint')}</p>
+      {available.some(row => !hasBankCurrency(row)) && (
+        <p id={id + '-currency-hint'} className="text-sm text-text-secondary max-w-prose">
+          {t('mapping.currencyHint')}
+        </p>
+      )}
       <fieldset
         disabled={busy}
         className="min-w-0 divide-y divide-border border-y sm:border-t-0 border-border"
@@ -203,13 +295,15 @@ export function BankMapping({
         </div>
         {available.map((remote, index) => {
           const target = choices[index]?.target;
+          const manual = !hasBankCurrency(remote);
+          const currency = manual ? choices[index]?.confirmedCurrency : remote.currency;
           const suggested = remote.institution;
           const name = id + '-remote-' + index;
           const accounts = ledger.filter(
             account =>
               account.isActive &&
               BANK_ACCOUNT_TYPES.some(type => type === account.type) &&
-              account.currency === remote.currency &&
+              account.currency === currency &&
               !linked.has(account.id) &&
               (!unavailable.has(account.id) || String(account.id) === target)
           );
@@ -217,18 +311,30 @@ export function BankMapping({
             <div className="grid gap-3 py-4" key={remote.key}>
               <div className="grid items-center gap-2 sm:gap-3 sm:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1.1fr)]">
                 <label
-                  htmlFor={name}
-                  className="flex items-center gap-3 min-w-0 text-sm cursor-pointer"
+                  htmlFor={manual ? name + '-currency' : name}
+                  className={cn(
+                    'flex items-center gap-3 min-w-0 text-sm cursor-pointer',
+                    manual && 'sm:col-span-3'
+                  )}
                 >
                   <BankLogo name={suggested?.name ?? bankName} />
                   <span className="min-w-0">
                     <span className="block font-medium break-words">{remote.name}</span>
                     <span className="flex flex-wrap gap-x-1.5 items-baseline text-xs text-text-secondary">
                       {suggested && suggested.name !== bankName && (
-                        <span className="break-words">{suggested.name} ·</span>
+                        <span className="break-words">
+                          {suggested.name}
+                          {(!manual || !currency) && ' ·'}
+                        </span>
                       )}
-                      <span>{remote.currency}</span>
-                      {remote.balance !== null && (
+                      {manual ? (
+                        !currency && (
+                          <span className="text-warning">{t('mapping.currencyUnknown')}</span>
+                        )
+                      ) : (
+                        <span>{currency}</span>
+                      )}
+                      {!manual && remote.balance !== null && (
                         <CurrencyAmount
                           amount={remote.balance}
                           currency={remote.currency}
@@ -239,6 +345,25 @@ export function BankMapping({
                     </span>
                   </span>
                 </label>
+                {manual && (
+                  <Controller
+                    control={control}
+                    name={`choices.${index}.confirmedCurrency`}
+                    render={({ field }) => (
+                      <BankCurrencyPicker
+                        id={name + '-currency'}
+                        descriptionId={id + '-currency-hint'}
+                        name={remote.name}
+                        value={field.value}
+                        onChange={value => {
+                          if (value !== field.value) setValue(`choices.${index}.target`, '');
+                          field.onChange(value);
+                        }}
+                        busy={busy}
+                      />
+                    )}
+                  />
+                )}
                 <ArrowRight
                   className={
                     target
@@ -253,10 +378,14 @@ export function BankMapping({
                   render={({ field }) => (
                     <BankPicker
                       id={name}
-                      label={t('mapping.target', { name: remote.name, currency: remote.currency })}
+                      label={
+                        currency
+                          ? t('mapping.target', { name: remote.name, currency })
+                          : t('mapping.destination')
+                      }
                       value={field.value}
                       onChange={field.onChange}
-                      disabled={busy}
+                      disabled={busy || !currency}
                       placeholder={t('mapping.skip')}
                       searchLabel={t('mapping.search')}
                       options={[

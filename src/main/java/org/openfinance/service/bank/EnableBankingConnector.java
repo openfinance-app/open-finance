@@ -188,8 +188,17 @@ class EnableBankingConnector implements BankConnector {
                         URI.create(API + "/sessions"),
                         bearer(state),
                         Map.of("code", required(reply.code())));
+        String session = field(response, "session_id");
+        Instant expiry = instant(text(response.path("access"), "valid_until"));
+        state.replaceAccounts(sessionAccounts(state, array(response, "accounts")));
+        state.session = session;
+        if (expiry != null) state.validUntil = expiry;
+        return true;
+    }
+
+    private List<Remote> sessionAccounts(BankState state, JsonNode accounts) {
         List<Remote> found = new ArrayList<>();
-        for (JsonNode account : array(response, "accounts")) {
+        for (JsonNode account : accounts) {
             String kind = text(account, "cash_account_type");
             // Closed or blocked accounts may be listed without a readable session UID.
             String uid = text(account, "uid");
@@ -202,33 +211,75 @@ class EnableBankingConnector implements BankConnector {
             String iban = text(account.path("account_id"), "iban");
             if (iban != null && iban.length() > 4)
                 name += " ••" + iban.substring(iban.length() - 4);
-            String unit = currency(field(account, "currency"));
+            String unit = currency(text(account, "currency"));
             String identity = field(account, "identification_hash");
             found.add(
                     new Remote(
-                            hash(state.country, state.institutionId, identity, unit),
+                            accountKey(state, identity, unit),
                             uid,
                             name,
                             unit,
                             "SVGS".equals(kind) ? AccountType.SAVINGS : AccountType.CHECKING,
                             state.name));
         }
-        String session = field(response, "session_id");
-        Instant expiry = instant(text(response.path("access"), "valid_until"));
-        state.replaceAccounts(found);
-        state.session = session;
-        if (expiry != null) state.validUntil = expiry;
-        return true;
+        return found;
     }
 
-    @Override
-    public Snapshot read(BankState state, Map<String, LocalDate> starts, LocalDate today) {
+    private String accountKey(BankState state, String identity, String unit) {
+        String key = hash(state.country, state.institutionId, identity, unit);
+        // A bank can start reporting the actual currency when consent is renewed.
+        if (!Remote.UNKNOWN_CURRENCY.equals(unit)) {
+            String original =
+                    hash(state.country, state.institutionId, identity, Remote.UNKNOWN_CURRENCY);
+            if (state.confirmedCurrencies.containsKey(original)) return original;
+            for (Remote previous : state.accounts) {
+                if (previous.key().equals(original) && previous.currency().equals(unit))
+                    return original;
+            }
+        }
+        return key;
+    }
+
+    private String sessionAuthorization(BankState state) {
         if (state.session == null
                 || state.validUntil == null
                 || !state.validUntil.isAfter(Instant.now()))
             throw new BankSyncException(Code.EXPIRED);
-        String authorization = bearer(state);
+        return bearer(state);
+    }
+
+    private String accountBase(Remote remote) {
+        return API + "/accounts/" + segment(remote.id());
+    }
+
+    @Override
+    public void discoverAccounts(BankState state, Set<String> linked) {
+        if (state.accounts.stream().noneMatch(Remote::needsCurrency)) return;
+        String auth = sessionAuthorization(state);
+        List<Remote> accounts = new ArrayList<>(state.accounts);
+        for (int i = 0; i < accounts.size(); i++) {
+            Remote remote = accounts.get(i);
+            if (!remote.needsCurrency() || linked.contains(remote.key())) continue;
+            try {
+                Remote checked = balance(remote, accountBase(remote), auth);
+                accounts.set(i, checked);
+                if (checked.needsCurrency())
+                    state.recordAccountSync(remote.key(), 0, Code.CURRENCY_UNKNOWN);
+                else state.accountSyncs.remove(remote.key());
+            } catch (BankSyncException ex) {
+                if (ex.getCode() == Code.AUTHORIZATION) throw ex;
+                state.recordAccountSync(remote.key(), 0, ex.getCode());
+                if (ex.getCode() == Code.RATE_LIMIT) break;
+            }
+        }
+        state.replaceAccounts(accounts);
+    }
+
+    @Override
+    public Snapshot read(BankState state, Map<String, LocalDate> starts, LocalDate today) {
+        String authorization = sessionAuthorization(state);
         Map<String, List<Entry>> entries = new HashMap<>();
+        Map<String, Code> issues = new HashMap<>();
         List<Remote> updated = new ArrayList<>();
         for (Remote remote : state.accounts) {
             LocalDate start = starts.get(remote.key());
@@ -236,22 +287,80 @@ class EnableBankingConnector implements BankConnector {
                 updated.add(remote);
                 continue;
             }
-            String base = API + "/accounts/" + segment(remote.id());
-            updated.add(balance(remote, base, authorization));
-            entries.put(remote.key(), transactions(base, authorization, start, today));
+            String base = accountBase(remote);
+            Remote checked;
+            try {
+                checked = checkedBalance(state, remote, base, authorization);
+            } catch (BankSyncException ex) {
+                if (ex.getCode() != Code.MULTIPLE_CURRENCIES
+                        && ex.getCode() != Code.CURRENCY_CONFLICT) throw ex;
+                updated.add(remote.withBalance(null, null, false));
+                issues.put(remote.key(), ex.getCode());
+                continue;
+            }
+            updated.add(checked);
+            Code issue = state.currencyIssue(checked);
+            if (issue != null) {
+                issues.put(remote.key(), issue);
+                continue;
+            }
+            List<Entry> rows = transactions(base, authorization, start, today);
+            if (checked.inferredCurrency()
+                    && rows.stream()
+                            .anyMatch(
+                                    row ->
+                                            !Remote.UNKNOWN_CURRENCY.equals(row.currency())
+                                                    && !checked.currency().equals(row.currency())))
+                issues.put(remote.key(), Code.MULTIPLE_CURRENCIES);
+            else entries.put(remote.key(), rows);
         }
         state.replaceAccounts(updated);
-        return new Snapshot(entries);
+        return new Snapshot(entries, false, issues);
+    }
+
+    private Remote checkedBalance(BankState state, Remote remote, String base, String auth) {
+        try {
+            return balance(remote, base, auth);
+        } catch (BankSyncException ex) {
+            // A failed optional lookup must not defeat an explicit confirmation.
+            // Authorization, rate limits and contradictory amounts still stop the read.
+            if ((remote.needsCurrency() || remote.inferredCurrency())
+                    && state.confirmedCurrencies.containsKey(remote.key())
+                    && (ex.getCode() == Code.PROVIDER || ex.getCode() == Code.INVALID_SETUP))
+                return remote.withInferredCurrency(Remote.UNKNOWN_CURRENCY);
+            throw ex;
+        }
     }
 
     private Remote balance(Remote remote, String base, String auth) {
-        JsonNode response = http.json("GET", URI.create(base + "/balances"), auth, null);
-        JsonNode amounts = array(response, "balances");
+        JsonNode amounts;
+        try {
+            amounts =
+                    array(http.json("GET", URI.create(base + "/balances"), auth, null), "balances");
+        } catch (BankSyncException ex) {
+            if (!(remote.needsCurrency() || remote.inferredCurrency())
+                    || ex.getCode() == Code.AUTHORIZATION
+                    || ex.getCode() == Code.RATE_LIMIT) throw ex;
+            String details = detailCurrency(base, auth);
+            if (Remote.UNKNOWN_CURRENCY.equals(details)) throw ex;
+            return remote.withInferredCurrency(details);
+        }
+        String unit = balanceCurrency(amounts);
+        if (Remote.UNKNOWN_CURRENCY.equals(unit)
+                && (remote.needsCurrency() || remote.inferredCurrency()))
+            unit = detailCurrency(base, auth);
+        if (!remote.needsCurrency()
+                && !Remote.UNKNOWN_CURRENCY.equals(unit)
+                && !remote.currency().equals(unit))
+            throw new BankSyncException(Code.CURRENCY_CONFLICT);
+        if (remote.needsCurrency() || remote.inferredCurrency())
+            remote = remote.withInferredCurrency(unit);
+        if (remote.needsCurrency()) return remote;
         for (String kind : BALANCES) {
             for (JsonNode item : amounts) {
                 JsonNode amount = item.path("balance_amount");
                 if (kind.equals(text(item, "balance_type"))
-                        && remote.currency().equals(text(amount, "currency"))) {
+                        && remote.currency().equalsIgnoreCase(text(amount, "currency"))) {
                     return remote.withBalance(
                             money(field(amount, "amount")),
                             text(item, "last_change_date_time", "reference_date"),
@@ -260,6 +369,23 @@ class EnableBankingConnector implements BankConnector {
             }
         }
         return remote.withBalance(null, null, false);
+    }
+
+    private String balanceCurrency(JsonNode balances) {
+        // XXX can also mean a multi-currency account. Inspect all amounts before
+        // choosing a preferred balance type, even if a booked balance came first.
+        Set<String> units = new HashSet<>();
+        for (JsonNode item : balances) {
+            String unit = currency(text(item.path("balance_amount"), "currency"));
+            if (!Remote.UNKNOWN_CURRENCY.equals(unit)) units.add(unit);
+        }
+        if (units.size() > 1) throw new BankSyncException(Code.MULTIPLE_CURRENCIES);
+        return units.isEmpty() ? Remote.UNKNOWN_CURRENCY : units.iterator().next();
+    }
+
+    private String detailCurrency(String base, String auth) {
+        JsonNode details = http.json("GET", URI.create(base + "/details"), auth, null);
+        return currency(text(details, "currency"));
     }
 
     private List<Entry> transactions(String base, String auth, LocalDate since, LocalDate today) {
@@ -310,7 +436,7 @@ class EnableBankingConnector implements BankConnector {
                 text(tx, "entry_reference"),
                 date(field(tx, "booking_date", "value_date", "transaction_date")),
                 debit ? value.negate() : value,
-                currency(field(amount, "currency")),
+                currency(text(amount, "currency")),
                 party,
                 description,
                 null);

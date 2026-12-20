@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,6 +26,7 @@ import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +42,7 @@ import org.openfinance.dto.BankApi.ChallengeKind;
 import org.openfinance.dto.BankApi.Reply;
 import org.openfinance.dto.BankApi.Selection;
 import org.openfinance.dto.BankApi.Setup;
+import org.openfinance.entity.AccountType;
 import org.openfinance.entity.BankConnection.Provider;
 import org.openfinance.exception.BankSyncException;
 import org.openfinance.service.bank.BankConnector.Entry;
@@ -245,6 +248,40 @@ class BankConnectorTest {
                 .containsExactly(
                         "start-date=" + start + "&end-date=" + boundary,
                         "start-date=" + boundary + "&end-date=" + (boundary + 86400));
+    }
+
+    @Test
+    void simpleFinResolvesMissingWindowCodesAndRejectsConflictingWindows() throws Exception {
+        SimpleFinConnector connector = new SimpleFinConnector(http);
+        state.secret = "https://user:pass@bridge.simplefin.org/simplefin";
+        String key = BankData.hash("SimpleFIN Bridge", "one");
+        LocalDate since = today.minusDays(91);
+        JsonNode missing =
+                json.readTree(
+                        """
+                {"accounts":[{"id":"one","name":"Checking","currency":"XXX","transactions":[
+                    {"id":"early","posted":%d,"amount":"-1.10"}]}]}
+                """
+                                .formatted(since.atStartOfDay().toEpochSecond(ZoneOffset.UTC)));
+        JsonNode euro =
+                json.readTree(
+                        """
+                {"accounts":[{"id":"one","name":"Checking","currency":"EUR"}]}
+                """);
+        JsonNode dollar =
+                json.readTree(
+                        """
+                {"accounts":[{"id":"one","name":"Checking","currency":"USD"}]}
+                """);
+        when(http.json(eq("GET"), any(), anyString(), isNull()))
+                .thenReturn(missing, euro, euro, dollar);
+        Snapshot resolved = connector.read(state, Map.of(key, since), today);
+        assertThat(resolved.entries().get(key)).extracting(Entry::currency).containsExactly("EUR");
+        assertThat(state.account(key).currency()).isEqualTo("EUR");
+        Snapshot mixed = connector.read(state, Map.of(key, since), today);
+        assertThat(mixed.currencyIssues())
+                .containsEntry(key, BankSyncException.Code.MULTIPLE_CURRENCIES);
+        assertThat(state.account(key).needsCurrency()).isTrue();
     }
 
     @Test
@@ -488,6 +525,208 @@ class BankConnectorTest {
     }
 
     @Test
+    void enableBankingTreatsInvalidSessionCodesAsUnresolvedAndKeepsValidSiblings()
+            throws Exception {
+        startEnableBankingConsent("https://auth.enablebanking.com/consent");
+        EnableBankingConnector connector = new EnableBankingConnector(http);
+        when(http.json(
+                        eq("POST"),
+                        eq(URI.create("https://api.enablebanking.com/sessions")),
+                        anyString(),
+                        any()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"session_id":"one","accounts":[
+                      {"uid":"a","currency":"$","identification_hash":"1"},
+                      {"uid":"b","currency":"zzz","identification_hash":"2"},
+                      {"uid":"c","currency":"   ","identification_hash":"3"},
+                      {"uid":"d","currency":" cad ","identification_hash":"4"}]}
+                    """));
+        connector.complete(state, new Reply("accepted", state.authState, null));
+        assertThat(state.accounts)
+                .extracting(Remote::currency)
+                .containsExactly("XXX", "XXX", "XXX", "CAD");
+    }
+
+    @Test
+    void enableBankingDiscoversOneCurrencyAcrossBalanceTypesAndKeepsTheKeyOnRenewal()
+            throws Exception {
+        String url = "https://auth.enablebanking.com/consent";
+        startEnableBankingConsent(url);
+        EnableBankingConnector connector = new EnableBankingConnector(http);
+        URI sessions = URI.create("https://api.enablebanking.com/sessions");
+        when(http.json(eq("POST"), eq(sessions), anyString(), any()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"session_id":"one","accounts":[
+                      {"uid":"everyday","identification_hash":"a"},
+                      {"uid":"other","currency":"EUR","identification_hash":"b"}]}
+                    """),
+                        json.readTree(
+                                """
+                    {"session_id":"two","accounts":[
+                      {"uid":"renewed","currency":"USD","identification_hash":"a"}]}
+                    """));
+        connector.complete(state, new Reply("accepted", state.authState, null));
+        Remote original = state.accounts.getFirst();
+        assertThat(original.currency()).isEqualTo("XXX");
+        URI balances = URI.create("https://api.enablebanking.com/accounts/everyday/balances");
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"balances":[
+                      {"balance_type":"ITAV","balance_amount":{"amount":"500","currency":"USD"}},
+                      {"balance_type":"CLBD","reference_date":"2026-01-16",
+                       "balance_amount":{"amount":"25.40","currency":"usd"}},
+                      {"balance_type":"ITBD","balance_amount":{"amount":"100","currency":"XXX"}}]}
+                    """));
+        connector.discoverAccounts(state, Set.of());
+        Remote resolved = state.account(original.key());
+        assertThat(resolved.currency()).isEqualTo("USD");
+        assertThat(resolved.balance()).isEqualByComparingTo("25.40");
+        assertThat(resolved.balanceDate()).isEqualTo(today);
+        assertThat(resolved.availableOnly()).isFalse();
+        assertThat(state.accounts.getLast().balance()).isNull();
+        verify(http, times(2)).json(eq("GET"), any(), anyString(), isNull());
+
+        state.authState = "renew";
+        state.started = Instant.now();
+        connector.complete(state, new Reply("new-code", state.authState, null));
+        assertThat(state.account(original.key()).id()).isEqualTo("renewed");
+        assertThat(state.account(original.key()).currency()).isEqualTo("USD");
+    }
+
+    private Remote unlinkedEnableBankingAccount() throws Exception {
+        Setup setup = enableBankingSetup(KeyPairGenerator.getInstance("RSA").generateKeyPair());
+        state.clientId = setup.clientId();
+        state.secret = setup.secret();
+        state.session = "session";
+        state.validUntil = Instant.now().plusSeconds(1200);
+        Remote remote =
+                new Remote("key", "current", "Current", "XXX", AccountType.CHECKING, "Bank");
+        state.accounts = List.of(remote);
+        return remote;
+    }
+
+    @Test
+    void enableBankingUsesDetailsWhenBalancesAreUnspecifiedWithoutRelabelingAnAmount()
+            throws Exception {
+        Remote remote = unlinkedEnableBankingAccount();
+        EnableBankingConnector connector = new EnableBankingConnector(http);
+        URI balances = URI.create("https://api.enablebanking.com/accounts/current/balances");
+        URI details = URI.create("https://api.enablebanking.com/accounts/current/details");
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"balances":[{"balance_type":"ITBD","balance_amount":{"amount":"90.00","currency":"XXX"}}]}
+                    """),
+                        json.readTree("{\"balances\":[]}"));
+        when(http.json(eq("GET"), eq(details), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree("{\"currency\":\"chf\"}"),
+                        json.readTree("{\"currency\":\"XXX\"}"));
+        connector.discoverAccounts(state, Set.of());
+        Remote checked = state.account(remote.key());
+        assertThat(checked.currency()).isEqualTo("CHF");
+        assertThat(checked.balance()).isNull();
+        state.accounts = List.of(remote);
+        connector.discoverAccounts(state, Set.of());
+        assertThat(state.account(remote.key()).needsCurrency()).isTrue();
+        assertThat(state.accountSyncs.get(remote.key()).problem()).isEqualTo("CURRENCY_UNKNOWN");
+        state.validUntil = Instant.EPOCH;
+        assertThatThrownBy(() -> connector.discoverAccounts(state, Set.of()))
+                .isInstanceOf(BankSyncException.class)
+                .hasMessage("EXPIRED");
+        verify(http, times(2)).json(eq("GET"), eq(details), anyString(), isNull());
+        verify(http, times(2)).json(eq("GET"), eq(balances), anyString(), isNull());
+    }
+
+    @Test
+    void enableBankingChecksDetailsForMalformedCurrencyAndStopsAtTheRateLimit() throws Exception {
+        Remote current = unlinkedEnableBankingAccount();
+        Remote savings =
+                new Remote("reserve", "reserve", "Savings", "XXX", AccountType.SAVINGS, "Bank");
+        Remote deposit =
+                new Remote("other", "other", "Deposit", "XXX", AccountType.SAVINGS, "Bank");
+        state.accounts = List.of(current, savings, deposit);
+        URI balances = URI.create("https://api.enablebanking.com/accounts/current/balances");
+        URI reserve = URI.create("https://api.enablebanking.com/accounts/reserve/balances");
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"balances":[{"balance_type":"ITBD","balance_amount":{"amount":"0","currency":"ZZZ"}}]}
+                    """));
+        when(http.json(eq("GET"), eq(reserve), anyString(), isNull()))
+                .thenThrow(new BankSyncException(BankSyncException.Code.RATE_LIMIT));
+        when(http.json(
+                        eq("GET"),
+                        eq(URI.create("https://api.enablebanking.com/accounts/current/details")),
+                        anyString(),
+                        isNull()))
+                .thenReturn(json.readTree("{\"currency\":\"EUR\"}"));
+        EnableBankingConnector connector = new EnableBankingConnector(http);
+        connector.discoverAccounts(state, Set.of());
+        assertThat(state.accounts)
+                .containsExactly(current.withInferredCurrency("EUR"), savings, deposit);
+        assertThat(state.accountSyncs).doesNotContainKey("key");
+        assertThat(state.accountSyncs.get("reserve").problem()).isEqualTo("RATE_LIMIT");
+        assertThat(state.accountSyncs).doesNotContainKey("other");
+        verify(http, times(3)).json(eq("GET"), any(), anyString(), isNull());
+    }
+
+    @Test
+    void enableBankingRejectsNewCurrencyConflictsAndDoesNotReadUnselectedAccounts()
+            throws Exception {
+        Remote remote = unlinkedEnableBankingAccount().withInferredCurrency("EUR");
+        Remote other = new Remote("other", "other", "Savings", "XXX", AccountType.SAVINGS, "Bank");
+        state.accounts = List.of(remote, other);
+        state.syncAccountKey = remote.key();
+        EnableBankingConnector connector = new EnableBankingConnector(http);
+        URI balances = URI.create("https://api.enablebanking.com/accounts/current/balances");
+        when(http.json(eq("GET"), eq(balances), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"balances":[{"balance_type":"CLBD","balance_amount":{"amount":"9","currency":"USD"}}]}
+                    """),
+                        json.readTree(
+                                """
+                    {"balances":[{"balance_type":"CLBD","balance_amount":{"amount":"8","currency":"EUR"}}]}
+                    """));
+        URI transactions =
+                URI.create(
+                        "https://api.enablebanking.com/accounts/current/transactions?transaction_status=BOOK&date_from="
+                                + today
+                                + "&date_to="
+                                + today);
+        when(http.json(eq("GET"), eq(transactions), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"transactions":[{"status":"BOOK","booking_date":"2026-01-16","credit_debit_indicator":"CRDT",
+                      "transaction_amount":{"amount":"8","currency":"USD"}}]}
+                    """));
+        for (BankSyncException.Code problem :
+                List.of(
+                        BankSyncException.Code.CURRENCY_CONFLICT,
+                        BankSyncException.Code.MULTIPLE_CURRENCIES)) {
+            Snapshot result = connector.read(state, Map.of(remote.key(), today), today);
+            assertThat(result.currencyIssues())
+                    .containsOnlyKeys(remote.key())
+                    .containsEntry(remote.key(), problem);
+            assertThat(result.entries()).isEmpty();
+            assertThat(state.accounts.getLast()).isEqualTo(other);
+        }
+        verify(http, times(3)).json(eq("GET"), any(), anyString(), isNull());
+        verify(http).json(eq("GET"), eq(transactions), anyString(), isNull());
+    }
+
+    @Test
     void sophtronSupportsSuccessiveChallengesAndSignsTheEndpointName() throws Exception {
         SophtronConnector connector = new SophtronConnector(http, json);
         String secret =
@@ -629,6 +868,85 @@ class BankConnectorTest {
         assertThat(state.pending()).isFalse();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"bridge.simplefin.org", "api.banksync.io", "app.lunchflow.app"})
+    void simpleFinKeepsDepositsWithUnknownCurrenciesWithoutGuessing(String host) throws Exception {
+        state.secret = "https://sample:secret@" + host + "/simplefin";
+        when(http.json(eq("GET"), any(), anyString(), isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"accounts":[
+                      {"id":"1","name":"Checking","balance":"12"},
+                      {"id":"2","name":"Savings","currency":" "},
+                      {"id":"3","name":"Checking","currency":"xxx"},
+                      {"id":"4","name":"Savings","currency":"ZZZ"},
+                      {"id":"5","name":"Checking","currency":"$"},
+                      {"id":"6","name":"Checking","currency":" eur "},
+                      {"id":"7","name":"Credit card","currency":null},
+                      {"id":"8","name":"Miles","currency":"https://example.invalid/miles"}]}
+                    """));
+
+        Snapshot discovery = new SimpleFinConnector(http).read(state, Map.of(), today);
+
+        assertThat(discovery.entries()).isEmpty();
+        assertThat(state.accounts)
+                .extracting(Remote::currency)
+                .containsExactly("XXX", "XXX", "XXX", "XXX", "XXX", "EUR");
+        verify(http).json(eq("GET"), any(), anyString(), isNull());
+    }
+
+    @Test
+    void sophtronUsesOnlyExplicitCodesFromTheAccountOrItsOwnDetails() throws Exception {
+        state.secret = "dGVzdA==";
+        state.clientId = "user";
+        state.session = "mock";
+        URI list =
+                URI.create(
+                        "https://api.sophtron.com/api/UserInstitution/GetUserInstitutionAccounts");
+        URI details =
+                URI.create(
+                        "https://api.sophtron.com/api/UserInstitutionAccount/GetUserInstitutionAccountByID");
+        when(http.json(eq("POST"), eq(list), anyString(), any()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    [{"AccountID":"one","AccountName":"Daily","BalanceCurrency":"$"},
+                     {"AccountID":"two","AccountName":"Savings","BalanceCurrency":"XXX","Currency":"cad"},
+                     {"AccountID":"three","AccountName":"Other","BalanceCurrency":""},
+                     {"AccountID":"four","AccountName":"Reserve"},
+                     {"AccountID":"five","AccountName":"Travel","BalanceCurrency":"ZZZ"}]
+                    """));
+        when(http.json(eq("POST"), eq(details), anyString(), eq(Map.of("AccountID", "one"))))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"accountID":"one","balanceCurrency":" nzd "}
+                    """));
+        when(http.json(eq("POST"), eq(details), anyString(), eq(Map.of("AccountID", "three"))))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"AccountID":"three","BalanceCurrency":"$"}
+                    """));
+        when(http.json(eq("POST"), eq(details), anyString(), eq(Map.of("AccountID", "four"))))
+                .thenThrow(new BankSyncException(BankSyncException.Code.PROVIDER));
+        when(http.json(eq("POST"), eq(details), anyString(), eq(Map.of("AccountID", "five"))))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"AccountID":"other","BalanceCurrency":"EUR"}
+                    """));
+
+        Snapshot discovery = new SophtronConnector(http, json).read(state, Map.of(), today);
+
+        assertThat(discovery.entries()).isEmpty();
+        assertThat(state.accounts)
+                .extracting(Remote::currency)
+                .containsExactly("NZD", "CAD", "XXX", "XXX", "XXX");
+        verify(http, times(4)).json(eq("POST"), eq(details), anyString(), any());
+    }
+
     @Test
     void sophtronReadsBalancesAndTransactionsWithNormalizedJsonDecimals() throws Exception {
         SophtronConnector connector = new SophtronConnector(http, json);
@@ -642,7 +960,7 @@ class BankConnectorTest {
                         reader.readTree(
                                 """
                         [{"AccountID":"deposit","AccountType":"Checking","AccountName":"Primary",
-                          "BalanceCurrency":"","Balance":1000.00,"LastUpdated":"2026-01-16T11:00:00.123Z"}]
+                          "BalanceCurrency":"USD","Balance":1000.00,"LastUpdated":"2026-01-16T11:00:00.123Z"}]
                         """),
                         reader.readTree(
                                 """
@@ -678,10 +996,10 @@ class BankConnectorTest {
         JsonNode rows =
                 json.readTree(
                         """
-            [{"AccountID":"copy","AccountType":"Checking","AccountName":"Daily","AccountNumber":"1234"},
-             {"AccountID":"linked","AccountType":"Checking","AccountName":"Daily","AccountNumber":"1234"},
-             {"AccountID":"s1","AccountType":"Savings","AccountName":"Savings","AccountNumber":"5678"},
-             {"AccountID":"s2","AccountType":"Savings","AccountName":"Savings","AccountNumber":"5678"}]
+            [{"AccountID":"copy","AccountType":"Checking","AccountName":"Daily","AccountNumber":"1234","Currency":"USD"},
+             {"AccountID":"linked","AccountType":"Checking","AccountName":"Daily","AccountNumber":"1234","Currency":"USD"},
+             {"AccountID":"s1","AccountType":"Savings","AccountName":"Savings","AccountNumber":"5678","Currency":"USD"},
+             {"AccountID":"s2","AccountType":"Savings","AccountName":"Savings","AccountNumber":"5678","Currency":"USD"}]
             """);
         when(http.json(eq("POST"), any(), anyString(), any()))
                 .thenReturn(rows, json.createArrayNode(), rows);

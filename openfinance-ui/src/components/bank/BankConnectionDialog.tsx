@@ -5,10 +5,15 @@ import { useNavigate } from 'react-router';
 import { Check, Loader2 } from 'lucide-react';
 import { BankDiscovery, type DiscoveryState } from '@/components/bank/BankDiscovery';
 import { services, type BankService } from '@/utils/bank-discovery';
-import { bankSyncStatus } from '@/utils/bank-status';
+import {
+  bankSyncStatus,
+  canLinkBankAccount,
+  hasBankCurrency,
+  hasCurrencyProblem,
+} from '@/utils/bank-status';
 import { BankLogo } from '@/components/bank/BankLogo';
 import { AccountDetailsLink } from '@/components/bank/BankLinks';
-import { BankMapping } from '@/components/bank/BankMapping';
+import { BankCurrencyWarnings, BankMapping } from '@/components/bank/BankMapping';
 import { BankSetupForm } from '@/components/bank/BankSetupForm';
 import { BankVerification } from '@/components/bank/BankVerification';
 import { AppLogo } from '@/components/ui/AppLogo';
@@ -71,7 +76,10 @@ function SyncResult({
               {processing ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                !bank.paused && <Check className="size-5 text-success" aria-hidden="true" />
+                !bank.paused &&
+                !linked.some(hasCurrencyProblem) && (
+                  <Check className="size-5 text-success" aria-hidden="true" />
+                )
               )}
               {processing
                 ? t('posting')
@@ -100,8 +108,16 @@ function SyncResult({
                     </p>
                     <p className="text-sm text-text-secondary">
                       {target && target.name !== account.name && account.name + ' · '}
-                      {account.currency}
+                      {hasBankCurrency(account) ? account.currency : t('mapping.currencyUnknown')}
+                      {account.currencyConfirmedManually && (
+                        <> · {t('mapping.confirmedManually')}</>
+                      )}
                     </p>
+                    {!accountKey && hasCurrencyProblem(account) && (
+                      <p role="alert" className="text-sm text-warning">
+                        {t('problem.' + account.sync?.problem)}
+                      </p>
+                    )}
                   </div>
                   {review ? (
                     <Button
@@ -175,7 +191,7 @@ export function BankConnectionDialog({
   const provider = flow.step === 'setup' ? flow.provider : bank?.provider;
   // An individual account refresh can still show a problem from the last full sync.
   const pollingProblem = bank?.polling && !bank.syncingAccountKey ? bank.problem : null;
-  const available = bank?.accounts.filter(row => !row.accountId) ?? [];
+  const available = bank?.accounts.filter(canLinkBankAccount) ?? [];
   const status = bank && bankSyncStatus(bank);
   const isMapping =
     flow.step === 'link' &&
@@ -266,6 +282,9 @@ export function BankConnectionDialog({
             )}
           </div>
         </div>
+        {flow.step === 'link' && bank && (status === 'ready' || status === 'attention') && (
+          <BankCurrencyWarnings accounts={bank.accounts} />
+        )}
         {flow.step === 'choose' ? (
           <BankDiscovery
             state={discovery}
@@ -324,7 +343,7 @@ export function BankConnectionDialog({
           </div>
         ) : isMapping ? (
           <BankMapping
-            key={available.map(row => row.key).join(',')}
+            key={available.map(row => row.key + row.currency).join(',')}
             available={available}
             ledger={ledger}
             linked={linked}

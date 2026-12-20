@@ -88,12 +88,18 @@ Link a sample account to a new test account. Leave daily checks off. Disconnect 
 
 ### Link accounts
 
+If the bank omits the account currency, sends an invalid code or uses the [`XXX` placeholder](https://enablebanking.com/docs/faq/#why-is-xxx-returned-as-the-currency-for-some-accounts), Open-Finance looks for a reliable currency code. With Enable Banking, it checks balances and then account details. With Sophtron, it checks the account list and individual account details. SimpleFIN Bridge, BankSync and Lunch Flow supply the currency in the account record. Open-Finance never infers it from your country, your base currency or a symbol such as `$`.
+
+If you see **Currency unconfirmed**, check your bank statement and select **Choose currency**. **Link and sync** saves your choice for that account. If you’re unsure, leave it unlinked. Accounts reporting multiple currencies cannot be linked. You can still link the others.
+
 1. Choose an active, unlinked Open-Finance account in the same currency or select **Create a new account**. You can search existing accounts by name, type, institution or currency. Linking an existing account keeps its type. For a new account, check the suggested **Account type** and change it if needed.
 2. For a new account, check **Institution**. Open-Finance suggests the bank reported for that account. If it’s missing from your list, the form tells you it will be added when you create the account. You can select a different institution or **No institution**. If the provider omits the bank name or several institutions match, choose one yourself. Linking an existing account keeps its institution unchanged.
 3. Set **Import from**. The default is 30 days ago. You can request an earlier date. The bank determines how much history it returns.
 4. Choose how transactions enter the ledger and select **Link and sync**. The option applies to all accounts on this connection. You can change it later on the provider’s tab.
 
 **Sync result** shows how many new transactions the latest sync found. Each account’s review button shows how many transactions you can review, including any saved earlier. Automatically added transactions are marked as posted on the button. To see posted entries across all connections, select **View synced transactions** at the top of the page.
+
+If the bank later reports a different currency, Open-Finance pauses imports for that account and shows a warning. Other accounts continue syncing. Check your bank statement. If the bank corrects its data, sync again to pick up pending transactions. To correct your own choice, unlink the account and link it again in the right currency. Unlinking clears the saved choice and keeps transactions already posted.
 
 On **Accounts**, a gold cloud with sync arrows marks each linked account, even while the connection is paused. On a transaction, the same icon means the entry still needs confirmation. Hover over the icon, focus it with the keyboard, or tap it to see the **Bank sync** label.
 

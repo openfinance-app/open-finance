@@ -1056,6 +1056,139 @@ describe('Bank connections', () => {
     }
   });
 
+  it('requires an explicit currency after consent and resets the destination when it changes', async () => {
+    const user = userEvent.setup();
+    const select = vi.fn();
+    window.history.replaceState({}, '', '/bank-connections?code=example&state=nonce');
+    sessionStorage.setItem(consentKey, '8');
+    showBank({
+      ...bank,
+      provider: 'ENABLE_BANKING',
+      accounts: [{ ...remote, currency: 'XXX', balance: null, balanceAt: null }],
+    });
+    const fiat = { code: 'EUR', name: 'Euro', type: 'FIAT', isActive: true };
+    const account = { id: 21, name: 'Spending', type: 'CHECKING', currency: 'EUR', isActive: true };
+    server.use(
+      http.post(url + '/8/continue', () => new HttpResponse(null, { status: 204 })),
+      http.get('/api/v1/currencies', () =>
+        HttpResponse.json([
+          fiat,
+          { ...fiat, code: 'CAD', name: 'Canadian dollar' },
+          { ...fiat, code: 'XXX' },
+          { ...fiat, code: 'ZZZ' },
+          { ...fiat, code: 'USD', isActive: false },
+          { ...fiat, code: 'BTC', type: 'CRYPTO' },
+        ])
+      ),
+      http.get('/api/v1/accounts', () =>
+        HttpResponse.json([account, { ...account, id: 25, name: 'Travel', currency: 'CAD' }])
+      ),
+      http.post(url + '/8/accounts', async ({ request }) => {
+        select(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderWithProviders(<BankConnectionsPage />);
+    const dialog = within(await screen.findByRole('dialog'));
+    const currency = await dialog.findByRole('combobox', { name: 'Confirm currency for Current' });
+    expect(currency).toHaveTextContent('Choose currency');
+    expect(currency).toHaveAccessibleDescription(/bank statement/);
+    expect(dialog.queryByText('XXX')).not.toBeInTheDocument();
+    expect(dialog.getByRole('combobox', { name: /OpenFinance account/ })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: /Link and sync/ })).toBeDisabled();
+    await user.click(currency);
+    expect(await screen.findAllByRole('option')).toHaveLength(2);
+    await user.click(screen.getByRole('option', { name: /EUR/ }));
+    await user.click(dialog.getByRole('combobox', { name: /Current in EUR/ }));
+    expect(screen.queryByRole('option', { name: /Travel/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Spending/ }));
+    await user.click(currency);
+    await user.click(screen.getByRole('option', { name: /CAD/ }));
+    expect(dialog.getByRole('button', { name: /Link and sync/ })).toBeDisabled();
+    const destination = dialog.getByRole('combobox', { name: /Current in CAD/ });
+    expect(destination).toHaveTextContent('Leave unlinked');
+    await user.click(destination);
+    expect(screen.queryByRole('option', { name: /Spending/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Travel/ }));
+    await user.click(dialog.getByRole('button', { name: 'Link and sync 1 account' }));
+    await waitFor(() =>
+      expect(select).toHaveBeenCalledWith({
+        accounts: [
+          { key: 'remote', accountId: 25, confirmedCurrency: 'CAD', since: expect.any(String) },
+        ],
+        autoAdd: false,
+      })
+    );
+  });
+
+  it('keeps a multi-currency account unlinked while allowing a supported sibling', async () => {
+    const user = userEvent.setup();
+    const select = vi.fn();
+    showBank({
+      ...bank,
+      provider: 'ENABLE_BANKING',
+      accounts: [
+        {
+          ...remote,
+          currency: 'XXX',
+          balance: null,
+          balanceAt: null,
+          sync: { time: '2026-04-04T11:03:00Z', count: 0, problem: 'MULTIPLE_CURRENCIES' },
+        },
+        { ...remote, name: 'Reserve', key: 'second', type: 'SAVINGS' },
+      ],
+    });
+    server.use(
+      http.post(url + '/8/accounts', async ({ request }) => {
+        select(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderWithProviders(<BankConnectionsPage />);
+    await user.click(await screen.findByText(/1 account available to link/));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('combobox', { name: /Current/ })).not.toBeInTheDocument();
+    expect(dialog.getByRole('alert')).toHaveTextContent(/more than one currency for this account/i);
+    await user.click(dialog.getByRole('combobox', { name: /Reserve/ }));
+    await user.click(await screen.findByRole('option', { name: 'Create a new account' }));
+    await user.click(dialog.getByRole('button', { name: 'Link and sync 1 account' }));
+    await waitFor(() =>
+      expect(select).toHaveBeenCalledWith({
+        accounts: [{ key: 'second', name: 'Reserve', type: 'SAVINGS', since: expect.any(String) }],
+        autoAdd: false,
+      })
+    );
+  });
+
+  it('shows conflicts only for the affected account and allows a retry', async () => {
+    const blocked = {
+      ...remote,
+      accountId: 1,
+      currency: 'GBP',
+      balance: null,
+      sync: { time: '2026-04-04T11:03:00Z', count: 0, problem: 'CURRENCY_CONFLICT' },
+    };
+    const healthy = {
+      ...remote,
+      key: 'other',
+      accountId: 2,
+      name: 'Reserve',
+      currencyConfirmedManually: true,
+    };
+    const connection = { ...bank, accounts: [blocked, healthy] };
+    showBank(connection);
+    expect(bankSyncStatus(connection)).toBe('attention');
+    expect(bankSyncStatus(connection, blocked)).toBe('attention');
+    expect(bankSyncStatus(connection, healthy)).toBe('ready');
+    renderWithProviders(<BankConnectionsPage />);
+    const current = within(await screen.findByRole('group', { name: 'Current' }));
+    expect(current.getByRole('alert')).toHaveTextContent(/reported a different currency/);
+    expect(current.getByRole('button', { name: /Sync Current/ })).toBeEnabled();
+    const reserve = within(screen.getByRole('group', { name: 'Reserve' }));
+    expect(reserve.queryByRole('alert')).not.toBeInTheDocument();
+    expect(reserve.getByText(/confirmed manually/i)).toBeVisible();
+  });
+
   it('prevents assigning two sources to one ledger and excludes ineligible accounts', async () => {
     const user = userEvent.setup();
     const selected = vi.fn();

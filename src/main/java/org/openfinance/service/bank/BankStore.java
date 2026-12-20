@@ -5,8 +5,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +21,7 @@ import org.openfinance.entity.Account;
 import org.openfinance.entity.AccountType;
 import org.openfinance.entity.BankAccountLink;
 import org.openfinance.entity.BankConnection;
+import org.openfinance.entity.CurrencyType;
 import org.openfinance.exception.BankSyncException;
 import org.openfinance.exception.BankSyncException.Code;
 import org.openfinance.exception.ResourceNotFoundException;
@@ -28,6 +31,7 @@ import org.openfinance.repository.BankConnectionRepository;
 import org.openfinance.repository.CurrencyRepository;
 import org.openfinance.repository.InstitutionRepository;
 import org.openfinance.service.AccountService;
+import org.openfinance.service.bank.BankConnector.Entry;
 import org.openfinance.service.bank.BankConnector.Snapshot;
 import org.openfinance.service.bank.BankState.Remote;
 import org.openfinance.util.ReportingClock;
@@ -68,8 +72,9 @@ class BankStore {
     public List<BankAccountLink> syncLinks(BankConnection connection, BankState state) {
         if (state.syncAccountKey == null) return links(connection);
         BankAccountLink link = linked(connection, state.syncAccountKey);
-        requireAccount(
-                connection.getUserId(), link.getAccountId(), state.account(link.getRemoteKey()));
+        state.account(link.getRemoteKey());
+        // A retry must be able to read a corrected currency from the provider.
+        activeAccount(connection.getUserId(), link.getAccountId());
         return List.of(link);
     }
 
@@ -111,7 +116,9 @@ class BankStore {
         if (!userId.equals(connection.getUserId())) throw new BankSyncException(Code.MAPPING);
         reserveWrite(connection);
         links.delete(linked(connection, key));
-        if (state.accountSyncs.remove(key) != null) persist(connection, state);
+        state.confirmedCurrencies.remove(key);
+        if (state.currencyBlock(key) != Code.MULTIPLE_CURRENCIES) state.accountSyncs.remove(key);
+        persist(connection, state);
     }
 
     private BankAccountLink linked(BankConnection connection, String key) {
@@ -126,7 +133,9 @@ class BankStore {
         if (state.pending()) throw new BankSyncException(Code.BUSY);
         reserveWrite(connection);
         BankAccountLink link = linked(connection, key);
-        Remote remote = state.account(key);
+        Code block = state.currencyBlock(key);
+        if (block != null) throw new BankSyncException(block);
+        Remote remote = state.resolved(state.account(key));
         Account account = requireAccount(connection.getUserId(), link.getAccountId(), remote);
         return inbox.correction(connection, link, remote, account);
     }
@@ -140,11 +149,11 @@ class BankStore {
         List<BankAccountLink> mapped = new ArrayList<>();
         BankInstitutions directory = new BankInstitutions(institutions, userId);
         for (Selection choice : mapping.accounts()) {
-            Remote remote = state.account(choice.key());
-            if (!keys.add(remote.key())
+            if (!keys.add(choice.key())
                     || choice.since().getYear() < 1900
                     || choice.since().isAfter(ReportingClock.today()))
                 throw new BankSyncException(Code.MAPPING);
+            Remote remote = selectionAccount(state, choice);
             Long accountId = choice.accountId();
             if (accountId == null)
                 accountId =
@@ -161,9 +170,32 @@ class BankStore {
             mapped.add(link);
         }
         links.saveAll(mapped);
-        if (mapping.autoAdd() == null) return connection;
-        connection.setAutoAdd(mapping.autoAdd());
-        return connections.saveAndFlush(connection);
+        if (mapping.autoAdd() != null) connection.setAutoAdd(mapping.autoAdd());
+        return persist(connection, state);
+    }
+
+    private Remote selectionAccount(BankState state, Selection choice) {
+        Remote remote = state.account(choice.key());
+        Code block = state.currencyBlock(remote.key());
+        if (block != null) throw new BankSyncException(block);
+        String confirmation = choice.confirmedCurrency();
+        if (!remote.needsCurrency()) {
+            if (confirmation != null) throw new BankSyncException(Code.MAPPING);
+            return remote;
+        }
+        if (confirmation == null
+                || Remote.UNKNOWN_CURRENCY.equals(confirmation)
+                || !confirmation.equals(BankData.currency(confirmation))
+                || currencies
+                        .findByCode(confirmation)
+                        .filter(
+                                unit ->
+                                        unit.getType() == CurrencyType.FIAT
+                                                && Boolean.TRUE.equals(unit.getIsActive()))
+                        .isEmpty()) throw new BankSyncException(Code.CURRENCY_UNKNOWN);
+        state.confirmedCurrencies.put(remote.key(), confirmation);
+        state.accountSyncs.remove(remote.key());
+        return state.resolved(remote);
     }
 
     private Long create(Long owner, Selection choice, Remote remote, Long institutionId) {
@@ -184,14 +216,20 @@ class BankStore {
     }
 
     private Account requireAccount(Long owner, Long accountId, Remote remote) {
+        if (remote.needsCurrency()) throw new BankSyncException(Code.CURRENCY_UNKNOWN);
+        Account account = activeAccount(owner, accountId);
+        if (!remote.currency().equals(account.getCurrency()))
+            throw new BankSyncException(Code.MAPPING);
+        return account;
+    }
+
+    private Account activeAccount(Long owner, Long accountId) {
         Account account =
                 accounts.findByIdAndUserId(accountId, owner)
                         .orElseThrow(() -> new BankSyncException(Code.MAPPING));
         if (!account.getType().supportsBankSync()
                 || !Boolean.TRUE.equals(account.getIsActive())
-                || account.getDeletedDate() != null
-                || !remote.currency().equals(account.getCurrency()))
-            throw new BankSyncException(Code.MAPPING);
+                || account.getDeletedDate() != null) throw new BankSyncException(Code.MAPPING);
         return account;
     }
 
@@ -203,26 +241,28 @@ class BankStore {
             LocalDate today) {
         reserveWrite(connection);
         List<BankAccountLink> mapped = syncLinks(connection, state);
+        Map<String, Code> currencyIssues = new HashMap<>(snapshot.currencyIssues());
         List<Long> autoAddIds = new ArrayList<>();
         // Never post ahead of an unfinished opening review or another in-flight batch.
         boolean autoAdd = connection.isAutoAdd() && !snapshot.partial();
-        Set<Long> waiting =
-                autoAdd
-                        ? inbox.pending(userId).stream()
-                                .map(Review::accountId)
-                                .collect(Collectors.toSet())
-                        : Set.of();
+        Set<Long> waiting = autoAdd ? pendingReviews(userId) : Set.of();
         int count = 0;
         Code issue = snapshot.partial() ? Code.INCOMPLETE : null;
         for (BankAccountLink link : mapped) {
             String key = link.getRemoteKey();
-            if (!snapshot.entries().containsKey(key)
-                    || state.accounts.stream().noneMatch(r -> r.key().equals(key))) {
+            if (currencyIssues.containsKey(key)) continue;
+            List<Entry> rows = snapshot.entries().get(key);
+            if (rows == null || state.accounts.stream().noneMatch(r -> r.key().equals(key))) {
                 issue = Code.MISSING_ACCOUNT;
                 continue;
             }
-            Remote remote = state.account(key);
-            Account target = requireAccount(userId, link.getAccountId(), remote);
+            Remote reported = state.account(key);
+            Account target = activeAccount(userId, link.getAccountId());
+            Code currencyIssue = currencyIssue(state, target, reported, rows);
+            if (currencyIssue != null) {
+                currencyIssues.put(key, currencyIssue);
+                continue;
+            }
             // A partial first window cannot establish the opening position. Retry the full
             // window before reserving any of its transaction IDs.
             if (Boolean.TRUE.equals(link.getOpeningPending()) && snapshot.partial()) continue;
@@ -230,9 +270,9 @@ class BankStore {
                     inbox.stage(
                             connection,
                             link,
-                            remote,
+                            state.resolved(reported),
                             target,
-                            snapshot.entries().get(key),
+                            rows,
                             today,
                             autoAdd && !waiting.contains(link.getAccountId()));
             count += staged.count();
@@ -243,15 +283,44 @@ class BankStore {
                 state.accountSyncs.remove(key);
             }
         }
-        if (state.syncAccountKey != null) {
-            state.finishAccountSync(count, issue);
-        } else {
-            connection.setLastCount(count);
-            connection.setLastAttempt(LocalDateTime.now(ZoneOffset.UTC));
-            if (issue == null) connection.setLastSync(connection.getLastAttempt());
-            connection.setProblem(issue == null ? null : issue.name());
-        }
+        finishSync(connection, state, count, issue, currencyIssues);
         persist(connection, state);
         return autoAddIds;
+    }
+
+    private Set<Long> pendingReviews(Long userId) {
+        return inbox.pending(userId).stream().map(Review::accountId).collect(Collectors.toSet());
+    }
+
+    private void finishSync(
+            BankConnection connection,
+            BankState state,
+            int count,
+            Code issue,
+            Map<String, Code> currencyIssues) {
+        if (state.syncAccountKey != null) {
+            state.finishAccountSync(
+                    count, currencyIssues.getOrDefault(state.syncAccountKey, issue));
+            return;
+        }
+        currencyIssues.forEach((key, code) -> state.recordAccountSync(key, 0, code));
+        connection.setLastCount(count);
+        connection.setLastAttempt(LocalDateTime.now(ZoneOffset.UTC));
+        if (issue == null) connection.setLastSync(connection.getLastAttempt());
+        connection.setProblem(issue == null ? null : issue.name());
+    }
+
+    private Code currencyIssue(
+            BankState state, Account target, Remote reported, List<Entry> entries) {
+        Code issue = state.currencyIssue(reported);
+        if (issue != null) return issue;
+        String unit = target.getCurrency();
+        if (!unit.equals(state.resolved(reported).currency())) return Code.CURRENCY_CONFLICT;
+        if (entries.stream().anyMatch(row -> Remote.UNKNOWN_CURRENCY.equals(row.currency())))
+            return Code.CURRENCY_UNKNOWN;
+        if (state.confirmedCurrencies.containsKey(reported.key())
+                && entries.stream().anyMatch(row -> !unit.equals(row.currency())))
+            return Code.CURRENCY_CONFLICT;
+        return null;
     }
 }

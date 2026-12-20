@@ -13,6 +13,7 @@ import { useCurrencyDisplay } from '@/context/CurrencyDisplayContext';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { cn } from '@/lib/utils';
 import { decimalValue, equalDecimals } from '@/utils/exact-decimal';
+import { hasBankCurrency } from '@/utils/bank-status';
 import type { Account } from '@/types/account';
 import type { BankAccount, BankReview } from '@/types/bank';
 
@@ -94,7 +95,8 @@ export function BankAccountBalance({
             </h3>
             <p className="text-sm text-text-secondary break-words">
               {source && source !== bankName && source !== name && <>{source} · </>}
-              {account.currency}
+              {hasBankCurrency(account) ? account.currency : t('mapping.currencyUnknown')}
+              {account.currencyConfirmedManually && <> · {t('mapping.confirmedManually')}</>}
             </p>
           </div>
         </div>

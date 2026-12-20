@@ -72,6 +72,12 @@ async function signedIn(page: Page, width = 1280, theme = 'light', language = 'e
     if (path === '/config/security') body = { encryptionEnabled: false };
     else if (path === '/users/me') body = user;
     else if (path === '/users/me/base-currency') body = { baseCurrency: 'EUR' };
+    else if (path === '/currencies')
+      body = [
+        { code: 'EUR', name: 'Euro', symbol: '€', type: 'FIAT', isActive: true },
+        { code: 'CAD', name: 'Canadian dollar', symbol: '$', type: 'FIAT', isActive: true },
+        { code: 'USD', name: 'US dollar', symbol: '$', type: 'FIAT', isActive: true },
+      ];
     else if (path === '/users/me/settings')
       body = {
         userId: 1,
@@ -110,6 +116,133 @@ async function signedIn(page: Page, width = 1280, theme = 'light', language = 'e
 }
 
 for (const width of [1440, 390]) {
+  test(`confirming the currency of a new bank account at ${width}px`, async ({ page }, info) => {
+    const fr = width === 390;
+    await signedIn(page, width, fr ? 'dark' : 'light', fr ? 'fr' : 'en');
+    let linked = false;
+    await page.route(/\/api\/v1\/bank-connections(?:\/|$)/, route => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        expect(new URL(request.url()).pathname).toBe('/api/v1/bank-connections/77/accounts');
+        expect(request.postDataJSON()).toEqual({
+          autoAdd: false,
+          accounts: [
+            {
+              key: remote.key,
+              name: remote.name,
+              confirmedCurrency: 'CAD',
+              type: 'CHECKING',
+              since: expect.any(String),
+            },
+          ],
+        });
+        linked = true;
+        return route.fulfill({ status: 204 });
+      }
+      const bank = {
+        id: 77,
+        name: 'Test Bank',
+        provider: fr ? 'ENABLE_BANKING' : 'SIMPLEFIN',
+        paused: false,
+        daily: false,
+        lastCount: 0,
+        accounts: [
+          {
+            ...remote,
+            currency: linked ? 'CAD' : 'XXX',
+            currencyConfirmedManually: linked,
+            balance: null,
+            balanceAt: null,
+            accountId: linked ? 15 : null,
+          },
+        ],
+      };
+      return route.fulfill({ json: { configured: true, connections: [bank], reviews: [] } });
+    });
+    await page.goto('/bank-connections');
+    await page
+      .getByRole('button', { name: fr ? '1 compte à associer' : '1 account available to link' })
+      .click();
+    const dialog = page.getByRole('dialog');
+    const currency = dialog.getByRole('combobox', {
+      name: fr ? /Confirmer la devise/ : /Confirm currency/,
+    });
+    await expect(currency).toContainText(fr ? 'Choisir la devise' : 'Choose currency');
+    await expect(dialog).not.toContainText('XXX');
+    await expect(dialog.getByRole('combobox', { name: /OpenFinance/ })).toBeDisabled();
+    await capture(page, info, 'currency-missing');
+    await currency.click();
+    await page.keyboard.type('cad');
+    await page.getByRole('option', { name: /CAD/ }).click();
+    await dialog.getByRole('combobox', { name: /OpenFinance.*CAD/ }).click();
+    await expect(page.getByRole('option', { name: /Compte courant/ })).toHaveCount(0);
+    await page
+      .getByRole('option', { name: fr ? 'Créer un compte' : 'Create a new account' })
+      .click();
+    const submit = dialog.getByRole('button', {
+      name: fr ? /Associer et synchroniser 1 compte/ : /Link and sync 1 account/,
+    });
+    await expect(submit).toBeEnabled();
+    await capture(page, info, 'currency-confirmed');
+    await submit.click();
+    await expect(dialog).toContainText(
+      fr ? 'CAD · Confirmée manuellement' : 'CAD · Confirmed manually'
+    );
+    expect(linked).toBe(true);
+  });
+
+  test(`French Enable Banking reauthorization filters multi-currency accounts at ${width}px`, async ({
+    page,
+  }, info) => {
+    await signedIn(page, width, 'dark', 'fr');
+    await page.addInitScript(() => sessionStorage.setItem('bank-consent-connection', '77'));
+    let authorized = false;
+    await page.route(/\/api\/v1\/bank-connections(?:\/|$)/, route => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        expect(new URL(request.url()).pathname).toBe('/api/v1/bank-connections/77/continue');
+        expect(request.postDataJSON()).toEqual({ code: 'example', state: 'nonce' });
+        authorized = true;
+        return route.fulfill({ status: 204 });
+      }
+      const bank = {
+        id: 77,
+        name: 'Test Bank',
+        provider: 'ENABLE_BANKING',
+        paused: false,
+        daily: false,
+        authorizing: !authorized,
+        accounts: authorized
+          ? [
+              remote,
+              {
+                ...remote,
+                name: 'Multi',
+                key: 'multi',
+                currency: 'XXX',
+                balance: null,
+                balanceAt: null,
+                sync: { time: '2026-04-04T11:03:00Z', count: 0, problem: 'MULTIPLE_CURRENCIES' },
+              },
+            ]
+          : [],
+      };
+      return route.fulfill({ json: { configured: true, connections: [bank], reviews: [] } });
+    });
+    await page.goto('/bank-connections?code=example&state=nonce');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('alert')).toContainText('La banque indique plusieurs devises');
+    await expect(dialog).not.toContainText('XXX');
+    await expect(dialog.getByRole('combobox')).toHaveCount(1);
+    await dialog.getByRole('combobox', { name: /Everyday .* en EUR/ }).click();
+    await expect(page.getByRole('option', { name: /Wrong currency/ })).toHaveCount(0);
+    await page.getByRole('option', { name: /Compte courant/ }).click();
+    await expect(
+      dialog.getByRole('button', { name: /Associer et synchroniser 1 compte/ })
+    ).toBeEnabled();
+    await capture(page, info, 'currency-after-consent');
+  });
+
   test(`bank links connect account details to the correct provider at ${width}px`, async ({
     page,
   }, info) => {

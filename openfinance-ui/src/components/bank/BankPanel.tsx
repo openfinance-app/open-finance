@@ -6,6 +6,7 @@ import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { BankAccountBalance } from '@/components/bank/BankAccountBalance';
 import type { BankFlow } from '@/components/bank/BankConnectionDialog';
 import { BankLogo } from '@/components/bank/BankLogo';
+import { BankCurrencyWarnings } from '@/components/bank/BankMapping';
 import { BankSyncOption } from '@/components/bank/BankSyncOption';
 import { Button } from '@/components/ui/Button';
 import { bankReviewPath, bankStatusColor, providerNames } from '@/constants/bank';
@@ -14,7 +15,7 @@ import { useBankAction } from '@/hooks/useBankConnections';
 import { bankService } from '@/services/bankService';
 import type { Account } from '@/types/account';
 import type { BankConnection, BankOverview } from '@/types/bank';
-import { bankSyncStatus } from '@/utils/bank-status';
+import { bankSyncStatus, canLinkBankAccount } from '@/utils/bank-status';
 
 export function BankPanel({
   bank,
@@ -40,12 +41,17 @@ export function BankPanel({
   const connectionStatus = bankSyncStatus(bank);
   const locked = connectionStatus === 'locked';
   const renewing = connectionStatus === 'authorizing' || connectionStatus === 'reconnect';
-  const available = bank.accounts.filter(row => !row.accountId);
+  const available = bank.accounts.filter(canLinkBankAccount);
   const mapped = bank.accounts.filter(row => row.accountId);
   const title = name ?? providerNames[provider];
   const { dateTime } = useDateFormatter();
   const notice = action.error?.message ?? opening.error?.message ?? problem;
-  const status = connectionStatus === 'ready' && !mapped.length ? 'select' : connectionStatus;
+  const status =
+    connectionStatus === 'ready' && !mapped.length
+      ? bank.accounts.length && !available.length
+        ? 'attention'
+        : 'select'
+      : connectionStatus;
   const canSync = !locked && !paused && !polling && !challenge && !renewing;
   const syncingAll = !!syncing && !syncing.key;
   const autoAdd = bank.autoAdd ?? false;
@@ -211,6 +217,7 @@ export function BankPanel({
         </div>
       )}
       {authorizing && <p className="text-sm text-text-secondary">{t('setup.continueConsent')}</p>}
+      {canSync && <BankCurrencyWarnings accounts={bank.accounts} />}
       {mapped.length > 0 && (
         <div className="divide-y divide-border border-t border-border">
           {mapped.map(remote => (
