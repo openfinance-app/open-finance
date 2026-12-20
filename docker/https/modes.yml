@@ -1,0 +1,44 @@
+# Compose selects a pair of service settings using LOCALHOST_HTTPS_ENABLED in .env.
+# Only one service publishes port 8080. The app always speaks HTTP inside Docker.
+services:
+  app-https-false:
+    ports:
+      - "8080:8080"
+    environment:
+      APPLICATION_CORS_ALLOWED_ORIGINS: "${APPLICATION_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://localhost:8080}"
+
+  proxy-https-false:
+    # Scaling to zero also removes a previously running proxy on compose up.
+    scale: 0
+    pull_policy: never
+
+  app-https-true:
+    environment:
+      APPLICATION_CORS_ALLOWED_ORIGINS: "https://localhost:8080${APPLICATION_CORS_ALLOWED_ORIGINS:+,}${APPLICATION_CORS_ALLOWED_ORIGINS:-}"
+
+  proxy-https-true:
+    depends_on:
+      app:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "127.0.0.1:8080:8443"
+    volumes:
+      - type: bind
+        source: ./localhost.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${LOCALHOST_HTTPS_CERT_DIR:-${HOME:-${USERPROFILE:-}}/.config/open-finance/tls}/localhost.pem"
+        target: /etc/nginx/tls/localhost.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${LOCALHOST_HTTPS_CERT_DIR:-${HOME:-${USERPROFILE:-}}/.config/open-finance/tls}/localhost-key.pem"
+        target: /etc/nginx/tls/localhost-key.pem
+        read_only: true
+        bind:
+          create_host_path: false

@@ -190,6 +190,8 @@ Every authentication event is written to `security_audit_log`:
 | `Referrer-Policy`           | `strict-origin-when-cross-origin`          | Controls referrer leakage       |
 | `Permissions-Policy`        | `camera=(), microphone=(), geolocation=()` | Restricts browser APIs          |
 
+The optional [localhost HTTPS proxy](../README.md#local-https) disables Nginx access logs. On `/bank-connections`, it also suppresses Nginx error logs and sets `Referrer-Policy: no-referrer` to protect one-time authorization codes in the callback URL.
+
 ### Bank discovery
 
 The browser first searches [bank-directory.json](../openfinance-ui/public/bank-directory.json) on the current installation. It requests that file without credentials, redirects or a search term. Matching, ranking and logo selection run locally. The [release tool](../scripts/bank-directory/README.md) runs separately. The application never uses an entry from the directory as an authorization URL or institution ID.
@@ -288,7 +290,7 @@ No personal data is transmitted to or processed by the Open-Finance project main
 ## Best Practices for Self-Hosters
 
 1. **Rotate the JWT secret** — never run the repository default in production
-2. **Use HTTPS** — place nginx or Caddy with TLS in front of the application
+2. **Use HTTPS** — for same-computer access, enable [local HTTPS in Docker Compose](../README.md#local-https). For remote access, configure your reverse proxy with a trusted certificate for your hostname.
 3. **Choose the encryption mode before creating data** — use encrypted host storage for full database-file protection
 4. **Least-privilege user** — run as a dedicated non-root OS user; `chmod 700` the data directory
 5. **Monitor the audit log** — watch `security_audit_log` for suspicious patterns

@@ -28,6 +28,7 @@ import org.openfinance.service.BankImportReview.Opening;
 import org.openfinance.service.bank.BankConnector.Entry;
 import org.openfinance.service.bank.BankState.Remote;
 import org.openfinance.util.BankReference;
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -36,6 +37,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
+@RegisterReflectionForBinding(Opening.class)
 class BankInbox {
     private final ImportSessionRepository sessions;
     private final JdbcTemplate jdbc;

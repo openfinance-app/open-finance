@@ -1284,6 +1284,9 @@ for (const provider of ['ENABLE_BANKING', 'SOPHTRON'] as const) {
         name: enable ? 'Connect with Enable Banking' : 'Connect with Sophtron',
       })
       .click();
+    if (enable) {
+      await expect(page.getByLabel('Return URL')).toHaveValue(origin + '/bank-connections');
+    }
     await page
       .getByLabel(enable ? 'Application ID' : 'Sophtron user ID')
       .fill(credentials.clientId);

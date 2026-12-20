@@ -6,6 +6,8 @@
 **/.env
 **/.env.*
 !**/.env.example
+**/*.pem
+**/*.key
 **/application-local.properties
 **/application-prod.properties
 **/*.db

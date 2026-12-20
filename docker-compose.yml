@@ -6,11 +6,16 @@
 #
 # Quick start (app only, ~450MB pull):
 #   1. git clone https://github.com/openfinance-app/open-finance.git && cd open-finance
-#      For an app-only installation, you can also download just this file and .env.example.
+#      If downloading individual files, also get .env.example and docker/https/modes.yml.
+#      Keep the same relative paths. HTTPS also uses docker/https/localhost.conf.
 #   2. cp .env.example .env   # set JWT_SECRET and choose APPLICATION_ENCRYPTION_ENABLED
 #      Compose auto-loads `.env` from this directory — no extra flag needed.
 #   3. docker compose up -d
 #   4. Open http://localhost:8080
+#
+# Optional local HTTPS on the same port:
+#   Follow the certificate setup in README.md, set LOCALHOST_HTTPS_ENABLED=true in .env
+#   and run docker compose up -d. Use false to switch back to HTTP.
 #
 # With local AI assistant (~5.5GB extra pull for Ollama CUDA image + model):
 #   If downloading files individually, also fetch docker/searxng/settings.template.yml
@@ -21,7 +26,7 @@
 #   4. Open http://localhost:8080
 #
 # Pull a specific version:
-#   OPEN_FINANCE_TAG=v1.0.3 docker compose up -d
+#   OPEN_FINANCE_TAG=v1.0.4 docker compose up -d
 #
 # Customise host ports via .env:
 #   OLLAMA_PORT=11435   # if 11434 is taken
@@ -39,12 +44,13 @@
 
 services:
   app:
+    extends:
+      file: docker/https/modes.yml
+      service: app-https-${LOCALHOST_HTTPS_ENABLED:-false}
     image: ghcr.io/openfinance-app/open-finance:${OPEN_FINANCE_TAG:-latest}
     pull_policy: always
     container_name: open-finance-app
     restart: unless-stopped
-    ports:
-      - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: prod
       TZ: "${TZ:-UTC}"
@@ -73,7 +79,6 @@ services:
       APPLICATION_AI_OPENAI_TIMEOUT_SECONDS: "${APPLICATION_AI_OPENAI_TIMEOUT_SECONDS:-60}"
       APPLICATION_AI_OPENAI_WEB_SEARCH_TIMEOUT_SECONDS: "${APPLICATION_AI_OPENAI_WEB_SEARCH_TIMEOUT_SECONDS:-300}"
       APPLICATION_AI_OPENAI_BASE_URL: "${APPLICATION_AI_OPENAI_BASE_URL:-}"
-      APPLICATION_CORS_ALLOWED_ORIGINS: "${APPLICATION_CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://localhost:8080}"
       APPLICATION_MARKET_DATA_YAHOO_FINANCE_URL: "${APPLICATION_MARKET_DATA_YAHOO_FINANCE_URL:-http://localhost:5000}"
       APPLICATION_AI_SEARXNG_BASE_URL: "${APPLICATION_AI_SEARXNG_BASE_URL-${APPLICATION_SEARXNG_BASE_URL-http://searxng:8080}}"
       LOGGING_LEVEL_ROOT: "${LOGGING_LEVEL_ROOT:-INFO}"
@@ -111,6 +116,15 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
+    networks:
+      - open-finance-network
+
+  local-https:
+    extends:
+      file: docker/https/modes.yml
+      service: proxy-https-${LOCALHOST_HTTPS_ENABLED:-false}
+    image: nginx:1.30-alpine
+    restart: unless-stopped
     networks:
       - open-finance-network
 

@@ -11,11 +11,13 @@ import org.openfinance.exception.BankSyncException;
 import org.openfinance.exception.BankSyncException.Code;
 import org.openfinance.security.EncryptionContext;
 import org.openfinance.security.EncryptionService;
+import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** Fail closed even in installations where normal ledger encryption is switched off. */
 @Component
+@RegisterReflectionForBinding({BankState.class, BankState.Remote.class})
 class BankVault {
     private final ObjectMapper json;
     private final EncryptionService encryption;

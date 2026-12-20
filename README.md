@@ -111,7 +111,29 @@ fi
 docker compose up -d
 ```
 
-Open [localhost:8080](http://localhost:8080) and select **Create one** to register. To connect a bank, [set up HTTPS and follow the bank sync guide](docs/wiki/accounts.md#before-connecting).
+Open [localhost:8080](http://localhost:8080) and select **Create one** to register. For [bank sync](docs/wiki/accounts.md#before-connecting), set up HTTPS before signing in.
+
+### Local HTTPS
+
+Docker Compose uses HTTP by default. If your browser and Docker run on the same computer, you can enable HTTPS on port 8080. For a remote server or an existing HTTPS reverse proxy, leave `LOCALHOST_HTTPS_ENABLED=false` and use your server's HTTPS address.
+
+If you download [docker-compose.yml](docker-compose.yml) separately, also copy the [docker/https/](docker/https/) directory. Compose reads `modes.yml` even with HTTPS off.
+
+1. Install [mkcert](https://github.com/FiloSottile/mkcert#installation) on the computer running your browser. On Debian-based systems with both packages available, run `sudo apt install mkcert libnss3-tools`. As your regular user, install the local certificate authority and create a certificate for localhost. Keep the CA's private key on this computer.
+
+   ```bash
+   mkcert -install
+   tls="$HOME/.config/open-finance/tls"
+   mkdir -p "$tls"
+   mkcert -cert-file "$tls/localhost.pem" -key-file "$tls/localhost-key.pem" localhost 127.0.0.1 ::1
+   ```
+
+   If you already have a trusted localhost certificate, use the same two filenames and set `LOCALHOST_HTTPS_CERT_DIR` in `.env` to their absolute directory. Keep these files separate from your bank's signing key.
+
+2. Set `LOCALHOST_HTTPS_ENABLED=true` in your existing `.env` and run `docker compose up -d`. Compose starts Nginx on `127.0.0.1:8080` and keeps the app's HTTP port inside Docker.
+3. Restart your browser and open [https://localhost:8080](https://localhost:8080). Your old HTTP bookmark also redirects there. Check that the browser trusts the certificate, then sign in again. For Enable Banking, register `https://localhost:8080/bank-connections` and finish authorization in the same tab.
+
+To switch back, set `LOCALHOST_HTTPS_ENABLED=false` and run `docker compose up -d` again. This removes the proxy and restores the original HTTP port mapping. Both modes use the same data volumes.
 
 <details>
 <summary><strong>Optional settings</strong> · Time zone, Skrooge imports and AI</summary>

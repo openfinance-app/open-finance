@@ -51,7 +51,9 @@ For **Locked Capital**, bank sync compares the reported balance with the cash ba
 
 ### Before connecting
 
-Serve Open-Finance over HTTPS. In an installation with field encryption enabled, the user's existing encryption key protects the connection. In an installation without field encryption, generate a separate key with `openssl rand -hex 32`, set `BANK_SYNC_KEY` to that value in the server environment or Compose `.env`, and restart the service. Keep the key stable and separate from database backups. Losing it requires reconnecting. Bank connections are disabled in the shared demo.
+Serve Open-Finance over HTTPS. If you run Docker Compose on the same computer as your browser, follow the [local HTTPS setup](../../README.md#local-https) to enable `LOCALHOST_HTTPS_ENABLED=true`. Sign in over HTTPS before starting a connection.
+
+In an installation with field encryption enabled, the user's existing encryption key protects the connection. In an installation without field encryption, generate a separate key with `openssl rand -hex 32`, set `BANK_SYNC_KEY` to that value in the server environment or Compose `.env`, and restart the service. Keep the key stable and separate from database backups. Losing it requires reconnecting. Bank connections are disabled in the shared demo.
 
 ### Find your bank
 
@@ -72,7 +74,7 @@ If you can’t find your bank, try its regional name or select **Manual connecti
 
 | Provider | How to connect |
 | --- | --- |
-| [Enable Banking](https://enablebanking.com/docs/api/quick-start/) | Register the exact **Return URL** shown in Open-Finance in your application. Enter its application ID and RSA private key in PEM format. **Verify bank** checks the current list for your bank’s country using your application. Confirm the bank or choose the correct branch, then authorize access. Return in the same browser tab to link accounts. |
+| [Enable Banking](https://enablebanking.com/docs/api/quick-start/) | Register the exact **Return URL** shown in Open-Finance. With local HTTPS, use `https://localhost:8080/bank-connections`. If your production application is inactive, [link your own accounts](https://enablebanking.com/docs/api/linked-accounts/) in Enable Banking first. Enter the application ID and RSA private key in PEM format in Open-Finance. Select **Verify bank**, confirm the bank or branch, then authorize access and return in the same browser tab. |
 | [Sophtron](https://sophtron.com/Manage/Developer) | Enter your Sophtron user ID and access key. Select **Verify bank**. Open-Finance uses the selected bank’s name to look up its current login options. Confirm the result or choose the correct institution, then sign in through Sophtron. Complete any verification steps. Open-Finance forwards the bank login and any answers to Sophtron without saving them. |
 | SimpleFIN | Share the desired accounts in [Lunch Flow](https://www.lunchflow.app/docs/guides/destinations/simplefin-bridge), [BankSync](https://banksync.io/docs/integrations/simplefin-setup) or [SimpleFIN Bridge](https://beta-bridge.simplefin.org/simplefin/create). Generate a one-time **SimpleFIN setup token** and paste it here. The service that issued the token determines which accounts and dates are available. If a read fails after setup, try **Sync now** before generating another token. |
 
