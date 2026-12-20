@@ -7,28 +7,30 @@ browser workflows. A failed required job prevents publishing.
 
 ## Dependency applicability reviews
 
-`dependency-check-suppressions.xml` identifies individual CVEs and exact artifact
-versions. Every entry has its applicability reason, an advisory link and a
-2026-12-20 expiry. The reviewed Spring issues require facilities absent from this
-application: reactive servers, RSocket, WebAuthn, embedded LDAP, vulnerable view
-rendering, user-controlled SpEL, self-populating data-binding lists, native sorted
-queries, or specific legacy authentication/encryption components. Reactor Netty
-is an outbound client here; Tomcat serves HTTP. One LangChain finding is a Python
-package matched to an unrelated Java artifact.
+On 2026-12-20 we checked the 25 findings in a fresh Dependency-Check report
+against the linked advisories, the application source and the packaged JAR.
+Dependency-Check grouped 23 Maven artifacts under five entries. We also checked
+the modules listed under `relatedDependencies` in the JSON report. Each rule in
+[the review file](dependency-check-suppressions.xml) specifies the module names,
+an exact version, the CVE identifiers and why the issue does not apply. The rules
+expire on 2027-03-20.
 
-The 2026-10-08 release review also checks CVE-2026-41707 against the packaged JAR
-and authentication configuration. The application uses its local JWT/password
-authentication, with no OAuth2 resource server or DPoP configuration. No
-`spring-security-oauth2` module or vulnerable `DPoPProofJwtDecoderFactory` is
-packaged. The finding for the four packaged Spring Security 6.5.11 artifacts is
-therefore recorded as not applicable, with the same review expiry. Recheck before
-enabling DPoP.
+- Tomcat serves Spring MVC. WebFlux and Reactor Netty handle outbound calls.
+  The SPA uses a fixed forward to `index.html`. The chat compatibility endpoint
+  returns a buffered string, without SSE view fragments or `ServerResponse.sse`.
+- `SecurityConfig` uses stateless JWT authentication. The app does not configure
+  WebAuthn. The JAR contains no embedded LDAP server or OAuth2 DPoP decoder.
+- The native queries in `ExchangeRateRepository` and `ImportSessionRepository`
+  take scalar parameters. None accepts `Sort` or `Pageable`.
+- The LangChain advisory concerns a Python package. This application uses
+  Java LangChain4j.
 
-These are applicability decisions, not upstream fixes. Adding an affected facility,
-changing the server architecture, or changing a dependency version requires review.
-Spring Framework 6.2 and Spring Security 6.5 have advisories whose fixes are in the
-newer OSS major or commercial maintenance lines. Plan the next platform upgrade;
-do not extend the review expiry without checking current advisories and code.
+These decisions do not patch the dependencies. Recheck the relevant advisories
+when enabling a feature, changing the server or updating a dependency. Before
+renewing any rule, compare the current advisory with the source, the packaged
+libraries and a fresh report with that rule inactive. Plan a platform upgrade
+for fixes available only in the newer open source major or commercial releases
+of Spring Framework and Spring Security.
 
 `mvn dependency-check:check` downloads official NVD bulk feeds and uses the Java and
 JavaScript analyzers, including RetireJS. The .NET analyzer is disabled because this
