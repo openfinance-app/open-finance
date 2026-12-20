@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes } from 'react-router';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import i18n from '@/test/i18n-test';
+import { STORAGE_KEYS } from '@/constants/storage';
 import { useCashFlowHistory } from '@/hooks/useDashboard';
+import { useViewStateStore } from '@/stores/viewState';
 import CashFlowCalendar from '@/components/dashboard/CashFlowCalendar';
 
 vi.mock('@/hooks/useDashboard', () => ({ useCashFlowHistory: vi.fn() }));
@@ -42,10 +44,17 @@ function mockResult(overrides: Partial<ReturnType<typeof useCashFlowHistory>> = 
 }
 
 describe('CashFlowCalendar', () => {
+  const previousPeriods = [
+    ['DAY', 'Previous month', 2024, 1],
+    ['MONTH', 'Previous year', 2023, 2],
+    ['YEAR', 'Previous 10 years', 2014, 2],
+  ] as const;
+
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2024, 1, 29, 12));
+    sessionStorage.clear();
     mockAuthentication();
     localStorage.setItem('open_finance_amounts_visible', 'true');
     Element.prototype.scrollIntoView = vi.fn();
@@ -82,11 +91,7 @@ describe('CashFlowCalendar', () => {
     expect(useCashFlowHistory).toHaveBeenLastCalledWith('DAY', 2024, 2);
   });
 
-  it.each([
-    ['DAY', 'Previous month', 2024, 1],
-    ['MONTH', 'Previous year', 2023, 2],
-    ['YEAR', 'Previous 10 years', 2014, 2],
-  ] as const)(
+  it.each(previousPeriods)(
     'restores the %s period after leaving the dashboard',
     async (mode, previous, year, month) => {
       window.history.replaceState({}, '', '/dashboard');
@@ -110,6 +115,67 @@ describe('CashFlowCalendar', () => {
       expect(useCashFlowHistory).toHaveBeenLastCalledWith(mode, year, month);
     }
   );
+
+  it.each(previousPeriods)(
+    'restores the %s grouping and its period after a reload',
+    async (mode, previous, year, month) => {
+      const user = userEvent.setup();
+      const view = renderWithProviders(<CashFlowCalendar />);
+      await user.selectOptions(screen.getByRole('combobox'), mode);
+      await user.click(screen.getByRole('button', { name: previous }));
+
+      view.unmount();
+      useViewStateStore.getState().clear();
+      renderWithProviders(<CashFlowCalendar />);
+
+      expect(screen.getByRole('combobox')).toHaveValue(mode);
+      expect(useCashFlowHistory).toHaveBeenLastCalledWith(mode, year, month);
+    }
+  );
+
+  it.each([
+    '{',
+    JSON.stringify({ granularity: 'WEEK', month: '2024-01' }),
+    JSON.stringify({ granularity: 'DAY', month: '2024-13' }),
+    JSON.stringify({ granularity: 'YEAR', month: '0009-01' }),
+  ])('falls back to the current month for an invalid saved view (%s)', saved => {
+    sessionStorage.setItem('dashboard_cash_flow_history:1', saved);
+    renderWithProviders(<CashFlowCalendar />);
+
+    expect(screen.getByRole('combobox')).toHaveValue('DAY');
+    expect(useCashFlowHistory).toHaveBeenLastCalledWith('DAY', 2024, 2);
+  });
+
+  it('keeps the saved view separate for each user in the same tab', async () => {
+    const user = userEvent.setup();
+    const view = renderWithProviders(<CashFlowCalendar />);
+    await user.selectOptions(screen.getByRole('combobox'), 'YEAR');
+    view.unmount();
+    useViewStateStore.getState().clear();
+
+    const { mockUser } = mockAuthentication();
+    localStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify({ ...mockUser, id: 2 }));
+    renderWithProviders(<CashFlowCalendar />);
+
+    expect(screen.getByRole('combobox')).toHaveValue('DAY');
+    expect(useCashFlowHistory).toHaveBeenLastCalledWith('DAY', 2024, 2);
+  });
+
+  it('keeps the grouping but follows the reporting calendar after Today and a reload', async () => {
+    const user = userEvent.setup();
+    const view = renderWithProviders(<CashFlowCalendar />);
+    await user.selectOptions(screen.getByRole('combobox'), 'MONTH');
+    await user.click(screen.getByRole('button', { name: 'Previous year' }));
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+
+    view.unmount();
+    useViewStateStore.getState().clear();
+    vi.setSystemTime(new Date(2025, 0, 1, 12));
+    renderWithProviders(<CashFlowCalendar />);
+
+    expect(useCashFlowHistory).toHaveBeenLastCalledWith('MONTH', 2025, 1);
+    expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument();
+  });
 
   it('opens daily transactions with transfers excluded to match the totals', async () => {
     const user = userEvent.setup();

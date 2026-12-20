@@ -27,16 +27,19 @@ export function TimezoneSettings() {
 
   return (
     <div className="bg-surface rounded-lg p-6 border border-border min-w-0">
-      <Label htmlFor={id} help={t('display.timezone.description')} descriptionId={`${id}-help`}>
+      <Label htmlFor={id} className="mb-2 block text-text-secondary">
         {t('display.timezone.label')}
       </Label>
+      <p id={`${id}-help`} className="mb-4 text-xs text-text-muted">
+        {t('display.timezone.description')}
+      </p>
       <SimpleSelect
         id={id}
         value={value}
         onChange={event => changeTimezone(event.target.value)}
         disabled={updateSettings.isPending}
         aria-describedby={`${id}-help ${id}-zone`}
-        className="mt-1 min-h-11 max-w-full text-base"
+        className="min-h-11 max-w-full text-base"
       >
         <option value="__device__">{t('display.timezone.device')}</option>
         {zones.map(zone => (

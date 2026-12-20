@@ -1,19 +1,53 @@
-import { HelpTooltip } from '@/components/ui/HelpTooltip';
-import { useReportingCalendar } from '@/hooks/useReportingCalendar';
-import { addMonths, addYears, format, isSameMonth, isSameYear, startOfMonth } from 'date-fns';
+import { useEffect } from 'react';
+import {
+  addMonths,
+  addYears,
+  format,
+  isSameMonth,
+  isSameYear,
+  parseISO,
+  startOfMonth,
+} from 'date-fns';
 import { enUS, fr } from 'date-fns/locale';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { Skeleton } from '@/components/ui/Skeleton';
 import DailyCashFlowGrid from '@/components/dashboard/DailyCashFlowGrid';
 import CashFlowPeriodView from '@/components/dashboard/CashFlowPeriodView';
+import { useAuthContext } from '@/context/AuthContext';
 import { useCashFlowHistory } from '@/hooks/useDashboard';
+import { useReportingCalendar } from '@/hooks/useReportingCalendar';
 import { useViewState } from '@/hooks/useViewState';
 import type { CashFlowGranularity } from '@/types/dashboard';
 import { DEFAULT_CURRENCY } from '@/utils/currency';
 import { cn } from '@/lib/utils';
+
+const granularities = ['DAY', 'MONTH', 'YEAR'] as const;
+const cashFlowView = z
+  .object({
+    granularity: z.enum(granularities),
+    // Store a calendar month without a timezone. A null month follows Today.
+    month: z
+      .string()
+      .regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/)
+      .nullable(),
+  })
+  // The ten-year window must start in year 1 or later.
+  .refine(({ granularity, month }) => granularity !== 'YEAR' || !month || month >= '0010-01');
+
+function restoreCashFlowView(key: string | null): z.infer<typeof cashFlowView> {
+  try {
+    const saved = key && sessionStorage.getItem(key);
+    if (saved) return cashFlowView.parse(JSON.parse(saved));
+  } catch {
+    // Missing storage or an invalid preference should leave the calendar usable.
+  }
+  return { granularity: 'DAY', month: null };
+}
 
 interface CashFlowCalendarProps {
   className?: string;
@@ -26,11 +60,20 @@ export default function CashFlowCalendar({
 }: CashFlowCalendarProps) {
   const { date: today } = useReportingCalendar();
   const { t, i18n } = useTranslation('dashboard');
-  const [currentDate, setCurrentDate] = useViewState('cashFlow:date', () => startOfMonth(today));
-  const [granularity, setGranularity] = useViewState<CashFlowGranularity>(
-    'cashFlow:granularity',
-    'DAY'
-  );
+  const { user } = useAuthContext();
+  const key = user ? `dashboard_cash_flow_history:${user.id}` : null;
+  const [view, setView] = useViewState(key ?? 'cashFlow', () => restoreCashFlowView(key));
+  useEffect(() => {
+    if (!key) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify(view));
+    } catch {
+      // History navigation still works in memory if the browser blocks storage.
+    }
+  }, [key, view]);
+
+  const { granularity, month } = view;
+  const currentDate = month ? parseISO(`${month}-01`) : startOfMonth(today);
   const year = currentDate.getFullYear();
   const {
     data = [],
@@ -49,11 +92,11 @@ export default function CashFlowCalendar({
     granularity === 'DAY' ? isSameMonth(currentDate, today) : isSameYear(currentDate, today);
 
   function navigatePeriod(direction: number): void {
-    setCurrentDate(date =>
+    const next =
       granularity === 'DAY'
-        ? addMonths(date, direction)
-        : addYears(date, direction * (granularity === 'YEAR' ? 10 : 1))
-    );
+        ? addMonths(currentDate, direction)
+        : addYears(currentDate, direction * (granularity === 'YEAR' ? 10 : 1));
+    setView({ granularity, month: isSameMonth(next, today) ? null : format(next, 'yyyy-MM') });
   }
 
   return (
@@ -70,10 +113,12 @@ export default function CashFlowCalendar({
           <select
             aria-label={t('calendar.groupBy')}
             value={granularity}
-            onChange={event => setGranularity(event.target.value as CashFlowGranularity)}
+            onChange={event =>
+              setView({ granularity: event.target.value as CashFlowGranularity, month })
+            }
             className="h-8 rounded-lg border border-border bg-surface px-2 text-sm text-text-primary focus-visible:outline-primary"
           >
-            {(['DAY', 'MONTH', 'YEAR'] as const).map(value => (
+            {granularities.map(value => (
               <option key={value} value={value}>
                 {t(`calendar.granularity.${value}`)}
               </option>
@@ -114,7 +159,7 @@ export default function CashFlowCalendar({
                 variant="ghost"
                 size="sm"
                 className="px-2 text-xs text-primary"
-                onClick={() => setCurrentDate(startOfMonth(today))}
+                onClick={() => setView({ granularity, month: null })}
               >
                 {t('calendar.today')}
               </Button>

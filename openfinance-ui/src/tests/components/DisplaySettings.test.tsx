@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { DisplaySettings } from '@/components/settings/DisplaySettings';
 
 // Mock the hooks
@@ -40,6 +40,7 @@ describe('DisplaySettings', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthentication();
     mockUseUserSettings.mockReturnValue({
       data: { theme: 'dark', dateFormat: 'MM/DD/YYYY' },
       isLoading: false,
@@ -58,6 +59,25 @@ describe('DisplaySettings', () => {
       isLoading: false,
       setTheme: mockSetTheme,
     });
+  });
+
+  it('shows the theme and formatting explanations alongside the choices', () => {
+    renderWithProviders(<DisplaySettings />);
+
+    expect(screen.getByText('Choose your preferred color theme for the application')).toBeVisible();
+    expect(screen.getByText('Dark background with light text')).toBeVisible();
+    expect(screen.getByText('Light background with dark text')).toBeVisible();
+    expect(
+      screen.getByText('Choose how dates are displayed throughout the application')
+    ).toBeVisible();
+    expect(
+      screen.getByText(/Use your device timezone or choose an account timezone/)
+    ).toBeVisible();
+    expect(screen.getByText('Dot as thousands separator, comma as decimal point')).toBeVisible();
+    expect(screen.getByText(/Choose how many decimal places are displayed/)).toBeVisible();
+    expect(
+      screen.getByText('Choose how monetary amounts are shown throughout the application')
+    ).toBeVisible();
   });
 
   describe('Currency Display Mode', () => {

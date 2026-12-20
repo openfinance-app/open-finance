@@ -88,11 +88,19 @@ test('cash flow calendar, monthly and yearly split views work on desktop and mob
   await card.screenshot({ path: testInfo.outputPath('cashflow-yearly-desktop.png') });
   await card.getByRole('button', { name: 'Previous 10 years' }).click();
   await expect(card.getByText(`${year - 19}–${year - 10}`)).toBeVisible();
+  await page.reload();
+  await expect(selector).toHaveValue('YEAR');
+  await expect(card.getByText(`${year - 19}–${year - 10}`)).toBeVisible();
+  await expect(
+    card.getByRole('button', { name: `View transactions for ${year - 10}`, exact: true })
+  ).toBeVisible();
   await card.getByRole('button', { name: 'Today' }).click();
   await expect(thisYear).toContainText('1,234.56');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await selector.selectOption('MONTH');
+  await page.reload();
+  await expect(selector).toHaveValue('MONTH');
   await expect(february).toContainText('-€265.44');
   await chart.scrollIntoViewIfNeeded();
   await expect(chart.locator('svg').first()).toBeVisible();

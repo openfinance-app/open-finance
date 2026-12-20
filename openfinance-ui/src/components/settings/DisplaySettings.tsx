@@ -1,8 +1,3 @@
-import { Switch } from '@/components/ui/Switch';
-import { Label } from '@/components/ui/Label';
-import { Button, type ButtonProps } from '@/components/ui/Button';
-import { HelpTooltip } from '@/components/ui/HelpTooltip';
-import { formatDecimal } from '@/utils/format';
 /**
  * DisplaySettings - Display preferences component
  *
@@ -17,9 +12,23 @@ import { formatDecimal } from '@/utils/format';
  *
  * Requirements: REQ-6.3 (User Settings & Preferences), REQ-15.1–REQ-15.4
  */
-import { useState, useEffect, useId } from 'react';
-import { Moon, Sun, Calendar, Check, DollarSign, Hash, Percent } from 'lucide-react';
+import { useState, useEffect, useId, type ReactNode } from 'react';
+import {
+  Moon,
+  Sun,
+  Calendar,
+  Check,
+  DollarSign,
+  Hash,
+  Percent,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Switch } from '@/components/ui/Switch';
+import { Label } from '@/components/ui/Label';
+import { Button, type ButtonProps } from '@/components/ui/Button';
+import { cn } from '@/lib/utils';
+import { formatDecimal } from '@/utils/format';
 import { useUserSettings, useUpdateUserSettings } from '@/hooks/useUserSettings';
 import { useCurrencyDisplay } from '@/context/CurrencyDisplayContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -33,30 +42,80 @@ import {
   EXTENDED_MESSAGE_DURATION_MS,
 } from '@/constants/timing';
 
-/** Keep the preview and explanation inside the same selection target. */
-function DisplayChoice({
+function DisplaySection({
+  icon: Icon,
+  title,
   description,
   children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div
+      className="rounded-lg border border-border bg-surface p-6"
+      role="group"
+      aria-labelledby={id}
+      aria-describedby={`${id}-description`}
+    >
+      <h3 id={id} className="mb-2 flex items-center gap-2 text-sm font-medium text-text-secondary!">
+        <Icon className="size-4" aria-hidden="true" />
+        {title}
+      </h3>
+      <p id={`${id}-description`} className="mb-4 text-xs text-text-muted">
+        {description}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function DisplayChoice({
+  description,
+  themeChoice = false,
+  children,
   ...props
-}: ButtonProps & { description?: string }) {
+}: ButtonProps & { description: string; themeChoice?: boolean }) {
   const descriptionId = useId();
   return (
     <Button
       type="button"
       variant="outline"
-      aria-describedby={description ? descriptionId : undefined}
-      className="w-full min-w-0 justify-start gap-2 px-3 text-left text-sm"
+      aria-describedby={descriptionId}
+      className="relative w-full min-w-0 justify-start border-2 border-border bg-surface-elevated p-4 text-left hover:border-text-muted hover:bg-surface-elevated"
       {...props}
     >
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">{children}</span>
-        {description && (
-          <span id={descriptionId} className="mt-0.5 block text-sm font-normal text-text-secondary">
-            {description}
-          </span>
-        )}
+        <span
+          className={cn(
+            'flex items-center gap-x-3 gap-y-1 text-text-primary',
+            themeChoice ? 'mb-2 max-[360px]:flex-col max-[360px]:items-start' : 'mb-1 flex-wrap'
+          )}
+        >
+          {children}
+        </span>
+        <span
+          id={descriptionId}
+          className={cn(
+            'block font-normal',
+            themeChoice ? 'text-xs text-text-muted' : 'text-sm text-text-secondary'
+          )}
+        >
+          {description}
+        </span>
       </span>
-      {props['aria-pressed'] && <Check className="size-4" aria-hidden="true" />}
+      {props['aria-pressed'] && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'size-2 shrink-0 rounded-full bg-primary',
+            themeChoice ? 'absolute right-2 top-2' : 'ml-3'
+          )}
+        />
+      )}
     </Button>
   );
 }
@@ -227,8 +286,8 @@ export function DisplaySettings() {
     <div className="space-y-6">
       {/* Section Header */}
       <div>
-        <h2 className="plate-label">{t('display.title')}</h2>
-        <p className="mt-1 text-sm text-text-secondary">{t('display.description')}</p>
+        <h2 className="plate-label mb-2">{t('display.title')}</h2>
+        <p className="text-sm text-text-secondary">{t('display.description')}</p>
       </div>
 
       {/* Success Message */}
@@ -248,23 +307,19 @@ export function DisplaySettings() {
 
       {/* Language Selection */}
       <div className="bg-surface rounded-lg p-6 border border-border">
-        <h3 className="mb-3 text-sm font-medium">{t('display.language.label')}</h3>
+        <h3 className="mb-4 text-sm font-medium text-text-secondary!">
+          {t('display.language.label')}
+        </h3>
         <LanguageSelector />
       </div>
 
       {/* Theme Selection */}
-      <div
-        className="bg-surface rounded-lg p-6 border border-border"
-        role="group"
-        aria-labelledby="display-theme"
-        aria-description={t('display.theme.description')}
+      <DisplaySection
+        icon={Sun}
+        title={t('display.theme.label')}
+        description={t('display.theme.description')}
       >
-        <h3 id="display-theme" className="mb-3 flex items-center gap-2 text-sm font-medium">
-          <Sun className="h-4 w-4" />
-          {t('display.theme.label')}
-        </h3>
-
-        <div className="grid gap-3 min-[480px]:grid-cols-2">
+        <div className="grid grid-cols-2 gap-4">
           {(['dark', 'light'] as const).map(value => {
             const Icon = value === 'dark' ? Moon : Sun;
             return (
@@ -274,68 +329,70 @@ export function DisplaySettings() {
                 aria-pressed={theme === value}
                 onClick={() => handleThemeChange(value)}
                 disabled={updateSettings.isPending}
-                aria-description={t(`display.theme.${value}Description`)}
+                description={t(`display.theme.${value}Description`)}
+                themeChoice
               >
-                <span
-                  aria-hidden="true"
-                  className={`inline-flex h-6 w-9 items-center justify-center rounded border border-border-strong ${
-                    value === 'dark'
-                      ? 'bg-surface-dark text-surface-light'
-                      : 'bg-surface-light text-surface-dark'
-                  }`}
-                >
-                  <Icon className="size-4" />
-                </span>
+                <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
                 <span>{t(`display.theme.${value}`)}</span>
               </DisplayChoice>
             );
           })}
         </div>
-      </div>
+
+        {/* Theme preview swatch */}
+        <div
+          className="mt-4 grid grid-cols-2 gap-4 pointer-events-none select-none"
+          aria-hidden="true"
+        >
+          {/* Dark swatch */}
+          <div className="rounded-md overflow-hidden border border-border/50 h-14 flex">
+            <div className="w-6 bg-[#0a0a0a] shrink-0" />
+            <div className="flex-1 bg-[#1a1a1a] flex flex-col justify-center px-2 gap-1">
+              <div className="h-1.5 w-3/4 bg-white/20 rounded-full" />
+              <div className="h-1 w-1/2 bg-white/10 rounded-full" />
+            </div>
+          </div>
+          {/* Light swatch */}
+          <div className="rounded-md overflow-hidden border border-border/50 h-14 flex">
+            <div className="w-6 bg-[#f0f0f0] shrink-0" />
+            <div className="flex-1 bg-[#ffffff] flex flex-col justify-center px-2 gap-1">
+              <div className="h-1.5 w-3/4 bg-black/15 rounded-full" />
+              <div className="h-1 w-1/2 bg-black/08 rounded-full" />
+            </div>
+          </div>
+        </div>
+      </DisplaySection>
 
       {/* Date Format Selection */}
-      <div
-        className="bg-surface rounded-lg p-6 border border-border"
-        role="group"
-        aria-labelledby="display-dateFormat"
-        aria-description={t('display.dateFormat.description')}
+      <DisplaySection
+        icon={Calendar}
+        title={t('display.dateFormat.label')}
+        description={t('display.dateFormat.description')}
       >
-        <h3 id="display-dateFormat" className="mb-3 flex items-center gap-2 text-sm font-medium">
-          <Calendar className="h-4 w-4" />
-          {t('display.dateFormat.label')}
-        </h3>
-
         <div className="space-y-3">
           {(['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'] as DateFormat[]).map(format => (
             <DisplayChoice
               key={format}
+              aria-label={format}
               aria-pressed={dateFormat === format}
+              description={`${t('display.dateFormat.example')} ${formatExample(format)}`}
               onClick={() => handleDateFormatChange(format)}
               disabled={updateSettings.isPending}
             >
-              <span>{format}</span>
-              <span className="text-xs text-text-secondary">
-                {t('display.dateFormat.example')} {formatExample(format)}
-              </span>
+              {format}
             </DisplayChoice>
           ))}
         </div>
-      </div>
+      </DisplaySection>
 
       <TimezoneSettings />
 
       {/* Number Format Selection — REQ-6.3.15 */}
-      <div
-        className="bg-surface rounded-lg p-6 border border-border"
-        role="group"
-        aria-labelledby="display-numberFormat"
-        aria-description={t('display.numberFormat.description')}
+      <DisplaySection
+        icon={Hash}
+        title={t('display.numberFormat.label')}
+        description={t('display.numberFormat.description')}
       >
-        <h3 id="display-numberFormat" className="mb-3 flex items-center gap-2 text-sm font-medium">
-          <Hash className="h-4 w-4" />
-          {t('display.numberFormat.label')}
-        </h3>
-
         <div className="space-y-3">
           {numberFormatOptions.map(({ value, label, description, example }) => (
             <DisplayChoice
@@ -343,11 +400,16 @@ export function DisplaySettings() {
               onClick={() => handleNumberFormatChange(value)}
               disabled={savingPreference}
               aria-pressed={numberFormat === value}
-              aria-description={description}
+              description={description}
             >
               <span>{label}</span>
               <span
-                className="font-mono tabular-nums text-text-secondary"
+                className={cn(
+                  'rounded px-2 py-0.5 font-mono text-sm font-normal tabular-nums',
+                  numberFormat === value
+                    ? 'bg-primary/20 text-primary'
+                    : 'bg-surface text-text-secondary'
+                )}
                 aria-label={`${t('display.dateFormat.example')} ${example}`}
               >
                 {example}
@@ -386,42 +448,51 @@ export function DisplaySettings() {
             </div>
           </div>
         </div>
-      </div>
+      </DisplaySection>
 
       {/* Decimal Places Override */}
-      <div className="bg-surface rounded-lg p-6 border border-border">
-        <div className="mb-3 flex items-center gap-1">
-          <h3 className="flex items-center gap-2 text-sm font-medium">
-            <Percent className="h-4 w-4" />
-            {t('display.decimalPlaces.label')}
-          </h3>
-          <HelpTooltip
-            text={t('display.decimalPlaces.description')}
-            label={t('common:aboutSection', { title: t('display.decimalPlaces.label') })}
-          />
-        </div>
-
+      <DisplaySection
+        icon={Percent}
+        title={t('display.decimalPlaces.label')}
+        description={t('display.decimalPlaces.description')}
+      >
         {/* Enable/disable toggle */}
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <Label htmlFor="decimal-override" className="cursor-pointer">
+        <Label
+          htmlFor="decimal-override"
+          className={cn(
+            'flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border-2 p-4 text-base transition-colors',
+            overrideEnabled
+              ? 'border-primary bg-primary/10'
+              : 'border-border bg-surface-elevated hover:border-text-muted'
+          )}
+        >
+          <span>
+            <span id="decimal-override-label" className="mb-1 block text-text-primary">
               {t('display.decimalPlaces.enableLabel')}
-            </Label>
-            <p id="decimal-override-help" className="mt-1 text-xs text-text-secondary">
+            </span>
+            <span
+              id="decimal-override-help"
+              className="block text-sm font-normal text-text-secondary"
+            >
               {t('display.decimalPlaces.enableHint')}
-            </p>
-          </div>
+            </span>
+          </span>
           <Switch
             id="decimal-override"
             checked={overrideEnabled}
             onCheckedChange={handleToggleDecimalOverride}
             disabled={savingPreference}
+            aria-labelledby="decimal-override-label"
             aria-describedby="decimal-override-help"
+            className={cn(
+              'border-transparent shadow-none! [&>span]:bg-white',
+              !overrideEnabled && 'bg-surface'
+            )}
           />
-        </div>
+        </Label>
 
         {/* Decimal-place selector (1-8) */}
-        <div className="mt-4">
+        <div className={cn('mt-4', !overrideEnabled && 'opacity-50')}>
           <label className="block text-xs text-text-muted mb-2">
             {t('display.decimalPlaces.placesLabel')}
           </label>
@@ -439,7 +510,7 @@ export function DisplaySettings() {
                 disabled={!overrideEnabled || savingPreference}
                 onClick={() => handleDecimalPlacesChange(n)}
                 aria-pressed={overrideEnabled && decimalPlaces === n}
-                className="px-1 font-mono"
+                className="border-2 border-border bg-surface-elevated p-2 font-mono font-normal text-text-secondary hover:border-text-muted aria-pressed:text-primary"
               >
                 {n}
               </Button>
@@ -454,23 +525,14 @@ export function DisplaySettings() {
             </div>
           </div>
         </div>
-      </div>
+      </DisplaySection>
 
       {/* Currency Display Mode — REQ-11.1, REQ-11.4 */}
-      <div
-        className="bg-surface rounded-lg p-6 border border-border"
-        role="group"
-        aria-labelledby="display-currencyDisplay"
-        aria-description={t('display.currencyDisplay.description')}
+      <DisplaySection
+        icon={DollarSign}
+        title={t('display.currencyDisplay.label')}
+        description={t('display.currencyDisplay.description')}
       >
-        <h3
-          id="display-currencyDisplay"
-          className="mb-3 flex items-center gap-2 text-sm font-medium"
-        >
-          <DollarSign className="h-4 w-4" />
-          {t('display.currencyDisplay.label')}
-        </h3>
-
         <div className="space-y-3">
           {(
             [
@@ -502,7 +564,7 @@ export function DisplaySettings() {
             </DisplayChoice>
           ))}
         </div>
-      </div>
+      </DisplaySection>
     </div>
   );
 }
