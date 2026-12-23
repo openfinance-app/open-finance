@@ -1554,6 +1554,30 @@ class OperationHistoryControllerIntegrationTest {
     }
 
     @Test
+    void reversalPreservesObservedNetWorthAndDropsOnlyReconstructedPoints() throws Exception {
+        JsonNode account = createAccount("Snapshot history");
+        expense(account, "12.34");
+        long payment = latest("TRANSACTION").get("id").asLong();
+        String insert =
+                "INSERT INTO net_worth (user_id, snapshot_date, total_assets, total_liabilities, net_worth, currency, reconstructed) VALUES (?, ?, '1000', '0', '1000', 'EUR', ?)";
+        java.sql.Date observed = java.sql.Date.valueOf("2025-12-29");
+        java.sql.Date estimate = java.sql.Date.valueOf("2025-12-30");
+        jdbc.update(insert, userId, observed, false);
+        for (boolean redo : new boolean[] {false, true}) {
+            jdbc.update(insert, userId, estimate, true);
+            reverse(payment, redo);
+            assertThat(
+                            jdbc.queryForList(
+                                    "SELECT reconstructed FROM net_worth WHERE user_id = ? AND snapshot_date IN (?, ?)",
+                                    Boolean.class,
+                                    userId,
+                                    observed,
+                                    estimate))
+                    .containsExactly(false);
+        }
+    }
+
+    @Test
     void reversalInvalidatesHistoricalNetWorth() throws Exception {
         JsonNode account = createAccount("Historical balance");
         expense(account, "12.34");

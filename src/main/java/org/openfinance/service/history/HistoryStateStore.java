@@ -470,7 +470,8 @@ public class HistoryStateStore {
             else update(change, target, current.rows().get(change.key()), redo, userId);
         }
         entityManager.clear();
-        jdbc.update("DELETE FROM net_worth WHERE user_id = ?", userId);
+        // Only reconstructed points can be rebuilt. Preserve observed valuations across reversals.
+        jdbc.update("DELETE FROM net_worth WHERE user_id = ? AND reconstructed = TRUE", userId);
         encryption.refreshSearchTokens(
                 userId,
                 EncryptionContext.getKey(),
