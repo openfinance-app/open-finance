@@ -16,7 +16,11 @@ import { TagInput } from '@/components/transactions/TagInput';
 import { usePopularTags } from '@/hooks/useTransactionTags';
 import type { ImportSplit, ImportTransactionDTO } from '@/types/import';
 import type { TransactionSplitRequest } from '@/types/transaction';
-import { isSplitAmountError } from '@/utils/import-review';
+import {
+  hasMixedAllocation,
+  reviewSplitDirection,
+  isSplitAmountError,
+} from '@/utils/import-review';
 import { categoryPath, type CategoryPathNode } from '@/utils/category-path';
 import { decimalValue, ExactDecimal, exactSum } from '@/utils/exact-decimal';
 
@@ -31,6 +35,7 @@ function lineFromSource(source: ImportSplit, key: number): ReviewLine {
   return {
     source,
     key,
+    direction: source.direction ?? undefined,
     categoryName: source.category ?? '',
     amount: amount == null ? '' : new ExactDecimal(amount).abs().toFixed(),
     description: source.memo ?? '',
@@ -88,7 +93,8 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
       lines.some(
         (line, index) => line.source !== transaction.splits?.[index] || !unchangedAmount(line)
       ));
-  const canSplit = !transaction.transfer && total.gt(0);
+  const mixed = hasMixedAllocation(transaction);
+  const canSplit = !transaction.transfer && !mixed && total.gt(0);
   const validLines =
     lines.length >= 2 &&
     lines.every(line => {
@@ -188,7 +194,7 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
             <section className="space-y-1 border-t border-border pt-2">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-medium">{t('review.table.splitLines')}</h3>
-                {lines.length > 0 ? (
+                {mixed ? null : lines.length > 0 ? (
                   <Button type="button" size="sm" variant="ghost" onClick={() => changeLines([])}>
                     {tx('form.removeSplit')}
                   </Button>
@@ -208,9 +214,14 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
                   </Button>
                 )}
               </div>
-              {lines.length > 0 && canSplit && (
+              {mixed && (
+                <p className="text-sm text-text-secondary">{t('review.table.mixedAmounts')}</p>
+              )}
+              {lines.length > 0 && (canSplit || mixed) && (
                 <SplitTransactionForm
                   compact
+                  fixedAmounts={mixed}
+                  statementType={new ExactDecimal(amount ?? 0).isNegative() ? 'EXPENSE' : 'INCOME'}
                   totalAmount={total.toFixed()}
                   currency={currency}
                   splits={lines}
@@ -218,22 +229,33 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
                   tagSuggestions={suggestions}
                   commitTagsOnBlur
                   splitKey={index => lines[index].key!}
-                  renderCategory={index => (
-                    <CategoryCombobox
-                      value={lines[index].categoryName ?? ''}
-                      placeholder={tx('splitForm.categoryLabel', { index: index + 1 })}
-                      onValueChange={(name, id) => {
-                        const path =
-                          id == null ? name : categoryPath(categories, id, 'display') || name;
-                        if (path === lines[index].categoryName && id == null) return;
-                        changeLines(
-                          lines.map((line, i) =>
-                            i === index ? { ...line, categoryName: path, categoryId: id } : line
-                          )
-                        );
-                      }}
-                    />
-                  )}
+                  renderCategory={index =>
+                    lines[index].source?.transferLine ? (
+                      <span className="text-sm">
+                        {t(
+                          reviewSplitDirection(transaction, transaction.splits[index]) === 'EXPENSE'
+                            ? 'review.table.transferTo'
+                            : 'review.table.transferFrom',
+                          { account: transaction.toAccountName || '—' }
+                        )}
+                      </span>
+                    ) : (
+                      <CategoryCombobox
+                        value={lines[index].categoryName ?? ''}
+                        placeholder={tx('splitForm.categoryLabel', { index: index + 1 })}
+                        onValueChange={(name, id) => {
+                          const path =
+                            id == null ? name : categoryPath(categories, id, 'display') || name;
+                          if (path === lines[index].categoryName && id == null) return;
+                          changeLines(
+                            lines.map((line, i) =>
+                              i === index ? { ...line, categoryName: path, categoryId: id } : line
+                            )
+                          );
+                        }}
+                      />
+                    )
+                  }
                 />
               )}
               {invalidAllocation &&

@@ -570,7 +570,13 @@ public class InsightService {
                         .findByCategoryIdInAndDateRange(
                                 List.of(categoryId), startDate, endDate, userId)
                         .stream()
-                        .filter(split -> isSpending(split.getTransaction()))
+                        .filter(
+                                split ->
+                                        !split.isTransfer()
+                                                && CashFlowLines.eligible(split.getTransaction())
+                                                && split.directionOr(
+                                                                split.getTransaction().getType())
+                                                        == TransactionType.EXPENSE)
                         .map(
                                 split ->
                                         exchangeRateService.convert(
@@ -1187,7 +1193,9 @@ public class InsightService {
     private BigDecimal calculateMonthlyIncome(
             Long userId, String baseCurrency, LocalDate from, LocalDate to) {
         List<Transaction> allIncomeTransactions =
-                transactionRepository.findByUserIdAndType(userId, TransactionType.INCOME);
+                new java.util.ArrayList<>(
+                        transactionRepository.findByUserIdAndType(userId, TransactionType.INCOME));
+        allIncomeTransactions.addAll(transactionRepository.findExpensePaymentsWithIncome(userId));
 
         // Sum income in the requested window
         BigDecimal windowTotal = sumIncomeInRange(allIncomeTransactions, baseCurrency, from, to);
@@ -1222,21 +1230,22 @@ public class InsightService {
             String baseCurrency,
             LocalDate from,
             LocalDate to) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (Transaction t : incomeTransactions) {
-            if (t.getIsDeleted()
-                    || t.getDate() == null
-                    || t.getDate().isBefore(from)
-                    || t.getDate().isAfter(to)) {
-                continue;
-            }
-            if (!t.isCashMovement() || t.getTransferId() != null) continue;
-            BigDecimal amount =
-                    exchangeRateService.convert(
-                            t.getAmount(), t.getCurrency(), baseCurrency, t.getDate());
-            total = total.add(amount);
-        }
-        return total;
+        var period =
+                incomeTransactions.stream()
+                        .filter(
+                                t ->
+                                        t.getDate() != null
+                                                && !t.getDate().isBefore(from)
+                                                && !t.getDate().isAfter(to))
+                        .toList();
+        return CashFlowLines.total(
+                CashFlowLines.of(
+                        period,
+                        transactionSplitRepository,
+                        (t, amount) ->
+                                exchangeRateService.convert(
+                                        amount, t.getCurrency(), baseCurrency, t.getDate())),
+                TransactionType.INCOME);
     }
 
     private AIProviderException generationFailure(Exception error) {

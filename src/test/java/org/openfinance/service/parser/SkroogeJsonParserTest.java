@@ -958,6 +958,40 @@ class SkroogeJsonParserTest {
                 .allMatch(tx -> "real-export.json".equals(tx.getSourceFileName()));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"ambiguous", "bothSplit", "differentDate", "wrongAmount", "sameAccount"})
+    void doesNotInferAnUnprovenTransferFromTheStatementTotal(String conflict) throws IOException {
+        var json = new ObjectMapper();
+        var file = (ObjectNode) json.readTree(sampleSkroogeJson());
+        var lines = file.withArray("suboperation");
+        var fee =
+                lines.addObject()
+                        .put("id", 22)
+                        .put("rd_operation_id", 2)
+                        .put("r_category_id", 101)
+                        .put("f_value", "-10.00");
+        var other = (ObjectNode) file.withArray("operation").get(2);
+        switch (conflict) {
+            case "ambiguous" -> fee.put("r_category_id", 0);
+            case "bothSplit" -> lines.addObject()
+                    .put("id", 32)
+                    .put("rd_operation_id", 3)
+                    .put("r_category_id", 101)
+                    .put("f_value", "10.00");
+            case "differentDate" -> other.put("d_date", "2024-01-13");
+            case "wrongAmount" -> ((ObjectNode) lines.get(3)).put("f_value", "210.00");
+            case "sameAccount" -> other.put("rd_account_id", 10);
+            default -> throw new AssertionError(conflict);
+        }
+        var result =
+                parser.parseFile(
+                        new ByteArrayInputStream(json.writeValueAsBytes(file)), "ambiguous.json");
+        assertThat(result.getTransactions()).hasSize(3).noneMatch(ImportedTransaction::isTransfer);
+        assertThat(result.getTransactions().stream().flatMap(row -> row.getSplits().stream()))
+                .noneMatch(ImportedTransaction.SplitEntry::isTransferLine);
+    }
+
     private String sampleSkroogeJson() {
         return """
                 {

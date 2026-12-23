@@ -378,6 +378,54 @@ describe('Import review decisions and selected-row edits', () => {
     expect(reviewed()[0].amount).toBe('-14');
   });
 
+  it('keeps linked amounts while the user reviews a fee and a transfer', async () => {
+    const pair = { ...row, transfer: true, transferGroupKey: 'skrooge:transfer-group:27' };
+    const payment = {
+      ...pair,
+      amount: '-220',
+      toAccountName: 'Savings',
+      splits: [
+        { category: 'Fee', amount: '20', memo: '' },
+        { category: '', transferLine: true, amount: '200', memo: 'Deposit' },
+      ],
+    };
+    const credit = { ...pair, amount: '200', payee: 'Savings' };
+    renderRows([payment, credit]);
+    fireEvent.click(screen.getByTitle(text('review.actions.expandSplits')));
+    expect(screen.getByText('Transfer to Savings')).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: text('review.details.editCategories') })
+    );
+    const details = within(screen.getByRole('dialog'));
+    expect(details.getByText('Transfer to Savings')).toBeVisible();
+    expect(details.queryByRole('textbox', { name: 'Split 1 amount' })).not.toBeInTheDocument();
+    fireEvent.change(details.getByRole('textbox', { name: 'Category name' }), {
+      target: { value: 'Agency fee' },
+    });
+    fireEvent.click(details.getByRole('button', { name: text('review.actions.save') }));
+    expect(reviewed()[0].splits).toEqual([
+      { ...payment.splits[0], sourceCategoryId: null, category: 'Agency fee' },
+      payment.splits[1],
+    ]);
+    await editRow(1);
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveAttribute('readonly');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Date' }), {
+      target: { value: '2025-01-07' },
+    });
+    fireEvent.click(screen.getByTitle(text('review.actions.save')));
+    expect(reviewed().map(t => [t.amount, t.transactionDate])).toEqual([
+      ['-220', '2025-01-07'],
+      ['200', '2025-01-07'],
+    ]);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Select transaction 1/i }));
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Date' }), {
+      target: { value: '2025-01-08' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to 1' }));
+    expect(reviewed().map(t => t.transactionDate)).toEqual(['2025-01-08', '2025-01-08']);
+  });
+
   it('updates both signed amounts of a matched transfer within the same file and keeps posting dates independent', async () => {
     const debit = {
       ...row,

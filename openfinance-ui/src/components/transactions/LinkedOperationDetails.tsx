@@ -55,7 +55,8 @@ export function LinkedOperationDetails({
   const { date: formatDate } = useDateFormatter();
   // The receiving leg has no holding link of its own. Resolve the booked source,
   // rather than describing the recipient's cash credit as a second unit movement.
-  const incomingTransfer = !!transaction.transferId && transaction.type === 'INCOME';
+  const incomingTransfer =
+    !!transaction.transferId && transaction.splitParentId == null && transaction.type === 'INCOME';
   const source = useQuery({
     queryKey: ['transactions', 'transfer-source', transaction.transferId],
     queryFn: () => getTransferSource(transaction.transferId!),

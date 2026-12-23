@@ -263,7 +263,7 @@ public class TransactionRequest {
      *
      * <p>Requirement REQ-SPL-1.5: Splits only for INCOME/EXPENSE
      */
-    @Valid private List<TransactionSplitRequest> splits;
+    @Valid private List<@NotNull TransactionSplitRequest> splits;
 
     /**
      * Validates that DISBURSEMENT movements link to a liability.

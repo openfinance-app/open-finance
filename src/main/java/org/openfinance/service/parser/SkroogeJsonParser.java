@@ -387,6 +387,19 @@ public class SkroogeJsonParser {
         return transferOperationIds;
     }
 
+    /** A multi-line group needs one identifiable principal. Do not infer it from the net. */
+    private JsonNode principal(List<JsonNode> parts, Map<Long, JsonNode> categories) {
+        if (parts.size() == 1) return parts.getFirst();
+        JsonNode candidate = null;
+        for (JsonNode line : parts) {
+            Long categoryId = positiveLongValue(line, "r_category_id");
+            if (categoryId != null && !isTransferCategory(categories.get(categoryId))) continue;
+            if (candidate != null) return null;
+            candidate = line;
+        }
+        return candidate;
+    }
+
     private boolean isTransferGroup(
             List<JsonNode> operations,
             Map<Long, List<JsonNode>> subOperationsByOperationId,
@@ -399,6 +412,7 @@ public class SkroogeJsonParser {
         BigDecimal signedTotal = BigDecimal.ZERO;
         boolean sameUnit = true;
         boolean anyTransferCategory = false;
+        boolean mixed = false;
         boolean hasHolding = false;
         Long firstUnitId = null;
         BigDecimal firstAmount = null;
@@ -409,10 +423,12 @@ public class SkroogeJsonParser {
                     operationId != null
                             ? subOperationsByOperationId.getOrDefault(operationId, List.of())
                             : List.of();
-            if (subOperations.size() != 1) {
-                return false;
+            JsonNode subOperation = principal(subOperations, categoriesById);
+            if (subOperation == null) return false;
+            if (subOperations.size() > 1) {
+                if (mixed || !hasValidDate(operation)) return false;
+                mixed = true;
             }
-            JsonNode subOperation = subOperations.get(0);
             JsonNode category = categoriesById.get(longValue(subOperation, "r_category_id"));
             anyTransferCategory = anyTransferCategory || isTransferCategory(category);
             BigDecimal amount = decimalValue(subOperation, "f_value");
@@ -459,6 +475,14 @@ public class SkroogeJsonParser {
                 firstAccountId != null
                         && secondAccountId != null
                         && !firstAccountId.equals(secondAccountId);
+        if (mixed) {
+            return crossAccount
+                    && !hasHolding
+                    && firstAmount.signum() != 0
+                    && hasValidDate(operations.getFirst())
+                    && hasValidDate(operations.getLast())
+                    && parseDate(operations.getFirst()).equals(parseDate(operations.getLast()));
+        }
         return crossAccount || (!hasHolding && anyTransferCategory);
     }
 
@@ -769,68 +793,71 @@ public class SkroogeJsonParser {
             return List.of();
         }
 
-        JsonNode firstOperation = groupedOperations.get(0);
-        JsonNode secondOperation = groupedOperations.get(1);
-        JsonNode firstSubOperation =
-                subOperationsByOperationId
-                        .getOrDefault(longValue(firstOperation, "id"), List.of())
-                        .get(0);
-        JsonNode secondSubOperation =
-                subOperationsByOperationId
-                        .getOrDefault(longValue(secondOperation, "id"), List.of())
-                        .get(0);
-
-        // Fix: determine transfer direction by f_value sign, not by JSON operation order.
-        // The operation with negative f_value is the source (sender), positive is the
-        // destination (receiver). This prevents reversed transfers when the receiving
-        // account's operation happens to appear first in the JSON.
-        BigDecimal firstAmount = decimalValue(firstSubOperation, "f_value");
-        BigDecimal secondAmount = decimalValue(secondSubOperation, "f_value");
-        if (firstAmount.compareTo(BigDecimal.ZERO) > 0
-                && secondAmount.compareTo(BigDecimal.ZERO) < 0) {
-            // First operation is the receiver — swap so source is always first.
-            JsonNode tempOp = firstOperation;
-            firstOperation = secondOperation;
-            secondOperation = tempOp;
-            JsonNode tempSub = firstSubOperation;
-            firstSubOperation = secondSubOperation;
-            secondSubOperation = tempSub;
+        List<ImportedTransaction> result = new ArrayList<>(2);
+        // Order by the sign of the principal. A purchase can exceed the credit that funds it.
+        for (int i = 0; i < 2; i++) {
+            JsonNode op = groupedOperations.get(i);
+            JsonNode other = groupedOperations.get(1 - i);
+            List<JsonNode> parts = subOperationsByOperationId.get(longValue(op, "id"));
+            JsonNode principal = principal(parts, categoriesById);
+            ImportedTransaction row;
+            if (parts.size() == 1) {
+                row =
+                        buildTransferTransaction(
+                                op,
+                                other,
+                                principal,
+                                payeesById,
+                                unitsById,
+                                unitValuesByUnitId,
+                                accountsById,
+                                categoriesById,
+                                accountBalanceDeltasByOperationId,
+                                accountCurrencyBySourceId,
+                                currencyRatesToPrimary,
+                                groupId,
+                                fileName);
+                row.setTags(resolveTrackerTags(parts, trackersById));
+            } else {
+                row =
+                        buildStandardTransaction(
+                                op,
+                                subOperationsByOperationId,
+                                accountsById,
+                                categoriesById,
+                                payeesById,
+                                trackersById,
+                                unitsById,
+                                unitValuesByUnitId,
+                                accountBalanceDeltasByOperationId,
+                                accountCurrencyBySourceId,
+                                currencyRatesToPrimary,
+                                fileName);
+                if (row == null)
+                    throw new IllegalArgumentException("Invalid mixed transfer statement");
+                markPrincipal(row, parts.indexOf(principal), other, accountsById, groupId);
+            }
+            if (decimalValue(principal, "f_value").signum() < 0) result.addFirst(row);
+            else result.add(row);
         }
+        return result;
+    }
 
-        ImportedTransaction firstTransaction =
-                buildTransferTransaction(
-                        firstOperation,
-                        secondOperation,
-                        firstSubOperation,
-                        payeesById,
-                        unitsById,
-                        unitValuesByUnitId,
-                        accountsById,
-                        categoriesById,
-                        accountBalanceDeltasByOperationId,
-                        accountCurrencyBySourceId,
-                        currencyRatesToPrimary,
-                        groupId,
-                        fileName);
-        ImportedTransaction secondTransaction =
-                buildTransferTransaction(
-                        secondOperation,
-                        firstOperation,
-                        secondSubOperation,
-                        payeesById,
-                        unitsById,
-                        unitValuesByUnitId,
-                        accountsById,
-                        categoriesById,
-                        accountBalanceDeltasByOperationId,
-                        accountCurrencyBySourceId,
-                        currencyRatesToPrimary,
-                        groupId,
-                        fileName);
-
-        firstTransaction.setTags(resolveTrackerTags(List.of(firstSubOperation), trackersById));
-        secondTransaction.setTags(resolveTrackerTags(List.of(secondSubOperation), trackersById));
-        return List.of(firstTransaction, secondTransaction);
+    private void markPrincipal(
+            ImportedTransaction row,
+            int index,
+            JsonNode other,
+            Map<Long, JsonNode> accounts,
+            Long groupId) {
+        var line = row.getSplits().get(index);
+        line.setTransferLine(true);
+        line.setCategory(null);
+        line.setSourceCategoryId(null);
+        row.setTransfer(true);
+        row.setTransferGroupKey(skroogeTransferReference(groupId));
+        Long id = longValue(other, "rd_account_id");
+        row.setToAccountSourceId(id);
+        if (accounts.get(id) != null) row.setToAccountName(textValue(accounts.get(id), "t_name"));
     }
 
     private ImportedTransaction buildTransferTransaction(
@@ -999,6 +1026,12 @@ public class SkroogeJsonParser {
             builder.category(category != null ? textValue(category, "t_fullname") : null);
             builder.sourceCategoryId(longValue(subOperation, "r_category_id"));
         } else {
+            boolean signedLines =
+                    subOperations.stream()
+                            .anyMatch(
+                                    part ->
+                                            decimalValue(part, "f_value").signum()
+                                                    != originalAmount.signum());
             List<ImportedTransaction.SplitEntry> splits =
                     subOperations.stream()
                             .map(
@@ -1029,6 +1062,16 @@ public class SkroogeJsonParser {
                                                 .memo(textValue(subOperation, "t_comment"))
                                                 .sourceCategoryId(
                                                         longValue(subOperation, "r_category_id"))
+                                                .direction(
+                                                        !signedLines
+                                                                ? null
+                                                                : splitAmount.signum() < 0
+                                                                        ? org.openfinance.entity
+                                                                                .TransactionType
+                                                                                .EXPENSE
+                                                                        : org.openfinance.entity
+                                                                                .TransactionType
+                                                                                .INCOME)
                                                 .amount(splitAmount.abs())
                                                 .build();
                                     })

@@ -1,7 +1,6 @@
 package org.openfinance.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -33,34 +32,25 @@ public class CategoryActivityServiceImpl implements CategoryActivityService {
                         .filter(category -> userId.equals(category.getUserId()))
                         .collect(Collectors.toMap(Category::getId, category -> category));
         List<Transaction> eligible =
-                transactions.findByUserId(userId).stream()
-                        .filter(transaction -> !Boolean.TRUE.equals(transaction.getIsDeleted()))
-                        .filter(
-                                transaction ->
-                                        transaction.isCashMovement()
-                                                && transaction.getTransferId() == null)
-                        .filter(
-                                transaction ->
-                                        transaction.getType() == TransactionType.INCOME
-                                                || transaction.getType() == TransactionType.EXPENSE)
-                        .toList();
-        Map<Long, List<TransactionSplit>> allocations = allocations(eligible);
+                transactions.findByUserId(userId).stream().filter(CashFlowLines::eligible).toList();
+        Map<Long, List<TransactionSplit>> allocations = CashFlowLines.load(eligible, splits);
         Map<Long, Totals> totals = new HashMap<>();
         for (Transaction transaction : eligible) {
             List<TransactionSplit> lines = allocations.getOrDefault(transaction.getId(), List.of());
             if (!contributes(owned, transaction, lines)) continue;
-            BigDecimal converted =
-                    transaction.getCurrency().equalsIgnoreCase(currency)
-                            ? transaction.getAmount()
-                            : exchangeRates.convert(
-                                    transaction.getAmount(),
-                                    transaction.getCurrency(),
-                                    currency,
-                                    transaction.getDate());
-            if (lines.isEmpty()) {
-                add(totals, owned, transaction, transaction.getCategoryId(), converted);
-            } else {
-                allocate(totals, owned, transaction, lines, converted);
+            for (var line :
+                    CashFlowLines.allocate(
+                            transaction,
+                            lines,
+                            (t, amount) ->
+                                    t.getCurrency().equalsIgnoreCase(currency)
+                                            ? amount
+                                            : exchangeRates.convert(
+                                                    amount,
+                                                    t.getCurrency(),
+                                                    currency,
+                                                    t.getDate()))) {
+                add(totals, owned, transaction, line.type(), line.categoryId(), line.amount());
             }
         }
         Map<Long, Activity> result = new HashMap<>();
@@ -85,48 +75,11 @@ public class CategoryActivityServiceImpl implements CategoryActivityService {
                 : lines.stream().anyMatch(split -> owned.containsKey(split.getCategoryId()));
     }
 
-    private Map<Long, List<TransactionSplit>> allocations(List<Transaction> eligible) {
-        Map<Long, List<TransactionSplit>> result = new HashMap<>();
-        List<Long> ids = eligible.stream().map(Transaction::getId).toList();
-        for (int offset = 0; offset < ids.size(); offset += 500) {
-            for (TransactionSplit split :
-                    splits.findByTransactionIdIn(
-                            ids.subList(offset, Math.min(ids.size(), offset + 500)))) {
-                result.computeIfAbsent(
-                                split.getTransactionId(), ignored -> new java.util.ArrayList<>())
-                        .add(split);
-            }
-        }
-        return result;
-    }
-
-    private void allocate(
-            Map<Long, Totals> totals,
-            Map<Long, Category> owned,
-            Transaction transaction,
-            List<TransactionSplit> lines,
-            BigDecimal converted) {
-        BigDecimal remaining = converted;
-        for (int index = 0; index < lines.size(); index++) {
-            TransactionSplit split = lines.get(index);
-            BigDecimal amount =
-                    index == lines.size() - 1
-                            ? remaining
-                            : converted
-                                    .multiply(split.getAmount())
-                                    .divide(
-                                            transaction.getAmount(),
-                                            Math.max(converted.scale(), 18),
-                                            RoundingMode.HALF_UP);
-            remaining = remaining.subtract(amount);
-            add(totals, owned, transaction, split.getCategoryId(), amount);
-        }
-    }
-
     private void add(
             Map<Long, Totals> totals,
             Map<Long, Category> owned,
             Transaction transaction,
+            TransactionType type,
             Long categoryId,
             BigDecimal amount) {
         Set<Long> visited = new HashSet<>();
@@ -136,12 +89,11 @@ public class CategoryActivityServiceImpl implements CategoryActivityService {
             value.ids.add(transaction.getId());
             if (direct) {
                 value.directIds.add(transaction.getId());
-                if (transaction.getType() == TransactionType.INCOME)
+                if (type == TransactionType.INCOME)
                     value.directIncome = value.directIncome.add(amount);
                 else value.directExpenses = value.directExpenses.add(amount);
             }
-            if (transaction.getType() == TransactionType.INCOME)
-                value.income = value.income.add(amount);
+            if (type == TransactionType.INCOME) value.income = value.income.add(amount);
             else value.expenses = value.expenses.add(amount);
             categoryId = owned.get(categoryId).getParentId();
             direct = false;

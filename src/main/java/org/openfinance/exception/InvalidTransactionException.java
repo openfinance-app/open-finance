@@ -45,6 +45,18 @@ public class InvalidTransactionException extends RuntimeException implements Loc
         return new InvalidTransactionException(message, "error.liabilityConversion." + key);
     }
 
+    public static InvalidTransactionException splitPosting() {
+        return new InvalidTransactionException(
+                "Edit or delete this transfer from the payment that contains it.",
+                "error.transaction.splitPosting");
+    }
+
+    public static InvalidTransactionException splitExchangeAmount() {
+        return new InvalidTransactionException(
+                "Enter the corresponding amount in the other account's currency.",
+                "error.transaction.splitExchangeAmount");
+    }
+
     public static InvalidTransactionException recurringEndBeforeNext() {
         return new InvalidTransactionException(
                 "End date cannot be before next occurrence date", "error.recurring.endBeforeNext");

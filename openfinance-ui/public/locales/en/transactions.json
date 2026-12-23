@@ -76,7 +76,7 @@
     "selectCategory": "Select category...",
     "splitTransaction": "Split transaction",
     "removeSplit": "Remove split",
-    "splitHint": "Split this transaction across categories",
+    "splitHint": "Split the payment across categories and transfers",
     "removeSplitHint": "Switch back to a single category",
     "description": "Description",
     "descriptionPlaceholder": "Brief description...",
@@ -126,6 +126,11 @@
       "movementTargetRequired": "Select the property or physical asset this movement applies to",
       "movementSingleTarget": "Select either a property or an asset, not both",
       "movementLiabilityExclusive": "A transaction can be linked to a liability or target a property/asset, not both",
+      "positiveSplits": "Enter a positive amount on every line.",
+      "mixedInstrument": "Choose a standard payment to combine a transfer and a category.",
+      "externalLineRequired": "Keep at least one expense or income line.",
+      "splitAccount": "Choose a different account for each transfer.",
+      "splitCurrency": "Enter the amount in the other account’s currency.",
       "splitTotalMismatch": "Split amounts must add up exactly to the transaction amount."
     },
     "types": {
@@ -205,7 +210,7 @@
       "future": "Future",
       "bankSynced": "Bank sync",
       "split": "Split",
-      "splitHint": "This transaction is split across multiple categories"
+      "splitHint": "Show category and transfer lines for this payment"
     },
     "aria": {
       "editTransfer": "Edit transfer (both sides will be updated)",
@@ -218,6 +223,14 @@
   },
   "splitForm": {
     "notesAndTags": "Notes and tags",
+    "kind": "Split {{index}} type",
+    "expense": "− Expense",
+    "income": "+ Income",
+    "transferOut": "− Transfer to",
+    "transferIn": "+ Transfer from",
+    "otherAccount": "Split {{index}} transfer account",
+    "chooseAccount": "Select another account",
+    "otherAmount": "Amount in {{account}} ({{currency}})",
     "lineDetails": "Notes and tags for split {{index}}",
     "tagsLabel": "Split {{index}} tags",
     "categoryPlaceholder": "Select category (optional)...",
@@ -226,6 +239,8 @@
     "removeTitle": "Remove this split",
     "addSplit": "Add split",
     "distribute": "Distribute remainder",
+    "netTotal": "Net of split lines",
+    "mixedHint": "Enter positive amounts. Credits (+) offset debits (−). Only category lines count toward income and spending.",
     "transactionTotal": "Transaction total",
     "splitTotal": "Split total",
     "balanced": "Balanced",
@@ -250,7 +265,13 @@
     }
   },
   "splitDetail": {
+    "label": "Split details",
     "noCategory": "No category",
+    "transferIn": "Transfer from {{account}}",
+    "transferOut": "Transfer to {{account}}",
+    "viewPayment": "View split payment",
+    "editPayment": "Edit full payment",
+    "deletePayment": "Delete the entire split payment dated {{date}} and all its linked transfers? This affects every account in the payment.",
     "noSplitDetails": "No split details available."
   },
   "summary": {
@@ -265,6 +286,7 @@
     "scope": "All matching transactions, across every page."
   },
   "linkedOperation": {
+    "mixedHint": "Mixed payments use the accounts and categories on their split lines.",
     "title": "Linked operation",
     "operation": "Operation",
     "fundingSource": "Funding source",

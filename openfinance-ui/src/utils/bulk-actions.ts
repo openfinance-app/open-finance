@@ -17,13 +17,21 @@ export async function runBulkAction(
   const handled = new Set<number>();
   for (const item of ordered) {
     if (handled.has(item.id)) continue;
-    // Deleting either transfer leg removes both; never send the same deletion twice.
-    const group =
-      !patch && resource === 'transactions' && item.transferId
-        ? ordered.filter(other => other.transferId === item.transferId)
-        : [item];
+    // A transfer line belongs to its whole payment. Never expand a selection that
+    // contains only the other side. The server will explain how to edit it safely.
+    let target = item;
+    let group = [item];
+    if (!patch && resource === 'transactions') {
+      target = ordered.find(other => other.id === item.splitParentId) ?? item;
+      group = ordered.filter(
+        other =>
+          other.id === target.id ||
+          other.splitParentId === target.id ||
+          (!!target.transferId && other.transferId === target.transferId)
+      );
+    }
     try {
-      const path = `/${resource}/${item.id}`;
+      const path = `/${resource}/${target.id}`;
       const config = { headers: buildEncryptionHeaders() };
       if (patch) {
         await apiClient.patch(`${path}/metadata`, patch, config);

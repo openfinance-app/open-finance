@@ -59,6 +59,27 @@ function renderComponent({ splits = mockSplits, currency = 'EUR' }: RenderCompon
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('SplitDetail', () => {
+  it('names the other account and signs both the transfer and the category', () => {
+    renderComponent({
+      splits: [
+        {
+          id: 10,
+          transactionId: 20,
+          toAccountId: 3,
+          direction: 'INCOME',
+          toAccountName: 'Wallet',
+          amount: 10,
+        },
+        { id: 11, transactionId: 20, categoryName: 'Fees', direction: 'EXPENSE', amount: 2 },
+      ],
+    });
+    const [credit, fee] = screen.getAllByRole('listitem');
+    expect(credit).toHaveTextContent('Transfer from Wallet');
+    expect(credit).toHaveTextContent('+');
+    expect(fee).toHaveTextContent('Fees');
+    expect(fee).toHaveTextContent('−');
+    expect(screen.queryByText('No category')).not.toBeInTheDocument();
+  });
   it('shows each tag only beside its own split', () => {
     renderComponent({
       splits: [

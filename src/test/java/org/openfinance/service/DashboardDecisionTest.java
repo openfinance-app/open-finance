@@ -57,6 +57,7 @@ class DashboardDecisionTest {
     @Mock private LiabilityRepository liabilities;
     @Mock private LiabilityService liabilityService;
     @Mock private TransactionRepository transactions;
+    @Mock private org.openfinance.repository.TransactionSplitRepository splits;
     @Spy private BusinessRulesProperties rules = new BusinessRulesProperties();
     @Mock private CountryBorrowingRates countryBorrowingRates;
     @Mock private org.openfinance.repository.UserSettingsRepository userSettings;

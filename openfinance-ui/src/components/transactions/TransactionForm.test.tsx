@@ -1368,7 +1368,9 @@ describe('TransactionForm', () => {
 
       const splitButton = screen.getByRole('button', { name: /split transaction/i });
       expect(splitButton).toHaveAttribute('aria-pressed', 'false');
-      expect(splitButton).toHaveAccessibleDescription('Split this transaction across categories');
+      expect(splitButton).toHaveAccessibleDescription(
+        'Split the payment across categories and transfers'
+      );
 
       await act(async () => {
         splitButton.click();

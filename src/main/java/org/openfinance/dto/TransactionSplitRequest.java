@@ -15,9 +15,9 @@ import org.openfinance.util.TagsDeserializer;
 /**
  * Data Transfer Object for creating or replacing a single split line within a transaction.
  *
- * <p>A split line represents the allocation of part of the parent transaction's total amount to a
- * specific category. The sum of all split amounts in a request must equal the parent transaction's
- * {@code amount} field exactly.
+ * <p>Each line is either a category allocation or a transfer to or from another account. The signed
+ * amounts must add up exactly to the signed statement total. Amounts are positive and the direction
+ * determines the sign. Older category-only requests inherit the parent direction.
  *
  * <p>Requirement REQ-SPL-2.1: Accept splits array on POST /transactions
  *
@@ -45,11 +45,24 @@ public class TransactionSplitRequest {
 
     private org.openfinance.entity.LoanComponent loanComponent;
 
+    /** INCOME credits the parent account, EXPENSE debits it. Null inherits the parent. */
+    private org.openfinance.entity.TransactionType direction;
+
+    /** The other account, for either an incoming or outgoing internal transfer. */
+    private Long toAccountId;
+
+    /** Identifies an existing posting on edit. New lines must omit this. */
+    private Long transferTransactionId;
+
+    /** Positive amount in the other account's currency. Required across currencies. */
+    @DecimalMin(value = "0", inclusive = false, message = "{split.amount.min}")
+    @Digits(integer = 26, fraction = 18, message = "{transactionSplit.amount.digits}")
+    private BigDecimal transferAmount;
+
     /**
      * Amount allocated to this split line (required, must be &gt; 0).
      *
-     * <p>The sum of all split amounts in the request must equal the parent transaction amount
-     * exactly.
+     * <p>The signed sum of all splits must equal the signed parent transaction amount exactly.
      *
      * <p>Requirement REQ-SPL-1.1: Amount field; REQ-SPL-1.2: Sum constraint
      */

@@ -14,6 +14,7 @@ import { categoryPath, type CategoryPathNode } from '@/utils/category-path';
 import { equalDecimals } from '@/utils/exact-decimal';
 import { getCurrencySymbol } from '@/utils/currency';
 import {
+  hasMixedAllocation,
   MAX_IMPORT_AMOUNT,
   reviewedAmountChanges,
   updateReviewedDateAndAmount,
@@ -118,7 +119,14 @@ export function ImportReviewBulkEdit({
     tags.length > 0 &&
     (tags.some(tag => tag.length > 50) ||
       rows.some(row => !row.openingBalance && mergedTags(row).join(',').length > 500));
-  const invalidZero = hasTransactions && equalDecimals(amount, 0);
+  const mixed = [...selected].some(index => {
+    const other = partners.get(index);
+    return (
+      hasMixedAllocation(transactions[index]) ||
+      (other != null && hasMixedAllocation(transactions[other]))
+    );
+  });
+  const invalidZero = hasTransactions && !mixed && equalDecimals(amount, 0);
   const editDescription = hasTransactions && (description.clear || !!description.text.trim());
   const editNotes = hasTransactions && (notes.clear || !!notes.text.trim());
   const hasPostedSplits = postedCategories && rows.some(row => row.splits.length);
@@ -128,7 +136,7 @@ export function ImportReviewBulkEdit({
     !invalidTags &&
     !!(
       date ||
-      amount ||
+      (!mixed && amount) ||
       editDescription ||
       editNotes ||
       (!allSplit && category.name.trim()) ||
@@ -141,7 +149,7 @@ export function ImportReviewBulkEdit({
   const hasPair = [...selected].some(index => partners.has(index));
   const amountHelp = [
     currencies.length > 1 && t('review.bulkAction.nativeAmounts'),
-    hasPair && t('review.bulkAction.transferAmounts'),
+    mixed ? t('review.table.mixedAmounts') : hasPair && t('review.bulkAction.transferAmounts'),
   ]
     .filter(Boolean)
     .join(' ');
@@ -153,11 +161,21 @@ export function ImportReviewBulkEdit({
 
   function apply(): void {
     if (!canApply) return;
-    const amounts = amount
-      ? reviewedAmountChanges(transactions, partners, selected, amount)
-      : new Map<number, string>();
+    const amounts =
+      amount && !mixed
+        ? reviewedAmountChanges(transactions, partners, selected, amount)
+        : new Map<number, string>();
     const updated = transactions.map((row, index) => {
       const amountChange = amounts.get(index);
+      const other = partners.get(index);
+      if (
+        date &&
+        other != null &&
+        selected.has(other) &&
+        (hasMixedAllocation(row) || hasMixedAllocation(transactions[other]))
+      ) {
+        if (!selected.has(index)) return updateReviewedDateAndAmount(row, date);
+      }
       if (!selected.has(index))
         return amountChange === undefined
           ? row
@@ -284,7 +302,8 @@ export function ImportReviewBulkEdit({
           <NumberInput
             id={`${id}-amount`}
             form={id}
-            value={amount}
+            value={mixed ? '' : amount}
+            disabled={mixed}
             onChange={setAmount}
             calculable
             min={`-${MAX_IMPORT_AMOUNT}`}

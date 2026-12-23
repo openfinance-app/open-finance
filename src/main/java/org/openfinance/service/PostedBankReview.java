@@ -89,6 +89,7 @@ public class PostedBankReview {
         // A later ledger edit can link the original bank row to a more complex movement.
         // Never replace those links or recalculate an exchange rate in the quick editor.
         if (current.getTransferId() != null
+                || repository.hasMixedSplits(current.getId())
                 || current.getLiabilityId() != null
                 || current.getAssetId() != null
                 || current.getRealEstateId() != null

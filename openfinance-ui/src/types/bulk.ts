@@ -14,6 +14,7 @@ export interface BulkItem {
   id: number;
   label: string;
   transferId?: string | null;
+  splitParentId?: number | null;
   depth?: number;
   physical?: boolean;
 }

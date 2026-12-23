@@ -1,6 +1,9 @@
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LinkedText } from '@/components/ui/LinkedText';
-import { ExactDecimal, exactSum, distributeExact } from '@/utils/exact-decimal';
+import { ExactDecimal, distributeExact } from '@/utils/exact-decimal';
+import { isMixed, splitNet } from '@/utils/split-postings';
+import type { Account } from '@/types/account';
+import type { SplitDirection, TransactionType } from '@/types/transaction';
 /**
  * SplitTransactionForm Component
  * Task 12 (REQ-SPL-3.2, REQ-SPL-3.3, REQ-SPL-3.4, REQ-SPL-3.5, REQ-SPL-3.7, REQ-SPL-3.8)
@@ -25,6 +28,9 @@ import type { LoanComponent, TransactionSplitRequest } from '@/types/transaction
 interface SplitTransactionFormProps {
   /** The parent transaction total amount */
   totalAmount: number | string;
+  statementType?: TransactionType;
+  accountId?: number;
+  accounts?: Account[];
   /** ISO 4217 currency code, e.g. "EUR" */
   currency: string;
   /** Current list of split lines managed by the parent form */
@@ -39,6 +45,8 @@ interface SplitTransactionFormProps {
   loanPayment?: boolean;
   compact?: boolean;
   renderCategory?: (index: number) => ReactNode;
+  /** Reviewed mixed statements may change descriptions, tags and categories, but keep their postings. */
+  fixedAmounts?: boolean;
   commitTagsOnBlur?: boolean;
   splitKey?: (index: number) => number;
 }
@@ -91,6 +99,9 @@ function SplitLineDetails({
  */
 export function SplitTransactionForm({
   totalAmount,
+  statementType = 'EXPENSE',
+  accountId,
+  accounts,
   currency,
   splits,
   onChange,
@@ -100,6 +111,7 @@ export function SplitTransactionForm({
   loanPayment = false,
   compact = false,
   renderCategory,
+  fixedAmounts = false,
   commitTagsOnBlur,
   splitKey,
 }: SplitTransactionFormProps) {
@@ -110,7 +122,11 @@ export function SplitTransactionForm({
     decimalPlaces(totalAmount || 0),
     ...splits.map(split => decimalPlaces(split.amount))
   );
-  const splitTotal = exactSum(splits.map(split => split.amount));
+  const splitTotal = splitNet(splits, statementType);
+  const mixed = isMixed(splits, statementType);
+  const statementSign = mixed && statementType === 'EXPENSE' ? -1 : 1;
+  const signedNet = new ExactDecimal(splitTotal).times(statementSign);
+  const showTargets = !compact && !loanPayment && accounts != null;
   const exactRemaining = new ExactDecimal(totalAmount || 0).minus(splitTotal);
   const remaining = exactRemaining.toNumber();
   const isValid = exactRemaining.isZero();
@@ -147,6 +163,9 @@ export function SplitTransactionForm({
     onChange(splits.filter((_, i) => i !== index));
   };
 
+  const replaceLine = (index: number, next: TransactionSplitRequest) =>
+    onChange(splits.map((line, i) => (i === index ? next : line)));
+
   const handleChangeField = <K extends keyof TransactionSplitRequest>(
     index: number,
     field: K,
@@ -159,7 +178,11 @@ export function SplitTransactionForm({
   return (
     <div
       className={
-        compact ? (splits.length > 2 ? 'review-split-list-many' : 'review-split-list') : 'space-y-3'
+        compact
+          ? !fixedAmounts && splits.length > 2
+            ? 'review-split-list-many'
+            : 'review-split-list'
+          : 'space-y-3'
       }
     >
       {/* Split entry rows */}
@@ -173,6 +196,23 @@ export function SplitTransactionForm({
         </div>
       )}
       {splits.map((split, index) => {
+        const transfer = split.toAccountId != null;
+        const target = transfer
+          ? accounts?.find(account => account.id === split.toAccountId)
+          : undefined;
+        const direction = split.direction ?? statementType;
+        const changeKind = (kind: string) => {
+          const toAccount = kind.startsWith('TRANSFER_');
+          const next = kind.replace('TRANSFER_', '') as SplitDirection;
+          replaceLine(index, {
+            ...split,
+            direction: next,
+            categoryId: toAccount ? undefined : split.categoryId,
+            toAccountId: toAccount ? (split.toAccountId ?? 0) : undefined,
+            transferTransactionId: toAccount ? split.transferTransactionId : undefined,
+            transferAmount: toAccount ? split.transferAmount : undefined,
+          });
+        };
         const noteField = (
           <div>
             <Input
@@ -204,9 +244,53 @@ export function SplitTransactionForm({
                 : 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-start p-3 rounded-lg bg-surface border border-border'
             }
           >
-            {/* Category selector — full row width on small screens */}
-            <div className={compact ? 'min-w-0' : 'col-span-3'}>
-              {renderCategory ? (
+            <div
+              className={
+                compact
+                  ? 'min-w-0'
+                  : showTargets
+                    ? 'col-span-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(9rem,2fr)_minmax(0,3fr)]'
+                    : 'col-span-3'
+              }
+            >
+              {showTargets && (
+                <SimpleSelect
+                  aria-label={t('splitForm.kind', { index: index + 1 })}
+                  value={transfer ? `TRANSFER_${direction}` : direction}
+                  onChange={event => changeKind(event.target.value)}
+                >
+                  <option value="EXPENSE">{t('splitForm.expense')}</option>
+                  <option value="INCOME">{t('splitForm.income')}</option>
+                  <option value="TRANSFER_EXPENSE">{t('splitForm.transferOut')}</option>
+                  <option value="TRANSFER_INCOME">{t('splitForm.transferIn')}</option>
+                </SimpleSelect>
+              )}
+              {transfer ? (
+                <SimpleSelect
+                  aria-label={t('splitForm.otherAccount', { index: index + 1 })}
+                  value={split.toAccountId || ''}
+                  required
+                  onChange={event =>
+                    replaceLine(index, {
+                      ...split,
+                      toAccountId: Number(event.target.value),
+                      transferAmount: undefined,
+                    })
+                  }
+                >
+                  <option value="">{t('splitForm.chooseAccount')}</option>
+                  {accounts
+                    ?.filter(
+                      a =>
+                        a.id !== accountId && (a.isActive !== false || a.id === split.toAccountId)
+                    )
+                    .map(account => (
+                      <option key={account.id} value={account.id}>
+                        {account.name} · {account.currency}
+                      </option>
+                    ))}
+                </SimpleSelect>
+              ) : renderCategory ? (
                 renderCategory(index)
               ) : (
                 <CategorySelect
@@ -254,20 +338,32 @@ export function SplitTransactionForm({
             )}
 
             <div>
-              <NumberInput
-                calculable
-                value={split.amount === 0 || split.amount === '0' ? '' : String(split.amount)}
-                onChange={val => handleChangeField(index, 'amount', val || '0')}
-                placeholder="0.00"
-                aria-label={t('splitForm.amountLabel', { index: index + 1 })}
-                className="font-mono"
-                min="0"
-              />
+              {fixedAmounts ? (
+                <span className="font-mono text-sm">
+                  <ConvertedAmount
+                    amount={new ExactDecimal(split.amount || 0)
+                      .times(direction === 'EXPENSE' ? -1 : 1)
+                      .toFixed()}
+                    currency={currency}
+                    inline
+                  />
+                </span>
+              ) : (
+                <NumberInput
+                  calculable
+                  value={split.amount === 0 || split.amount === '0' ? '' : String(split.amount)}
+                  onChange={val => handleChangeField(index, 'amount', val || '0')}
+                  placeholder="0.00"
+                  aria-label={t('splitForm.amountLabel', { index: index + 1 })}
+                  className="font-mono"
+                  min="0"
+                />
+              )}
             </div>
 
             {!compact && noteField}
             {/* Remove button */}
-            {(!compact || splits.length > 2) && (
+            {!fixedAmounts && (!compact || splits.length > 2) && (
               <div
                 className={
                   compact ? 'review-split-remove flex justify-end' : 'flex items-center justify-end'
@@ -287,6 +383,23 @@ export function SplitTransactionForm({
                 </Button>
               </div>
             )}
+            {target && target.currency !== (accountCurrency ?? currency) && (
+              <label className="col-span-3 grid gap-1 text-sm text-text-secondary sm:grid-cols-2 sm:items-center">
+                {t('splitForm.otherAmount', { currency: target.currency, account: target.name })}
+                <NumberInput
+                  calculable
+                  min="0"
+                  className="font-mono"
+                  placeholder="0.00"
+                  aria-label={t('splitForm.otherAmount', {
+                    currency: target.currency,
+                    account: target.name,
+                  })}
+                  value={String(split.transferAmount ?? '')}
+                  onChange={value => handleChangeField(index, 'transferAmount', value || undefined)}
+                />
+              </label>
+            )}
             {compact ? (
               <SplitLineDetails
                 index={index}
@@ -302,43 +415,48 @@ export function SplitTransactionForm({
         );
       })}
 
-      <div className={compact ? 'flex flex-wrap items-center gap-x-3 py-1' : 'space-y-3'}>
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleAddSplit}
-            className={
-              compact
-                ? 'px-1 text-primary'
-                : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
-            }
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('splitForm.addSplit')}
-          </Button>
-          {splits.length <= 2 && (
-            <HelpTooltip text={t('splitForm.removeDisabledTitle')} descriptionId={minimumHelpId} />
+      {!fixedAmounts && (
+        <div className={compact ? 'flex flex-wrap items-center gap-x-3 py-1' : 'space-y-3'}>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleAddSplit}
+              className={
+                compact
+                  ? 'px-1 text-primary'
+                  : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
+              }
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              {t('splitForm.addSplit')}
+            </Button>
+            {splits.length <= 2 && (
+              <HelpTooltip
+                text={t('splitForm.removeDisabledTitle')}
+                descriptionId={minimumHelpId}
+              />
+            )}
+          </div>
+
+          {splits.length >= 2 && !isValid && !mixed && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleDistribute}
+              className={
+                compact
+                  ? 'px-1 text-primary'
+                  : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
+              }
+            >
+              {t('splitForm.distribute')}
+            </Button>
           )}
         </div>
-
-        {splits.length >= 2 && !isValid && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleDistribute}
-            className={
-              compact
-                ? 'px-1 text-primary'
-                : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
-            }
-          >
-            {t('splitForm.distribute')}
-          </Button>
-        )}
-      </div>
+      )}
       {/* Running total summary — REQ-SPL-3.3, REQ-SPL-3.4 */}
       {compact ? (
         <div
@@ -348,7 +466,15 @@ export function SplitTransactionForm({
           <span className="text-text-secondary">
             {t('splitForm.splitTotal')}{' '}
             <span className="font-mono">
-              <ConvertedAmount amount={splitTotal} currency={currency} inline />
+              <ConvertedAmount
+                amount={
+                  fixedAmounts && statementType === 'EXPENSE'
+                    ? new ExactDecimal(splitTotal).negated().toFixed()
+                    : splitTotal
+                }
+                currency={currency}
+                inline
+              />
             </span>
           </span>
           <span className={isValid ? 'text-success font-medium' : 'text-warning font-medium'}>
@@ -372,16 +498,21 @@ export function SplitTransactionForm({
         </div>
       ) : (
         <div className="rounded-lg border border-border bg-surface-elevated p-3 text-sm">
+          {mixed && <p className="mb-2 text-xs text-text-secondary">{t('splitForm.mixedHint')}</p>}
           <div className="flex justify-between text-text-secondary">
             <span>{t('splitForm.transactionTotal')}</span>
             <span className="font-mono">
-              <ConvertedAmount amount={totalAmount} currency={currency} inline />
+              <ConvertedAmount
+                amount={new ExactDecimal(totalAmount || 0).times(statementSign).toFixed()}
+                currency={currency}
+                inline
+              />
             </span>
           </div>
           <div className="flex justify-between text-text-secondary mt-1">
-            <span>{t('splitForm.splitTotal')}</span>
+            <span>{t(mixed ? 'splitForm.netTotal' : 'splitForm.splitTotal')}</span>
             <span className="font-mono">
-              <ConvertedAmount amount={splitTotal} currency={currency} inline />
+              <ConvertedAmount amount={signedNet.toFixed()} currency={currency} inline />
             </span>
           </div>
           <div
@@ -412,7 +543,7 @@ export function SplitTransactionForm({
             <div className="mt-1 text-right text-xs text-text-secondary font-mono">
               ≈{' '}
               <ConvertedAmount
-                amount={new ExactDecimal(splitTotal).times(exchangeRate!).toFixed()}
+                amount={signedNet.times(exchangeRate!).toFixed()}
                 currency={accountCurrency}
                 inline
               />

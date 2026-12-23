@@ -91,11 +91,12 @@ public interface TransactionRepository
             """
         select t from Transaction t
         where t.userId = :userId and t.isDeleted = false and t.date <= :through
-          and t.type = org.openfinance.entity.TransactionType.INCOME and t.transferId is null
+          and t.transferId is null
           and (t.movementType is null or t.movementType <> org.openfinance.entity.MovementType.DISBURSEMENT)
           and (t.investmentQuantity is null or t.investmentCash = true)
-          and (exists (select s.id from TransactionSplit s where s.transactionId = t.id and s.categoryId in :categories)
-               or (t.categoryId in :categories and not exists (select s.id from TransactionSplit s where s.transactionId = t.id)))
+          and (exists (select s.id from TransactionSplit s where s.transactionId = t.id and s.categoryId in :categories
+                       and coalesce(s.direction, t.type) = org.openfinance.entity.TransactionType.INCOME)
+               or (t.type = org.openfinance.entity.TransactionType.INCOME and t.categoryId in :categories and not exists (select s.id from TransactionSplit s where s.transactionId = t.id)))
         order by t.date desc, t.id desc
         """)
     List<Transaction> findSalaryPayments(
@@ -269,22 +270,16 @@ public interface TransactionRepository
             "SELECT CASE WHEN COUNT(t) > 0 THEN true ELSE false END FROM Transaction t WHERE t.id = :id AND t.userId = :userId AND t.isDeleted = false")
     boolean existsByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 
-    /**
-     * Finds all transactions linked by a transfer ID.
-     *
-     * <p>A transfer creates two linked transactions (source EXPENSE and destination INCOME) that
-     * share the same transferId UUID. This query retrieves both transactions for viewing the
-     * complete transfer or for cascading operations like delete.
-     *
-     * <p>For valid transfers, this should return exactly 2 transactions. If it returns fewer, the
-     * transfer may be incomplete or corrupted.
-     *
-     * <p>Requirement REQ-2.4.1.4: Transfer transaction linking and retrieval
-     *
-     * @param transferId the transfer ID (UUID) linking two transactions
-     * @return list of transactions with the specified transferId (should contain 2 for valid
-     *     transfers)
-     */
+    @Query(
+            """
+            select t from Transaction t where t.userId = :userId and t.isDeleted = false
+            and t.type = org.openfinance.entity.TransactionType.EXPENSE
+            and exists (select s.id from TransactionSplit s where s.transactionId = t.id
+                        and s.transferTransactionId is null and s.direction = org.openfinance.entity.TransactionType.INCOME)
+            """)
+    List<Transaction> findExpensePaymentsWithIncome(@Param("userId") Long userId);
+
+    /** Two postings for a regular transfer. For mixed payments the other side is a split. */
     @Query(
             "SELECT t FROM Transaction t WHERE t.transferId = :transferId AND t.isDeleted = false ORDER BY t.id ASC")
     List<Transaction> findByTransferId(@Param("transferId") String transferId);
@@ -605,8 +600,18 @@ public interface TransactionRepository
     @Query("DELETE FROM Transaction t WHERE t.accountId = :accountId OR t.toAccountId = :accountId")
     int deleteAllByAccountIdIncludingDeleted(@Param("accountId") Long accountId);
 
+    /** Quick editors and conversions must not replace the allocations of a mixed payment. */
     @Query(
-            "SELECT t FROM Transaction t WHERE t.userId = :userId AND t.isDeleted = false AND (t.accountId = :accountId OR t.toAccountId = :accountId)")
+            "SELECT COUNT(s) > 0 FROM TransactionSplit s JOIN s.transaction p WHERE p.id = :id "
+                    + "AND (s.transferTransactionId IS NOT NULL OR s.direction <> p.type)")
+    boolean hasMixedSplits(@Param("id") Long id);
+
+    // Deleting the statement account reverses each attached transfer as part of the payment.
+    // On the other side, include the posting so the isolated deletion guard can stop data loss.
+    @Query(
+            "SELECT t FROM Transaction t WHERE t.userId = :userId AND t.isDeleted = false "
+                    + "AND (t.accountId = :accountId OR (t.toAccountId = :accountId AND NOT EXISTS "
+                    + "(SELECT s.id FROM TransactionSplit s WHERE s.transferTransactionId = t.id)))")
     List<Transaction> findActiveForAccountDeletion(
             @Param("accountId") Long accountId, @Param("userId") Long userId);
 }

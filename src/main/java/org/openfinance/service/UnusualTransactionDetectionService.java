@@ -21,6 +21,7 @@ import org.openfinance.entity.TransactionType;
 import org.openfinance.entity.User;
 import org.openfinance.repository.InsightRepository;
 import org.openfinance.repository.TransactionRepository;
+import org.openfinance.repository.TransactionSplitRepository;
 import org.openfinance.repository.UserRepository;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -67,6 +68,7 @@ public class UnusualTransactionDetectionService {
     private static final int INSIGHT_WRITE_BATCH_SIZE = 100;
 
     private final TransactionRepository transactionRepository;
+    private final TransactionSplitRepository splitRepository;
     private final InsightRepository insightRepository;
     private final InsightWriter insightWriter;
     private final UserRepository userRepository;
@@ -101,8 +103,7 @@ public class UnusualTransactionDetectionService {
         }
 
         List<Transaction> history =
-                new ArrayList<>(
-                        transactionRepository.findByUserIdAndCreatedAtBefore(userId, since));
+                analysisRows(transactionRepository.findByUserIdAndCreatedAtBefore(userId, since));
         Set<String> existing =
                 insightRepository
                         .findByUser_IdAndType(userId, InsightType.UNUSUAL_TRANSACTION)
@@ -110,18 +111,12 @@ public class UnusualTransactionDetectionService {
                         .map(Insight::getSourceKey)
                         .collect(Collectors.toSet());
         List<Insight> insights = new ArrayList<>();
-        recentTransactions = new ArrayList<>(recentTransactions);
+        recentTransactions = analysisRows(recentTransactions);
         recentTransactions.sort(
                 java.util.Comparator.comparing(Transaction::getCreatedAt)
                         .thenComparing(Transaction::getId));
         for (Transaction tx : recentTransactions) {
-            // Only analyse expense and income movements; skip internal transfers
-            if (tx.getType() == TransactionType.TRANSFER
-                    || !tx.isCashMovement()
-                    || tx.getTransferId() != null
-                    || Boolean.TRUE.equals(tx.getIsDeleted())) {
-                continue;
-            }
+            if (!CashFlowLines.eligible(tx)) continue;
             try {
                 insights.addAll(
                         analyseTransaction(tx, user, history).stream()
@@ -138,6 +133,43 @@ public class UnusualTransactionDetectionService {
         }
 
         return persistInsights(userId, insights);
+    }
+
+    /**
+     * Compare like-for-like amounts per payee. A deposit must not inflate a fee or hide it behind a
+     * net credit.
+     */
+    private List<Transaction> analysisRows(List<Transaction> rows) {
+        var allocations = CashFlowLines.load(rows, splitRepository);
+        List<Transaction> result = new ArrayList<>();
+        for (Transaction tx : rows) {
+            // Keep earlier non-cash rows for payee recognition. historicalAmounts excludes them.
+            var parts = allocations.getOrDefault(tx.getId(), List.of());
+            if (!CashFlowLines.mixed(tx, parts)) {
+                result.add(tx);
+                continue;
+            }
+            var flows = CashFlowLines.allocate(tx, parts, (parent, amount) -> amount);
+            for (TransactionType type : List.of(TransactionType.EXPENSE, TransactionType.INCOME)) {
+                BigDecimal amount = CashFlowLines.total(flows, type);
+                if (amount.signum() == 0) continue;
+                // Detached projections, never saved. Keep the payment ID for de-duplication.
+                result.add(
+                        Transaction.builder()
+                                .id(tx.getId())
+                                .createdAt(tx.getCreatedAt())
+                                .date(tx.getDate())
+                                .currency(tx.getCurrency())
+                                .type(type)
+                                .amount(amount)
+                                .payeeId(tx.getPayeeId())
+                                .payee(tx.getPayee())
+                                .categoryId(
+                                        flows.size() == 1 ? flows.getFirst().categoryId() : null)
+                                .build());
+            }
+        }
+        return result;
     }
 
     private int persistInsights(Long userId, List<Insight> insights) {

@@ -4,13 +4,7 @@ import { useToday } from '@/hooks/useReportingCalendar';
 import { FormSection } from '@/components/ui/FormSection';
 import { OptionalDetails } from '@/components/ui/OptionalDetails';
 import { useFormDraft } from '@/hooks/useFormDraft';
-import {
-  decimalField,
-  decimalValue,
-  exactSum,
-  equalDecimals,
-  ExactDecimal,
-} from '@/utils/exact-decimal';
+import { decimalField, decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { formatDecimal } from '@/utils/format';
 import { CURRENCY_CODE_PATTERN } from '@/utils/currency-code';
 /**
@@ -39,6 +33,7 @@ import { CategorySelect } from '@/components/ui/CategorySelect';
 import { AccountSelector } from '@/components/ui/AccountSelector';
 import { LiabilitySelector } from '@/components/ui/LiabilitySelector';
 import { SplitTransactionForm } from './SplitTransactionForm';
+import { isMixed, splitError } from '@/utils/split-postings';
 import { MovementSection } from '@/components/transactions/MovementSection';
 import { ImprovementValuationFields } from '@/components/assets/ImprovementValuationFields';
 import { LinkedOperationSection } from '@/components/transactions/LinkedOperationSection';
@@ -686,13 +681,20 @@ export function TransactionForm({
 
   const handleFormSubmit = (data: TransactionFormData) => {
     if (investmentBlocked || linkedOperationError) return;
-    if (
-      splitMode &&
-      (splits.length < 2 ||
-        !equalDecimals(exactSum(splits.map(split => split.amount)), data.amount))
-    ) {
-      setError('amount', { type: 'manual', message: t('form.validation.splitTotalMismatch') });
-      return;
+    if (splitMode) {
+      const problem = splitError(
+        splits,
+        data.type,
+        data.amount,
+        data.accountId,
+        accountCurrency,
+        accounts,
+        linkedOperation !== 'NONE'
+      );
+      if (problem) {
+        setError('amount', { type: 'manual', message: t(`form.validation.${problem}`) });
+        return;
+      }
     }
     // The backend requires transaction.currency === account.currency for INCOME/EXPENSE, so
     // convert the entered amount (and any split amounts) into the account currency first.
@@ -948,6 +950,9 @@ export function TransactionForm({
               render={({ field }) => (
                 <AccountSelector
                   id="accountId"
+                  accountType={
+                    transaction && selectedAccount?.isActive === false ? 'all' : 'active'
+                  }
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.account')}
@@ -1030,7 +1035,7 @@ export function TransactionForm({
           {selectedType !== 'TRANSFER' && (
             <div className={splitMode ? 'space-y-3 md:col-span-2' : 'space-y-1.5'}>
               {/* Split toggle button */}
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor={splitMode ? undefined : 'categoryId'}
                   className="block text-sm font-medium text-text-primary"
@@ -1128,6 +1133,9 @@ export function TransactionForm({
               {/* When in split mode: SplitTransactionForm */}
               {splitMode && (
                 <SplitTransactionForm
+                  statementType={selectedType}
+                  accountId={selectedAccountId}
+                  accounts={linkedOperation === 'NONE' ? accounts : undefined}
                   loanPayment={
                     linkedLiability && (watch('movementType') ?? 'REPAYMENT') === 'REPAYMENT'
                   }
@@ -1287,6 +1295,7 @@ export function TransactionForm({
           !!historicalQuoteFailed
         }
         splitMode={splitMode}
+        mixedPayment={splitMode && isMixed(splits, selectedType)}
         disabled={isLoading}
       >
         {isInvestmentOperation(linkedOperation) && (

@@ -10,6 +10,8 @@ import org.openfinance.dto.TransactionSearchCriteria;
 import org.openfinance.entity.ImportSession;
 import org.openfinance.entity.RealEstateProperty;
 import org.openfinance.entity.Transaction;
+import org.openfinance.entity.TransactionSplit;
+import org.openfinance.entity.TransactionType;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
@@ -160,14 +162,49 @@ public class TransactionSpecification {
                         criteriaBuilder.equal(root.get("categoryId"), criteria.getCategoryId()));
             }
 
-            // Filter by transaction type
-            if (criteria.getType() == org.openfinance.entity.TransactionType.TRANSFER) {
-                predicates.add(
-                        criteriaBuilder.or(
-                                criteriaBuilder.isNotNull(root.get("transferId")),
-                                criteriaBuilder.equal(root.get("type"), criteria.getType())));
-            } else if (criteria.getType() != null) {
-                predicates.add(criteriaBuilder.equal(root.get("type"), criteria.getType()));
+            // A payment may contain an incoming transfer and an expense regardless of its net sign.
+            if (criteria.getType() != null) {
+                Subquery<Long> matchingLine = query.subquery(Long.class);
+                Root<TransactionSplit> part = matchingLine.from(TransactionSplit.class);
+                Predicate local = criteriaBuilder.equal(part.get("transactionId"), root.get("id"));
+                if (criteria.getType() == TransactionType.TRANSFER) {
+                    matchingLine
+                            .select(part.get("id"))
+                            .where(
+                                    local,
+                                    criteriaBuilder.isNotNull(part.get("transferTransactionId")));
+                    predicates.add(
+                            criteriaBuilder.or(
+                                    criteriaBuilder.isNotNull(root.get("transferId")),
+                                    criteriaBuilder.equal(
+                                            root.get("type"), TransactionType.TRANSFER),
+                                    criteriaBuilder.exists(matchingLine)));
+                } else {
+                    Predicate direction =
+                            criteriaBuilder.equal(
+                                    criteriaBuilder.coalesce(
+                                            part.<TransactionType>get("direction"),
+                                            root.<TransactionType>get("type")),
+                                    criteria.getType());
+                    if (Boolean.TRUE.equals(criteria.getExcludeTransfers())) {
+                        direction =
+                                criteriaBuilder.and(
+                                        direction,
+                                        criteriaBuilder.isNull(part.get("transferTransactionId")));
+                    }
+                    matchingLine.select(part.get("id")).where(local, direction);
+                    Subquery<Long> anyLine = query.subquery(Long.class);
+                    Root<TransactionSplit> any = anyLine.from(TransactionSplit.class);
+                    anyLine.select(any.get("id"))
+                            .where(criteriaBuilder.equal(any.get("transactionId"), root.get("id")));
+                    predicates.add(
+                            criteriaBuilder.or(
+                                    criteriaBuilder.exists(matchingLine),
+                                    criteriaBuilder.and(
+                                            criteriaBuilder.not(criteriaBuilder.exists(anyLine)),
+                                            criteriaBuilder.equal(
+                                                    root.get("type"), criteria.getType()))));
+                }
             }
             if (Boolean.TRUE.equals(criteria.getExcludeTransfers())) {
                 predicates.add(criteriaBuilder.isNull(root.get("transferId")));

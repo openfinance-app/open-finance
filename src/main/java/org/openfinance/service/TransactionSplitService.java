@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.TransactionSplitRequest;
 import org.openfinance.dto.TransactionSplitResponse;
+import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionSplit;
 import org.openfinance.entity.TransactionType;
 import org.openfinance.exception.InvalidTransactionException;
@@ -72,7 +73,7 @@ public class TransactionSplitService {
      * <ol>
      *   <li>Splits are only allowed for INCOME and EXPENSE transactions.
      *   <li>If splits are provided, there must be at least 2 entries.
-     *   <li>The sum of all split amounts must equal {@code totalAmount} exactly.
+     *   <li>The net sum in the parent direction must equal {@code totalAmount} exactly.
      * </ol>
      *
      * @param totalAmount the parent transaction amount
@@ -109,7 +110,32 @@ public class TransactionSplitService {
         }
 
         // Compare the stored amounts exactly; rounding would hide crypto imbalances.
-        BigDecimal splitSum = sumPositiveSplits(splits);
+        BigDecimal splitSum = BigDecimal.ZERO;
+        boolean hasCategoryLine = false;
+        for (TransactionSplitRequest line : splits) {
+            BigDecimal amount = positiveAmount(line);
+            if (line.getDirection() == TransactionType.TRANSFER) {
+                throw new InvalidTransactionException(
+                        "Choose INCOME or EXPENSE for the split direction");
+            }
+            if (line.getToAccountId() == null) {
+                hasCategoryLine = true;
+                if (line.getTransferAmount() != null || line.getTransferTransactionId() != null) {
+                    throw new InvalidTransactionException(
+                            "A transfer split requires another account");
+                }
+            } else if (line.getCategoryId() != null || line.getLoanComponent() != null) {
+                throw new InvalidTransactionException(
+                        "A transfer split cannot have a category or loan component");
+            }
+            splitSum =
+                    line.getDirection() == null || line.getDirection() == transactionType
+                            ? splitSum.add(amount)
+                            : splitSum.subtract(amount);
+        }
+        if (!hasCategoryLine) {
+            throw new InvalidTransactionException("Include at least one expense or income line");
+        }
         BigDecimal expected = totalAmount;
         BigDecimal difference = expected.subtract(splitSum).abs();
 
@@ -149,6 +175,16 @@ public class TransactionSplitService {
             BigDecimal total, String currency, List<TransactionSplitRequest> splits) {
         if (CollectionUtils.isEmpty(splits)) {
             return splits == null ? List.of() : splits;
+        }
+        // The signed allocations and paired principal are authoritative. Never distribute
+        // their absolute sum as a rounding difference. validateSplits checks the net next.
+        if (splits.stream()
+                .anyMatch(
+                        s ->
+                                s != null
+                                        && (s.getDirection() != null
+                                                || s.getToAccountId() != null))) {
+            return splits;
         }
         // Already-balanced imports retain their source precision, even beyond display precision.
         if (sumPositiveSplits(splits).compareTo(total) == 0) {
@@ -194,19 +230,19 @@ public class TransactionSplitService {
     }
 
     private BigDecimal sumPositiveSplits(List<TransactionSplitRequest> splits) {
-        BigDecimal sum = BigDecimal.ZERO;
-        for (TransactionSplitRequest split : splits) {
-            BigDecimal amount = split.getAmount();
-            if (amount == null || amount.signum() <= 0) {
-                throw new InvalidTransactionException("Split amounts must be positive");
-            }
-            BigDecimal normalized = amount.stripTrailingZeros();
-            if (normalized.scale() > 18 || normalized.precision() - normalized.scale() > 26) {
-                throw new InvalidTransactionException("Split amount exceeds supported precision");
-            }
-            sum = sum.add(amount);
+        return splits.stream().map(this::positiveAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal positiveAmount(TransactionSplitRequest split) {
+        BigDecimal amount = split == null ? null : split.getAmount();
+        if (amount == null || amount.signum() <= 0) {
+            throw new InvalidTransactionException("Split amounts must be positive");
         }
-        return sum;
+        BigDecimal normalized = amount.stripTrailingZeros();
+        if (normalized.scale() > 18 || normalized.precision() - normalized.scale() > 26) {
+            throw new InvalidTransactionException("Split amount exceeds supported precision");
+        }
+        return amount;
     }
 
     // -----------------------------------------------------------------------
@@ -230,6 +266,15 @@ public class TransactionSplitService {
      *     <p>Requirement REQ-SPL-2.2: Replace splits on update
      */
     public void saveSplits(Long transactionId, List<TransactionSplitRequest> splits) {
+        saveSplits(transactionId, splits, null, Map.of());
+    }
+
+    /** Only the posting service can supply newly created or verified transfer links. */
+    void saveSplits(
+            Long transactionId,
+            List<TransactionSplitRequest> splits,
+            Transaction parent,
+            Map<Integer, Transaction> links) {
         // Delete existing splits first (replace semantics)
         splitRepository.deleteByTransactionId(transactionId);
         splitRepository.flush(); // Ensure deletes are flushed before inserts
@@ -241,9 +286,17 @@ public class TransactionSplitService {
 
         List<TransactionSplit> entities = new ArrayList<>(splits.size());
         for (TransactionSplitRequest req : splits) {
+            Transaction link = links.get(entities.size());
+            if ((req.getToAccountId() != null) != (link != null)) {
+                throw new InvalidTransactionException("Missing split transfer posting");
+            }
             TransactionSplit split =
                     TransactionSplit.builder()
                             .transactionId(transactionId)
+                            .direction(req.getDirection())
+                            .transaction(parent)
+                            .transferTransaction(link)
+                            .transferTransactionId(link == null ? null : link.getId())
                             .categoryId(req.getCategoryId())
                             .amount(req.getAmount())
                             .tags(req.getTags())
@@ -260,6 +313,17 @@ public class TransactionSplitService {
 
         splitRepository.saveAll(entities);
         log.debug("Saved {} splits for transaction {}", entities.size(), transactionId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasTransfers(Long transactionId) {
+        return splitRepository.existsByTransactionIdAndTransferTransactionIdIsNotNull(
+                transactionId);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<TransactionSplit> owningSplit(Long posting, Long userId) {
+        return splitRepository.findOwningSplit(posting, userId);
     }
 
     /**
@@ -366,6 +430,7 @@ public class TransactionSplitService {
                 TransactionSplitResponse.builder()
                         .id(split.getId())
                         .transactionId(split.getTransactionId())
+                        .direction(split.getDirection())
                         .categoryId(split.getCategoryId())
                         .loanComponent(split.getLoanComponent())
                         .tags(
@@ -386,6 +451,22 @@ public class TransactionSplitService {
         // Legacy rows may contain invalid category references. Never disclose another owner's
         // metadata.
         org.openfinance.entity.Transaction parent = split.getTransaction();
+        if (parent != null && split.isTransfer()) {
+            Transaction other = split.getTransferTransaction();
+            if (other == null
+                    || !parent.getUserId().equals(other.getUserId())
+                    || Boolean.TRUE.equals(other.getIsDeleted())) {
+                throw new InvalidTransactionException("Invalid split transfer posting");
+            }
+            builder.transferTransactionId(other.getId())
+                    .toAccountId(other.getAccountId())
+                    .transferAmount(other.getAmount())
+                    .transferCurrency(other.getCurrency());
+            if (other.getAccount() != null
+                    && parent.getUserId().equals(other.getAccount().getUserId())) {
+                builder.toAccountName(other.getAccount().getName());
+            }
+        }
         if (parent != null && split.getCategoryId() != null) {
             categoryRepository
                     .findByIdAndUserId(split.getCategoryId(), parent.getUserId())

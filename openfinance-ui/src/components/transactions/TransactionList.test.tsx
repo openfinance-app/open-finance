@@ -292,7 +292,7 @@ describe('TransactionList', () => {
       expect(splitBadge).toHaveAttribute('aria-label', 'Toggle split details');
       expect(splitBadge).toHaveAttribute(
         'aria-description',
-        'This transaction is split across multiple categories'
+        'Show category and transfer lines for this payment'
       );
     });
 

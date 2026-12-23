@@ -467,43 +467,9 @@ public class DashboardService {
                                 () -> new IllegalArgumentException("User not found: " + userId));
         final String cashFlowBase = defaultCurrencyProvider.resolve(user.getBaseCurrency());
 
-        // Calculate income and expenses (convert each transaction to base currency).
-        // Internal transfer legs (transferId != null) are excluded — moving money
-        // between
-        // your own accounts is not real income or expense.
-        BigDecimal income =
-                transactions.stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.INCOME
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .map(
-                                t ->
-                                        convertToBase(
-                                                t.getAmount(),
-                                                t.getCurrency(),
-                                                cashFlowBase,
-                                                t.getDate()))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal expenses =
-                transactions.stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.EXPENSE
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .map(
-                                t ->
-                                        convertToBase(
-                                                t.getAmount(),
-                                                t.getCurrency(),
-                                                cashFlowBase,
-                                                t.getDate()))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var lines = reportingLines(transactions, cashFlowBase);
+        BigDecimal income = CashFlowLines.total(lines, TransactionType.INCOME);
+        BigDecimal expenses = CashFlowLines.total(lines, TransactionType.EXPENSE);
 
         BigDecimal netCashFlow = income.subtract(expenses);
 
@@ -548,40 +514,9 @@ public class DashboardService {
                                 () -> new IllegalArgumentException("User not found: " + userId));
         final String cfBase = defaultCurrencyProvider.resolve(cfUser.getBaseCurrency());
 
-        // Internal transfer legs (transferId != null) are excluded from cash flow.
-        BigDecimal income =
-                transactions.stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.INCOME
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .map(
-                                t ->
-                                        convertToBase(
-                                                t.getAmount(),
-                                                t.getCurrency(),
-                                                cfBase,
-                                                t.getDate()))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal expenses =
-                transactions.stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.EXPENSE
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .map(
-                                t ->
-                                        convertToBase(
-                                                t.getAmount(),
-                                                t.getCurrency(),
-                                                cfBase,
-                                                t.getDate()))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var lines = reportingLines(transactions, cfBase);
+        BigDecimal income = CashFlowLines.total(lines, TransactionType.INCOME);
+        BigDecimal expenses = CashFlowLines.total(lines, TransactionType.EXPENSE);
 
         Map<String, BigDecimal> cashFlow = new HashMap<>();
         cashFlow.put("income", income);
@@ -666,15 +601,9 @@ public class DashboardService {
             CashFlowGranularity granularity,
             String baseCurrency,
             Map<LocalDate, CashFlowPeriod> periods) {
-        for (Transaction transaction :
-                transactionRepository.findByUserIdAndDateBetween(userId, start, end)) {
-            if (Boolean.TRUE.equals(transaction.getIsDeleted())
-                    || !transaction.isCashMovement()
-                    || transaction.getTransferId() != null
-                    || (transaction.getType() != TransactionType.INCOME
-                            && transaction.getType() != TransactionType.EXPENSE)) {
-                continue;
-            }
+        var transactions = transactionRepository.findByUserIdAndDateBetween(userId, start, end);
+        for (var line : reportingLines(transactions, baseCurrency)) {
+            Transaction transaction = line.parent();
             LocalDate date =
                     switch (granularity) {
                         case DAY -> transaction.getDate();
@@ -682,13 +611,8 @@ public class DashboardService {
                         case YEAR -> transaction.getDate().withDayOfYear(1);
                     };
             CashFlowPeriod period = periods.get(date);
-            BigDecimal converted =
-                    convertToBase(
-                            transaction.getAmount(),
-                            transaction.getCurrency(),
-                            baseCurrency,
-                            transaction.getDate());
-            if (transaction.getType() == TransactionType.INCOME) {
+            BigDecimal converted = line.amount();
+            if (line.type() == TransactionType.INCOME) {
                 period.setIncome(period.getIncome().add(converted));
             } else {
                 period.setExpense(period.getExpense().add(converted));
@@ -732,20 +656,8 @@ public class DashboardService {
         LocalDate endDate = ReportingClock.today();
         LocalDate startDate = endDate.minusDays(period - 1L);
 
-        // Get all expense transactions in the period (excluding internal transfer legs,
-        // which are not real spending).
         List<Transaction> expenses =
-                transactionRepository
-                        .findByUserIdAndDateBetween(userId, startDate, endDate)
-                        .stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.EXPENSE
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .collect(Collectors.toList());
-
+                transactionRepository.findByUserIdAndDateBetween(userId, startDate, endDate);
         Map<String, BigDecimal> spendingByCategory = categoryTotals(userId, expenses);
 
         // Sort by amount descending
@@ -788,19 +700,8 @@ public class DashboardService {
                 startDate,
                 endDate);
 
-        // Exclude internal transfer legs — they are not real spending.
         List<Transaction> expenses =
-                transactionRepository
-                        .findByUserIdAndDateBetween(userId, startDate, endDate)
-                        .stream()
-                        .filter(
-                                t ->
-                                        t.getType() == TransactionType.EXPENSE
-                                                && !t.getIsDeleted()
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .collect(Collectors.toList());
-
+                transactionRepository.findByUserIdAndDateBetween(userId, startDate, endDate);
         Map<String, BigDecimal> spendingByCategory = categoryTotals(userId, expenses);
 
         return spendingByCategory.entrySet().stream()
@@ -874,18 +775,13 @@ public class DashboardService {
                         .orElseThrow(
                                 () -> new IllegalArgumentException("User not found: " + userId));
 
-        Map<String, BigDecimal> incomeByCategoryKey =
-                categoryTotals(
-                        userId,
-                        transactions.stream()
-                                .filter(t -> t.getType() == TransactionType.INCOME)
-                                .toList());
+        var lines =
+                reportingLines(
+                        transactions,
+                        defaultCurrencyProvider.resolve(sankeyUser.getBaseCurrency()));
+        Map<String, BigDecimal> incomeByCategoryKey = categoryTotals(lines, TransactionType.INCOME);
         Map<String, BigDecimal> expenseByCategoryKey =
-                categoryTotals(
-                        userId,
-                        transactions.stream()
-                                .filter(t -> t.getType() == TransactionType.EXPENSE)
-                                .toList());
+                categoryTotals(lines, TransactionType.EXPENSE);
 
         // ── Resolve category key → display name + color/icon ─────────────────
         java.util.function.Function<String, org.openfinance.entity.Category> resolveCategory =
@@ -1441,24 +1337,16 @@ public class DashboardService {
         BigDecimal expenses = BigDecimal.ZERO;
         LocalDate first = null;
         LocalDate last = null;
-        for (Transaction transaction : history) {
-            if (!transaction.isCashMovement() || transaction.getTransferId() != null) continue;
-            boolean isIncome =
-                    transaction.getType() == TransactionType.INCOME
-                            && transaction.getMovementType()
-                                    != org.openfinance.entity.MovementType.DISBURSEMENT;
-            if (!isIncome && transaction.getType() != TransactionType.EXPENSE) continue;
+        for (var line : reportingLines(history, baseCurrency)) {
+            Transaction transaction = line.parent();
+            boolean isIncome = line.type() == TransactionType.INCOME;
+            if (isIncome
+                    && transaction.getMovementType()
+                            == org.openfinance.entity.MovementType.DISBURSEMENT) continue;
             LocalDate date = transaction.getDate();
-            if (!isIncome || salary == null) {
-                BigDecimal amount =
-                        convertToBase(
-                                transaction.getAmount(),
-                                transaction.getCurrency(),
-                                baseCurrency,
-                                date);
-                if (isIncome) income = income.add(amount);
-                else expenses = expenses.add(amount);
-            }
+            if (isIncome) {
+                if (salary == null) income = income.add(line.amount());
+            } else expenses = expenses.add(line.amount());
             if (first == null || date.isBefore(first)) first = date;
             if (last == null || date.isAfter(last)) last = date;
         }
@@ -1511,7 +1399,13 @@ public class DashboardService {
                 splits.isEmpty()
                         ? payment.getAmount()
                         : splits.stream()
-                                .filter(split -> categories.contains(split.getCategoryId()))
+                                .filter(
+                                        split ->
+                                                !split.isTransfer()
+                                                        && split.directionOr(payment.getType())
+                                                                == TransactionType.INCOME
+                                                        && categories.contains(
+                                                                split.getCategoryId()))
                                 .map(TransactionSplit::getAmount)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new SalaryPayment(
@@ -1778,10 +1672,7 @@ public class DashboardService {
             Long userId, LocalDate start, LocalDate end, Long accountId) {
         List<Transaction> expenses =
                 transactionRepository.findByUserIdAndDateBetween(userId, start, end).stream()
-                        .filter(
-                                t ->
-                                        accountId.equals(t.getAccountId())
-                                                && t.getType() == TransactionType.EXPENSE)
+                        .filter(t -> accountId.equals(t.getAccountId()))
                         .toList();
         return categoryTotals(userId, expenses);
     }
@@ -1796,61 +1687,22 @@ public class DashboardService {
                                                 new IllegalArgumentException(
                                                         "User not found: " + userId))
                                 .getBaseCurrency());
-        List<Transaction> eligible =
-                transactions.stream()
-                        .filter(
-                                t ->
-                                        !Boolean.TRUE.equals(t.getIsDeleted())
-                                                && t.isCashMovement()
-                                                && t.getTransferId() == null)
-                        .toList();
-        Map<Long, List<org.openfinance.entity.TransactionSplit>> splits = new HashMap<>();
-        List<Long> ids = eligible.stream().map(Transaction::getId).toList();
-        for (int offset = 0; offset < ids.size(); offset += 500) {
-            for (org.openfinance.entity.TransactionSplit split :
-                    transactionSplitRepository.findByTransactionIdIn(
-                            ids.subList(offset, Math.min(ids.size(), offset + 500)))) {
-                splits.computeIfAbsent(split.getTransactionId(), ignored -> new ArrayList<>())
-                        .add(split);
-            }
-        }
+        return categoryTotals(reportingLines(transactions, base), TransactionType.EXPENSE);
+    }
+
+    private List<CashFlowLines.Line> reportingLines(List<Transaction> transactions, String base) {
+        return CashFlowLines.of(
+                transactions,
+                transactionSplitRepository,
+                (t, amount) -> convertToBase(amount, t.getCurrency(), base, t.getDate()));
+    }
+
+    private Map<String, BigDecimal> categoryTotals(
+            List<CashFlowLines.Line> lines, TransactionType type) {
         Map<String, BigDecimal> totals = new HashMap<>();
-        for (Transaction transaction : eligible) {
-            List<org.openfinance.entity.TransactionSplit> allocations =
-                    splits.getOrDefault(transaction.getId(), List.of());
-            if (allocations.isEmpty()) {
-                totals.merge(
-                        categoryKey(transaction.getCategoryId()),
-                        convertToBase(
-                                transaction.getAmount(),
-                                transaction.getCurrency(),
-                                base,
-                                transaction.getDate()),
-                        BigDecimal::add);
-            } else {
-                // Allocate the rounded parent total proportionally; assign the residual to the
-                // final split so category totals always reconcile with the cash-flow total.
-                BigDecimal parent =
-                        convertToBase(
-                                transaction.getAmount(),
-                                transaction.getCurrency(),
-                                base,
-                                transaction.getDate());
-                BigDecimal remaining = parent;
-                for (int i = 0; i < allocations.size(); i++) {
-                    org.openfinance.entity.TransactionSplit split = allocations.get(i);
-                    BigDecimal converted =
-                            i == allocations.size() - 1
-                                    ? remaining
-                                    : parent.multiply(split.getAmount())
-                                            .divide(
-                                                    transaction.getAmount(),
-                                                    Math.max(parent.scale(), 18),
-                                                    RoundingMode.HALF_UP);
-                    remaining = remaining.subtract(converted);
-                    totals.merge(categoryKey(split.getCategoryId()), converted, BigDecimal::add);
-                }
-            }
+        for (var line : lines) {
+            if (line.type() == type)
+                totals.merge(categoryKey(line.categoryId()), line.amount(), BigDecimal::add);
         }
         return totals;
     }

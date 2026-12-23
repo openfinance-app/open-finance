@@ -46,6 +46,7 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import { cn } from '@/lib/utils';
 import { SplitDetail } from './SplitDetail';
+import { SplitPaymentLink } from './SplitPaymentLink';
 import { wasSelectJustClosed } from '@/utils/selectClickGuard';
 
 interface TransactionListProps {
@@ -54,6 +55,7 @@ interface TransactionListProps {
   onDelete: (transaction: Transaction) => void;
   highlightedId?: number | null;
   onViewDetail?: (transaction: Transaction) => void;
+  onViewSplitPayment?: (paymentId: number) => void;
   /** Filter the list by the clicked category (in-page — updates filter state directly) */
   onFilterByCategory?: (categoryId: number) => void;
   /** Filter the list by the clicked account (in-page — updates filter state directly) */
@@ -247,6 +249,7 @@ function TransactionItem({
   payeesMap,
   accountsMap,
   onViewDetail,
+  onViewSplitPayment,
   onFilterByCategory,
   onFilterByAccount,
 }: {
@@ -260,6 +263,7 @@ function TransactionItem({
   payeesMap: Map<string, Payee>;
   accountsMap: Map<number, Account>;
   onViewDetail?: (t: Transaction) => void;
+  onViewSplitPayment?: (paymentId: number) => void;
   onFilterByCategory?: (categoryId: number) => void;
   onFilterByAccount?: (accountId: number) => void;
 }) {
@@ -394,6 +398,7 @@ function TransactionItem({
               <span className="text-xs">{tl('list.badges.future')}</span>
             </Badge>
           )}
+          <SplitPaymentLink paymentId={transaction.splitParentId} onView={onViewSplitPayment} />
           {/* REQ-SPL-4.1: "Split" badge when transaction.hasSplits is true */}
           {transaction.hasSplits && (
             <HelpTooltip text={tl('list.badges.splitHint')}>
@@ -561,9 +566,12 @@ function TransactionItem({
           name={transaction.description || transaction.payee || t('noDescription')}
           actions={[
             {
-              label: transaction.transferId
-                ? tl('list.aria.editTransfer')
-                : t('aria.editTransaction'),
+              label:
+                transaction.splitParentId != null
+                  ? tl('splitDetail.editPayment')
+                  : transaction.transferId
+                    ? tl('list.aria.editTransfer')
+                    : t('aria.editTransaction'),
               icon: Edit2,
               onSelect: () => onEdit(transaction),
             },
@@ -586,6 +594,7 @@ export function TransactionList({
   onDelete,
   highlightedId,
   onViewDetail,
+  onViewSplitPayment,
   onFilterByCategory,
   onFilterByAccount,
   sortDirection = 'desc',
@@ -659,6 +668,7 @@ export function TransactionList({
                           payeesMap={payeesMap}
                           accountsMap={accountsMap}
                           onViewDetail={onViewDetail}
+                          onViewSplitPayment={onViewSplitPayment}
                           onFilterByCategory={onFilterByCategory}
                           onFilterByAccount={onFilterByAccount}
                         />
@@ -673,6 +683,7 @@ export function TransactionList({
                             payeesMap={payeesMap}
                             accountsMap={accountsMap}
                             onViewDetail={onViewDetail}
+                            onViewSplitPayment={onViewSplitPayment}
                             onFilterByCategory={onFilterByCategory}
                             onFilterByAccount={onFilterByAccount}
                           />
@@ -697,6 +708,7 @@ export function TransactionList({
                       payeesMap={payeesMap}
                       accountsMap={accountsMap}
                       onViewDetail={onViewDetail}
+                      onViewSplitPayment={onViewSplitPayment}
                       onFilterByCategory={onFilterByCategory}
                       onFilterByAccount={onFilterByAccount}
                     />

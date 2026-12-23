@@ -88,6 +88,37 @@ describe('bulk requests', () => {
     expect(result.succeeded).toEqual([1, 2]);
   });
 
+  it('deletes a mixed payment once even when its transfer is selected first', async () => {
+    const result = await runBulkAction(
+      'transactions',
+      [
+        { id: 8, label: 'Deposit', transferId: 'mixed', splitParentId: 7 },
+        { id: 7, label: 'Payment' },
+        { id: 9, label: 'Wallet', transferId: 'second', splitParentId: 7 },
+      ],
+      undefined,
+      vi.fn(),
+      'Failed'
+    );
+    expect(vi.mocked(apiClient.delete).mock.calls.map(call => call[0])).toEqual([
+      '/transactions/7',
+    ]);
+    expect(result.succeeded).toEqual([8, 7, 9]);
+  });
+
+  it('never sends a deletion for an unselected payment', async () => {
+    await runBulkAction(
+      'transactions',
+      [{ id: 8, label: 'Deposit', transferId: 'mixed', splitParentId: 7 }],
+      undefined,
+      vi.fn(),
+      'Failed'
+    );
+    expect(vi.mocked(apiClient.delete).mock.calls.map(call => call[0])).toEqual([
+      '/transactions/8',
+    ]);
+  });
+
   it('deletes selected descendants before their parents', async () => {
     await runBulkAction(
       'categories',

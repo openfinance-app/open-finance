@@ -82,6 +82,27 @@ public class TransactionSplit {
     @Column(name = "loan_component", length = 16)
     private LoanComponent loanComponent;
 
+    /** Null inherits the statement direction for ordinary and pre-existing splits. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "direction", length = 16)
+    private TransactionType direction;
+
+    /** Only the other account gets a separate posting. This line is the local leg. */
+    @Column(name = "transfer_transaction_id")
+    private Long transferTransactionId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transfer_transaction_id", insertable = false, updatable = false)
+    private Transaction transferTransaction;
+
+    public TransactionType directionOr(TransactionType parentType) {
+        return direction != null ? direction : parentType;
+    }
+
+    public boolean isTransfer() {
+        return transferTransactionId != null;
+    }
+
     /** Lazy-loaded reference to the category entity. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", insertable = false, updatable = false)
@@ -90,8 +111,8 @@ public class TransactionSplit {
     /**
      * Amount allocated to this split line.
      *
-     * <p>Must be positive. The sum of all split amounts for a transaction must equal the parent
-     * transaction amount exactly.
+     * <p>Must be positive. The signed sum of all split amounts must equal the parent transaction
+     * amount exactly.
      *
      * <p>Requirement REQ-SPL-1.1: Amount field; REQ-SPL-1.2: Sum validation
      */

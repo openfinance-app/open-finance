@@ -78,7 +78,18 @@ export interface CategoryTreeNode {
  */
 export type LoanComponent = 'PRINCIPAL' | 'INTEREST' | 'INSURANCE' | 'FEE' | 'OTHER';
 
-export interface TransactionSplitRequest {
+export type SplitDirection = 'EXPENSE' | 'INCOME';
+
+interface SplitPosting {
+  /** Omit to use the parent transaction's direction. */
+  direction?: SplitDirection;
+  /** Counterparty account. Present for both transfer directions. */
+  toAccountId?: number;
+  transferTransactionId?: number;
+}
+
+export interface TransactionSplitRequest extends SplitPosting {
+  transferAmount?: number | string;
   loanComponent?: LoanComponent;
   /** Tags belonging to this part only; an empty array clears them. */
   tags?: string[];
@@ -94,7 +105,10 @@ export interface TransactionSplitRequest {
  * Response for a single transaction split line, with denormalized category data.
  * Requirement REQ-SPL-4.3
  */
-export interface TransactionSplitResponse {
+export interface TransactionSplitResponse extends SplitPosting {
+  transferAmount?: number;
+  transferCurrency?: string;
+  toAccountName?: string;
   loanComponent?: LoanComponent;
   exactValues?: Record<string, string>;
   tags?: string[];
@@ -172,6 +186,7 @@ export interface Transaction {
   categoryIcon?: string;
   categoryColor?: string;
   transferId?: string;
+  splitParentId?: number;
   transferAmount?: number;
   transferCurrency?: string;
   transferOriginalAmount?: number;

@@ -24,6 +24,7 @@ import org.mockito.quality.Strictness;
 import org.openfinance.entity.*;
 import org.openfinance.repository.InsightRepository;
 import org.openfinance.repository.TransactionRepository;
+import org.openfinance.repository.TransactionSplitRepository;
 import org.openfinance.repository.UserRepository;
 import org.springframework.context.MessageSource;
 
@@ -47,6 +48,7 @@ import org.springframework.context.MessageSource;
 @DisplayName("UnusualTransactionDetectionService Unit Tests")
 class UnusualTransactionDetectionServiceTest {
 
+    @Mock private TransactionSplitRepository splitRepository;
     @Mock private TransactionRepository transactionRepository;
 
     @Mock private InsightRepository insightRepository;

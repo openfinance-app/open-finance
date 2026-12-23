@@ -322,6 +322,8 @@ public class DataExportService {
         data.put("id", split.getId());
         data.put("transactionId", split.getTransactionId());
         data.put("categoryId", split.getCategoryId());
+        data.put("direction", split.getDirection());
+        data.put("transferTransactionId", split.getTransferTransactionId());
         data.put("amount", split.getAmount());
         data.put("description", split.getDescription());
         data.put("tags", split.getTags());

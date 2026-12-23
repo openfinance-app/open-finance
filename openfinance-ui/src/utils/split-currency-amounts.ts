@@ -11,6 +11,16 @@ export function splitCurrencyAmounts(
   if (!transaction) return result;
   const total = new ExactDecimal(decimalValue(transaction, 'amount') ?? 0);
   if (total.isZero()) return result;
+  for (const [index, split] of splits.entries()) {
+    const other = decimalValue(split, 'transferAmount');
+    if (
+      other != null &&
+      split.transferCurrency &&
+      split.transferCurrency !== transaction.currency
+    ) {
+      result[index].push({ amount: String(other), currency: split.transferCurrency });
+    }
+  }
   const equivalents = [
     ...(transaction.isConverted
       ? [
@@ -37,6 +47,22 @@ export function splitCurrencyAmounts(
         .div(total)
         .times(factor)
     );
+    if (
+      splits.some(
+        split =>
+          split.toAccountId != null || (split.direction && split.direction !== transaction.type)
+      )
+    ) {
+      // Preserve the actual other-account amount, even when the exchange rate differs.
+      for (const [index, value] of amounts.entries()) {
+        if (result[index].some(item => item.currency === equivalent.currency)) continue;
+        result[index].push({
+          amount: value.toDecimalPlaces(0).div(factor).toFixed(),
+          currency: equivalent.currency,
+        });
+      }
+      continue;
+    }
     // Display allocations may round to zero; input split allocation requires positive amounts.
     const units = amounts.map(amount => amount.toDecimalPlaces(0, ExactDecimal.ROUND_DOWN));
     let remainder = amounts

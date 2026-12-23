@@ -64,7 +64,8 @@ const mockUpdateMutateAsync = vi.fn();
 const mockUpdateTransferMutateAsync = vi.fn();
 const mockDeleteMutateAsync = vi.fn();
 const mockUseTransactions = vi.fn();
-const mockUseTransaction = vi.fn<(id: number | null) => { data: unknown; error: Error | null }>();
+const mockUseTransaction =
+  vi.fn<(id: number | null) => { data: unknown; error: Error | null; refetch?: () => void }>();
 const mockGetTransferSource = vi.fn();
 
 beforeEach(() => {
@@ -682,6 +683,38 @@ describe('TransactionsPage deep links', () => {
 
     expect(await screen.findByRole('alert')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Transaction details' })).not.toBeInTheDocument();
+  });
+
+  it('can inspect a split payment outside the account filter and return to the same list', () => {
+    mockUseTransaction.mockImplementation(id => ({
+      data:
+        id === 3733
+          ? { ...mockTransaction, id, description: 'Full payment', hasSplits: true }
+          : undefined,
+      error: null,
+    }));
+    renderPage('?accountId=3');
+    act(() => capturedListProps.onViewSplitPayment(3733));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Full payment');
+    expect(lastCapturedFilters?.accountId).toBe(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Close Detail' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(lastCapturedFilters?.accountId).toBe(3);
+  });
+
+  it('retries the same payment after a failed lookup without changing the filter', () => {
+    const refetch = vi.fn();
+    mockUseTransaction.mockImplementation(id => ({
+      data: undefined,
+      error: id === 3733 ? new Error('Unavailable') : null,
+      refetch,
+    }));
+    renderPage('?accountId=3');
+    act(() => capturedListProps.onViewSplitPayment(3733));
+    expect(screen.getByRole('alert')).toBeVisible();
+    act(() => capturedListProps.onViewSplitPayment(3733));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(lastCapturedFilters?.accountId).toBe(3);
   });
 
   it('updates filters in place when the list fires onFilterByCategory', () => {

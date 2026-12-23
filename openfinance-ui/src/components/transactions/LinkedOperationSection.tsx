@@ -18,6 +18,7 @@ interface Props {
   targetName?: string;
   hasError: boolean;
   splitMode: boolean;
+  mixedPayment?: boolean;
   disabled?: boolean;
   children: ReactNode;
 }
@@ -32,6 +33,7 @@ export function LinkedOperationSection({
   targetName,
   hasError,
   splitMode,
+  mixedPayment,
   disabled,
   children,
 }: Props) {
@@ -83,7 +85,9 @@ export function LinkedOperationSection({
               <option
                 key={option}
                 value={option}
-                disabled={splitMode && isInvestmentOperation(option)}
+                disabled={
+                  mixedPayment ? option !== 'NONE' : splitMode && isInvestmentOperation(option)
+                }
               >
                 {t(linkedOperationLabel(option, type))}
               </option>
@@ -91,7 +95,7 @@ export function LinkedOperationSection({
           </select>
           {splitMode && (
             <p id="linked-operation-split-hint" className="text-sm text-text-secondary">
-              {t('linkedOperation.splitHint')}
+              {t(mixedPayment ? 'linkedOperation.mixedHint' : 'linkedOperation.splitHint')}
             </p>
           )}
         </div>

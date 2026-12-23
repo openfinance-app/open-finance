@@ -184,6 +184,12 @@ class TransactionLedgerSearch {
                         split.getDescription(),
                         "loanComponent",
                         split.getLoanComponent());
+        if (split.getDirection() != null) line.put("direction", split.getDirection().name());
+        if (split.getToAccountId() != null) {
+            line.put("toAccountId", split.getToAccountId());
+            line.put("transferAmount", split.getTransferAmount());
+            line.put("transferCurrency", split.getTransferCurrency());
+        }
         if (split.getTags() != null) split.getTags().forEach(line.putArray("tags")::add);
         return line;
     }

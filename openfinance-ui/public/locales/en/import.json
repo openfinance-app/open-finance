@@ -191,6 +191,9 @@
       "addTags": "Add tags, separated by commas"
     },
     "table": {
+      "transferTo": "Transfer to {{account}}",
+      "transferFrom": "Transfer from {{account}}",
+      "mixedAmounts": "Edit these amounts together in Transactions after import.",
       "sharedTransferAmount": "Updates the matching transfer amount too.",
       "sharedTransferDirection": "Changing the sign also reverses the matching transfer.",
       "noMatches": "No transactions match the selected filter.",

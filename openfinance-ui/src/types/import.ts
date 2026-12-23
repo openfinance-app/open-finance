@@ -88,6 +88,8 @@ export interface ImportSessionResponse {
  * Import split transaction
  */
 export interface ImportSplit {
+  direction?: 'INCOME' | 'EXPENSE' | null;
+  transferLine?: boolean;
   sourceCategoryId?: number | null;
   tags?: string[];
   category: string;
@@ -104,6 +106,7 @@ export interface ImportTransactionDTO {
   tags?: string[];
   transfer?: boolean;
   transferGroupKey?: string | null;
+  toAccountName?: string | null;
   transferAmount?: string | number | null;
   sourceAccountBalanceDelta?: string | number | null;
   openingBalance?: boolean;

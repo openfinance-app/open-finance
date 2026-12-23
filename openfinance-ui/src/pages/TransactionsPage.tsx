@@ -13,7 +13,7 @@ import { apiErrorMessage } from '@/utils/api-error';
  *
  * Main page for viewing and managing transactions with filters and pagination
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +32,7 @@ import { TransactionDetailModal } from '@/components/transactions/TransactionDet
 import { ConfirmBankSelection } from '@/components/bank/ConfirmBankSync';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
 import {
   getTransferSource,
   useTransactions,
@@ -76,6 +77,7 @@ const DEEP_LINK_FILTER_KEYS = [
 
 export default function TransactionsPage() {
   const { t } = useTranslation('transactions');
+  const { date: formatDate } = useDateFormatter();
   const [saveError, setSaveError] = useState<string | null>(null);
   useDocumentTitle(t('title'));
   const location = useLocation();
@@ -153,15 +155,16 @@ export default function TransactionsPage() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [editError, setEditError] = useState(false);
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
-  const [detailId, setDetailId] = useViewState<number | null>(
+  const initialDetailId = recordId ?? highlightId;
+  const [detail, setDetail] = useViewState<{ id: number; openOnSplits?: boolean } | null>(
     'detail',
-    recordId ?? highlightId,
+    initialDetailId == null ? null : { id: initialDetailId },
     hasLinkedFilters || Boolean(highlightId)
   );
-  const setDetailTransaction = (transaction: Transaction | null) =>
-    setDetailId(transaction?.id ?? null);
+  const detailId = detail?.id ?? null;
+  const paymentTrigger = useRef<HTMLElement | null>(null);
   const { data: transactionsPage, isLoading, error } = useTransactions(filters);
-  const { data: accounts = [] } = useAccounts();
+  const { data: accounts = [] } = useAccounts('all');
   const { data: categories = [] } = useCategories();
   const createTransaction = useCreateTransaction();
   const createTransfer = useCreateTransfer();
@@ -184,11 +187,29 @@ export default function TransactionsPage() {
     ? accounts.find(account => account.id === filters.accountId)
     : undefined;
   const listedHighlight = transactions.find(transaction => transaction.id === detailId);
-  const { data: fetchedHighlight, error: highlightError } = useTransaction(
-    listedHighlight ? null : detailId
-  );
+  const {
+    data: fetchedHighlight,
+    error: highlightError,
+    refetch: retryDetail,
+  } = useTransaction(listedHighlight ? null : detailId);
 
   const detailTransaction = listedHighlight ?? fetchedHighlight;
+
+  const viewSplitPayment = (id: number) => {
+    paymentTrigger.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (id === detailId && highlightError) {
+      void retryDetail();
+      return;
+    }
+    setDetail({ id, openOnSplits: true });
+  };
+
+  const closeDetail = () => {
+    setDetail(null);
+    if (detail?.openOnSplits) paymentTrigger.current?.focus({ preventScroll: true });
+    paymentTrigger.current = null;
+  };
 
   useEffect(() => {
     if ((location.state as { openForm?: boolean } | null)?.openForm) {
@@ -218,7 +239,8 @@ export default function TransactionsPage() {
     setEditError(false);
     try {
       const source =
-        transaction.transferId && transaction.type === 'INCOME'
+        transaction.transferId &&
+        (transaction.splitParentId != null || transaction.type === 'INCOME')
           ? await getTransferSource(transaction.transferId)
           : transaction;
       setEditingTransaction(source);
@@ -282,7 +304,9 @@ export default function TransactionsPage() {
     if (!deletingTransaction) return;
 
     try {
-      await deleteTransaction.mutateAsync(deletingTransaction.id);
+      await deleteTransaction.mutateAsync(
+        deletingTransaction.splitParentId ?? deletingTransaction.id
+      );
       setDeletingTransaction(null);
     } catch (error) {
       console.error('Failed to delete transaction:', error);
@@ -330,6 +354,7 @@ export default function TransactionsPage() {
         id: item.id,
         label: item.description || item.payee || `${item.date} · ${item.accountName}`,
         transferId: item.transferId,
+        splitParentId: item.splitParentId,
       }))}
       scopeKey={JSON.stringify(filters)}
       className="xl:p-8"
@@ -441,7 +466,8 @@ export default function TransactionsPage() {
             onDelete={handleDelete}
             highlightedId={highlightId}
             sortDirection={filters.sort?.endsWith(',asc') ? 'asc' : 'desc'}
-            onViewDetail={tx => setDetailTransaction(tx)}
+            onViewDetail={tx => setDetail({ id: tx.id })}
+            onViewSplitPayment={viewSplitPayment}
             onFilterByCategory={filterCategoryId => {
               setFilters(prev => ({ ...prev, categoryId: filterCategoryId, page: 0 }));
               setShowFilters(true);
@@ -497,7 +523,14 @@ export default function TransactionsPage() {
         onOpenChange={open => !open && setDeletingTransaction(null)}
         onConfirm={handleConfirmDelete}
         title={t('dialogs.delete.title')}
-        description={t('dialogs.delete.description')}
+        description={
+          deletingTransaction?.splitParentId != null ||
+          deletingTransaction?.splits?.some(part => part.toAccountId != null)
+            ? t('splitDetail.deletePayment', {
+                date: formatDate(deletingTransaction.date),
+              })
+            : t('dialogs.delete.description')
+        }
         confirmText={t('dialogs.delete.confirmText')}
         cancelText={t('form.cancel')}
         variant="danger"
@@ -507,10 +540,13 @@ export default function TransactionsPage() {
       {/* Transaction Detail Modal */}
       {detailTransaction && (
         <TransactionDetailModal
+          key={detailTransaction.id}
           transaction={detailTransaction}
-          onClose={() => setDetailTransaction(null)}
+          openOnSplits={detail?.openOnSplits}
+          onViewSplitPayment={viewSplitPayment}
+          onClose={closeDetail}
           onEdit={tx => {
-            setDetailTransaction(null);
+            setDetail(null);
             handleEdit(tx);
           }}
         />

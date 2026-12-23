@@ -570,7 +570,8 @@ public class ImportService {
         List<ImportedTransaction> transactions = deserializeTransactions(session.getMetadata());
         prepareUnreviewedTransactions(session, transactions, userId, progress);
         progress.update(Phase.PREPARING, 0, transactions.size());
-        validateImportedSplitAmounts(transactions, session.getAccountId(), userId);
+        validateImportedSplitAmounts(
+                transactions, session.getAccountId(), userId, isSkrooge(session));
         detectDuplicates(transactions, session.getAccountId(), session.getFileFormat(), userId);
         resolveReviewCurrencies(session, transactions, userId);
         ImportedTransferMatcher.identifyReviewPairs(transactions);
@@ -717,7 +718,8 @@ public class ImportService {
         transferImportService.resolveOfxTransfers(session, transactions);
         BankImportReview.validate(session, transactions, objectMapper);
         // Detect duplicates with the currently selected account
-        validateImportedSplitAmounts(transactions, session.getAccountId(), userId);
+        validateImportedSplitAmounts(
+                transactions, session.getAccountId(), userId, isSkrooge(session));
         detectDuplicates(transactions, session.getAccountId(), session.getFileFormat(), userId);
 
         // Preserve existing ledgerBalance and fileCurrency in metadata
@@ -953,8 +955,12 @@ public class ImportService {
         transferImportService.resolveOfxTransfers(session, transactions);
         if (!autoAdd) prepareUnreviewedTransactions(session, transactions, userId, progress);
         progress.update(Phase.PREPARING, 0, transactions.size());
+        boolean skrooge = isSkrooge(session);
         validateImportedSplitAmounts(
-                transactions, accountId != null ? accountId : session.getAccountId(), userId);
+                transactions,
+                accountId != null ? accountId : session.getAccountId(),
+                userId,
+                skrooge);
         validateImportCategoryMappings(transactions, userId, categoryMappings);
         detectDuplicates(
                 transactions,
@@ -962,8 +968,7 @@ public class ImportService {
                 session.getFileFormat(),
                 userId);
 
-        if ("JSON".equalsIgnoreCase(session.getFileFormat())
-                && hasSkroogeMetadata(session.getMetadata())) {
+        if (skrooge) {
             return confirmSkroogeImport(
                     session, userId, categoryMappings, skipDuplicates, transactions, progress);
         }
@@ -1928,12 +1933,24 @@ public class ImportService {
             transactionsToSave.add(transaction);
         }
 
+        var mixed =
+                SkroogeSplitImport.prepare(
+                        transferTransactions,
+                        transactionsToSave,
+                        (payment, source) ->
+                                prepareImportedSplits(
+                                        payment,
+                                        source,
+                                        userId,
+                                        categoryMappings,
+                                        categoryIdsBySource));
         List<Transaction> savedTransactions = new ArrayList<>();
         try {
             for (Transaction transaction : transactionsToSave) {
                 accountCurrencyService.book(transaction, userId);
                 savedTransactions.add(transactionRepository.save(transaction));
             }
+            if (mixed != null) mixed.attach(savedTransactions, transactionSplitService);
         } catch (RuntimeException ex) {
             if (!savedTransactions.isEmpty()) {
                 transactionRepository.deleteAll(savedTransactions);
@@ -2830,7 +2847,10 @@ public class ImportService {
 
     /** Validate enriched rows before any posting, including saved review edits. */
     private void validateImportedSplitAmounts(
-            List<ImportedTransaction> transactions, Long fallbackAccountId, Long userId) {
+            List<ImportedTransaction> transactions,
+            Long fallbackAccountId,
+            Long userId,
+            boolean skrooge) {
         Map<String, Long> scopes = duplicateAccountScopes(transactions, fallbackAccountId, userId);
         for (ImportedTransaction tx : transactions) {
             tx.getValidationErrors().removeIf(error -> error.startsWith("SPLIT_INVALID:"));
@@ -2843,27 +2863,7 @@ public class ImportService {
                             ? resolveTransactionCurrency(tx, accountId)
                             : tx.getCurrency();
             try {
-                BigDecimal amount = tx.getAmount().abs();
-                List<TransactionSplitRequest> splits =
-                        tx.getSplits().stream()
-                                .map(
-                                        split ->
-                                                TransactionSplitRequest.builder()
-                                                        .amount(
-                                                                split.getAmount() == null
-                                                                        ? null
-                                                                        : split.getAmount().abs())
-                                                        .build())
-                                .toList();
-                splits = transactionSplitService.reconcileForImport(amount, currency, splits);
-                transactionSplitService.validateSplits(
-                        amount,
-                        tx.isTransfer()
-                                ? TransactionType.TRANSFER
-                                : tx.getAmount().signum() < 0
-                                        ? TransactionType.EXPENSE
-                                        : TransactionType.INCOME,
-                        splits);
+                SkroogeSplitImport.validate(tx, currency, transactionSplitService, skrooge);
             } catch (org.openfinance.exception.InvalidTransactionException ex) {
                 tx.addValidationError("SPLIT_INVALID: " + ex.getMessage());
             }
@@ -2936,6 +2936,9 @@ public class ImportService {
                             }
                             return TransactionSplitRequest.builder()
                                     .categoryId(categoryId)
+                                    .direction(splitEntry.getDirection())
+                                    .toAccountId(
+                                            SkroogeSplitImport.sourceTarget(importedTx, splitEntry))
                                     .tags(
                                             splitEntry.getTags() == null
                                                     ? null
@@ -2968,7 +2971,7 @@ public class ImportService {
         }
         for (ImportedTransaction transaction : transactions) {
             if (transaction.hasErrors()
-                    || transaction.isTransfer()
+                    || (transaction.isTransfer() && !transaction.isSplitTransaction())
                     || transaction.isOpeningBalance()) continue;
             List<String> names = new ArrayList<>();
             names.add(transaction.getCategory());
@@ -2980,8 +2983,9 @@ public class ImportService {
         }
     }
 
-    private boolean hasSkroogeMetadata(String metadata) {
-        return readMetadataMap(metadata).containsKey("skroogeMetadata");
+    private boolean isSkrooge(ImportSession session) {
+        return "JSON".equalsIgnoreCase(session.getFileFormat())
+                && readMetadataMap(session.getMetadata()).containsKey("skroogeMetadata");
     }
 
     private SkroogeImportMetadata extractSkroogeMetadata(String metadata) {

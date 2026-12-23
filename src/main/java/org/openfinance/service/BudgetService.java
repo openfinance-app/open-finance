@@ -1108,8 +1108,11 @@ public class BudgetService {
         Transaction parent = split.getTransaction();
         if (parent == null)
             parent = transactionRepository.findById(split.getTransactionId()).orElseThrow();
+        if (split.isTransfer() || !isBudgetActivity(parent)) return BigDecimal.ZERO;
         return budgetAmount(
-                netOutflow(split.getAmount(), parent),
+                split.directionOr(parent.getType()) == TransactionType.INCOME
+                        ? split.getAmount().negate()
+                        : split.getAmount(),
                 parent.getCurrency(),
                 currency,
                 parent.getDate());

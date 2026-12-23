@@ -324,6 +324,12 @@ public class ImportedTransaction {
             this.tags = tags == null ? List.of() : List.copyOf(tags);
         }
 
+        /** Explicit only for signed allocations. Other import formats inherit the parent type. */
+        private org.openfinance.entity.TransactionType direction;
+
+        /** The principal linked to the other statement of a Skrooge transfer group. */
+        private boolean transferLine;
+
         /** Category for this split */
         private String category;
 

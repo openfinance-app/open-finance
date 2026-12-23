@@ -104,6 +104,49 @@ function renderForm({
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('SplitTransactionForm', () => {
+  it('switches a category to a transfer, excludes the parent account and balances by direction', () => {
+    const accounts = [
+      { id: 1, currency: 'EUR', name: 'Main' },
+      { id: 2, currency: 'EUR', name: 'Savings' },
+      { id: 3, currency: 'USD', name: 'Wallet' },
+    ] as import('@/types/account').Account[];
+    function Editor() {
+      const [splits, setSplits] = useState<TransactionSplitRequest[]>([
+        { amount: '425.89', categoryId: 10 },
+        { amount: '26.34', direction: 'EXPENSE', categoryId: 30 },
+      ]);
+      return (
+        <>
+          <SplitTransactionForm
+            totalAmount="399.55"
+            currency="EUR"
+            accountId={1}
+            statementType="INCOME"
+            accounts={accounts}
+            splits={splits}
+            onChange={setSplits}
+          />
+          <output data-testid="posting">{JSON.stringify(splits[0])}</output>
+        </>
+      );
+    }
+    renderWithProviders(<Editor />);
+    const kind = screen.getByLabelText('Split 1 type');
+    fireEvent.change(kind, { target: { value: 'TRANSFER_INCOME' } });
+    expect(screen.getByText('Balanced')).toBeInTheDocument();
+    const account = screen.getByLabelText('Split 1 transfer account');
+    expect(account).not.toHaveTextContent('Main');
+    fireEvent.change(account, { target: { value: '3' } });
+    expect(screen.getByLabelText('Amount in Wallet (USD)')).toBeInTheDocument();
+    expect(screen.getByTestId('posting')).not.toHaveTextContent('categoryId');
+    fireEvent.change(account, { target: { value: '2' } });
+    expect(screen.queryByLabelText('Amount in Wallet (USD)')).not.toBeInTheDocument();
+    expect(screen.getByTestId('posting')).toHaveTextContent('"toAccountId":2');
+    fireEvent.change(kind, { target: { value: 'TRANSFER_EXPENSE' } });
+    expect(screen.queryByText('Balanced')).not.toBeInTheDocument();
+    fireEvent.change(kind, { target: { value: 'INCOME' } });
+    expect(screen.getByTestId('posting')).not.toHaveTextContent('toAccountId');
+  });
   it('converts an exact split total without first rounding it to a JavaScript number', () => {
     renderWithProviders(
       <SplitTransactionForm

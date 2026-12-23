@@ -42,6 +42,21 @@ public class TransactionSplitResponse {
 
     private org.openfinance.entity.LoanComponent loanComponent;
 
+    /** INCOME credits the parent account, EXPENSE debits it. Null inherits the parent. */
+    private org.openfinance.entity.TransactionType direction;
+
+    /** The other account, for either an incoming or outgoing internal transfer. */
+    private Long toAccountId;
+
+    /** Identifies an existing posting on edit. New lines must omit this. */
+    private Long transferTransactionId;
+
+    /** Positive amount in the other account's currency. Required across currencies. */
+    private BigDecimal transferAmount;
+
+    private String transferCurrency;
+    private String toAccountName;
+
     /**
      * Display name of the category (denormalized, null if no category).
      *

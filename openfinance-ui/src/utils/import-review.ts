@@ -1,4 +1,4 @@
-import type { ImportTransactionDTO } from '@/types/import';
+import type { ImportSplit, ImportTransactionDTO } from '@/types/import';
 import { decimalField, equalDecimals, ExactDecimal, exactSum } from '@/utils/exact-decimal';
 
 // Parsers store validation messages in the language used when the file was uploaded.
@@ -37,6 +37,25 @@ export function reviewTransferPartners(rows: ImportTransactionDTO[]): Map<number
   return partners;
 }
 
+/** Keep a linked statement and its counterpart intact until the payment editor is available. */
+export function hasMixedAllocation(row?: ImportTransactionDTO): boolean {
+  return row?.splits?.some(split => split.transferLine || split.direction != null) ?? false;
+}
+
+export function reviewSplitDirection(row: ImportTransactionDTO, split: ImportSplit) {
+  return (
+    split.direction ??
+    (new ExactDecimal(decimalField(row, 'amount', '0')).isNegative() ? 'EXPENSE' : 'INCOME')
+  );
+}
+
+export function reviewSplitAmount(row: ImportTransactionDTO, split: ImportSplit): string {
+  const magnitude = new ExactDecimal(decimalField(split, 'amount', '0')).abs();
+  return (
+    reviewSplitDirection(row, split) === 'EXPENSE' ? magnitude.negated() : magnitude
+  ).toFixed();
+}
+
 export function shareTransferAmount(
   row: ImportTransactionDTO,
   other: ImportTransactionDTO
@@ -61,6 +80,7 @@ export function reviewedAmountChanges(
   for (const index of selected) {
     const row = rows[index];
     const other = partners.get(index);
+    if (hasMixedAllocation(row) || (other != null && hasMixedAllocation(rows[other]))) continue;
     if (other === undefined || row.amount == null || rows[other].amount == null) {
       changes.set(index, amount);
     } else if (selected.has(other)) {
@@ -176,7 +196,8 @@ export function getImportReviewCounts(
       counts.importable++;
       if (
         transaction.category ||
-        (transaction.splits?.length && transaction.splits.every(split => split.category))
+        (transaction.splits?.length &&
+          transaction.splits.every(split => split.transferLine || split.category))
       ) {
         counts.categorized++;
       }

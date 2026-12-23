@@ -49,6 +49,9 @@ import { DEFAULT_CURRENCY, getCurrencySymbol } from '@/utils/currency';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { translateCategoryName } from '@/utils/categoryTranslation';
 import {
+  hasMixedAllocation,
+  reviewSplitDirection,
+  reviewSplitAmount,
   isSplitAmountError,
   MAX_IMPORT_AMOUNT,
   reviewTransferPartners,
@@ -206,6 +209,7 @@ export function ImportReview({
     keepSourceDate && editState.transactionDate > today ? editState.transactionDate : today;
   const partnerIndex = editingRow == null ? undefined : partners.get(editingRow);
   const transferMate = partnerIndex == null ? undefined : transactions[partnerIndex];
+  const mixed = hasMixedAllocation(edited) || hasMixedAllocation(transferMate);
   const sharedAmount = edited && transferMate && shareTransferAmount(edited, transferMate);
 
   // Mapping panel: tracks which rows have "map to existing" override open
@@ -345,7 +349,8 @@ export function ImportReview({
           newCategoryNames.includes(name));
       return (
         mapped(transaction.category) ||
-        (!!transaction.splits?.length && transaction.splits.every(split => mapped(split.category)))
+        (!!transaction.splits?.length &&
+          transaction.splits.every(split => split.transferLine || mapped(split.category)))
       );
     },
     [categoryMappings, categories, newCategoryNames]
@@ -432,11 +437,17 @@ export function ImportReview({
     );
     const updated = transactions.map((t, idx) => {
       if (idx !== originalIndex) {
+        if (mixed && idx === partnerIndex)
+          return updateReviewedDateAndAmount(t, editState.transactionDate || null);
         const amount = amounts.get(idx);
         return amount === undefined ? t : updateReviewedDateAndAmount(t, t.transactionDate, amount);
       }
       return {
-        ...updateReviewedDateAndAmount(t, editState.transactionDate || null, editState.amount),
+        ...updateReviewedDateAndAmount(
+          t,
+          editState.transactionDate || null,
+          mixed ? undefined : editState.amount
+        ),
         category: editState.category.trim() || null,
         payee: editState.payee,
         memo: editState.memo || null,
@@ -979,6 +990,7 @@ export function ImportReview({
                                 </span>
                                 <NumberInput
                                   form={editFormId}
+                                  readOnly={mixed}
                                   aria-label={t('review.table.amount')}
                                   aria-describedby={`${editFormId}-currency`}
                                   value={editState.amount}
@@ -992,12 +1004,14 @@ export function ImportReview({
                                   className="text-right"
                                 />
                               </div>
-                              {transferMate && (
+                              {(mixed || transferMate) && (
                                 <p className="font-sans text-xs text-text-secondary">
                                   {t(
-                                    sharedAmount
-                                      ? 'review.table.sharedTransferAmount'
-                                      : 'review.table.sharedTransferDirection'
+                                    mixed
+                                      ? 'review.table.mixedAmounts'
+                                      : sharedAmount
+                                        ? 'review.table.sharedTransferAmount'
+                                        : 'review.table.sharedTransferDirection'
                                   )}
                                 </p>
                               )}
@@ -1353,7 +1367,16 @@ export function ImportReview({
                                   className="flex flex-wrap items-baseline justify-between text-sm bg-app-bg rounded px-3 py-2 gap-x-4 gap-y-1 [overflow-wrap:anywhere]"
                                 >
                                   <span className="text-text-secondary grow">
-                                    {split.category ? categoryDisplayName(split.category) : '—'}
+                                    {split.transferLine
+                                      ? t(
+                                          reviewSplitDirection(transaction, split) === 'EXPENSE'
+                                            ? 'review.table.transferTo'
+                                            : 'review.table.transferFrom',
+                                          { account: transaction.toAccountName || '—' }
+                                        )
+                                      : split.category
+                                        ? categoryDisplayName(split.category)
+                                        : '—'}
                                   </span>
                                   {!!split.tags?.length && (
                                     <div className="flex flex-wrap gap-1">
@@ -1369,7 +1392,11 @@ export function ImportReview({
                                   )}
                                   <span className="font-mono text-text-primary whitespace-nowrap">
                                     <ConvertedAmount
-                                      amount={decimalValue(split, 'amount') ?? split.amount ?? 0}
+                                      amount={
+                                        hasMixedAllocation(transaction)
+                                          ? reviewSplitAmount(transaction, split)
+                                          : (decimalValue(split, 'amount') ?? split.amount ?? 0)
+                                      }
                                       currency={
                                         transaction.currency ||
                                         transaction.reviewCurrency ||

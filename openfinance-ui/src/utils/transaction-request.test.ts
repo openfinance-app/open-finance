@@ -27,6 +27,48 @@ function context(transaction?: Transaction): Parameters<typeof buildTransactionR
 }
 
 describe('transaction decimal precision', () => {
+  it('restores exact foreign transfer values and keeps the original posting on edit', () => {
+    const stored = {
+      accountId: 1,
+      type: 'INCOME',
+      amount: 196787.81,
+      currency: 'XOF',
+      date: '2026-01-01',
+      hasSplits: true,
+      splits: [
+        {
+          id: 42,
+          transactionId: 50,
+          direction: 'INCOME',
+          amount: 199346.04,
+          toAccountId: 2,
+          transferTransactionId: 51,
+          transferAmount: 303.9,
+          transferCurrency: 'EUR',
+          exactValues: { transferAmount: '303.90', amount: '199346.04' },
+        },
+        { id: 43, transactionId: 50, direction: 'EXPENSE', amount: 2558.23, categoryId: 7 },
+      ],
+    } as Transaction;
+    const edit = context(stored);
+    Object.assign(edit.data, { type: 'INCOME', amount: '196787.81' });
+    edit.splitMode = true;
+    edit.splits = reconstructInitialSplits(stored);
+    edit.splits[0].description = 'Updated transfer';
+    expect(buildTransactionRequest(edit).splits).toMatchObject([
+      {
+        direction: 'INCOME',
+        amount: '199346.04',
+        toAccountId: 2,
+        transferTransactionId: 51,
+        transferAmount: '303.90',
+        description: 'Updated transfer',
+      },
+      { direction: 'EXPENSE', amount: 2558.23, categoryId: 7 },
+    ]);
+    edit.splits[0].transferAmount = '305.80';
+    expect(buildTransactionRequest(edit).splits?.[0].transferAmount).toBe('305.80');
+  });
   it('never submits an unappliable estimate as actual principal', () => {
     const draft = context();
     Object.assign(draft, {

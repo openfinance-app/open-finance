@@ -73,8 +73,11 @@ export function SplitDetail({ splits, currency, transaction }: SplitDetailProps)
   }
 
   const equivalents = splitCurrencyAmounts(splits, transaction);
+  const mixed = splits.some(
+    line => line.toAccountId != null || (line.direction && line.direction !== transaction?.type)
+  );
   return (
-    <ul className="mt-2 space-y-1" aria-label="Split details">
+    <ul className="mt-2 space-y-1" aria-label={t('splitDetail.label')}>
       {splits.map((split, index) => (
         <li
           key={split.id}
@@ -82,11 +85,22 @@ export function SplitDetail({ splits, currency, transaction }: SplitDetailProps)
         >
           {/* Left: category pill + optional description */}
           <div className="flex flex-col min-w-0">
-            <CategorySplitPill
-              name={split.categoryName}
-              color={split.categoryColor}
-              icon={split.categoryIcon}
-            />
+            {split.toAccountId != null ? (
+              <span className="text-xs font-medium text-accent-blue">
+                {t(
+                  (split.direction ?? transaction?.type) === 'INCOME'
+                    ? 'splitDetail.transferIn'
+                    : 'splitDetail.transferOut',
+                  { account: split.toAccountName ?? `#${split.toAccountId}` }
+                )}
+              </span>
+            ) : (
+              <CategorySplitPill
+                name={split.categoryName}
+                color={split.categoryColor}
+                icon={split.categoryIcon}
+              />
+            )}
             {split.description && (
               <span className="text-xs text-text-tertiary truncate mt-0.5">
                 <LinkedText text={split.description} />
@@ -105,6 +119,9 @@ export function SplitDetail({ splits, currency, transaction }: SplitDetailProps)
 
           {/* Right: amount */}
           <span className="self-end font-mono text-sm text-text-primary shrink-0 sm:self-auto">
+            {mixed && (
+              <span>{(split.direction ?? transaction?.type) === 'INCOME' ? '+' : '−'}</span>
+            )}
             <ConvertedAmount
               amount={decimalValue(split, 'amount') ?? split.amount}
               currency={currency}

@@ -43,6 +43,7 @@ import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.TransactionSplitRepository;
 import org.openfinance.service.AccountService;
 import org.openfinance.service.BudgetService;
+import org.openfinance.service.CashFlowLines;
 import org.openfinance.service.DashboardService;
 import org.openfinance.service.DefaultCurrencyProvider;
 import org.openfinance.service.ExchangeRateService;
@@ -194,14 +195,14 @@ public class FinancialContextBuilder {
         for (Transaction transaction : transactions) {
             if (Boolean.TRUE.equals(transaction.getIsDeleted())
                     || !transaction.isCashMovement()
-                    || transaction.getTransferId() != null
-                    || transaction.getType() != type) continue;
+                    || transaction.getTransferId() != null) continue;
             List<TransactionSplit> lines =
                     transaction.getId() == null
                             ? List.of()
                             : splits.getOrDefault(transaction.getId(), List.of());
             if (lines.isEmpty()) {
-                if (categoryIds.contains(transaction.getCategoryId())) {
+                if (transaction.getType() == type
+                        && categoryIds.contains(transaction.getCategoryId())) {
                     amount =
                             amount.add(
                                     inBaseCurrency(
@@ -212,7 +213,9 @@ public class FinancialContextBuilder {
                 }
             } else {
                 for (TransactionSplit line : lines) {
-                    if (categoryIds.contains(line.getCategoryId())) {
+                    if (!line.isTransfer()
+                            && line.directionOr(transaction.getType()) == type
+                            && categoryIds.contains(line.getCategoryId())) {
                         amount =
                                 amount.add(
                                         inBaseCurrency(
@@ -786,8 +789,9 @@ public class FinancialContextBuilder {
         String period = start + " / " + end;
         try {
             List<Transaction> transactions = periodTransactions(userId, start, end, accountId);
-            BigDecimal income = total(transactions, TransactionType.INCOME, currency);
-            BigDecimal expenses = total(transactions, TransactionType.EXPENSE, currency);
+            var lines = flowLines(transactions, currency);
+            BigDecimal income = CashFlowLines.total(lines, TransactionType.INCOME);
+            BigDecimal expenses = CashFlowLines.total(lines, TransactionType.EXPENSE);
             fact(
                     context,
                     prefix + "income",
@@ -832,13 +836,11 @@ public class FinancialContextBuilder {
                 : exchangeRateService.convert(amount, from, to, date);
     }
 
-    private BigDecimal total(
-            List<Transaction> transactions, TransactionType type, String currency) {
-        return transactions.stream()
-                .filter(t -> !Boolean.TRUE.equals(t.getIsDeleted()))
-                .filter(t -> t.isCashMovement() && t.getTransferId() == null && t.getType() == type)
-                .map(t -> inBaseCurrency(t.getAmount(), t.getCurrency(), currency, t.getDate()))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    private List<CashFlowLines.Line> flowLines(List<Transaction> transactions, String currency) {
+        return CashFlowLines.of(
+                transactions,
+                transactionSplitRepository,
+                (t, amount) -> inBaseCurrency(amount, t.getCurrency(), currency, t.getDate()));
     }
 
     private void appendBudgets(StringBuilder context, Long userId, Locale locale, String subject) {
@@ -961,7 +963,8 @@ public class FinancialContextBuilder {
         for (Map.Entry<String, List<Transaction>> payee : payees.entrySet()) {
             for (TransactionType type : List.of(TransactionType.EXPENSE, TransactionType.INCOME)) {
                 try {
-                    BigDecimal amount = total(payee.getValue(), type, currency);
+                    BigDecimal amount =
+                            CashFlowLines.total(flowLines(payee.getValue(), currency), type);
                     if (type == TransactionType.EXPENSE && amount.signum() > 0)
                         expenses.put(payee.getKey(), amount);
                     if (subject != null && amount.signum() != 0)

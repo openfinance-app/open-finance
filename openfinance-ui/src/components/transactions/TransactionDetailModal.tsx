@@ -16,7 +16,7 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
  * Follows the same hand-rolled overlay pattern as AssetDetailModal /
  * AccountDetailModal.
  */
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import {
@@ -38,6 +38,7 @@ import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { LinkedOperationDetails } from '@/components/transactions/LinkedOperationDetails';
 import { linkedOperationSummary } from '@/utils/linked-operation';
 import { SplitDetail } from './SplitDetail';
+import { SplitPaymentLink } from './SplitPaymentLink';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { cn } from '@/lib/utils';
 import type { Transaction } from '@/types/transaction';
@@ -48,6 +49,8 @@ interface TransactionDetailModalProps {
   transaction: Transaction;
   onClose: () => void;
   onEdit?: (transaction: Transaction) => void;
+  onViewSplitPayment?: (paymentId: number) => void;
+  openOnSplits?: boolean;
 }
 
 // ─── Tab type ─────────────────────────────────────────────────────────────────
@@ -86,6 +89,8 @@ export function TransactionDetailModal({
   transaction,
   onClose: onClosed,
   onEdit,
+  onViewSplitPayment,
+  openOnSplits = false,
 }: TransactionDetailModalProps) {
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const [activeTab, setActiveTab] = useViewState<Tab>(
@@ -98,6 +103,11 @@ export function TransactionDetailModal({
   const { t: tc } = useTranslation('common');
   const { date: formatDate } = useDateFormatter();
   const { t } = useTranslation('transactions');
+
+  // An explicit request for the breakdown takes precedence over the last tab visited.
+  useLayoutEffect(() => {
+    if (openOnSplits && transaction.hasSplits) setActiveTab('splits');
+  }, [openOnSplits, transaction.hasSplits, setActiveTab]);
 
   const handleAccountClick = () => {
     if (!transaction.accountId) return;
@@ -151,11 +161,11 @@ export function TransactionDetailModal({
         className="detail-panel relative bg-surface border border-border-strong rounded-[var(--radius-card)] shadow-plate-lift max-w-2xl w-full max-h-[90vh] overflow-y-auto m-4"
       >
         {/* ── Header ── */}
-        <div className="sticky top-0 z-10 bg-surface border-b border-border px-6 py-4 flex items-center justify-between gap-3">
+        <div className="sticky top-0 z-10 bg-surface border-b border-border p-4 min-[480px]:px-6 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div
               className={cn(
-                'flex h-10 w-10 items-center justify-center rounded-xl shrink-0',
+                'hidden min-[480px]:flex h-10 w-10 items-center justify-center rounded-xl shrink-0',
                 typeConfig.bg,
                 typeConfig.color
               )}
@@ -163,7 +173,7 @@ export function TransactionDetailModal({
               {typeConfig.icon}
             </div>
             <div className="min-w-0">
-              <h2 className="break-words text-xl font-bold text-foreground">
+              <h2 className="break-words text-lg min-[480px]:text-xl font-bold text-foreground">
                 <LinkedText
                   text={transaction.description || transaction.payee || t('detail.title')}
                 />
@@ -172,7 +182,9 @@ export function TransactionDetailModal({
                 {t('form.types.' + transaction.type)}
                 {transaction.payee && ` · ${transaction.payee}`}
                 {' · '}
-                {formatDate(transaction.date)}
+                <time dateTime={transaction.date} className="inline-block max-w-full">
+                  {formatDate(transaction.date)}
+                </time>
               </p>
             </div>
           </div>
@@ -207,21 +219,27 @@ export function TransactionDetailModal({
         </div>
 
         {/* ── Content ── */}
-        <div className="p-6">
+        <div className="p-4 min-[480px]:p-6">
           {/* Amount hero */}
           <div className="mb-6 p-4 bg-background border border-border rounded-lg flex flex-wrap gap-2 items-center justify-between">
             <div>
               <p className="text-sm text-muted-foreground mb-1">{t('detail.amountLabel')}</p>
-              <p className={cn('text-3xl font-bold font-mono', typeConfig.color)}>
+              <p
+                className={cn(
+                  'text-2xl min-[480px]:text-3xl font-bold font-mono',
+                  typeConfig.color
+                )}
+              >
                 {typeConfig.sign}
                 <TransactionAmount transaction={transaction} />
               </p>
             </div>
-            <div className="flex gap-2 flex-wrap justify-end">
+            <div className="flex items-center gap-2 flex-wrap justify-end">
               {transaction.bankReviewPending && <BankSyncBadge />}
               {transaction.isReconciled && (
                 <Badge variant="success">{t('detail.badges.reconciled')}</Badge>
               )}
+              <SplitPaymentLink paymentId={transaction.splitParentId} onView={onViewSplitPayment} />
               {transaction.hasSplits && (
                 <Badge variant="info" className="inline-flex items-center gap-1">
                   <Scissors className="h-3 w-3" />
@@ -240,16 +258,18 @@ export function TransactionDetailModal({
 
           {/* Tabs */}
           <div className="border-b border-border mb-6">
-            <div className="flex gap-4">
+            <div className="grid grid-flow-col auto-cols-fr min-[480px]:flex min-[480px]:flex-wrap min-[480px]:gap-x-4">
               {tabs.map(tab => (
                 <SectionTab
                   key={tab.key}
+                  className="min-w-0 px-1 text-xs min-[480px]:px-3 min-[480px]:text-sm"
                   selected={activeTab === tab.key}
+                  autoFocus={openOnSplits && tab.key === 'splits'}
                   onClick={() => setActiveTab(tab.key)}
                 >
                   {tab.key === 'attachments' ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <Paperclip className="h-3.5 w-3.5" />
+                      <Paperclip className="hidden min-[480px]:block size-3.5" />
                       {tab.label}
                     </span>
                   ) : (
@@ -418,7 +438,7 @@ export function TransactionDetailModal({
 
           {/* ── Splits Tab ── */}
           {activeTab === 'splits' && transaction.hasSplits && (
-            <div className="bg-background border border-border rounded-lg p-6">
+            <div className="bg-background border border-border rounded-lg p-4 min-[480px]:p-6">
               <h3 className="text-base font-semibold text-foreground mb-4">
                 {t('detail.sections.splitLines')}
               </h3>

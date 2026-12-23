@@ -106,6 +106,7 @@ public class UserBackupArchiveImpl implements UserBackupArchive {
                     Map.entry("property_id", "real_estate_properties"),
                     Map.entry("budget_id", "budgets"),
                     Map.entry("transaction_id", "transactions"),
+                    Map.entry("transfer_transaction_id", "transactions"),
                     Map.entry("import_session_id", "import_sessions"),
                     Map.entry("rule_id", "transaction_rules"),
                     Map.entry("payee_id", "payees"));

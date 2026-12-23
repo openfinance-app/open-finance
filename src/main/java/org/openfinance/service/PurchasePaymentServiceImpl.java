@@ -83,6 +83,7 @@ public class PurchasePaymentServiceImpl implements PurchasePaymentService {
         if (Boolean.TRUE.equals(payment.getIsDeleted())
                 || payment.getType() != TransactionType.EXPENSE
                 || payment.getTransferId() != null
+                || transactions.hasMixedSplits(payment.getId())
                 || payment.getInvestmentQuantity() != null
                 || payment.getLiabilityId() != null
                 || payment.getMovementType() != null

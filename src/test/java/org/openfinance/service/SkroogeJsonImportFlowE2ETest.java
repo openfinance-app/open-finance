@@ -362,6 +362,82 @@ class SkroogeJsonImportFlowE2ETest {
         assertFundingCashFlow();
     }
 
+    @Test
+    void mixedPaymentsKeepStatementTotalsAndLinkOnlyTheTransferredPortion() throws Exception {
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        var source =
+                (com.fasterxml.jackson.databind.node.ObjectNode)
+                        json.readTree(syntheticSkroogeJson());
+        var operations = source.withArray("operation");
+        operations.remove(5);
+        operations.remove(4);
+        // Here the incoming transfer is smaller than the expense on the receiving statement.
+        operations
+                .addObject()
+                .put("id", 5)
+                .put("rd_account_id", 20)
+                .put("d_date", "2024-01-15")
+                .put("i_group_id", 100)
+                .put("rc_unit_id", 1);
+        operations
+                .addObject()
+                .put("id", 6)
+                .put("rd_account_id", 10)
+                .put("d_date", "2024-01-15")
+                .put("i_group_id", 100)
+                .put("rc_unit_id", 1);
+        source.set(
+                "suboperation",
+                json.readTree(
+                        """
+              [
+                {"id":11,"rd_operation_id":1,"r_category_id":0,"f_value":"1000.00"},
+                {"id":21,"rd_operation_id":2,"r_category_id":100,"f_value":"-100.00"},
+                {"id":22,"rd_operation_id":2,"r_category_id":101,"f_value":"15.00"},
+                {"id":31,"rd_operation_id":3,"r_category_id":100,"f_value":"-20.00","t_comment":"Fee"},
+                {"id":32,"rd_operation_id":3,"r_category_id":0,"f_value":"-200.00","r_refund_id":7},
+                {"id":41,"rd_operation_id":4,"r_category_id":200,"f_value":"200.00"},
+                {"id":51,"rd_operation_id":5,"r_category_id":200,"f_value":"40.00"},
+                {"id":52,"rd_operation_id":5,"r_category_id":100,"f_value":"-50.00"},
+                {"id":61,"rd_operation_id":6,"r_category_id":200,"f_value":"-40.00"}
+              ]
+              """));
+        var result = importData("mixed.json", json.writeValueAsBytes(source));
+        assertThat(result.getErrorCount()).isZero();
+        assertThat(transactionRepository.countByUserId(userId)).isEqualTo(5);
+        var payment = transactions.getTransactionById(importedTransaction(3).getId(), userId);
+        var credit = transactions.getTransactionById(importedTransaction(4).getId(), userId);
+        assertThat(payment.getAmount()).isEqualByComparingTo("220");
+        assertThat(payment.getTransferId()).isNull();
+        assertThat(payment.getSplits()).hasSize(2);
+        var fee = payment.getSplits().getFirst();
+        assertThat(fee.getAmount()).isEqualByComparingTo("20");
+        assertThat(fee.getDescription()).isEqualTo("Fee");
+        assertThat(fee.getCategoryId()).isNotNull();
+        var deposit = payment.getSplits().getLast();
+        assertThat(deposit.getCategoryId()).isNull();
+        assertThat(deposit.getTags()).contains("Holiday");
+        assertThat(deposit.getAmount()).isEqualByComparingTo("200");
+        assertThat(deposit.getToAccountId()).isEqualTo(credit.getAccountId());
+        assertThat(deposit.getTransferTransactionId()).isEqualTo(credit.getId());
+        assertThat(credit.getSplitParentId()).isEqualTo(payment.getId());
+        var other = transactions.getTransactionById(importedTransaction(5).getId(), userId);
+        assertThat(other.getAmount()).isEqualByComparingTo("10");
+        assertThat(other.getSplits().getFirst().getDirection())
+                .isEqualTo(org.openfinance.entity.TransactionType.INCOME);
+        assertThat(other.getSplits().getFirst().getTransferTransactionId())
+                .isEqualTo(importedTransaction(6).getId());
+        assertThat(accountRepository.findById(payment.getAccountId()).orElseThrow().getBalance())
+                .isEqualByComparingTo("655");
+        assertThat(accountRepository.findById(credit.getAccountId()).orElseThrow().getBalance())
+                .isEqualByComparingTo("190");
+        var totals =
+                dashboard.getCashFlow(userId, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 31));
+        assertThat(totals.get("income")).isEqualByComparingTo("15");
+        assertThat(totals.get("expenses")).isEqualByComparingTo("170");
+        assertThat(totals.get("netCashFlow")).isEqualByComparingTo("-155");
+    }
+
     private Transaction importedTransaction(long sourceId) {
         return transactionRepository.findByUserId(userId).stream()
                 .filter(tx -> ("skrooge:operation:" + sourceId).equals(tx.getExternalReference()))

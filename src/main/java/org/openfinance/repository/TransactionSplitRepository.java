@@ -25,6 +25,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface TransactionSplitRepository extends JpaRepository<TransactionSplit, Long> {
 
+    @Query(
+            "SELECT s FROM TransactionSplit s JOIN FETCH s.transaction p WHERE "
+                    + "s.transferTransactionId = :posting AND p.userId = :user AND p.isDeleted = false")
+    java.util.Optional<TransactionSplit> findOwningSplit(
+            @Param("posting") Long posting, @Param("user") Long user);
+
     /** Counts only splits whose parent transaction is active, matching category deletion rules. */
     @Query(
             "SELECT COUNT(s) FROM TransactionSplit s JOIN s.transaction t "
@@ -48,6 +54,8 @@ public interface TransactionSplitRepository extends JpaRepository<TransactionSpl
      * @param transactionId the parent transaction ID
      */
     void deleteByTransactionId(Long transactionId);
+
+    boolean existsByTransactionIdAndTransferTransactionIdIsNotNull(Long transactionId);
 
     /**
      * Returns all splits for a batch of transaction IDs.

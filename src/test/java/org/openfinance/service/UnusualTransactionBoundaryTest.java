@@ -28,16 +28,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openfinance.entity.Insight;
 import org.openfinance.entity.Transaction;
+import org.openfinance.entity.TransactionSplit;
 import org.openfinance.entity.TransactionType;
 import org.openfinance.entity.User;
 import org.openfinance.repository.InsightRepository;
 import org.openfinance.repository.TransactionRepository;
+import org.openfinance.repository.TransactionSplitRepository;
 import org.openfinance.repository.UserRepository;
 import org.springframework.context.MessageSource;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Spending anomaly detection compares only comparable cash movements and payees")
 class UnusualTransactionBoundaryTest {
+    @Mock private TransactionSplitRepository splitRepository;
     @Mock private TransactionRepository transactions;
     @Mock private InsightRepository insights;
     @Mock private InsightWriter writer;
@@ -93,6 +96,40 @@ class UnusualTransactionBoundaryTest {
         when(transactions.findByUserIdAndCreatedAtAfter(1L, SINCE)).thenReturn(List.of(tx));
         assertThat(service.detectAndPersist(1L, SINCE)).isZero();
         verify(writer, never()).appendUnusual(any(), anyList());
+    }
+
+    @Test
+    void mixedTransferDoesNotInflateSpendingOrHideAnUnusualFee() {
+        Transaction payment = row(1, "205");
+        when(transactions.findByUserIdAndCreatedAtAfter(1L, SINCE)).thenReturn(List.of(payment));
+        when(transactions.findByUserIdAndCreatedAtBefore(1L, SINCE))
+                .thenReturn(List.of(row(2, "10")));
+        var transfer =
+                TransactionSplit.builder()
+                        .transactionId(1L)
+                        .direction(TransactionType.EXPENSE)
+                        .amount(new BigDecimal("200"))
+                        .transferTransactionId(3L)
+                        .build();
+        var fee =
+                TransactionSplit.builder()
+                        .transactionId(1L)
+                        .direction(TransactionType.EXPENSE)
+                        .amount(new BigDecimal("5"))
+                        .build();
+        when(splitRepository.findByTransactionIdIn(List.of(2L))).thenReturn(List.of());
+        when(splitRepository.findByTransactionIdIn(List.of(1L))).thenReturn(List.of(transfer, fee));
+        assertThat(service.detectAndPersist(1L, SINCE)).isZero();
+        transfer.setDirection(TransactionType.INCOME);
+        fee.setAmount(new BigDecimal("40"));
+        payment.setType(TransactionType.INCOME);
+        payment.setAmount(new BigDecimal("160"));
+        assertThat(service.detectAndPersist(1L, SINCE)).isEqualTo(1);
+        verify(writer).appendUnusual(eq(1L), saved.capture());
+        assertThat(saved.getValue())
+                .extracting(Insight::getSourceKey)
+                .containsExactly("unusual:amount:1");
+        assertThat(payment.getAmount()).isEqualByComparingTo("160");
     }
 
     @ParameterizedTest

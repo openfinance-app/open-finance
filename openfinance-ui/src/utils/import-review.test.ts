@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { getImportReviewCounts, updateReviewedDateAndAmount } from '@/utils/import-review';
+import {
+  getImportReviewCounts,
+  reviewSplitAmount,
+  reviewTransferPartners,
+  reviewedAmountChanges,
+  updateReviewedDateAndAmount,
+} from '@/utils/import-review';
 import type { ImportTransactionDTO } from '@/types/import';
 
 const tx = (overrides: Partial<ImportTransactionDTO> = {}): ImportTransactionDTO =>
@@ -23,6 +29,23 @@ const tx = (overrides: Partial<ImportTransactionDTO> = {}): ImportTransactionDTO
   }) as ImportTransactionDTO;
 
 describe('reviewed date and amount corrections', () => {
+  it('shows a transfer credit separately from a larger expense in one debit', () => {
+    const parent = tx({
+      transfer: true,
+      transferGroupKey: 'group',
+      amount: '-10',
+      splits: [
+        { category: '', memo: '', transferLine: true, direction: 'INCOME', amount: '40' },
+        { category: 'Cost', memo: '', direction: 'EXPENSE', amount: '50' },
+      ],
+    });
+    const rows = [parent, tx({ transfer: true, transferGroupKey: 'group', amount: '-40' })];
+    expect(parent.splits.map(split => reviewSplitAmount(parent, split))).toEqual(['40', '-50']);
+    expect(getImportReviewCounts([parent], true).categorized).toBe(1);
+    expect(
+      reviewedAmountChanges(rows, reviewTransferPartners(rows), new Set([1]), '-60').size
+    ).toBe(0);
+  });
   it('updates exact and matching transfer amounts without using the original FX balance delta', () => {
     const original = tx({
       amount: -10,

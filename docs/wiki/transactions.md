@@ -6,7 +6,7 @@
 
 ## Overview
 
-Transactions are the primary record of financial activity. Each transaction belongs to one account and can optionally be split across multiple categories, linked to a payee, tagged, or annotated with notes and attachments.
+Transactions are the primary record of financial activity. Each transaction belongs to one account and can be split across categories and internal transfers, linked to a payee, tagged, or annotated with notes and attachments.
 
 ![Transactions List](screenshots/transactions.png)
 
@@ -57,12 +57,20 @@ Transactions are the primary record of financial activity. Each transaction belo
 
 ## Split Transactions
 
-A single transaction can be split into multiple line items, each with its own amount and category. This is useful when one payment covers several categories — for example, a supermarket receipt that includes groceries, household goods, and personal care items.
+Use **Split transaction** when one statement entry pays for several things. For example, a €220 debit could cover a €200 refundable deposit and €20 in fees.
 
-- The sum of all split amounts must equal the parent transaction amount.
-- Each split line can have its own category and an optional note.
+1. Select the paying account, choose **Expense** and enter the full €220.
+2. Select **Split transaction**. Set one line to **Expense**, choose a category for the fees and enter €20.
+3. Set the other line to **Transfer to**, choose the account that tracks the deposit and enter €200. If that account uses another currency, enter the amount credited in that currency too.
+4. Save once. Expand the split badge to inspect the two lines. The paying account shows one €220 debit. The deposit account shows one linked €200 credit. Spending is €20.
 
-**How to split:** Open a transaction → click **Split** → add rows and assign categories → save.
+Enter positive amounts on all lines. **Income** and **Transfer from** add money. **Expense** and **Transfer to** subtract it. The net must match the statement amount and direction exactly. For example, a €100 purchase with a €15 refund can share one €85 expense. Each line can have a note and tags. A split needs at least one expense or income line. Use a regular transfer to move money between accounts with no income or expense.
+
+On the linked transfer, select **View split payment** in the list or transaction details to see the full payment and its breakdown. This works even when you’ve filtered the list to the deposit account. Close the payment to return to the same list.
+
+To change an amount or remove a transfer, edit the split payment. **Edit full payment** on the other account opens the same form. Deleting the payment removes all linked transfers. To keep the payment and change the allocation, edit its lines instead.
+
+When importing Skrooge JSON, expand a split in the preview to see which account received or sent the transfer. Open Finance links a mixed payment when the group has two accounts on the same date, a single identifiable transfer line and a matching posting in the other account. You can review the categories, notes and tags before importing. To change the amounts, edit the full payment in **Transactions** after import.
 
 ---
 

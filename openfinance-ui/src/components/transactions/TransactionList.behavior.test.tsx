@@ -1,7 +1,7 @@
 import { chooseRecordAction } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
 import { TransactionList } from '@/components/transactions/TransactionList';
 import { markSelectInteraction, wasSelectJustClosed } from '@/utils/selectClickGuard';
 import type { PaymentMethod, Transaction } from '@/types/transaction';
@@ -53,6 +53,33 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 describe('Transaction row metadata and actions', () => {
+  it('opens the full payment from a transfer without opening the row or showing the payment ID', async () => {
+    const openPayment = vi.fn();
+    const user = userEvent.setup();
+    const credit = transaction({
+      type: 'INCOME',
+      description: 'Deposit',
+      splitParentId: 3733,
+      transferId: 'deposit',
+    });
+    renderWithProviders(
+      <TransactionList
+        transactions={[credit, transaction({ id: 2, transferId: 'ordinary' })]}
+        onEdit={state.edit}
+        onDelete={state.remove}
+        onViewDetail={state.view}
+        onViewSplitPayment={openPayment}
+      />
+    );
+    const action = screen.getByRole('button', { name: 'View split payment' });
+    expect(screen.queryByText(/3733/)).not.toBeInTheDocument();
+    action.focus();
+    await user.keyboard('{Enter}');
+    expect(openPayment).toHaveBeenCalledWith(3733);
+    expect(state.view).not.toHaveBeenCalled();
+    expect(state.edit).not.toHaveBeenCalled();
+  });
+
   it.each<[PaymentMethod, string]>([
     ['CASH', 'Cash'],
     ['CHEQUE', 'Cheque'],

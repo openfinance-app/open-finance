@@ -191,6 +191,9 @@
       "addTags": "Ajouter des étiquettes, séparées par des virgules"
     },
     "table": {
+      "transferTo": "Virement vers {{account}}",
+      "transferFrom": "Virement depuis {{account}}",
+      "mixedAmounts": "Après l’import, modifiez ces montants ensemble dans les opérations.",
       "sharedTransferAmount": "Modifie aussi le montant de la contrepartie du virement.",
       "sharedTransferDirection": "Changer le signe inverse aussi le sens de la contrepartie du virement.",
       "noMatches": "aucune opération ne correspond au filtre sélectionné.",

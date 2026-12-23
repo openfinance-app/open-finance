@@ -51,8 +51,8 @@ public class LiabilityConversionPayments {
                 transactions
                         .findByUserIdAndType(source.getUserId(), TransactionType.EXPENSE)
                         .stream()
-                        .filter(tx -> eligible(source, tx))
                         .filter(tx -> searchable(tx).contains(needle))
+                        .filter(tx -> eligible(source, tx))
                         .limit(101)
                         .toList();
         return new Candidates(
@@ -74,7 +74,8 @@ public class LiabilityConversionPayments {
                 && !tx.getDate().isAfter(ReportingClock.today())
                 && source.getCurrency().equals(tx.getCurrency())
                 && (tx.getOriginalCurrency() == null
-                        || source.getCurrency().equals(tx.getOriginalCurrency()));
+                        || source.getCurrency().equals(tx.getOriginalCurrency()))
+                && !transactions.hasMixedSplits(tx.getId());
     }
 
     private String searchable(Transaction tx) {

@@ -166,6 +166,9 @@ public class TransactionResponse {
      */
     private String transferId;
 
+    /** Editing this transfer posting opens the owning mixed payment. */
+    private Long splitParentId;
+
     /** Recorded amount on the other transfer leg, independent of market quote changes. */
     private BigDecimal transferAmount;
 

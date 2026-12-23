@@ -1,6 +1,7 @@
 package org.openfinance.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -39,6 +40,7 @@ import org.openfinance.dto.ImportedTransaction;
 import org.openfinance.dto.SkroogeImportMetadata;
 import org.openfinance.dto.SkroogeImportParseResult;
 import org.openfinance.dto.TransactionRequest;
+import org.openfinance.dto.TransactionSplitRequest;
 import org.openfinance.entity.Account;
 import org.openfinance.entity.AccountType;
 import org.openfinance.entity.Category;
@@ -48,6 +50,7 @@ import org.openfinance.entity.Institution;
 import org.openfinance.entity.Payee;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
+import org.openfinance.exception.InvalidTransactionException;
 import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.CurrencyRepository;
@@ -199,6 +202,122 @@ class ImportServiceSkroogeJsonTest {
                                                         category.getId()
                                                                 .equals(invocation.getArgument(0)))
                                         .findFirst());
+    }
+
+    @Test
+    void transferMarkersAreOnlyValidWithinOneSkroogePair() {
+        var line =
+                ImportedTransaction.SplitEntry.builder()
+                        .transferLine(true)
+                        .amount(BigDecimal.TEN)
+                        .build();
+        var row =
+                ImportedTransaction.builder()
+                        .transfer(true)
+                        .sourceAccountId(1L)
+                        .toAccountSourceId(2L)
+                        .amount(new BigDecimal("-12"))
+                        .transferGroupKey("skrooge:transfer-group:9")
+                        .splits(
+                                List.of(
+                                        line,
+                                        ImportedTransaction.SplitEntry.builder()
+                                                .amount(new BigDecimal("2"))
+                                                .build()))
+                        .build();
+        assertThat(SkroogeSplitImport.sourceTarget(row, line)).isEqualTo(2L);
+        assertThatThrownBy(
+                        () ->
+                                SkroogeSplitImport.validate(
+                                        row, "EUR", transactionSplitService, false))
+                .isInstanceOf(InvalidTransactionException.class);
+        assertThatThrownBy(
+                        () ->
+                                SkroogeSplitImport.sourceTarget(
+                                        row, line.toBuilder().category("Expense").build()))
+                .isInstanceOf(InvalidTransactionException.class);
+        assertThatThrownBy(
+                        () ->
+                                SkroogeSplitImport.sourceTarget(
+                                        row.toBuilder().transfer(false).build(), line))
+                .isInstanceOf(InvalidTransactionException.class);
+        assertThatThrownBy(
+                        () ->
+                                SkroogeSplitImport.sourceTarget(
+                                        row.toBuilder().toAccountSourceId(1L).build(), line))
+                .isInstanceOf(InvalidTransactionException.class);
+        assertThatThrownBy(
+                        () ->
+                                SkroogeSplitImport.validate(
+                                        row.toBuilder().splits(List.of(line, line)).build(),
+                                        "EUR",
+                                        transactionSplitService,
+                                        true))
+                .isInstanceOf(InvalidTransactionException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "differentOwner",
+                "wrongAmount",
+                "sameDirection",
+                "wrongDestination",
+                "differentDate",
+                "twoSplits"
+            })
+    void mismatchedMixedStatementsAreRejectedBeforePosting(String conflict) {
+        var principal =
+                TransactionSplitRequest.builder().amount(BigDecimal.TEN).toAccountId(2L).build();
+        var payment =
+                Transaction.builder()
+                        .accountId(101L)
+                        .toAccountId(102L)
+                        .userId(USER_ID)
+                        .transferId("test")
+                        .date(LocalDate.of(2024, 1, 1))
+                        .amount(new BigDecimal("12"))
+                        .currency("EUR")
+                        .type(TransactionType.EXPENSE)
+                        .build();
+        var other =
+                Transaction.builder()
+                        .accountId(102L)
+                        .toAccountId(101L)
+                        .userId(USER_ID)
+                        .transferId("test")
+                        .date(payment.getDate())
+                        .amount(BigDecimal.TEN)
+                        .currency("EUR")
+                        .type(TransactionType.INCOME)
+                        .build();
+        var row =
+                ImportedTransaction.builder()
+                        .transfer(true)
+                        .splits(
+                                List.of(
+                                        ImportedTransaction.SplitEntry.builder()
+                                                .transferLine(true)
+                                                .build()))
+                        .build();
+        var mate = ImportedTransaction.builder().transfer(true).build();
+        switch (conflict) {
+            case "differentOwner" -> other.setUserId(USER_ID + 1);
+            case "wrongAmount" -> other.setAmount(payment.getAmount());
+            case "sameDirection" -> other.setType(TransactionType.EXPENSE);
+            case "wrongDestination" -> other.setToAccountId(103L);
+            case "differentDate" -> other.setDate(payment.getDate().plusDays(1));
+            case "twoSplits" -> mate.setSplits(row.getSplits());
+            default -> throw new AssertionError(conflict);
+        }
+        assertThatThrownBy(
+                        () ->
+                                SkroogeSplitImport.prepare(
+                                        List.of(row, mate),
+                                        List.of(payment, other),
+                                        (p, r) -> List.of(principal)))
+                .isInstanceOf(InvalidTransactionException.class);
+        assertThat(payment.getTransferId()).isEqualTo("test");
     }
 
     @Test

@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -114,6 +113,7 @@ public class TransactionService {
     private final EncryptionService encryptionService;
     private final BudgetAlertService budgetAlertService;
     private final TransactionSplitService transactionSplitService;
+    private final SplitTransferService splitTransferService;
     private final UserRepository userRepository;
     private final ExchangeRateService exchangeRateService;
     private final JdbcTemplate jdbcTemplate;
@@ -218,6 +218,7 @@ public class TransactionService {
 
         // Auto-fill category from payee if not specified (REQ-CAT-5.1)
         if (request.getCategoryId() == null
+                && (request.getSplits() == null || request.getSplits().isEmpty())
                 && request.getPayee() != null
                 && !request.getPayee().isBlank()) {
             // Name is encrypted — fetch all payees and match in Java
@@ -273,7 +274,7 @@ public class TransactionService {
 
         // Save split lines if provided (REQ-SPL-2.1)
         if (request.getSplits() != null && !request.getSplits().isEmpty()) {
-            transactionSplitService.saveSplits(savedTransaction.getId(), request.getSplits());
+            replaceSplits(savedTransaction, request.getSplits(), false);
         }
 
         // Update account balance (Requirement 2.2.5: Account balance calculation)
@@ -350,6 +351,20 @@ public class TransactionService {
                 null);
 
         return txResponse;
+    }
+
+    private void replaceSplits(
+            Transaction parent, List<TransactionSplitRequest> lines, boolean update) {
+        if ((lines != null && lines.stream().anyMatch(line -> line.getToAccountId() != null))
+                || (update && transactionSplitService.hasTransfers(parent.getId()))) {
+            for (Transaction other : splitTransferService.replace(parent, lines)) {
+                if (Boolean.TRUE.equals(other.getIsDeleted()))
+                    removeTransactionFromFts(other.getId());
+                else syncTransactionFts(other, other.getDescription(), other.getNotes());
+            }
+        } else {
+            transactionSplitService.saveSplits(parent.getId(), lines);
+        }
     }
 
     /** Keep the instruction's denomination stable across source-account currency changes. */
@@ -705,6 +720,13 @@ public class TransactionService {
         // Find both transactions in the transfer
         List<Transaction> linkedTransactions = transactionRepository.findByTransferId(transferId);
 
+        if (linkedTransactions.size() == 1
+                && userId.equals(linkedTransactions.getFirst().getUserId())
+                && transactionSplitService
+                        .owningSplit(linkedTransactions.getFirst().getId(), userId)
+                        .isPresent()) {
+            throw InvalidTransactionException.splitPosting();
+        }
         if (linkedTransactions.size() != 2) {
             throw new TransactionNotFoundException(
                     "Transfer not found or corrupted: expected 2 transactions but found "
@@ -1232,6 +1254,9 @@ public class TransactionService {
 
         // Capture snapshot before update for history
         TransactionResponse beforeSnapshot = toResponseWithDecryption(transaction);
+        if (beforeSnapshot.getSplitParentId() != null) {
+            throw InvalidTransactionException.splitPosting();
+        }
         updateSaleOwnership(transaction, request);
 
         // Prevent updating transfer transactions (they must be deleted and recreated)
@@ -1309,7 +1334,7 @@ public class TransactionService {
 
         // Replace splits: always call saveSplits (it handles null/empty as clear)
         // REQ-SPL-2.2: PUT replaces all existing splits with the new list
-        transactionSplitService.saveSplits(updatedTransaction.getId(), request.getSplits());
+        replaceSplits(updatedTransaction, request.getSplits(), true);
 
         // Adjust account balance based on changes (Requirement 2.2.5: Account balance
         // calculation)
@@ -1485,6 +1510,16 @@ public class TransactionService {
                                         TransactionNotFoundException.byIdAndUser(
                                                 transactionId, userId));
 
+        if (transaction.getTransferId() != null
+                && transactionSplitService.owningSplit(transactionId, userId).isPresent()) {
+            throw InvalidTransactionException.splitPosting();
+        }
+        TransactionResponse snapshot =
+                org.openfinance.security.EncryptionContext.getKey() == null
+                        ? null
+                        : toResponseWithDecryption(transaction);
+        String label = snapshot == null ? null : snapshot.getDescription();
+
         // Handle transfer transactions (delete both sides and reverse both balances)
         if (transaction.getTransferId() != null) {
             // Find both transactions in the transfer
@@ -1527,6 +1562,11 @@ public class TransactionService {
                     linkedTransactions.size());
         } else {
             // Single transaction delete (non-transfer)
+            if (transactionSplitService.hasTransfers(transactionId)) {
+                for (Transaction other : splitTransferService.delete(transaction)) {
+                    removeTransactionFromFts(other.getId());
+                }
+            }
             reverseSaleOwnership(transaction);
             // Soft delete
             transaction.setIsDeleted(true);
@@ -1575,13 +1615,6 @@ public class TransactionService {
 
         // Invalidate net worth snapshots whose historical balance used this transaction
         invalidateSnapshotsFor(userId, transaction.getDate());
-
-        String label = null;
-        TransactionResponse snapshot = null;
-        if (org.openfinance.security.EncryptionContext.getKey() != null) {
-            snapshot = toResponseWithDecryption(transaction);
-            label = snapshot.getDescription();
-        }
 
         // Record in operation history
         operationHistoryService.record(
@@ -1637,6 +1670,15 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public TransactionResponse getTransferSource(String transferId, Long userId) {
         List<Transaction> pair = transactionRepository.findByTransferId(transferId);
+        if (pair.size() == 1 && userId.equals(pair.getFirst().getUserId())) {
+            return transactionSplitService
+                    .owningSplit(pair.getFirst().getId(), userId)
+                    .map(line -> toResponseWithDecryption(line.getTransaction()))
+                    .orElseThrow(
+                            () ->
+                                    new TransactionNotFoundException(
+                                            "Transfer not found or access denied"));
+        }
         if (pair.size() != 2
                 || pair.stream()
                         .anyMatch(
@@ -1997,17 +2039,13 @@ public class TransactionService {
                         : transactionRepository.findAll(
                                 org.openfinance.specification.TransactionSpecification
                                         .buildSpecification(userId, criteria, ids));
-        BigDecimal income = BigDecimal.ZERO;
-        BigDecimal expenses = BigDecimal.ZERO;
-        BigDecimal transfers = BigDecimal.ZERO;
+        var totals = new TransactionSummaryAmounts.Totals();
         boolean complete = true;
         Map<String, List<Transaction>> transfersById = transferLegs(matching, userId);
         java.util.Set<Long> categoryIds = matchingCategoryIds(userId, criteria);
         Map<Long, List<TransactionSplitResponse>> splits =
-                TransactionSummaryAmounts.filtersAllocations(criteria)
-                        ? transactionSplitService.getSplitsForTransactions(
-                                matching.stream().map(Transaction::getId).toList())
-                        : Map.of();
+                transactionSplitService.getSplitsForTransactions(
+                        matching.stream().map(Transaction::getId).toList());
         for (Transaction transaction : matching) {
             TransactionResponse converted = new TransactionResponse();
             populateTransferFields(
@@ -2026,31 +2064,15 @@ public class TransactionService {
                     currency.equalsIgnoreCase(transaction.getCurrency())
                             ? transaction.getAmount()
                             : converted.getAmountInBaseCurrency();
-            amount =
-                    TransactionSummaryAmounts.filteredAmount(
-                            transaction,
-                            splits.getOrDefault(transaction.getId(), List.of()),
-                            criteria,
-                            categoryIds,
-                            amount,
-                            currency);
-            if (transaction.getTransferId() != null) {
-                transfers =
-                        transfers.add(
-                                transaction.getType() == TransactionType.INCOME
-                                        ? amount
-                                        : amount.negate());
-            } else if (transaction.getType() == TransactionType.INCOME) income = income.add(amount);
-            else if (transaction.getType() == TransactionType.EXPENSE)
-                expenses = expenses.add(amount);
+            totals.add(
+                    transaction,
+                    splits.getOrDefault(transaction.getId(), List.of()),
+                    criteria,
+                    categoryIds,
+                    amount,
+                    currency);
         }
-        return new org.openfinance.dto.TransactionSummaryResponse(
-                matching.size(),
-                currency,
-                complete ? income : null,
-                complete ? expenses : null,
-                complete ? transfers : null,
-                complete ? income.subtract(expenses).add(transfers) : null);
+        return totals.response(matching.size(), currency, complete);
     }
 
     /**
@@ -2125,6 +2147,38 @@ public class TransactionService {
                                         AccountNotFoundException.byIdAndUser(
                                                 request.getAccountId(), userId));
 
+        if (request.getSplits() != null && !request.getSplits().isEmpty()) {
+            if (request.getSplits().stream().anyMatch(java.util.Objects::isNull)) {
+                throw new InvalidTransactionException("Missing split line");
+            }
+            if (request.getType() == TransactionType.TRANSFER) {
+                throw new InvalidTransactionException(
+                        "Use an income or expense as the split statement total");
+            }
+            boolean mixed =
+                    request.getSplits().stream()
+                            .anyMatch(
+                                    line ->
+                                            line.getToAccountId() != null
+                                                    || line.getDirection() != null
+                                                            && line.getDirection()
+                                                                    != request.getType());
+            if (mixed
+                    && (request.getLiabilityId() != null
+                            || request.getAssetId() != null
+                            || request.getRealEstateId() != null
+                            || request.getMovementType() != null
+                            || request.getInvestment() != null
+                            || request.getSplits().stream()
+                                    .anyMatch(line -> line.getLoanComponent() != null))) {
+                throw new InvalidTransactionException(
+                        "A mixed payment cannot also be a linked instrument movement");
+            }
+            if (mixed) {
+                request.setCategoryId(null);
+                request.setToAccountId(null);
+            }
+        }
         // Validate transfer-specific rules
         if (request.getType() == TransactionType.TRANSFER) {
             // TRANSFER must have destination account
@@ -2423,10 +2477,6 @@ public class TransactionService {
      * @param encryptionKey the encryption key
      */
     private void encryptSensitiveFields(Transaction transaction, TransactionRequest request) {
-        log.debug(
-                "encryptSensitiveFields: Entering for transaction {} (request.description='{}')",
-                transaction.getId(),
-                request.getDescription());
         // JPA converter handles encryption — just set plain text
         if (request.getDescription() != null) {
             if (!request.getDescription().isBlank()) {
@@ -2444,43 +2494,6 @@ public class TransactionService {
                 // Explicit empty -> clear the field
                 transaction.setNotes(null);
             }
-        }
-    }
-
-    /**
-     * Helper method to decrypt sensitive fields and map to response DTO.
-     *
-     * <p>Converts a Transaction entity to a TransactionResponse DTO with decrypted fields and
-     * denormalized data.
-     *
-     * @param transaction the transaction entity
-     * @param encryptionKey the AES-256 encryption key
-     * @return the transaction response with decrypted data
-     */
-    /**
-     * Returns the value as-is — JPA converter already handles decryption. Kept for API
-     * compatibility.
-     */
-    private String decryptFieldOrReturnRaw(
-            String storedValue, Long transactionId, String fieldName) {
-        return storedValue;
-    }
-
-    private boolean looksLikePlaintext(String value) {
-        if (value == null) {
-            return false;
-        }
-
-        String trimmed = value.trim();
-        if (trimmed.length() < 40) {
-            return true;
-        }
-
-        try {
-            byte[] decoded = Base64.getDecoder().decode(trimmed);
-            return decoded.length < 29;
-        } catch (IllegalArgumentException e) {
-            return true;
         }
     }
 
@@ -2536,22 +2549,9 @@ public class TransactionService {
             return null;
         }
 
-        log.debug("Converting transaction {} to response with decryption", transaction.getId());
-
-        // Fields already decrypted by JPA converter
-        String decryptedDescription = null;
-        log.debug(
-                "toResponseWithDecryption: description in entity is '{}'",
-                transaction.getDescription());
-        if (transaction.getDescription() != null && !transaction.getDescription().isBlank()) {
-            decryptedDescription = transaction.getDescription();
-        }
-        log.debug("toResponseWithDecryption: description is '{}'", decryptedDescription);
-
-        String decryptedNotes = null;
-        if (transaction.getNotes() != null && !transaction.getNotes().isBlank()) {
-            decryptedNotes = transaction.getNotes();
-        }
+        // Entity converters have already decrypted these fields.
+        String decryptedDescription = transaction.getDescription();
+        String decryptedNotes = transaction.getNotes();
 
         // Create response with basic fields
         TransactionResponse response = transactionMapper.toResponse(transaction);
@@ -2637,6 +2637,16 @@ public class TransactionService {
 
     private void populateTransferFields(
             TransactionResponse response, Transaction transaction, List<Transaction> transferLegs) {
+        if (transaction.getTransferId() != null && transferLegs.size() < 2) {
+            transactionSplitService
+                    .owningSplit(transaction.getId(), transaction.getUserId())
+                    .ifPresent(
+                            line -> {
+                                response.setSplitParentId(line.getTransactionId());
+                                response.setTransferAmount(line.getAmount());
+                                response.setTransferCurrency(line.getTransaction().getCurrency());
+                            });
+        }
         transferLegs.stream()
                 .filter(leg -> java.util.Objects.equals(leg.getUserId(), transaction.getUserId()))
                 .filter(leg -> !java.util.Objects.equals(leg.getId(), transaction.getId()))

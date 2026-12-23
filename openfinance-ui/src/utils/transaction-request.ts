@@ -4,7 +4,6 @@ import {
   equalDecimals,
   ExactDecimal,
   exactSum,
-  distributeExact,
 } from '@/utils/exact-decimal';
 import type {
   Transaction,
@@ -16,6 +15,7 @@ import type {
 import type { RepaymentPreview } from '@/hooks/useLiabilities';
 import { formatDateForInput } from '@/utils/date';
 import { getMonetaryScale } from '@/utils/currency';
+import { convertedSplitAmounts, isMixed, sameSplitPosting } from '@/utils/split-postings';
 
 /**
  * Builds the initial split rows for the form. For a converted transaction (originalCurrency set),
@@ -27,6 +27,16 @@ export function reconstructInitialSplits(transaction?: Transaction): Transaction
   const rows: TransactionSplitRequest[] =
     transaction?.splits?.map(s => ({
       categoryId: s.categoryId,
+      direction: s.direction,
+      ...(s.toAccountId != null
+        ? {
+            toAccountId: s.toAccountId,
+            transferTransactionId: s.transferTransactionId,
+            ...(s.transferCurrency !== transaction.currency
+              ? { transferAmount: decimalValue(s, 'transferAmount') }
+              : {}),
+          }
+        : {}),
       amount: decimalValue(s, 'amount') ?? 0,
       description: s.description,
       tags: s.tags ?? [],
@@ -47,6 +57,18 @@ export function reconstructInitialSplits(transaction?: Transaction): Transaction
   }
 
   const decimals = getMonetaryScale(originalCurrency);
+  if (transaction && isMixed(rows, transaction.type)) {
+    const amounts = convertedSplitAmounts(
+      originalAmount,
+      rows.map(row => ({
+        ...row,
+        amount: new ExactDecimal(row.amount).div(rate).toDecimalPlaces(decimals).toFixed(),
+      })),
+      transaction.type,
+      decimals
+    );
+    return rows.map((row, i) => ({ ...row, amount: amounts[i] }));
+  }
   const reconstructed = rows.map((s, i) =>
     i < rows.length - 1
       ? {
@@ -302,9 +324,12 @@ export function buildTransactionRequest(ctx: SubmitContext): TransactionRequest 
   const convertedAmounts = inSplit ? splits.map(split => convert(split.amount)) : [];
   const allocatedAmounts =
     needsConversion && inSplit
-      ? distributeExact(submitAmount, convertedAmounts, decimals).map(value =>
-          moneyResult(new ExactDecimal(value), data.amount)
-        )
+      ? convertedSplitAmounts(
+          submitAmount,
+          splits.map((line, i) => ({ ...line, amount: convertedAmounts[i] })),
+          data.type,
+          decimals
+        ).map(value => moneyResult(new ExactDecimal(value), data.amount))
       : convertedAmounts;
   const submitSplits = inSplit
     ? splits.map((split, index) => ({ ...split, amount: allocatedAmounts[index] }))
@@ -418,6 +443,7 @@ export function buildTransactionRequest(ctx: SubmitContext): TransactionRequest 
         : request.principalAmount,
       splits: stored.hasSplits
         ? stored.splits?.map((split, index) => ({
+            ...splits[index],
             categoryId: split.categoryId,
             amount: decimalValue(split, 'amount') ?? 0,
             description: splits[index]?.description,
@@ -508,6 +534,7 @@ function hasUnchangedBooking(ctx: SubmitContext, transaction: Transaction): bool
       (splits.length === initialSplits.length &&
         splits.every(
           (split, index) =>
+            sameSplitPosting(split, initialSplits[index]) &&
             equalDecimals(split.amount, initialSplits[index].amount) &&
             (split.categoryId ?? null) === (initialSplits[index].categoryId ?? null) &&
             (split.loanComponent ?? null) === (initialSplits[index].loanComponent ?? null)
