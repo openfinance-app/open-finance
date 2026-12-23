@@ -26,7 +26,7 @@
 #   4. Open http://localhost:8080
 #
 # Pull a specific version:
-#   OPEN_FINANCE_TAG=v1.0.9 docker compose up -d
+#   OPEN_FINANCE_TAG=v1.0.10 docker compose up -d
 #
 # Customise host ports via .env:
 #   OLLAMA_PORT=11435   # if 11434 is taken

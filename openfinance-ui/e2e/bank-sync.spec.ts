@@ -1269,7 +1269,7 @@ test('Sophtron reconnect replaces credentials on the existing connection', async
   await page.getByLabel('Bank username').fill('login-only');
   await page.getByLabel('Bank password').fill('test-password');
   await submit.click();
-  await expect(replace).toBeHidden();
+  await expect(page.getByRole('combobox', { name: /Everyday/ })).toBeVisible();
   expect(reconnect).toMatchObject({
     ...credentials,
     institutionId: 'choice',
