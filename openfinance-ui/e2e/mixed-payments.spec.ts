@@ -96,7 +96,8 @@ for (const { language, width } of [
           .click();
         await page.getByRole('menuitem', { name }).click();
       };
-      const form = page.getByRole('dialog');
+      // The category picker also has role="dialog" during its closing animation.
+      const form = page.locator('[role="dialog"][aria-modal="true"]');
       const save = async () => {
         await form.locator('button[type="submit"]').click();
         await expect(form).toHaveCount(0);

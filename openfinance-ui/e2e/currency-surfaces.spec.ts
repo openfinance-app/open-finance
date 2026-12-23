@@ -169,7 +169,11 @@ for (const language of ['en', 'fr'] as const) {
       await dialog
         .getByRole('button', { name: language === 'fr' ? 'Ventilations' : 'Splits', exact: true })
         .click();
-      const parts = dialog.getByRole('list', { name: 'Split details' }).getByRole('listitem');
+      const parts = dialog
+        .getByRole('list', {
+          name: language === 'fr' ? 'Détail de la ventilation' : 'Split details',
+        })
+        .getByRole('listitem');
       await expect(parts).toHaveCount(2);
       await checkAmount(parts.nth(0), mode);
       await checkAmount(parts.nth(1), mode);

@@ -1560,8 +1560,8 @@ class OperationHistoryControllerIntegrationTest {
         long payment = latest("TRANSACTION").get("id").asLong();
         String insert =
                 "INSERT INTO net_worth (user_id, snapshot_date, total_assets, total_liabilities, net_worth, currency, reconstructed) VALUES (?, ?, '1000', '0', '1000', 'EUR', ?)";
-        java.sql.Date observed = java.sql.Date.valueOf("2025-12-29");
-        java.sql.Date estimate = java.sql.Date.valueOf("2025-12-30");
+        String observed = "2025-12-29";
+        String estimate = "2025-12-30";
         jdbc.update(insert, userId, observed, false);
         for (boolean redo : new boolean[] {false, true}) {
             jdbc.update(insert, userId, estimate, true);
