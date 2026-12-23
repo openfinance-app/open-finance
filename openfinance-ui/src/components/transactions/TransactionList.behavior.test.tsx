@@ -53,6 +53,43 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 describe('Transaction row metadata and actions', () => {
+  it('opens the transfer from its split label without opening the whole row or filtering', async () => {
+    const user = userEvent.setup();
+    const openLinked = vi.fn();
+    const payment = transaction({
+      hasSplits: true,
+      splits: [
+        {
+          id: 8,
+          transactionId: 1,
+          direction: 'EXPENSE',
+          amount: 7,
+          toAccountId: 2,
+          toAccountName: 'Deposit',
+          transferTransactionId: 81,
+        },
+        { id: 9, transactionId: 1, amount: 3, categoryName: 'Fees' },
+      ],
+    });
+    renderWithProviders(
+      <TransactionList
+        transactions={[payment]}
+        onEdit={state.edit}
+        onDelete={state.remove}
+        onViewDetail={state.view}
+        onFilterByAccount={state.account}
+        onViewLinkedTransaction={openLinked}
+      />
+    );
+    const expand = screen.getByRole('button', { name: 'Toggle split details' });
+    await user.click(expand);
+    await user.click(screen.getByRole('button', { name: 'Transfer to Deposit' }));
+    expect(openLinked).toHaveBeenCalledExactlyOnceWith(81);
+    expect(state.view).not.toHaveBeenCalled();
+    expect(state.account).not.toHaveBeenCalled();
+    expect(expand).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('opens the full payment from a transfer without opening the row or showing the payment ID', async () => {
     const openPayment = vi.fn();
     const user = userEvent.setup();
@@ -68,7 +105,7 @@ describe('Transaction row metadata and actions', () => {
         onEdit={state.edit}
         onDelete={state.remove}
         onViewDetail={state.view}
-        onViewSplitPayment={openPayment}
+        onViewLinkedTransaction={openPayment}
       />
     );
     const action = screen.getByRole('button', { name: 'View split payment' });

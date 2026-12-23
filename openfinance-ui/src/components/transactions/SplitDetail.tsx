@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { translateCategoryName } from '@/utils/categoryTranslation';
 import type { Transaction, TransactionSplitResponse } from '@/types/transaction';
 import { splitCurrencyAmounts } from '@/utils/split-currency-amounts';
+import { SplitPaymentLink } from './SplitPaymentLink';
 
 interface SplitDetailProps {
   /** The list of split lines to render */
@@ -20,6 +21,7 @@ interface SplitDetailProps {
   /** ISO 4217 currency code of the parent transaction */
   currency: string;
   transaction?: Transaction;
+  onViewTransfer?: (transactionId: number) => void;
 }
 
 /**
@@ -64,7 +66,7 @@ function CategorySplitPill({
  * SplitDetail renders each split line of a split transaction.
  * Used inside TransactionItem when the user expands a split transaction (REQ-SPL-4.3).
  */
-export function SplitDetail({ splits, currency, transaction }: SplitDetailProps) {
+export function SplitDetail({ splits, currency, transaction, onViewTransfer }: SplitDetailProps) {
   const { t } = useTranslation('transactions');
   if (!splits || splits.length === 0) {
     return (
@@ -86,14 +88,20 @@ export function SplitDetail({ splits, currency, transaction }: SplitDetailProps)
           {/* Left: category pill + optional description */}
           <div className="flex flex-col min-w-0">
             {split.toAccountId != null ? (
-              <span className="text-xs font-medium text-accent-blue">
-                {t(
-                  (split.direction ?? transaction?.type) === 'INCOME'
-                    ? 'splitDetail.transferIn'
-                    : 'splitDetail.transferOut',
-                  { account: split.toAccountName ?? `#${split.toAccountId}` }
-                )}
-              </span>
+              <SplitPaymentLink
+                transactionId={split.transferTransactionId}
+                onView={onViewTransfer}
+                transferLabel={
+                  split.toAccountName
+                    ? t(
+                        (split.direction ?? transaction?.type) === 'INCOME'
+                          ? 'splitDetail.transferIn'
+                          : 'splitDetail.transferOut',
+                        { account: split.toAccountName }
+                      )
+                    : t('form.types.TRANSFER')
+                }
+              />
             ) : (
               <CategorySplitPill
                 name={split.categoryName}

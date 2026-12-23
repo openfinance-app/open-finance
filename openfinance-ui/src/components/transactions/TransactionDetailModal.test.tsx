@@ -135,23 +135,23 @@ describe('TransactionDetailModal', () => {
 
   it('opens the payment from a linked transfer and shows the breakdown immediately', async () => {
     const user = userEvent.setup();
-    const onViewSplitPayment = vi.fn();
+    const onViewLinkedTransaction = vi.fn();
     const { rerender } = renderWithProviders(
       <TransactionDetailModal
         transaction={{ ...incomeTransaction, splitParentId: 3733 }}
         onClose={onClose}
-        onViewSplitPayment={onViewSplitPayment}
+        onViewLinkedTransaction={onViewLinkedTransaction}
       />
     );
     expect(screen.queryByText(/3733/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'View split payment' }));
-    expect(onViewSplitPayment).toHaveBeenCalledWith(3733);
+    expect(onViewLinkedTransaction).toHaveBeenCalledWith(3733);
     expect(onClose).not.toHaveBeenCalled();
     rerender(
       <TransactionDetailModal
         transaction={{ ...splitTransaction, id: 3733 }}
         onClose={onClose}
-        openOnSplits
+        fromSplitLink
       />
     );
     expect(screen.getByText('Split Lines')).toBeVisible();

@@ -694,7 +694,7 @@ describe('TransactionsPage deep links', () => {
       error: null,
     }));
     renderPage('?accountId=3');
-    act(() => capturedListProps.onViewSplitPayment(3733));
+    act(() => capturedListProps.onViewLinkedTransaction(3733));
     expect(screen.getByRole('dialog')).toHaveTextContent('Full payment');
     expect(lastCapturedFilters?.accountId).toBe(3);
     fireEvent.click(screen.getByRole('button', { name: 'Close Detail' }));
@@ -710,9 +710,9 @@ describe('TransactionsPage deep links', () => {
       refetch,
     }));
     renderPage('?accountId=3');
-    act(() => capturedListProps.onViewSplitPayment(3733));
+    act(() => capturedListProps.onViewLinkedTransaction(3733));
     expect(screen.getByRole('alert')).toBeVisible();
-    act(() => capturedListProps.onViewSplitPayment(3733));
+    act(() => capturedListProps.onViewLinkedTransaction(3733));
     expect(refetch).toHaveBeenCalledOnce();
     expect(lastCapturedFilters?.accountId).toBe(3);
   });

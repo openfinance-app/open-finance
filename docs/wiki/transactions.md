@@ -66,7 +66,7 @@ Use **Split transaction** when one statement entry pays for several things. For 
 
 Enter positive amounts on all lines. **Income** and **Transfer from** add money. **Expense** and **Transfer to** subtract it. The net must match the statement amount and direction exactly. For example, a €100 purchase with a €15 refund can share one €85 expense. Each line can have a note and tags. A split needs at least one expense or income line. Use a regular transfer to move money between accounts with no income or expense.
 
-On the linked transfer, select **View split payment** in the list or transaction details to see the full payment and its breakdown. This works even when you’ve filtered the list to the deposit account. Close the payment to return to the same list.
+Expand a payment in the list or open its **Splits** tab. Select **Transfer to** or **Transfer from** followed by the account name to see the entry in the other account. Select **View split payment** there to return to the breakdown. Both links work across account filters. Close the details to return to the same list.
 
 To change an amount or remove a transfer, edit the split payment. **Edit full payment** on the other account opens the same form. Deleting the payment removes all linked transfers. To keep the payment and change the allocation, edit its lines instead.
 

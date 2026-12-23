@@ -49,8 +49,8 @@ interface TransactionDetailModalProps {
   transaction: Transaction;
   onClose: () => void;
   onEdit?: (transaction: Transaction) => void;
-  onViewSplitPayment?: (paymentId: number) => void;
-  openOnSplits?: boolean;
+  onViewLinkedTransaction?: (transactionId: number) => void;
+  fromSplitLink?: boolean;
 }
 
 // ─── Tab type ─────────────────────────────────────────────────────────────────
@@ -89,8 +89,8 @@ export function TransactionDetailModal({
   transaction,
   onClose: onClosed,
   onEdit,
-  onViewSplitPayment,
-  openOnSplits = false,
+  onViewLinkedTransaction,
+  fromSplitLink = false,
 }: TransactionDetailModalProps) {
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const [activeTab, setActiveTab] = useViewState<Tab>(
@@ -104,10 +104,11 @@ export function TransactionDetailModal({
   const { date: formatDate } = useDateFormatter();
   const { t } = useTranslation('transactions');
 
-  // An explicit request for the breakdown takes precedence over the last tab visited.
+  // Follow each link to the relevant tab, even after a previous visit to Attachments.
+  const linkedTab = fromSplitLink ? (transaction.hasSplits ? 'splits' : 'overview') : undefined;
   useLayoutEffect(() => {
-    if (openOnSplits && transaction.hasSplits) setActiveTab('splits');
-  }, [openOnSplits, transaction.hasSplits, setActiveTab]);
+    if (linkedTab) setActiveTab(linkedTab);
+  }, [linkedTab, setActiveTab]);
 
   const handleAccountClick = () => {
     if (!transaction.accountId) return;
@@ -239,7 +240,10 @@ export function TransactionDetailModal({
               {transaction.isReconciled && (
                 <Badge variant="success">{t('detail.badges.reconciled')}</Badge>
               )}
-              <SplitPaymentLink paymentId={transaction.splitParentId} onView={onViewSplitPayment} />
+              <SplitPaymentLink
+                transactionId={transaction.splitParentId}
+                onView={onViewLinkedTransaction}
+              />
               {transaction.hasSplits && (
                 <Badge variant="info" className="inline-flex items-center gap-1">
                   <Scissors className="h-3 w-3" />
@@ -264,7 +268,7 @@ export function TransactionDetailModal({
                   key={tab.key}
                   className="min-w-0 px-1 text-xs min-[480px]:px-3 min-[480px]:text-sm"
                   selected={activeTab === tab.key}
-                  autoFocus={openOnSplits && tab.key === 'splits'}
+                  autoFocus={tab.key === linkedTab}
                   onClick={() => setActiveTab(tab.key)}
                 >
                   {tab.key === 'attachments' ? (
@@ -447,6 +451,7 @@ export function TransactionDetailModal({
                   splits={transaction.splits}
                   currency={transaction.currency}
                   transaction={transaction}
+                  onViewTransfer={onViewLinkedTransaction}
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">{t('splitDetail.noSplitDetails')}</p>

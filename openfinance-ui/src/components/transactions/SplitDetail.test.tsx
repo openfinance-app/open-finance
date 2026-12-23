@@ -6,7 +6,7 @@
  */
 import { screen } from '@testing-library/react';
 import { vi, describe, it, expect } from 'vitest';
-import { renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
 import { SplitDetail } from './SplitDetail';
 import type { TransactionSplitResponse } from '@/types/transaction';
 
@@ -59,6 +59,45 @@ function renderComponent({ splits = mockSplits, currency = 'EUR' }: RenderCompon
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('SplitDetail', () => {
+  it('opens the exact other posting for each transfer and keeps unlinked lines as text', async () => {
+    mockAuthentication();
+    const user = userEvent.setup();
+    const onViewTransfer = vi.fn();
+    const line = { transactionId: 20, toAccountId: 3, amount: 10 };
+    renderWithProviders(
+      <SplitDetail
+        currency="EUR"
+        onViewTransfer={onViewTransfer}
+        splits={[
+          {
+            ...line,
+            id: 11,
+            toAccountName: 'Deposit',
+            direction: 'EXPENSE',
+            transferTransactionId: 81,
+          },
+          {
+            ...line,
+            id: 12,
+            toAccountName: 'Wallet',
+            direction: 'INCOME',
+            transferTransactionId: 82,
+          },
+          { ...line, id: 13, toAccountName: 'Savings', direction: 'EXPENSE' },
+          { id: 14, transactionId: 20, amount: 2, categoryName: 'Fees' },
+        ]}
+      />
+    );
+    const outgoing = screen.getByRole('button', { name: 'Transfer to Deposit' });
+    expect(outgoing).toHaveAttribute('aria-haspopup', 'dialog');
+    await user.click(outgoing);
+    screen.getByRole('button', { name: 'Transfer from Wallet' }).focus();
+    await user.keyboard('{Enter}');
+    expect(onViewTransfer.mock.calls).toEqual([[81], [82]]);
+    expect(screen.getByText('Transfer to Savings')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Savings|Fees/ })).not.toBeInTheDocument();
+  });
+
   it('names the other account and signs both the transfer and the category', () => {
     renderComponent({
       splits: [

@@ -55,7 +55,7 @@ interface TransactionListProps {
   onDelete: (transaction: Transaction) => void;
   highlightedId?: number | null;
   onViewDetail?: (transaction: Transaction) => void;
-  onViewSplitPayment?: (paymentId: number) => void;
+  onViewLinkedTransaction?: (transactionId: number) => void;
   /** Filter the list by the clicked category (in-page — updates filter state directly) */
   onFilterByCategory?: (categoryId: number) => void;
   /** Filter the list by the clicked account (in-page — updates filter state directly) */
@@ -249,7 +249,7 @@ function TransactionItem({
   payeesMap,
   accountsMap,
   onViewDetail,
-  onViewSplitPayment,
+  onViewLinkedTransaction,
   onFilterByCategory,
   onFilterByAccount,
 }: {
@@ -263,7 +263,7 @@ function TransactionItem({
   payeesMap: Map<string, Payee>;
   accountsMap: Map<number, Account>;
   onViewDetail?: (t: Transaction) => void;
-  onViewSplitPayment?: (paymentId: number) => void;
+  onViewLinkedTransaction?: (transactionId: number) => void;
   onFilterByCategory?: (categoryId: number) => void;
   onFilterByAccount?: (accountId: number) => void;
 }) {
@@ -398,7 +398,10 @@ function TransactionItem({
               <span className="text-xs">{tl('list.badges.future')}</span>
             </Badge>
           )}
-          <SplitPaymentLink paymentId={transaction.splitParentId} onView={onViewSplitPayment} />
+          <SplitPaymentLink
+            transactionId={transaction.splitParentId}
+            onView={onViewLinkedTransaction}
+          />
           {/* REQ-SPL-4.1: "Split" badge when transaction.hasSplits is true */}
           {transaction.hasSplits && (
             <HelpTooltip text={tl('list.badges.splitHint')}>
@@ -497,6 +500,7 @@ function TransactionItem({
             splits={transaction.splits}
             currency={transaction.currency}
             transaction={transaction}
+            onViewTransfer={onViewLinkedTransaction}
           />
         )}
       </div>
@@ -594,7 +598,7 @@ export function TransactionList({
   onDelete,
   highlightedId,
   onViewDetail,
-  onViewSplitPayment,
+  onViewLinkedTransaction,
   onFilterByCategory,
   onFilterByAccount,
   sortDirection = 'desc',
@@ -668,7 +672,7 @@ export function TransactionList({
                           payeesMap={payeesMap}
                           accountsMap={accountsMap}
                           onViewDetail={onViewDetail}
-                          onViewSplitPayment={onViewSplitPayment}
+                          onViewLinkedTransaction={onViewLinkedTransaction}
                           onFilterByCategory={onFilterByCategory}
                           onFilterByAccount={onFilterByAccount}
                         />
@@ -683,7 +687,7 @@ export function TransactionList({
                             payeesMap={payeesMap}
                             accountsMap={accountsMap}
                             onViewDetail={onViewDetail}
-                            onViewSplitPayment={onViewSplitPayment}
+                            onViewLinkedTransaction={onViewLinkedTransaction}
                             onFilterByCategory={onFilterByCategory}
                             onFilterByAccount={onFilterByAccount}
                           />
@@ -708,7 +712,7 @@ export function TransactionList({
                       payeesMap={payeesMap}
                       accountsMap={accountsMap}
                       onViewDetail={onViewDetail}
-                      onViewSplitPayment={onViewSplitPayment}
+                      onViewLinkedTransaction={onViewLinkedTransaction}
                       onFilterByCategory={onFilterByCategory}
                       onFilterByAccount={onFilterByAccount}
                     />

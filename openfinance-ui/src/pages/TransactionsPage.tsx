@@ -156,13 +156,13 @@ export default function TransactionsPage() {
   const [editError, setEditError] = useState(false);
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
   const initialDetailId = recordId ?? highlightId;
-  const [detail, setDetail] = useViewState<{ id: number; openOnSplits?: boolean } | null>(
+  const [detail, setDetail] = useViewState<{ id: number; fromSplitLink?: boolean } | null>(
     'detail',
     initialDetailId == null ? null : { id: initialDetailId },
     hasLinkedFilters || Boolean(highlightId)
   );
   const detailId = detail?.id ?? null;
-  const paymentTrigger = useRef<HTMLElement | null>(null);
+  const linkedTransactionTrigger = useRef<HTMLElement | null>(null);
   const { data: transactionsPage, isLoading, error } = useTransactions(filters);
   const { data: accounts = [] } = useAccounts('all');
   const { data: categories = [] } = useCategories();
@@ -195,20 +195,23 @@ export default function TransactionsPage() {
 
   const detailTransaction = listedHighlight ?? fetchedHighlight;
 
-  const viewSplitPayment = (id: number) => {
-    paymentTrigger.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const viewLinkedTransaction = (id: number) => {
+    // Keep the original list button when switching between details within the dialog.
+    if (!detailTransaction) {
+      linkedTransactionTrigger.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     if (id === detailId && highlightError) {
       void retryDetail();
       return;
     }
-    setDetail({ id, openOnSplits: true });
+    setDetail({ id, fromSplitLink: true });
   };
 
   const closeDetail = () => {
     setDetail(null);
-    if (detail?.openOnSplits) paymentTrigger.current?.focus({ preventScroll: true });
-    paymentTrigger.current = null;
+    if (detail?.fromSplitLink) linkedTransactionTrigger.current?.focus({ preventScroll: true });
+    linkedTransactionTrigger.current = null;
   };
 
   useEffect(() => {
@@ -467,7 +470,7 @@ export default function TransactionsPage() {
             highlightedId={highlightId}
             sortDirection={filters.sort?.endsWith(',asc') ? 'asc' : 'desc'}
             onViewDetail={tx => setDetail({ id: tx.id })}
-            onViewSplitPayment={viewSplitPayment}
+            onViewLinkedTransaction={viewLinkedTransaction}
             onFilterByCategory={filterCategoryId => {
               setFilters(prev => ({ ...prev, categoryId: filterCategoryId, page: 0 }));
               setShowFilters(true);
@@ -542,8 +545,8 @@ export default function TransactionsPage() {
         <TransactionDetailModal
           key={detailTransaction.id}
           transaction={detailTransaction}
-          openOnSplits={detail?.openOnSplits}
-          onViewSplitPayment={viewSplitPayment}
+          fromSplitLink={detail?.fromSplitLink}
+          onViewLinkedTransaction={viewLinkedTransaction}
           onClose={closeDetail}
           onEdit={tx => {
             setDetail(null);

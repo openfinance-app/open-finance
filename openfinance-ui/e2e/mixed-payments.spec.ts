@@ -26,7 +26,7 @@ for (const language of ['en', 'fr']) {
       const auth = await login.json();
       const headers = {
         Authorization: `Bearer ${auth.token}`,
-        'X-Encryption-Session': auth.encryptionKey,
+        ...(auth.encryptionKey && { 'X-Encryption-Session': auth.encryptionKey }),
       };
       const api = async (path: string, data?: Record<string, unknown>) => {
         const response = await page.request.fetch('/api/v1' + path, {
@@ -76,8 +76,10 @@ for (const language of ['en', 'fr']) {
             })
           );
           localStorage.setItem('openfinance_language', language);
-          sessionStorage.setItem('encryption_key', auth.encryptionKey);
-          sessionStorage.setItem('encryption_session', auth.encryptionKey);
+          sessionStorage.setItem('encryption_enabled', String(auth.encryptionEnabled !== false));
+          if (auth.encryptionKey) {
+            sessionStorage.setItem('encryption_session', auth.encryptionKey);
+          }
         },
         { auth, language }
       );
@@ -124,13 +126,37 @@ for (const language of ['en', 'fr']) {
       const mirror = saved.splits[1].transferTransactionId;
       expect(mirror).toBeGreaterThan(0);
       expect(Number((await api('/accounts/' + deposit.id)).ownBalance)).toBe(700);
+      await page.goto('/transactions?accountId=' + bank.id);
       await row(tx.id)
         .locator('button[aria-expanded]')
         .filter({ hasText: fr ? /Divis|Ventil/ : /Split/ })
         .click();
-      await expect(row(tx.id)).toContainText(fr ? 'Virement vers Deposit' : 'Transfer to Deposit');
+      const transferLabel = fr ? 'Virement vers Deposit' : 'Transfer to Deposit';
+      const transfer = row(tx.id).getByRole('button', { name: transferLabel, exact: true });
       const viewPayment = fr ? 'Voir le paiement ventilé' : 'View split payment';
       const link = row(mirror).getByRole('button', { name: viewPayment, exact: true });
+      const checkTransfer = async () => {
+        await expect(form.getByRole('button', { name: viewPayment })).toBeVisible();
+        await expect(
+          form.getByRole('button', { name: fr ? "Vue d'ensemble" : 'Overview' })
+        ).toHaveAttribute('aria-pressed', 'true');
+        await expect(form).toContainText('Deposit');
+        await expect(form).toContainText('200');
+        await expect(form).not.toContainText('220');
+      };
+      await expect(row(mirror)).toHaveCount(0);
+      await row(tx.id).screenshot({ path: info.outputPath('payment-transfer-link.png') });
+      await transfer.press('Enter');
+      await checkTransfer();
+      await form.getByRole('button', { name: fr ? 'Pièces jointes' : 'Attachments' }).click();
+      await form.getByRole('button', { name: viewPayment }).click();
+      await form.getByRole('button', { name: transferLabel, exact: true }).click();
+      await checkTransfer();
+      await page.keyboard.press('Escape');
+      await expect(form).toHaveCount(0);
+      await expect(transfer).toBeFocused();
+      await expect(row(mirror)).toHaveCount(0);
+      await page.goto('/transactions');
       await expect(row(tx.id).getByRole('button', { name: viewPayment })).toHaveCount(0);
       await row(mirror)
         .getByRole('button', {
@@ -145,7 +171,7 @@ for (const language of ['en', 'fr']) {
         await expect(
           form.getByRole('button', { name: fr ? 'Ventilations' : 'Splits' })
         ).toHaveAttribute('aria-pressed', 'true');
-        await expect(form).toContainText(fr ? 'Virement vers Deposit' : 'Transfer to Deposit');
+        await expect(form.getByRole('button', { name: transferLabel, exact: true })).toBeVisible();
         const tabRows = await form
           .locator('button[aria-pressed]')
           .evaluateAll(tabs => tabs.map(tab => tab.getBoundingClientRect().top));
