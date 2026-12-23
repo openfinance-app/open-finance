@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.openfinance.dto.TransactionSearchCriteria;
@@ -12,6 +11,7 @@ import org.openfinance.dto.TransactionSplitResponse;
 import org.openfinance.dto.TransactionSummaryResponse;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
+import org.openfinance.util.RegexSearchUtil;
 
 /** Selects split amounts without changing the parent transaction or its booked exchange value. */
 final class TransactionSummaryAmounts {
@@ -153,9 +153,8 @@ final class TransactionSummaryAmounts {
         boolean partial =
                 criteria.getTags() == null
                         || criteria.getTags().isBlank()
-                        || String.join(",", tags)
-                                .toLowerCase(Locale.ROOT)
-                                .contains(criteria.getTags().trim().toLowerCase(Locale.ROOT));
+                        || RegexSearchUtil.matches(
+                                String.join(",", tags), criteria.getTags(), false);
         return exact && partial;
     }
 }

@@ -1064,7 +1064,7 @@ export function TransactionForm({
                     }}
                     aria-pressed={splitMode}
                   >
-                    <Scissors className="h-3.5 w-3.5" />
+                    <Scissors className={splitMode ? 'hidden size-3.5 sm:block' : 'size-3.5'} />
                     {splitMode ? t('form.removeSplit') : t('form.splitTransaction')}
                   </Button>
                 </HelpTooltip>

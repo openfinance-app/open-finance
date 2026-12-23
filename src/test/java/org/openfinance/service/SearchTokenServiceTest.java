@@ -207,19 +207,19 @@ class SearchTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Search is case-insensitive; accent matching only via shared trigrams")
-    void accentSensitivity() {
-        searchTokenService.indexField(1L, "ACCOUNT", 101L, "name", "Café Été", searchKey);
+    @DisplayName("Both words and substrings ignore case and accents even without a shared trigram")
+    void accentInsensitiveTokens() {
+        searchTokenService.indexField(1L, "ACCOUNT", 101L, "name", "Vélo Été", searchKey);
 
-        assertThat(searchTokenService.search(1L, "ACCOUNT", "CAFÉ", searchKey, 10))
-                .containsExactly(101L);
-        // "cafe" still matches: it shares the trigram "caf" with "café" (partial matching).
-        assertThat(searchTokenService.search(1L, "ACCOUNT", "cafe", searchKey, 10))
-                .containsExactly(101L);
-        // But tokens are exact HMACs: "ete" shares no token/trigram with "été".
-        assertThat(searchTokenService.search(1L, "ACCOUNT", "ete", searchKey, 10)).isEmpty();
-        assertThat(searchTokenService.search(1L, "ACCOUNT", "été", searchKey, 10))
-                .containsExactly(101L);
+        assertThat(searchTokenService.generateTokens("Vélo Été", searchKey))
+                .isEqualTo(searchTokenService.generateTokens("VELO ETE", searchKey));
+        assertThat(searchTokenService.generateNGramTokens("Ve\u0301lo", searchKey, 3))
+                .isEqualTo(searchTokenService.generateNGramTokens("velo", searchKey, 3));
+        for (String query : List.of("velo", "ÉTÉ", "ete", "ELO", "ve\u0301lo")) {
+            assertThat(searchTokenService.search(1L, "ACCOUNT", query, searchKey, 10))
+                    .as(query)
+                    .containsExactly(101L);
+        }
     }
 
     @Test

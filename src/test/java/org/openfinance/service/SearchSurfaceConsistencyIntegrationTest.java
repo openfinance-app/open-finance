@@ -16,6 +16,54 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("List, global and advanced searches use consistent fields and amounts")
 class SearchSurfaceConsistencyIntegrationTest extends AuditApiTestSupport {
+    @Test
+    void literalSearchFindsAccentedParentAndSplitFieldsWithoutChangingExactFilters()
+            throws Exception {
+        Map<String, Object> request = movement(account(owner), 100, START.plusDays(1));
+        request.put("description", "Achat de Vélo");
+        request.put("payee", "Échoppe");
+        request.put(
+                "splits",
+                List.of(
+                        data("amount", 75, "description", "Re\u0301paration", "tags", "été"),
+                        data("amount", 25)));
+        long match = json("POST", "/transactions", request, owner, 201).path("id").asLong();
+
+        for (String query : List.of("velo", "reparation", "ete", "echoppe")) {
+            assertSearchResult("TRANSACTION", query, false, match);
+        }
+        for (String filter :
+                List.of("keyword=velo", "keyword=reparation", "payee=echoppe", "tags=ete")) {
+            JsonNode page = json("GET", "/transactions/search?" + filter, null, owner, 200);
+            assertThat(ids(page.path("content"))).as(filter).containsExactly(match);
+            assertThat(page.path("content").get(0).path("description").asText())
+                    .isEqualTo("Achat de Vélo");
+            JsonNode summary = json("GET", "/transactions/summary?" + filter, null, owner, 200);
+            assertThat(summary.path("transactionCount").asInt()).as(filter).isEqualTo(1);
+        }
+        for (String filter :
+                List.of(
+                        "keyword=velo&keywordRegex=true",
+                        "payee=echoppe&payeeExact=true",
+                        "tag=ete")) {
+            JsonNode page = json("GET", "/transactions/search?" + filter, null, owner, 200);
+            assertThat(page.path("content")).as(filter).isEmpty();
+        }
+        JsonNode payees = json("GET", "/payees/search?query=echoppe", null, owner, 200);
+        assertThat(payees.path(0).path("name").asText()).isEqualTo("Échoppe");
+    }
+
+    @Test
+    void institutionSearchFoldsAccentsOnlyWithinTheVisibleDirectory() throws Exception {
+        json("POST", "/institutions", data("name", "CréditVélo caché"), register(), 201);
+        long match =
+                json("POST", "/institutions", data("name", "CréditVélo local"), owner, 201)
+                        .path("id")
+                        .asLong();
+        assertThat(ids(json("GET", "/institutions/search?query=creditvelo", null, owner, 200)))
+                .containsExactly(match);
+    }
+
     @ParameterizedTest
     @CsvSource({
         "accounts, ACCOUNT, keyword, name|description|accountNumber",

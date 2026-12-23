@@ -177,8 +177,8 @@ class InstitutionServiceTest {
     @Test
     void shouldSearchInstitutions() {
         // Arrange
-        List<Institution> searchResults = List.of(systemInstitution);
-        when(institutionRepository.searchByNameAndUser("BNP", USER_ID)).thenReturn(searchResults);
+        when(institutionRepository.findAllByUser(USER_ID))
+                .thenReturn(List.of(systemInstitution, customInstitution));
 
         // Act
         List<InstitutionResponse> result = institutionService.searchInstitutions("BNP", USER_ID);
@@ -186,7 +186,14 @@ class InstitutionServiceTest {
         // Assert
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getName()).isEqualTo("BNP Paribas");
-        verify(institutionRepository).searchByNameAndUser("BNP", USER_ID);
+        verify(institutionRepository).findAllByUser(USER_ID);
+    }
+
+    @Test
+    void clearingTheSearchRestoresAllVisibleInstitutions() {
+        when(institutionRepository.findAllByUser(USER_ID))
+                .thenReturn(List.of(systemInstitution, customInstitution));
+        assertThat(institutionService.searchInstitutions("", USER_ID)).hasSize(2);
     }
 
     @Test

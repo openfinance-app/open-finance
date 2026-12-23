@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/Button';
 import { Label } from '@/components/ui/Label';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
-import { getCurrencyDisplayName } from '@/utils/currency';
+import { filterCurrencies, getCurrencyDisplayName } from '@/utils/currency';
 /**
  * GeneralSettings - General user settings component
  *
@@ -83,16 +83,8 @@ function SecondaryCurrencySelector({
     );
   }
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
   const activeCurrencies = currencies.filter((c: Currency) => c.isActive);
-  const visibleCurrencies = normalizedQuery
-    ? activeCurrencies.filter((c: Currency) => {
-        const translatedName = getCurrencyDisplayName(c, tCurrency);
-        return [c.code, translatedName, c.name, c.symbol]
-          .filter(Boolean)
-          .some(v => v.toLowerCase().includes(normalizedQuery));
-      })
-    : activeCurrencies;
+  const visibleCurrencies = filterCurrencies(activeCurrencies, searchQuery, tCurrency);
   const visibleCodes = new Set(visibleCurrencies.map(currency => currency.code));
 
   const selectedCurrency =

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,7 @@ import org.openfinance.security.EncryptionService;
 import org.openfinance.service.history.ReversibleOperation;
 import org.openfinance.util.LoanPostingPolicy;
 import org.openfinance.util.PrincipalLegs;
+import org.openfinance.util.RegexSearchUtil;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
@@ -1949,16 +1951,15 @@ public class TransactionService {
 
             // Include split descriptions and tags alongside the parent's encrypted text.
             if (criteria.getKeyword() != null && !criteria.getKeyword().trim().isEmpty()) {
-                String keyword = criteria.getKeyword();
-                boolean keywordRegex = criteria.isKeywordRegex();
+                Predicate<String> keyword =
+                        RegexSearchUtil.matcher(criteria.getKeyword(), criteria.isKeywordRegex());
                 stream =
                         stream.filter(
                                 t ->
                                         TransactionSearchText.matches(
                                                 t,
                                                 allocations.getOrDefault(t.getId(), List.of()),
-                                                keyword,
-                                                keywordRegex));
+                                                keyword));
             }
 
             if (TransactionSummaryAmounts.filtersAllocations(criteria)) {
@@ -1974,18 +1975,12 @@ public class TransactionService {
                                                 categoryIds));
             }
             if (criteria.getPayee() != null && !criteria.getPayee().isBlank()) {
-                String payee = criteria.getPayee().trim().toLowerCase(java.util.Locale.ROOT);
-                stream =
-                        stream.filter(
-                                t ->
-                                        t.getPayee() != null
-                                                && (Boolean.TRUE.equals(criteria.getPayeeExact())
-                                                        ? t.getPayee()
-                                                                .trim()
-                                                                .equalsIgnoreCase(payee)
-                                                        : t.getPayee()
-                                                                .toLowerCase(java.util.Locale.ROOT)
-                                                                .contains(payee)));
+                String payee = criteria.getPayee().trim();
+                Predicate<String> matchesPayee =
+                        Boolean.TRUE.equals(criteria.getPayeeExact())
+                                ? name -> name != null && name.trim().equalsIgnoreCase(payee)
+                                : RegexSearchUtil.matcher(payee, false);
+                stream = stream.filter(t -> matchesPayee.test(t.getPayee()));
             }
             if (Boolean.TRUE.equals(criteria.getNoPayee())) {
                 stream = stream.filter(t -> t.getPayee() == null || t.getPayee().isBlank());

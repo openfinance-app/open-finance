@@ -8,11 +8,13 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.openfinance.util.RegexSearchUtil;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +36,7 @@ public class SearchTokenService {
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final String SEARCH_KEY_DERIVATION_LABEL = "open-finance-search-key-v1";
     private static final int TOKEN_BYTES = 8; // 8 bytes = 16 hex chars
+    private static final Pattern WORD_SEPARATOR = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -59,7 +62,7 @@ public class SearchTokenService {
     /**
      * Generates word-level search tokens from plaintext.
      *
-     * <p>Process: lowercase → split on non-alphanumeric → remove short words (< 2 chars) → HMAC
+     * <p>Process: fold case and accents → split on non-alphanumeric → remove short words → HMAC
      * each word → truncate to 8 bytes → hex encode.
      *
      * @param plaintext the plaintext to tokenize
@@ -70,7 +73,7 @@ public class SearchTokenService {
         if (plaintext == null || plaintext.isBlank()) {
             return Collections.emptySet();
         }
-        String[] words = plaintext.toLowerCase().split("[^a-zA-Z0-9àâäéèêëïîôùûüÿçœæ]+");
+        String[] words = WORD_SEPARATOR.split(RegexSearchUtil.normalizeSearchText(plaintext));
         Set<String> tokens = new LinkedHashSet<>();
         for (String word : words) {
             if (word.length() >= 2) {
@@ -95,10 +98,8 @@ public class SearchTokenService {
         if (plaintext == null || plaintext.isBlank()) {
             return Collections.emptySet();
         }
-        String lower =
-                plaintext.toLowerCase().replaceAll("[^a-zA-Z0-9àâäéèêëïîôùûüÿçœæ]+", " ").trim();
+        String[] words = WORD_SEPARATOR.split(RegexSearchUtil.normalizeSearchText(plaintext));
         Set<String> tokens = new LinkedHashSet<>();
-        String[] words = lower.split("\\s+");
         for (String word : words) {
             if (word.length() < n) {
                 // Word shorter than n-gram size — hash the whole word

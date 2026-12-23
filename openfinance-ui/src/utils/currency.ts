@@ -1,5 +1,6 @@
 import { preferredNumberFormat } from '@/utils/number-preference';
 import { ExactDecimal } from '@/utils/exact-decimal';
+import { createSearchMatcher } from '@/utils/searchMatch';
 /**
  * Currency formatting and handling utilities
  * Task 2.2.14: Add currency formatting utility
@@ -29,6 +30,18 @@ export function getCurrencyDisplayName(currency: Currency, t: TFunction<'currenc
   return currency.type === 'CRYPTO'
     ? currency.name || currency.code
     : t(`currency.${currency.code}`, { defaultValue: currency.name || currency.code });
+}
+
+export function filterCurrencies(
+  currencies: Currency[],
+  query: string,
+  t: TFunction<'currencies'>
+): Currency[] {
+  if (!query.trim()) return currencies;
+  const matches = createSearchMatcher(query);
+  return currencies.filter(currency =>
+    matches(currency.code, getCurrencyDisplayName(currency, t), currency.name, currency.symbol)
+  );
 }
 
 /**

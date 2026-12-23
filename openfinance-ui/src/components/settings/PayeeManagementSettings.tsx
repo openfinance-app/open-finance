@@ -6,6 +6,7 @@ import { useViewState } from '@/hooks/useViewState';
 import { BulkSelection, BulkToolbar, SelectionCheckbox } from '@/components/bulk/BulkSelection';
 import { Link } from 'react-router';
 import { buildTransactionsLink } from '@/utils/navigation';
+import { createSearchMatcher } from '@/utils/searchMatch';
 /**
  * PayeeManagementSettings component
  *
@@ -95,15 +96,9 @@ export function PayeeManagementSettings() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Filter payees by search query
+  const matches = createSearchMatcher(searchQuery);
   const filteredPayees = payees
-    ?.filter(p => {
-      const matchesSearch =
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.category?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.categoryName?.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesActive = showInactive || p.isActive;
-      return matchesSearch && matchesActive;
-    })
+    ?.filter(p => (showInactive || p.isActive) && matches(p.name, p.category, p.categoryName))
     ?.sort((a, b) => {
       switch (sortBy) {
         case 'transactions':

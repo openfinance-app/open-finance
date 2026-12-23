@@ -28,6 +28,7 @@ import {
 } from '@/hooks/useInstitutions';
 import type { Institution, InstitutionRequest } from '@/types/institution';
 import { CountrySelector, ALL_COUNTRIES } from '@/components/common/CountrySelector';
+import { createSearchMatcher } from '@/utils/searchMatch';
 
 const MAX_LOGO_SIZE = 500 * 1024; // 500KB
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
@@ -70,11 +71,8 @@ export function InstitutionManagementSettings() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Filter institutions by search query
-  const filteredInstitutions = institutions?.filter(
-    inst =>
-      inst.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      inst.bic?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const matches = createSearchMatcher(searchQuery);
+  const filteredInstitutions = institutions?.filter(inst => matches(inst.name, inst.bic));
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

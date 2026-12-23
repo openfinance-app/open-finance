@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,7 @@ import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.PayeeRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.service.history.ReversibleOperation;
+import org.openfinance.util.RegexSearchUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -200,14 +202,9 @@ public class PayeeService {
         log.debug("Searching payees by name: {} for user: {}", query, userId);
         // Name is encrypted — LIKE queries on ciphertext won't work.
         // Fetch all active payees for user and filter in Java.
-        String lowerQuery = query.toLowerCase(Locale.ROOT);
+        Predicate<String> matches = RegexSearchUtil.pickerMatcher(query);
         return payeeRepository.findAllActiveByUserOrderBySystemFirst(userId).stream()
-                .filter(
-                        p ->
-                                p.getName() != null
-                                        && p.getName()
-                                                .toLowerCase(Locale.ROOT)
-                                                .contains(lowerQuery))
+                .filter(p -> matches.test(p.getName()))
                 .sorted(
                         Comparator.comparing(
                                 p ->

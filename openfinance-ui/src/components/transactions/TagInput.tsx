@@ -9,6 +9,8 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { cn } from '@/lib/utils';
+import { createSearchMatcher } from '@/utils/searchMatch';
 
 interface TagInputProps {
   value: string[];
@@ -19,6 +21,7 @@ interface TagInputProps {
   /** Keep spaces in tag names and commit pending text when leaving the field. */
   commitOnBlur?: boolean;
   disabled?: boolean;
+  className?: string;
   'aria-label'?: string;
 }
 
@@ -48,6 +51,7 @@ export function TagInput({
   commitOnBlur = false,
   maxTags = commitOnBlur ? Infinity : 10,
   disabled = false,
+  className,
   'aria-label': ariaLabel,
 }: TagInputProps) {
   const { t } = useTranslation('transactions');
@@ -59,8 +63,9 @@ export function TagInput({
   const suggestionsRef = useRef<HTMLDivElement>(null);
 
   // Filter suggestions based on input value and exclude already added tags
+  const matches = createSearchMatcher(inputValue);
   const filteredSuggestions = suggestions
-    .filter(tag => tag.toLowerCase().includes(inputValue.toLowerCase()) && !value.includes(tag))
+    .filter(tag => matches(tag) && !value.includes(tag))
     .slice(0, 5); // Show max 5 suggestions
 
   // Reset selected suggestion when filtered suggestions change
@@ -104,7 +109,7 @@ export function TagInput({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
     setInputValue(newValue);
-    setShowSuggestions(newValue.length > 0 && filteredSuggestions.length > 0);
+    setShowSuggestions(newValue.trim().length > 0);
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -163,11 +168,12 @@ export function TagInput({
     <div className="relative w-full">
       {/* Tags Display + Input */}
       <div
-        className={`
-          flex flex-wrap gap-2 p-2 border border-border rounded-lg
-          min-h-[42px] focus-within:ring-2 focus-within:ring-primary focus-within:border-primary
-          ${disabled ? 'bg-surface-elevated cursor-not-allowed' : 'bg-background'}
-        `}
+        className={cn(
+          'flex min-h-[42px] flex-wrap gap-2 rounded-lg border border-border p-2',
+          'focus-within:border-primary focus-within:ring-2 focus-within:ring-primary',
+          disabled ? 'bg-surface-elevated cursor-not-allowed' : 'bg-background',
+          className
+        )}
         onClick={() => inputRef.current?.focus()}
       >
         {/* Tag Chips */}

@@ -25,6 +25,7 @@ import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { getPropertyTypeName } from '@/types/realEstate';
 import type { BuyRentInputs } from '@/types/realEstateTools';
 import { handleSelectSearchKeyDown } from '@/utils/select-keyboard';
+import { createSearchMatcher } from '@/utils/searchMatch';
 
 export interface PropertySelectorProps {
   onPropertySelect: (propertyData: Partial<BuyRentInputs>) => void;
@@ -52,15 +53,15 @@ export const PropertySelector: React.FC<PropertySelectorProps> = ({
   // Filter properties by search query
   const filteredProperties = useMemo(() => {
     if (!properties) return [];
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    if (!normalizedQuery) return properties;
-    return properties.filter(
-      property =>
-        property.name.toLowerCase().includes(normalizedQuery) ||
-        property.notes?.toLowerCase().includes(normalizedQuery) ||
-        (property.address && property.address.toLowerCase().includes(normalizedQuery)) ||
-        (property.propertyType &&
-          getPropertyTypeName(property.propertyType).toLowerCase().includes(normalizedQuery))
+    if (!searchQuery.trim()) return properties;
+    const matches = createSearchMatcher(searchQuery);
+    return properties.filter(property =>
+      matches(
+        property.name,
+        property.notes,
+        property.address,
+        property.propertyType && getPropertyTypeName(property.propertyType)
+      )
     );
   }, [properties, searchQuery]);
 

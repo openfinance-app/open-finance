@@ -23,6 +23,7 @@ import { Loader2, Search, Wallet } from 'lucide-react';
 import type { Account } from '@/types/account';
 import { markSelectInteraction } from '@/utils/selectClickGuard';
 import { handleSelectSearchKeyDown } from '@/utils/select-keyboard';
+import { createSearchMatcher } from '@/utils/searchMatch';
 
 interface AccountSelectorProps {
   id?: string;
@@ -96,16 +97,9 @@ export function AccountSelector({
   );
 
   const filteredAccounts = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    if (!normalizedQuery) return eligibleAccounts;
-
-    return eligibleAccounts.filter(
-      account =>
-        account.name.toLowerCase().includes(normalizedQuery) ||
-        account.description?.toLowerCase().includes(normalizedQuery) ||
-        account.accountNumber?.toLowerCase().includes(normalizedQuery) ||
-        (account.institution?.name &&
-          account.institution.name.toLowerCase().includes(normalizedQuery))
+    const matches = createSearchMatcher(searchQuery);
+    return eligibleAccounts.filter(account =>
+      matches(account.name, account.description, account.accountNumber, account.institution?.name)
     );
   }, [eligibleAccounts, searchQuery]);
   const matchingIds = new Set(filteredAccounts.map(account => account.id));

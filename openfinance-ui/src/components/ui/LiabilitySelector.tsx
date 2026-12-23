@@ -13,6 +13,7 @@ import { useLiabilities, getLiabilityTypeName } from '@/hooks/useLiabilities';
 import { Loader2, Search, CreditCard } from 'lucide-react';
 import type { Liability } from '@/types/liability';
 import { handleSelectSearchKeyDown } from '@/utils/select-keyboard';
+import { createSearchMatcher } from '@/utils/searchMatch';
 
 interface LiabilitySelectorProps {
   id?: string;
@@ -48,14 +49,9 @@ export function LiabilitySelector({
   );
 
   const filteredLiabilities = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    if (!normalizedQuery) return eligibleLiabilities;
-
-    return eligibleLiabilities.filter(
-      liability =>
-        liability.name.toLowerCase().includes(normalizedQuery) ||
-        liability.notes?.toLowerCase().includes(normalizedQuery) ||
-        liability.type.toLowerCase().includes(normalizedQuery)
+    const matches = createSearchMatcher(searchQuery);
+    return eligibleLiabilities.filter(liability =>
+      matches(liability.name, liability.notes, liability.type)
     );
   }, [eligibleLiabilities, searchQuery]);
   const matchingIds = new Set(filteredLiabilities.map(liability => liability.id));

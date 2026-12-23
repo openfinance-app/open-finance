@@ -11,7 +11,8 @@ import type { GlobalSearchResponse, AdvancedSearchRequest, SavedSearch } from '.
 
 const SEARCH_KEYS = {
   all: ['search'] as const,
-  global: (query: string) => [...SEARCH_KEYS.all, 'global', query] as const,
+  global: (query: string, limit: number, regex: boolean) =>
+    [...SEARCH_KEYS.all, 'global', query, limit, regex] as const,
   advanced: (request: AdvancedSearchRequest) => [...SEARCH_KEYS.all, 'advanced', request] as const,
   saved: () => [...SEARCH_KEYS.all, 'saved'] as const,
 };
@@ -26,7 +27,7 @@ export const useGlobalSearch = (
   regex: boolean = false
 ) => {
   return useQuery({
-    queryKey: SEARCH_KEYS.global(regex ? `${query}::regex` : query),
+    queryKey: SEARCH_KEYS.global(query, limit, regex),
     queryFn: async () => {
       const response = await apiClient.get<GlobalSearchResponse>('/search', {
         params: { q: query, limit, regex },

@@ -36,6 +36,7 @@ import type {
 import type { LiabilityType } from '@/types/liability';
 import { isValidDecimalString } from '@/utils/money';
 import { apiErrorMessage } from '@/utils/api-error';
+import { createSearchMatcher } from '@/utils/searchMatch';
 import { getMonetaryScale } from '@/utils/currency';
 import { OptionalDetails } from '@/components/ui/OptionalDetails';
 import {
@@ -100,9 +101,8 @@ function ConversionFlow({ initialAccountId, onClose, onConverted }: Props) {
   const [selected, setSelected] = useState(initialAccountId);
   const [search, setSearch] = useState('');
   const [source, setSource] = useState<LiabilityConversionCandidate | null>(null);
-  const filtered = (query.data ?? []).filter(item =>
-    `${item.name} ${item.currency}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())
-  );
+  const matches = createSearchMatcher(search);
+  const filtered = (query.data ?? []).filter(item => matches(`${item.name} ${item.currency}`));
   const candidate = query.data?.find(item => item.accountId === selected);
 
   if (source)

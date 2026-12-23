@@ -20,10 +20,14 @@ import { SimpleSelect } from '@/components/ui/SimpleSelect';
 import { CategorySelect } from '@/components/ui/CategorySelect';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { TagInput } from '@/components/transactions/TagInput';
+import { cn } from '@/lib/utils';
 import { decimalPlaces } from '@/utils/money';
 import { getMonetaryScale } from '@/utils/currency';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { LoanComponent, TransactionSplitRequest } from '@/types/transaction';
+
+const splitField =
+  'min-h-11 min-w-0 bg-background/60 shadow-slot hover:border-border-strong md:min-h-10';
 
 interface SplitTransactionFormProps {
   /** The parent transaction total amount */
@@ -130,6 +134,7 @@ export function SplitTransactionForm({
   const exactRemaining = new ExactDecimal(totalAmount || 0).minus(splitTotal);
   const remaining = exactRemaining.toNumber();
   const isValid = exactRemaining.isZero();
+  const canDistribute = splits.length >= 2 && !isValid && !mixed;
 
   // REQ-SPL-1.2: allocate the leftover across lines so the splits sum exactly to the total.
   const handleDistribute = () => {
@@ -182,7 +187,7 @@ export function SplitTransactionForm({
           ? !fixedAmounts && splits.length > 2
             ? 'review-split-list-many'
             : 'review-split-list'
-          : 'space-y-3'
+          : '@container space-y-3'
       }
     >
       {/* Split entry rows */}
@@ -214,8 +219,9 @@ export function SplitTransactionForm({
           });
         };
         const noteField = (
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <Input
+              className={compact ? undefined : splitField}
               value={split.description ?? ''}
               onChange={e => handleChangeField(index, 'description', e.target.value || undefined)}
               placeholder={t('splitForm.notesPlaceholder')}
@@ -231,7 +237,8 @@ export function SplitTransactionForm({
             value={split.tags ?? []}
             onChange={tags => handleChangeField(index, 'tags', tags)}
             suggestions={tagSuggestions}
-            placeholder={t('form.tagsPlaceholder')}
+            placeholder={t(compact ? 'form.tagsPlaceholder' : 'splitForm.tagsPlaceholder')}
+            className={compact ? undefined : `${splitField} px-3`}
             aria-label={t('splitForm.tagsLabel', { index: index + 1 })}
           />
         );
@@ -241,20 +248,19 @@ export function SplitTransactionForm({
             className={
               compact
                 ? 'review-split-columns border-b border-border py-1.5'
-                : 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-start p-3 rounded-lg bg-surface border border-border'
+                : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-surface p-3'
             }
           >
             <div
               className={
                 compact
-                  ? 'min-w-0'
-                  : showTargets
-                    ? 'col-span-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(9rem,2fr)_minmax(0,3fr)]'
-                    : 'col-span-3'
+                  ? 'contents'
+                  : 'col-span-full grid min-w-0 grid-cols-1 items-start gap-2 @md:col-span-1 @md:grid-cols-[minmax(11.25rem,2fr)_minmax(0,3fr)]'
               }
             >
               {showTargets && (
                 <SimpleSelect
+                  className={splitField}
                   aria-label={t('splitForm.kind', { index: index + 1 })}
                   value={transfer ? `TRANSFER_${direction}` : direction}
                   onChange={event => changeKind(event.target.value)}
@@ -265,114 +271,140 @@ export function SplitTransactionForm({
                   <option value="TRANSFER_INCOME">{t('splitForm.transferIn')}</option>
                 </SimpleSelect>
               )}
-              {transfer ? (
-                <SimpleSelect
-                  aria-label={t('splitForm.otherAccount', { index: index + 1 })}
-                  value={split.toAccountId || ''}
-                  required
-                  onChange={event =>
-                    replaceLine(index, {
-                      ...split,
-                      toAccountId: Number(event.target.value),
-                      transferAmount: undefined,
-                    })
-                  }
-                >
-                  <option value="">{t('splitForm.chooseAccount')}</option>
-                  {accounts
-                    ?.filter(
-                      a =>
-                        a.id !== accountId && (a.isActive !== false || a.id === split.toAccountId)
-                    )
-                    .map(account => (
-                      <option key={account.id} value={account.id}>
-                        {account.name} · {account.currency}
-                      </option>
-                    ))}
-                </SimpleSelect>
-              ) : renderCategory ? (
-                renderCategory(index)
-              ) : (
-                <CategorySelect
-                  aria-label={t('splitForm.categoryLabel', { index: index + 1 })}
-                  value={split.categoryId}
-                  onValueChange={value => handleChangeField(index, 'categoryId', value)}
-                  placeholder={t('splitForm.categoryPlaceholder')}
-                  allowNone={true}
-                  allowCreateInline
-                />
-              )}
-            </div>
-
-            {/* Amount input */}
-            {loanPayment && (
-              <div className="col-span-3">
-                <label
-                  className="block text-sm text-text-secondary mb-1"
-                  htmlFor={`loan-component-${index}`}
-                >
-                  {t('splitForm.loanComponent', { index: index + 1 })}
-                </label>
-                <SimpleSelect
-                  id={`loan-component-${index}`}
-                  value={split.loanComponent ?? ''}
-                  className="w-full"
-                  onChange={event =>
-                    handleChangeField(
-                      index,
-                      'loanComponent',
-                      (event.target.value || undefined) as LoanComponent | undefined
-                    )
-                  }
-                >
-                  <option value="">{t('splitForm.loanComponents.AUTO')}</option>
-                  {(['PRINCIPAL', 'INTEREST', 'INSURANCE', 'FEE', 'OTHER'] as const).map(
-                    component => (
-                      <option key={component} value={component}>
-                        {t(`splitForm.loanComponents.${component}`)}
-                      </option>
-                    )
-                  )}
-                </SimpleSelect>
-              </div>
-            )}
-
-            <div>
-              {fixedAmounts ? (
-                <span className="font-mono text-sm">
-                  <ConvertedAmount
-                    amount={new ExactDecimal(split.amount || 0)
-                      .times(direction === 'EXPENSE' ? -1 : 1)
-                      .toFixed()}
-                    currency={currency}
-                    inline
+              <div className={compact || showTargets ? 'min-w-0' : 'col-span-full min-w-0'}>
+                {transfer ? (
+                  <SimpleSelect
+                    className={splitField}
+                    aria-label={t('splitForm.otherAccount', { index: index + 1 })}
+                    value={split.toAccountId || ''}
+                    required
+                    onChange={event =>
+                      replaceLine(index, {
+                        ...split,
+                        toAccountId: Number(event.target.value),
+                        transferAmount: undefined,
+                      })
+                    }
+                  >
+                    <option value="">{t('splitForm.chooseAccount')}</option>
+                    {accounts
+                      ?.filter(
+                        a =>
+                          a.id !== accountId && (a.isActive !== false || a.id === split.toAccountId)
+                      )
+                      .map(account => (
+                        <option key={account.id} value={account.id}>
+                          {account.name} · {account.currency}
+                        </option>
+                      ))}
+                  </SimpleSelect>
+                ) : renderCategory ? (
+                  renderCategory(index)
+                ) : (
+                  <CategorySelect
+                    className={compact ? undefined : splitField}
+                    aria-label={t('splitForm.categoryLabel', { index: index + 1 })}
+                    value={split.categoryId}
+                    onValueChange={value => handleChangeField(index, 'categoryId', value)}
+                    placeholder={t('splitForm.categoryPlaceholder')}
+                    allowNone={true}
+                    allowCreateInline
                   />
-                </span>
-              ) : (
-                <NumberInput
-                  calculable
-                  value={split.amount === 0 || split.amount === '0' ? '' : String(split.amount)}
-                  onChange={val => handleChangeField(index, 'amount', val || '0')}
-                  placeholder="0.00"
-                  aria-label={t('splitForm.amountLabel', { index: index + 1 })}
-                  className="font-mono"
-                  min="0"
-                />
+                )}
+              </div>
+
+              {loanPayment && (
+                <div className="col-span-full min-w-0">
+                  <label
+                    className="block text-sm text-text-secondary mb-1"
+                    htmlFor={`loan-component-${index}`}
+                  >
+                    {t('splitForm.loanComponent', { index: index + 1 })}
+                  </label>
+                  <SimpleSelect
+                    id={`loan-component-${index}`}
+                    value={split.loanComponent ?? ''}
+                    className={splitField}
+                    onChange={event =>
+                      handleChangeField(
+                        index,
+                        'loanComponent',
+                        (event.target.value || undefined) as LoanComponent | undefined
+                      )
+                    }
+                  >
+                    <option value="">{t('splitForm.loanComponents.AUTO')}</option>
+                    {(['PRINCIPAL', 'INTEREST', 'INSURANCE', 'FEE', 'OTHER'] as const).map(
+                      component => (
+                        <option key={component} value={component}>
+                          {t(`splitForm.loanComponents.${component}`)}
+                        </option>
+                      )
+                    )}
+                  </SimpleSelect>
+                </div>
+              )}
+
+              <div className="min-w-0">
+                {fixedAmounts ? (
+                  <span className="font-mono text-sm">
+                    <ConvertedAmount
+                      amount={new ExactDecimal(split.amount || 0)
+                        .times(direction === 'EXPENSE' ? -1 : 1)
+                        .toFixed()}
+                      currency={currency}
+                      inline
+                    />
+                  </span>
+                ) : (
+                  <NumberInput
+                    calculable
+                    value={split.amount === 0 || split.amount === '0' ? '' : String(split.amount)}
+                    onChange={val => handleChangeField(index, 'amount', val || '0')}
+                    placeholder="0.00"
+                    aria-label={t('splitForm.amountLabel', { index: index + 1 })}
+                    className={compact ? 'font-mono' : `${splitField} font-mono tabular-nums`}
+                    min="0"
+                  />
+                )}
+              </div>
+
+              {!compact && noteField}
+              {target && target.currency !== (accountCurrency ?? currency) && (
+                <label className="col-span-full grid min-w-0 gap-1 text-sm text-text-secondary [overflow-wrap:anywhere] @md:grid-cols-subgrid @md:items-center @md:gap-2">
+                  {t('splitForm.otherAmount', { currency: target.currency, account: target.name })}
+                  <NumberInput
+                    calculable
+                    min="0"
+                    className={`${splitField} font-mono tabular-nums`}
+                    placeholder="0.00"
+                    aria-label={t('splitForm.otherAmount', {
+                      currency: target.currency,
+                      account: target.name,
+                    })}
+                    value={String(split.transferAmount ?? '')}
+                    onChange={value =>
+                      handleChangeField(index, 'transferAmount', value || undefined)
+                    }
+                  />
+                </label>
               )}
             </div>
 
-            {!compact && noteField}
+            {!compact && <div className="min-w-0">{tagField}</div>}
             {/* Remove button */}
             {!fixedAmounts && (!compact || splits.length > 2) && (
               <div
                 className={
-                  compact ? 'review-split-remove flex justify-end' : 'flex items-center justify-end'
+                  compact
+                    ? 'review-split-remove flex justify-end'
+                    : 'flex justify-end @md:col-start-2 @md:row-span-2 @md:row-start-1'
                 }
               >
                 <Button
                   type="button"
                   variant="danger-ghost"
-                  size="icon-sm"
+                  size={compact ? 'icon-sm' : 'icon'}
                   onClick={() => handleRemove(index)}
                   aria-label={t('splitForm.removeLabel', { index: index + 1 })}
                   disabled={splits.length <= 2}
@@ -383,24 +415,7 @@ export function SplitTransactionForm({
                 </Button>
               </div>
             )}
-            {target && target.currency !== (accountCurrency ?? currency) && (
-              <label className="col-span-3 grid gap-1 text-sm text-text-secondary sm:grid-cols-2 sm:items-center">
-                {t('splitForm.otherAmount', { currency: target.currency, account: target.name })}
-                <NumberInput
-                  calculable
-                  min="0"
-                  className="font-mono"
-                  placeholder="0.00"
-                  aria-label={t('splitForm.otherAmount', {
-                    currency: target.currency,
-                    account: target.name,
-                  })}
-                  value={String(split.transferAmount ?? '')}
-                  onChange={value => handleChangeField(index, 'transferAmount', value || undefined)}
-                />
-              </label>
-            )}
-            {compact ? (
+            {compact && (
               <SplitLineDetails
                 index={index}
                 summary={[split.description, ...(split.tags ?? [])].filter(Boolean).join(' · ')}
@@ -408,16 +423,28 @@ export function SplitTransactionForm({
                 {noteField}
                 {tagField}
               </SplitLineDetails>
-            ) : (
-              <div className="col-span-3">{tagField}</div>
             )}
           </div>
         );
       })}
 
       {!fixedAmounts && (
-        <div className={compact ? 'flex flex-wrap items-center gap-x-3 py-1' : 'space-y-3'}>
-          <div className="flex items-center gap-1">
+        <div
+          className={
+            compact
+              ? 'flex flex-wrap items-center gap-x-3 py-1'
+              : canDistribute
+                ? 'grid gap-2 @lg:grid-cols-2'
+                : undefined
+          }
+        >
+          <div
+            className={
+              compact
+                ? 'flex items-center gap-1'
+                : 'flex items-center rounded-lg outline-1 outline-dashed -outline-offset-1 outline-border hover:outline-primary'
+            }
+          >
             <Button
               type="button"
               variant="ghost"
@@ -426,21 +453,25 @@ export function SplitTransactionForm({
               className={
                 compact
                   ? 'px-1 text-primary'
-                  : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
+                  : cn(
+                      'min-w-0 flex-1 gap-2 self-stretch text-text-secondary hover:text-primary md:min-h-10',
+                      splits.length <= 2 && 'pl-12 pr-1 md:pl-10 md:pr-2'
+                    )
               }
             >
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus className={compact ? 'mr-2 size-4' : 'size-4'} />
               {t('splitForm.addSplit')}
             </Button>
             {splits.length <= 2 && (
               <HelpTooltip
                 text={t('splitForm.removeDisabledTitle')}
                 descriptionId={minimumHelpId}
+                className={compact ? undefined : 'size-11 md:size-8'}
               />
             )}
           </div>
 
-          {splits.length >= 2 && !isValid && !mixed && (
+          {canDistribute && (
             <Button
               type="button"
               variant="ghost"
@@ -449,7 +480,7 @@ export function SplitTransactionForm({
               className={
                 compact
                   ? 'px-1 text-primary'
-                  : 'w-full border border-dashed border-border hover:border-primary text-text-secondary hover:text-primary'
+                  : 'w-full border border-dashed border-border text-text-secondary hover:border-primary hover:text-primary md:min-h-10'
               }
             >
               {t('splitForm.distribute')}

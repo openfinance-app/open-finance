@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
-import { PayeeSelector } from './PayeeSelector';
+import { PayeeCombobox, PayeeSelector } from './PayeeSelector';
 
 const mockPayees = [
   { id: 1, name: 'Amazon', category: 'shopping', logo: 'amazon.png', active: true },
@@ -43,6 +43,29 @@ describe('PayeeSelector', () => {
     mockLoading = true;
     renderWithProviders(<PayeeSelector value="" onValueChange={vi.fn()} />);
     expect(screen.getByText(/loading payees/i)).toBeInTheDocument();
+  });
+
+  it('offers the existing accented payee instead of creating a duplicate', () => {
+    mockData = [...mockPayees, { ...mockPayees[0], id: 5, name: 'Café Vélo' }];
+    const onValueChange = vi.fn();
+    renderWithProviders(<PayeeSelector onValueChange={onValueChange} allowNone={false} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.change(screen.getByRole('combobox', { name: /search/i }), {
+      target: { value: 'cafe velo' },
+    });
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('option', { name: 'Café Vélo' }));
+    expect(onValueChange).toHaveBeenCalledWith('Café Vélo');
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('finds accented payee suggestions while editing an import', () => {
+    mockData = [{ ...mockPayees[0], name: 'Café Vélo' }];
+    const onValueChange = vi.fn();
+    renderWithProviders(<PayeeCombobox value="" onValueChange={onValueChange} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'velo' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'Café Vélo' }));
+    expect(onValueChange).toHaveBeenCalledWith('Café Vélo');
   });
 
   it('shows error state', () => {

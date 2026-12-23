@@ -335,7 +335,8 @@ export default function SearchResultsPage() {
                       <ResultCard
                         key={`${result.resultType}-${result.id}`}
                         result={result}
-                        query={query}
+                        query={searchResults.query}
+                        isRegex={!!(hasAppliedFilters ? appliedFilters?.regex : filters.regex)}
                         onClick={() => handleResultClick(result)}
                         localizeSubtitle={result => getResultSubtitle(result, t)}
                       />
@@ -363,11 +364,12 @@ export default function SearchResultsPage() {
 interface ResultCardProps {
   result: SearchResult;
   query: string;
+  isRegex: boolean;
   onClick: () => void;
   localizeSubtitle: (result: SearchResult) => string | undefined;
 }
 
-function ResultCard({ result, query, onClick, localizeSubtitle }: ResultCardProps) {
+function ResultCard({ result, query, isRegex, onClick, localizeSubtitle }: ResultCardProps) {
   const { date: formatDate } = useDateFormatter();
 
   const getIcon = (iconName: string) => {
@@ -396,7 +398,7 @@ function ResultCard({ result, query, onClick, localizeSubtitle }: ResultCardProp
       <div className="flex-1 min-w-0">
         <div className="flex flex-col items-stretch gap-1 mb-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
           <h4 className="min-w-0 font-semibold text-text-primary truncate group-hover:text-primary transition-colors">
-            {highlightMatch(result.title, query)}
+            {highlightMatch(result.title, query, isRegex)}
           </h4>
           {result.amount !== undefined && result.amount !== null && (
             <span className="font-semibold text-text-primary flex-shrink-0">
@@ -407,13 +409,13 @@ function ResultCard({ result, query, onClick, localizeSubtitle }: ResultCardProp
 
         {result.subtitle && (
           <div className="text-sm text-text-secondary truncate mb-1">
-            {highlightMatch(localizeSubtitle(result) ?? '', query)}
+            {highlightMatch(localizeSubtitle(result) ?? '', query, isRegex)}
           </div>
         )}
 
         {result.snippet && (
           <div className="text-sm text-text-tertiary truncate mb-2">
-            {highlightMatch(result.snippet, query)}
+            {highlightMatch(result.snippet, query, isRegex)}
           </div>
         )}
 

@@ -22,6 +22,19 @@ describe('TagInput', () => {
     expect(onChange).toHaveBeenCalledWith(['groceries']);
   });
 
+  it('suggests the original accented tag when an unaccented search is corrected', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithProviders(
+      <TagInput value={[]} onChange={onChange} suggestions={['Vélo', 'Courses']} />
+    );
+    await user.type(screen.getByRole('textbox'), 'velox{Backspace}');
+    expect(screen.getByRole('button', { name: 'Vélo' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Courses' })).not.toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith(['Vélo']);
+  });
+
   it('adds a tag by pressing comma', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

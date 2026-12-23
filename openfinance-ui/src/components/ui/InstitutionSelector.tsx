@@ -20,6 +20,7 @@ import { InstitutionIcon } from '@/components/icons/financial-icons';
 import type { Institution } from '@/types/institution';
 import { cn } from '@/lib/utils';
 import { handleSelectSearchKeyDown } from '@/utils/select-keyboard';
+import { createSearchMatcher } from '@/utils/searchMatch';
 
 interface InstitutionSelectorProps {
   id?: string;
@@ -67,16 +68,9 @@ export function InstitutionSelector({
   const [isOpen, setIsOpen] = useState(false);
 
   const matchingIds = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const matches = createSearchMatcher(searchQuery);
     return new Set(
-      (institutions ?? [])
-        .filter(
-          inst =>
-            !normalizedQuery ||
-            inst.name.toLowerCase().includes(normalizedQuery) ||
-            inst.bic?.toLowerCase().includes(normalizedQuery)
-        )
-        .map(inst => inst.id)
+      (institutions ?? []).filter(inst => matches(inst.name, inst.bic)).map(inst => inst.id)
     );
   }, [institutions, searchQuery]);
 

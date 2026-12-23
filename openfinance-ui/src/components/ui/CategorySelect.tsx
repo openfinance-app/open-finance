@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import { markSelectInteraction } from '@/utils/selectClickGuard';
+import { createSearchMatcher, normalizeSearchText } from '@/utils/searchMatch';
 import { useCategoryTree, useCreateCategory } from '@/hooks/useTransactions';
 import { useComboboxNavigation } from '@/hooks/useComboboxNavigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -90,10 +91,11 @@ export function shouldShowCreateInline(
   allowCreateInline: boolean
 ): boolean {
   if (!allowCreateInline) return false;
-  const trimmed = query.trim();
-  if (!trimmed) return false;
-  const lower = trimmed.toLowerCase();
-  return !flatItems.some(({ category }) => category.name.toLowerCase() === lower);
+  const normalized = normalizeSearchText(query);
+  return (
+    !!normalized &&
+    !flatItems.some(({ category }) => normalizeSearchText(category.name) === normalized)
+  );
 }
 
 export function CategorySelect({
@@ -117,36 +119,18 @@ export function CategorySelect({
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
-  // Flatten and filter by search query
+  const flatList = useMemo(() => flattenCategories(categories), [categories]);
   const flatCategories = useMemo(() => {
-    const flattened = flattenCategories(categories);
+    if (!searchQuery.trim()) return flatList;
+    const matches = createSearchMatcher(searchQuery);
+    // The full path includes the category itself as well as all of its ancestors.
+    return flatList.filter(({ category, path }) => matches(path, category.mccCode));
+  }, [flatList, searchQuery]);
 
-    if (!searchQuery.trim()) return flattened;
-
-    const query = searchQuery.toLowerCase();
-    return flattened.filter(
-      ({ category, path }) =>
-        category.name.toLowerCase().includes(query) ||
-        path.toLowerCase().includes(query) ||
-        (category.mccCode && category.mccCode.toLowerCase().includes(query))
-    );
-  }, [categories, searchQuery]);
-
-  // Find selected category
-  const selectedCategory = useMemo(() => {
-    if (!value) return null;
-    const findInTree = (cats: CategoryTreeNode[]): CategoryTreeNode | null => {
-      for (const cat of cats) {
-        if (cat.id === value) return cat;
-        if (cat.subcategories) {
-          const found = findInTree(cat.subcategories);
-          if (found) return found;
-        }
-      }
-      return null;
-    };
-    return findInTree(categories);
-  }, [value, categories]);
+  const selectedCategory = useMemo(
+    () => flatList.find(({ category }) => category.id === value)?.category,
+    [flatList, value]
+  );
 
   const selectItem = (categoryId: number | undefined) => {
     onValueChange(categoryId);
@@ -246,7 +230,7 @@ export function CategorySelect({
               className
             )}
           >
-            <span className="flex-1 truncate text-left">
+            <span className="@container min-w-0 flex-1 truncate text-left">
               {selectedCategory ? (
                 <span className="flex items-center gap-2">
                   <span
@@ -255,8 +239,10 @@ export function CategorySelect({
                   >
                     {selectedCategory.icon || <FolderOpen size={12} />}
                   </span>
-                  <span>{selectedCategory.name}</span>
-                  <span className="text-xs text-text-tertiary">
+                  <span className="truncate" title={selectedCategory.name}>
+                    {selectedCategory.name}
+                  </span>
+                  <span className="hidden shrink-0 text-xs text-text-tertiary @xs:inline">
                     (
                     {t('categories:transactionCount', {
                       count: selectedCategory.transactionCount || 0,
@@ -268,7 +254,7 @@ export function CategorySelect({
                 <span className="text-text-muted">{placeholder}</span>
               )}
             </span>
-            <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
+            <ChevronDown className="ml-1 size-4 shrink-0 opacity-50" />
           </button>
         </PopoverTrigger>
         {/* Pointer-blocking overlay while creating */}
@@ -400,7 +386,7 @@ export function CategorySelect({
           {/* Empty State */}
           {!isLoading && flatCategories.length === 0 && !showCreateInline && (
             <div className="p-4 text-center text-sm text-text-tertiary">
-              {searchQuery ? 'No matching categories' : 'No categories available'}
+              {t(searchQuery.trim() ? 'empty.noMatch' : 'empty.noCategories')}
             </div>
           )}
 
@@ -475,12 +461,9 @@ export function CategoryCombobox({
   const flatList = useMemo(() => flattenCategories(categories), [categories]);
 
   const filtered = useMemo(() => {
-    const q = inputValue.trim().toLowerCase();
-    if (!q) return flatList.slice(0, 30);
-    return flatList.filter(
-      ({ category, path }) =>
-        category.name.toLowerCase().includes(q) || path.toLowerCase().includes(q)
-    );
+    if (!inputValue.trim()) return flatList.slice(0, 30);
+    const matches = createSearchMatcher(inputValue);
+    return flatList.filter(({ path }) => matches(path));
   }, [flatList, inputValue]);
 
   const selectCategory = (id: string): void => {

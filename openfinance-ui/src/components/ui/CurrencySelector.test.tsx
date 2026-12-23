@@ -157,7 +157,7 @@ describe('CurrencySelector', () => {
     expect(screen.getByRole('button')).toBeDisabled();
   });
 
-  it('filters currencies by search query', async () => {
+  it.each(['euro', 'Éuro'])('filters currencies by search query %s', async query => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} />);
 
@@ -168,10 +168,11 @@ describe('CurrencySelector', () => {
     });
 
     const searchInput = screen.getByRole('combobox');
-    await user.type(searchInput, 'euro');
+    await user.type(searchInput, query);
 
     await waitFor(() => {
       expect(screen.getByText('EUR')).toBeInTheDocument();
+      expect(screen.queryByText('USD')).not.toBeInTheDocument();
     });
   });
 

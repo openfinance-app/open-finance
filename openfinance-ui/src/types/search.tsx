@@ -1,4 +1,5 @@
 import type { AmountCurrencyMode } from '@/types/amount-filter';
+import { searchMatchRanges } from '@/utils/searchMatch';
 /**
  * Search-related types for global search functionality
  */
@@ -216,17 +217,22 @@ export const getResultRoute = (result: SearchResult): string => {
 /**
  * Helper function to highlight matching keywords in text
  */
-export const highlightMatch = (text: string, query: string): React.ReactNode => {
+export const highlightMatch = (text: string, query: string, isRegex = false): React.ReactNode => {
   if (!query || !text) return text;
 
-  const parts = text.split(new RegExp(`(${query})`, 'gi'));
-  return parts.map((part, index) =>
-    part.toLowerCase() === query.toLowerCase() ? (
-      <mark key={index} className="bg-yellow-300/50 font-semibold">
-        {part}
+  const ranges = searchMatchRanges(text, query, isRegex);
+  if (!ranges.length) return text;
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  for (const { start, end } of ranges) {
+    if (start > cursor) parts.push(text.slice(cursor, start));
+    parts.push(
+      <mark key={start} className="bg-primary/20 font-semibold text-text-primary">
+        {text.slice(start, end)}
       </mark>
-    ) : (
-      part
-    )
-  );
+    );
+    cursor = end;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
 };

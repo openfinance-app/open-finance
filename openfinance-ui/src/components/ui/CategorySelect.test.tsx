@@ -20,7 +20,7 @@ import { server } from '@/test/mocks/server';
 import { http, HttpResponse } from 'msw';
 import { mockAuthentication, renderWithProviders as render } from '@/test/test-utils';
 import { vi, describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { CategorySelect, shouldShowCreateInline } from './CategorySelect';
+import { CategoryCombobox, CategorySelect, shouldShowCreateInline } from './CategorySelect';
 import * as useTransactionsModule from '@/hooks/useTransactions';
 import type { CategoryTreeNode } from '@/types/transaction';
 
@@ -327,7 +327,7 @@ describe('CategorySelect', () => {
       });
     });
 
-    it('shows "No categories available" when categories list is empty and no search', async () => {
+    it('shows the empty directory message when there are no categories or search', async () => {
       mockUseCategoryTree.mockReturnValue(loadedResult([]));
 
       renderSelect();
@@ -336,7 +336,7 @@ describe('CategorySelect', () => {
       fireEvent.click(trigger);
 
       await waitFor(() => {
-        expect(screen.getByText('No categories available')).toBeInTheDocument();
+        expect(screen.getByText('No categories yet')).toBeInTheDocument();
       });
     });
 
@@ -562,6 +562,34 @@ describe('Category selection and concurrent inline creation', () => {
     vi.clearAllMocks();
     mockUseCategoryTree.mockReturnValue(loadedResult());
   });
+
+  it('finds an accented category and its children without offering a duplicate', () => {
+    mockUseCategoryTree.mockReturnValue(
+      loadedResult([{ ...mockExpenseRoot, name: 'Vélo' }, mockIncomeRoot])
+    );
+    const { onValueChange } = renderSelect({
+      allowCreateInline: true,
+      searchPlaceholder: 'Find category',
+    });
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find category' }), {
+      target: { value: ' velo ' },
+    });
+    expect(screen.getByRole('option', { name: /Groceries/ })).toBeVisible();
+    expect(screen.queryByRole('option', { name: /Salary|Create/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /Vélo/ }));
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('returns the original category name and id from an unaccented import search', () => {
+    mockUseCategoryTree.mockReturnValue(loadedResult([{ ...mockIncomeRoot, name: 'Vélo' }]));
+    const onValueChange = vi.fn();
+    render(<CategoryCombobox value="" onValueChange={onValueChange} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'VELO' } });
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'Vélo' }));
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('Vélo', 2);
+  });
+
   it.each([
     [1, 'Shopping'],
     [3, 'Groceries'],

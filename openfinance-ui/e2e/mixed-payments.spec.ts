@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { loginWithRetry, registerWithRetry } from './helpers/auth';
 
-for (const language of ['en', 'fr']) {
+for (const { language, width } of [
+  { language: 'en', width: 1280 },
+  { language: 'fr', width: 390 },
+]) {
   test.describe(`mixed payment (${language})`, () => {
     const fr = language === 'fr';
-    test.use({ viewport: { width: fr ? 390 : 1280, height: 900 } });
+    test.use({ viewport: { width, height: 900 } });
     test('split a debit and edit the same payment from the receiving account', async ({
       page,
     }, info) => {
@@ -55,6 +58,7 @@ for (const language of ['en', 'fr']) {
         });
       const bank = await account('Checking');
       const deposit = await account('Deposit');
+      const bike = await api('/categories', { name: 'Vélo', color: '#45a191' });
       const tx = await api('/transactions', {
         accountId: bank.id,
         type: 'EXPENSE',
@@ -110,6 +114,34 @@ for (const language of ['en', 'fr']) {
           exact: true,
         })
         .click();
+      const category = form.getByLabel(fr ? 'Catégorie de la ventilation 1' : 'Split 1 category');
+      const kind = form.getByLabel(fr ? 'Type de la ventilation 1' : 'Split 1 type');
+      const note = form.getByLabel(fr ? 'Description de la ventilation 1' : 'Split 1 description');
+      await expect(category).toBeVisible();
+      const [typeBounds, categoryBounds, amountBounds, noteBounds] = await Promise.all(
+        [kind, category, amount(1), note].map(field =>
+          field.evaluate(element => {
+            const { left, right, top } = element.getBoundingClientRect();
+            return { left, right, top };
+          })
+        )
+      );
+      expect(amountBounds).toMatchObject({ left: typeBounds.left, right: typeBounds.right });
+      expect(noteBounds).toMatchObject({ left: categoryBounds.left, right: categoryBounds.right });
+      if (width === 390) {
+        expect(categoryBounds.top).toBeGreaterThan(typeBounds.top);
+        expect(noteBounds.top).toBeGreaterThan(amountBounds.top);
+      } else {
+        expect(categoryBounds.top).toBe(typeBounds.top);
+        expect(noteBounds.top).toBe(amountBounds.top);
+      }
+
+      await category.click();
+      await page
+        .getByRole('combobox', { name: fr ? /Rechercher des catégories/ : /Search categories/ })
+        .fill('velo');
+      await page.getByRole('option', { name: /Vélo/ }).click();
+      await expect(category).toContainText('Vélo');
       await amount(1).fill('20');
       await form
         .getByLabel(fr ? 'Type de la ventilation 2' : 'Split 2 type')
@@ -123,6 +155,7 @@ for (const language of ['en', 'fr']) {
       await page.screenshot({ path: info.outputPath('mixed-payment.png') });
       await save();
       const saved = await api('/transactions/' + tx.id);
+      expect(saved.splits[0].categoryId).toBe(bike.id);
       const mirror = saved.splits[1].transferTransactionId;
       expect(mirror).toBeGreaterThan(0);
       expect(Number((await api('/accounts/' + deposit.id)).ownBalance)).toBe(700);

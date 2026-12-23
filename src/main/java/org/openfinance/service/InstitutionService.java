@@ -1,6 +1,7 @@
 package org.openfinance.service;
 
 import java.util.List;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.InstitutionRequest;
@@ -8,6 +9,7 @@ import org.openfinance.dto.InstitutionResponse;
 import org.openfinance.entity.Institution;
 import org.openfinance.exception.InstitutionNotFoundException;
 import org.openfinance.repository.InstitutionRepository;
+import org.openfinance.util.RegexSearchUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -121,7 +123,9 @@ public class InstitutionService {
     @Transactional(readOnly = true)
     public List<InstitutionResponse> searchInstitutions(String query, Long userId) {
         log.debug("Searching institutions by name: {} for user: {}", query, userId);
-        return institutionRepository.searchByNameAndUser(query, userId).stream()
+        Predicate<String> matches = RegexSearchUtil.pickerMatcher(query);
+        return institutionRepository.findAllByUser(userId).stream()
+                .filter(institution -> matches.test(institution.getName()))
                 .map(this::toResponse)
                 .toList();
     }

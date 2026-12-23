@@ -1,6 +1,7 @@
 package org.openfinance.service;
 
 import java.util.List;
+import java.util.function.Predicate;
 import org.openfinance.dto.TransactionSplitResponse;
 import org.openfinance.entity.Transaction;
 import org.openfinance.util.RegexSearchUtil;
@@ -12,23 +13,16 @@ final class TransactionSearchText {
     static boolean matches(
             Transaction transaction,
             List<TransactionSplitResponse> splits,
-            String query,
-            boolean regex) {
-        return RegexSearchUtil.matches(transaction.getDescription(), query, regex)
-                || RegexSearchUtil.matches(transaction.getNotes(), query, regex)
-                || RegexSearchUtil.matches(transaction.getPayee(), query, regex)
-                || RegexSearchUtil.matches(transaction.getTags(), query, regex)
+            Predicate<String> matches) {
+        return matches.test(transaction.getDescription())
+                || matches.test(transaction.getNotes())
+                || matches.test(transaction.getPayee())
+                || matches.test(transaction.getTags())
                 || splits.stream()
                         .anyMatch(
                                 split ->
-                                        RegexSearchUtil.matches(
-                                                        split.getDescription(), query, regex)
-                                                || split.getTags().stream()
-                                                        .anyMatch(
-                                                                tag ->
-                                                                        RegexSearchUtil.matches(
-                                                                                tag, query,
-                                                                                regex)));
+                                        matches.test(split.getDescription())
+                                                || split.getTags().stream().anyMatch(matches));
     }
 
     static boolean matchesTags(

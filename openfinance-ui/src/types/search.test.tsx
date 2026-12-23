@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import {
   getResultTypeDisplayName,
   getResultTypeIcon,
@@ -73,6 +74,24 @@ describe('getResultRoute', () => {
 });
 
 describe('highlightMatch', () => {
+  beforeEach(() => {
+    mockAuthentication();
+  });
+
+  it('marks original spans including combining accents and literal punctuation', () => {
+    const text = 'Été [Ve\u0301lo] et [VÉLO]';
+    const { container } = renderWithProviders(<p>{highlightMatch(text, '[velo]')}</p>);
+    expect(container.querySelector('p')?.textContent).toBe(text);
+    expect(Array.from(container.querySelectorAll('mark'), mark => mark.textContent)).toEqual([
+      '[Ve\u0301lo]',
+      '[VÉLO]',
+    ]);
+  });
+
+  it('treats unmatched brackets as plain text', () => {
+    expect(() => highlightMatch('Vélo (occasion)', 'velo (')).not.toThrow();
+  });
+
   it('returns text unchanged when no query', () => {
     expect(highlightMatch('hello world', '')).toBe('hello world');
   });

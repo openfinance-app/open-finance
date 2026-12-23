@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import { PayeeLabel } from '@/components/ui/PayeeLabel';
 import { markSelectInteraction } from '@/utils/selectClickGuard';
+import { createSearchMatcher, normalizeSearchText } from '@/utils/searchMatch';
 import { useActivePayees, useFindOrCreatePayee } from '@/hooks/usePayees';
 import { useComboboxNavigation } from '@/hooks/useComboboxNavigation';
 import { Loader2, Search, User, ChevronDown, Check } from 'lucide-react';
@@ -68,11 +69,9 @@ function shouldShowUseNew(
   allowNewPayee: boolean
 ): boolean {
   if (!allowNewPayee) return false;
-  const trimmed = query.trim();
-  if (!trimmed) return false;
   if (!payees) return false;
-  const lower = trimmed.toLowerCase();
-  return !payees.some(p => p.name.toLowerCase() === lower);
+  const normalized = normalizeSearchText(query);
+  return !!normalized && !payees.some(p => normalizeSearchText(p.name) === normalized);
 }
 
 export function PayeeSelector({
@@ -99,10 +98,8 @@ export function PayeeSelector({
   const groupedPayees = useMemo(() => {
     if (!payees) return {};
 
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    const filtered = normalizedQuery
-      ? payees.filter(p => p.name.toLowerCase().includes(normalizedQuery))
-      : payees;
+    const matches = createSearchMatcher(searchQuery);
+    const filtered = payees.filter(p => matches(p.name));
 
     // Group by category
     const groups: Record<string, Payee[]> = {};
@@ -420,9 +417,9 @@ export function PayeeCombobox({
   }, [value]);
 
   const filtered = useMemo(() => {
-    const q = inputValue.trim().toLowerCase();
-    if (!q) return payees.slice(0, 20);
-    return payees.filter(p => p.name.toLowerCase().includes(q));
+    if (!inputValue.trim()) return payees.slice(0, 20);
+    const matches = createSearchMatcher(inputValue);
+    return payees.filter(p => matches(p.name));
   }, [payees, inputValue]);
 
   const selectPayee = (id: string): void => {

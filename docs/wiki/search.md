@@ -18,7 +18,7 @@ The Global Search feature lets you find any financial record — transactions, a
 
 Click the search bar at the top of the screen and type a keyword. Results are grouped by type (transactions, accounts, assets, liabilities, properties) and appear instantly.
 
-Example: searching for “Netflix” will return all transactions, payees, and accounts mentioning Netflix.
+Keyword searches ignore case and accents. For example, typing `velo` finds both “Vélo” and “velo” and keeps the original spelling in the results. Turn on regular expressions to match a specific pattern, including its accents.
 
 ---
 

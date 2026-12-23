@@ -13,7 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +34,7 @@ import org.openfinance.entity.Category;
 import org.openfinance.entity.Liability;
 import org.openfinance.entity.RealEstateProperty;
 import org.openfinance.entity.RecurringTransaction;
+import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
 import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
@@ -42,6 +45,7 @@ import org.openfinance.repository.RealEstateRepository;
 import org.openfinance.repository.RecurringTransactionRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.util.AmountComparison;
+import org.openfinance.util.RegexSearchUtil;
 import org.springframework.stereotype.Service;
 
 /**
@@ -50,19 +54,15 @@ import org.springframework.stereotype.Service;
  * <p>This service provides unified search across:
  *
  * <ul>
- *   <li>Transactions - using FTS5 full-text search on descriptions and notes
+ *   <li>Transactions - searching descriptions, notes, tags, payees and split text
  *   <li>Accounts - searching by name
  *   <li>Assets - searching by name and ticker symbol
  *   <li>Real Estate - searching by name and address
  *   <li>Liabilities - searching by name
  * </ul>
  *
- * <p><strong>Full-Text Search:</strong> Uses SQLite FTS5 extension for efficient keyword search.
- * Supports boolean operators (AND, OR, NOT), phrase queries, and prefix matching.
- *
- * <p><strong>Security:</strong> All searches are scoped to the authenticated user. FTS table stores
- * decrypted text for search functionality, but database file encryption (SQLCipher) protects data
- * at rest.
+ * <p>Searches are scoped to the authenticated user. Keyword matching runs on decrypted fields in
+ * memory and uses the user's token index for additional partial transaction matches.
  *
  * <p>Task: TASK-12.4.2
  *
@@ -96,12 +96,11 @@ public class SearchService {
     /**
      * Performs a global search across all financial entities.
      *
-     * <p>Searches transactions using FTS5 full-text search and other entities using LIKE queries.
-     * Results are ranked by relevance and grouped by entity type.
+     * <p>Match the user's full keyword across entity types before filling any remaining places with
+     * partial transaction matches from the token index.
      *
      * @param userId User ID performing the search
-     * @param query Search query string (supports FTS5 syntax for transactions)
-     * @param encryptionKey User's encryption key for decrypting sensitive fields
+     * @param query Literal keyword or regular expression
      * @param limit Maximum number of results to return (default 50, max 100)
      * @param regex when true, treat {@code query} as a case-insensitive regular expression
      * @return GlobalSearchResponse containing grouped search results with metadata
@@ -129,7 +128,7 @@ public class SearchService {
         java.time.Clock calendar = org.openfinance.util.ReportingClock.current();
 
         // Search across all entity types in parallel
-        CompletableFuture<List<SearchResultDto>> transactionsFuture =
+        CompletableFuture<TransactionMatches> transactionsFuture =
                 CompletableFuture.supplyAsync(
                         () ->
                                 withEncryptionKey(
@@ -205,7 +204,8 @@ public class SearchService {
         // Combine results
         List<SearchResultDto> allResults = new ArrayList<>();
         try {
-            allResults.addAll(transactionsFuture.get());
+            TransactionMatches transactions = transactionsFuture.get();
+            allResults.addAll(transactions.direct());
             allResults.addAll(accountsFuture.get());
             allResults.addAll(assetsFuture.get());
             allResults.addAll(realEstateFuture.get());
@@ -213,6 +213,7 @@ public class SearchService {
             allResults.addAll(budgetsFuture.get());
             allResults.addAll(recurringFuture.get());
             allResults.addAll(categoriesFuture.get());
+            allResults.addAll(transactions.partial());
         } catch (Exception e) {
             log.error("Error gathering search results", e);
         }
@@ -442,27 +443,22 @@ public class SearchService {
         try {
             // Encrypted fields prevent SQL-level FTS/LIKE search.
             // Fetch via JPA (which decrypts transparently) and filter in Java.
-            List<org.openfinance.entity.Transaction> transactions =
+            List<Transaction> transactions =
                     transactionRepository.findByUserId(userId).stream()
                             .filter(t -> !Boolean.TRUE.equals(t.getIsDeleted()))
                             .toList();
 
-            String lowerQuery = request.getQuery().toLowerCase();
-            boolean regex = request.isRegex();
+            Predicate<String> keyword =
+                    RegexSearchUtil.matcher(request.getQuery(), request.isRegex());
             Map<Long, List<TransactionSplitResponse>> splits =
                     transactionSplitService.getSplitsForTransactions(
-                            transactions.stream()
-                                    .map(org.openfinance.entity.Transaction::getId)
-                                    .toList());
+                            transactions.stream().map(Transaction::getId).toList());
 
             return transactions.stream()
                     .filter(
                             t ->
                                     TransactionSearchText.matches(
-                                            t,
-                                            splits.getOrDefault(t.getId(), List.of()),
-                                            request.getQuery(),
-                                            regex))
+                                            t, splits.getOrDefault(t.getId(), List.of()), keyword))
                     .filter(
                             t -> {
                                 if (request.getAccountIds() != null
@@ -539,7 +535,7 @@ public class SearchService {
                                     request.getAmountCurrencyMode(),
                                     currencyConversionHelper))
                     .limit(limit)
-                    .map(t -> buildTransactionSearchResult(t, lowerQuery))
+                    .map(t -> buildTransactionSearchResult(t, request.getQuery()))
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
 
@@ -728,59 +724,53 @@ public class SearchService {
         }
     }
 
-    /**
-     * Searches transactions by keyword matching on decrypted fields.
-     *
-     * <p>Since description, notes, tags, and payee are encrypted, FTS5 cannot be used. Fetches all
-     * user transactions via JPA (which decrypts transparently) and filters in Java.
-     *
-     * @param userId User ID to filter results
-     * @param query Search query
-     * @param encryptionKey User's encryption key (unused — kept for API compat)
-     * @param limit Maximum results
-     * @return List of transaction search results
-     */
-    private List<SearchResultDto> searchTransactions(
+    private record TransactionMatches(
+            List<SearchResultDto> direct, List<SearchResultDto> partial) {}
+
+    private TransactionMatches searchTransactions(
             Long userId, String query, int limit, boolean regex) {
         try {
-            String lowerQuery = query.toLowerCase();
-            Map<Long, org.openfinance.entity.Transaction> matches = new LinkedHashMap<>();
-            indexedTransactions(userId, query, limit, regex)
-                    .forEach(transaction -> matches.put(transaction.getId(), transaction));
+            Predicate<String> keyword = RegexSearchUtil.matcher(query, regex);
+            List<Transaction> indexed = indexedTransactions(userId, query, limit, regex);
 
-            // Parent tokens do not index split text. Always include decrypted split matches.
-            List<org.openfinance.entity.Transaction> transactions =
+            // Older tokens may retain accents and parent tokens do not cover split text.
+            List<Transaction> transactions =
                     transactionRepository.findByUserId(userId).stream()
                             .filter(t -> !Boolean.TRUE.equals(t.getIsDeleted()))
                             .toList();
             Map<Long, List<TransactionSplitResponse>> splits =
                     transactionSplitService.getSplitsForTransactions(
-                            transactions.stream()
-                                    .map(org.openfinance.entity.Transaction::getId)
-                                    .toList());
-            transactions.stream()
+                            transactions.stream().map(Transaction::getId).toList());
+            Map<Long, Transaction> matches = new LinkedHashMap<>();
+            Stream.concat(indexed.stream(), transactions.stream())
                     .filter(
                             t ->
                                     TransactionSearchText.matches(
-                                            t,
-                                            splits.getOrDefault(t.getId(), List.of()),
-                                            query,
-                                            regex))
+                                            t, splits.getOrDefault(t.getId(), List.of()), keyword))
                     .forEach(t -> matches.putIfAbsent(t.getId(), t));
-
-            return matches.values().stream()
-                    .limit(limit)
-                    .map(t -> buildTransactionSearchResult(t, lowerQuery))
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toList());
+            List<SearchResultDto> direct =
+                    transactionResults(matches.values().stream(), query, limit);
+            Stream<Transaction> partial =
+                    indexed.stream().filter(t -> !matches.containsKey(t.getId()));
+            return new TransactionMatches(
+                    direct, transactionResults(partial, query, limit - direct.size()));
 
         } catch (Exception e) {
             log.error("Error searching transactions for user {}", userId, e);
-            return Collections.emptyList();
+            return new TransactionMatches(List.of(), List.of());
         }
     }
 
-    private List<org.openfinance.entity.Transaction> indexedTransactions(
+    private List<SearchResultDto> transactionResults(
+            Stream<Transaction> transactions, String query, int limit) {
+        return transactions
+                .limit(limit)
+                .map(t -> buildTransactionSearchResult(t, query))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private List<Transaction> indexedTransactions(
             Long userId, String query, int limit, boolean regex) {
         SecretKey contextKey = org.openfinance.security.EncryptionContext.getKey();
         if (regex || contextKey == null) return List.of();
@@ -794,7 +784,7 @@ public class SearchService {
     }
 
     private boolean matchesAccountText(Account account, String query, boolean regex) {
-        return org.openfinance.util.RegexSearchUtil.matchesAny(
+        return RegexSearchUtil.matchesAny(
                 query,
                 regex,
                 account.getName(),
@@ -804,7 +794,7 @@ public class SearchService {
     }
 
     private boolean matchesAssetText(Asset asset, String query, boolean regex) {
-        return org.openfinance.util.RegexSearchUtil.matchesAny(
+        return RegexSearchUtil.matchesAny(
                 query,
                 regex,
                 asset.getName(),
@@ -929,7 +919,7 @@ public class SearchService {
                                     String decryptedName = property.getName();
                                     String decryptedAddress = property.getAddress();
 
-                                    if (org.openfinance.util.RegexSearchUtil.matchesAny(
+                                    if (RegexSearchUtil.matchesAny(
                                             query,
                                             regex,
                                             decryptedName,
@@ -982,7 +972,7 @@ public class SearchService {
                                 try {
                                     String decryptedName = liability.getName();
 
-                                    if (org.openfinance.util.RegexSearchUtil.matchesAny(
+                                    if (RegexSearchUtil.matchesAny(
                                             query, regex, decryptedName, liability.getNotes())) {
 
                                         BigDecimal currentBalance =
@@ -1035,12 +1025,8 @@ public class SearchService {
                                     categoryName = category.getName();
                                     String period = budget.getPeriod().name();
 
-                                    if (org.openfinance.util.RegexSearchUtil.matches(
-                                                    notes, query, regex)
-                                            || org.openfinance.util.RegexSearchUtil.matches(
-                                                    categoryName, query, regex)
-                                            || org.openfinance.util.RegexSearchUtil.matches(
-                                                    period, query, regex)) {
+                                    if (RegexSearchUtil.matchesAny(
+                                            query, regex, notes, categoryName, period)) {
 
                                         BigDecimal amount = new BigDecimal(budget.getAmount());
 
@@ -1089,7 +1075,7 @@ public class SearchService {
                                     String description = rt.getDescription();
                                     String notes = rt.getNotes();
 
-                                    if (org.openfinance.util.RegexSearchUtil.matchesAny(
+                                    if (RegexSearchUtil.matchesAny(
                                             query, regex, description, notes, rt.getPayee())) {
 
                                         return SearchResultDto.builder()
@@ -1143,8 +1129,7 @@ public class SearchService {
                                     String name;
                                     name = category.getName();
 
-                                    if (org.openfinance.util.RegexSearchUtil.matches(
-                                            name, query, regex)) {
+                                    if (RegexSearchUtil.matches(name, query, regex)) {
                                         return SearchResultDto.builder()
                                                 .resultType(SearchResultType.CATEGORY)
                                                 .id(category.getId())
@@ -1203,8 +1188,7 @@ public class SearchService {
     }
 
     /** Builds a SearchResultDto from a Transaction entity. */
-    private SearchResultDto buildTransactionSearchResult(
-            org.openfinance.entity.Transaction t, String query) {
+    private SearchResultDto buildTransactionSearchResult(Transaction t, String query) {
         try {
             String desc = t.getDescription() != null ? t.getDescription() : "No description";
             String notes = t.getNotes();
@@ -1246,13 +1230,12 @@ public class SearchService {
         }
 
         // Try to find query in text and show context
-        String lowerText = text.toLowerCase();
-        String lowerQuery = query.toLowerCase().split("\\s+")[0]; // Use first word
-        int index = lowerText.indexOf(lowerQuery);
+        String firstWord = query.strip().split("\\s+", 2)[0];
+        int index = RegexSearchUtil.literalIndexOf(text, firstWord);
 
         if (index >= 0) {
             int start = Math.max(0, index - 30);
-            int end = Math.min(text.length(), index + lowerQuery.length() + 70);
+            int end = Math.min(text.length(), index + firstWord.length() + 70);
             String snippet = text.substring(start, end);
             return (start > 0 ? "..." : "") + snippet + (end < text.length() ? "..." : "");
         }

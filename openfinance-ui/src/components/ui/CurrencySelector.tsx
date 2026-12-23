@@ -1,4 +1,4 @@
-import { getCurrencyDisplayName } from '@/utils/currency';
+import { filterCurrencies, getCurrencyDisplayName } from '@/utils/currency';
 /**
  * CurrencySelector component
  * Sprint 6 - Task 6.2.11: Multi-currency support
@@ -104,15 +104,7 @@ export function CurrencySelector({
     ? (currencies ?? [])
     : (currencies?.filter((c: Currency) => c.isActive) ?? []);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleCurrencies = normalizedQuery
-    ? baseCurrencies.filter((currency: Currency) => {
-        const translatedName = getCurrencyDisplayName(currency, t);
-        return [currency.code, translatedName, currency.name, currency.symbol]
-          .filter(Boolean)
-          .some(v => v.toLowerCase().includes(normalizedQuery));
-      })
-    : baseCurrencies;
+  const visibleCurrencies = filterCurrencies(baseCurrencies, searchQuery, t);
 
   const selectedCurrency = value ? currencies?.find((c: Currency) => c.code === value) : undefined;
 
@@ -323,15 +315,7 @@ export function CurrencySelectorCompact({
     }
   }, [open]);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleCurrencies = normalizedQuery
-    ? (currencies ?? []).filter((currency: Currency) => {
-        const translatedName = getCurrencyDisplayName(currency, t);
-        return [currency.code, translatedName, currency.name, currency.symbol]
-          .filter(Boolean)
-          .some(v => v.toLowerCase().includes(normalizedQuery));
-      })
-    : (currencies ?? []);
+  const visibleCurrencies = filterCurrencies(currencies ?? [], searchQuery, t);
 
   const selectedCurrency = value ? currencies?.find((c: Currency) => c.code === value) : undefined;
 

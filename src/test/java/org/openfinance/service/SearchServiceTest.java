@@ -574,6 +574,38 @@ class SearchServiceTest {
     }
 
     @Test
+    void literalMatchesFromOlderRecordsRankAheadOfPartialTokenHits() {
+        SecretKey key = new SecretKeySpec(new byte[32], "AES");
+        EncryptionContext.setKey(key);
+        when(tokens.deriveSearchKey(key)).thenReturn(key);
+        when(tokens.search(eq(USER_ID), eq("TRANSACTION"), eq("velo"), eq(key), anyInt()))
+                .thenReturn(List.of(1L));
+        Transaction partial = transaction(1L);
+        partial.setDescription("Travel");
+        Transaction bike = transaction(2L);
+        bike.setDescription("Vélo");
+        when(transactions.findById(1L)).thenReturn(Optional.of(partial));
+        when(transactions.findByUserId(USER_ID)).thenReturn(List.of(partial, bike));
+        when(categories.findByUserId(USER_ID))
+                .thenReturn(List.of(Category.builder().id(3L).name("Vélo").build()));
+
+        assertThat(
+                        service.globalSearch(USER_ID, "velo", 1, false)
+                                .getResultsByType()
+                                .get("TRANSACTION"))
+                .extracting(SearchResultDto::getId)
+                .containsExactly(2L);
+        assertThat(service.globalSearch(USER_ID, "velo", 2, false).getResultsByType())
+                .containsOnlyKeys("TRANSACTION", "CATEGORY");
+        assertThat(
+                        service.globalSearch(USER_ID, "velo", 10, false)
+                                .getResultsByType()
+                                .get("TRANSACTION"))
+                .extracting(SearchResultDto::getId)
+                .containsExactly(2L, 1L);
+    }
+
+    @Test
     void regexBypassesTheTokenIndexAndInvalidPatternsReturnNoMatches() {
         EncryptionContext.setKey(new SecretKeySpec(new byte[32], "AES"));
         when(transactions.findByUserId(USER_ID)).thenReturn(List.of(transaction(1L)));
@@ -581,6 +613,19 @@ class SearchServiceTest {
         assertThat(service.globalSearch(USER_ID, "^TR.P", 10, true).getTotalResults()).isEqualTo(1);
         assertThat(service.globalSearch(USER_ID, "[", 10, true).getTotalResults()).isZero();
         verifyNoInteractions(tokens);
+    }
+
+    @Test
+    void snippetsKeepTheOriginalSpellingAfterAccentedText() {
+        Transaction transaction = transaction(1L);
+        transaction.setDescription("Re\u0301gle\u0301 ".repeat(60) + "Vélo de ville");
+        when(transactions.findByUserId(USER_ID)).thenReturn(List.of(transaction));
+
+        for (boolean advanced : List.of(false, true)) {
+            SearchResultDto found =
+                    result(search("velo", 10, advanced), SearchResultType.TRANSACTION);
+            assertThat(found.getSnippet()).startsWith("...").endsWith("Vélo de ville");
+        }
     }
 
     @Test

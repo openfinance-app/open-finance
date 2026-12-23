@@ -33,6 +33,7 @@ import type {
 import { PropertyType, getPropertyTypeName } from '@/types/realEstate';
 import { isValidDecimalString } from '@/utils/money';
 import { apiErrorMessage } from '@/utils/api-error';
+import { createSearchMatcher } from '@/utils/searchMatch';
 
 interface Props {
   initialAssetId?: number;
@@ -80,9 +81,8 @@ function ConversionFlow({ initialAssetId, onClose, onConverted }: Props) {
   const [selected, setSelected] = useState(initialAssetId);
   const [search, setSearch] = useState('');
   const [source, setSource] = useState<PropertyConversionCandidate | null>(null);
-  const filtered = (query.data ?? []).filter(item =>
-    `${item.name} ${item.accountName}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())
-  );
+  const matches = createSearchMatcher(search);
+  const filtered = (query.data ?? []).filter(item => matches(`${item.name} ${item.accountName}`));
   const candidate = query.data?.find(item => item.assetId === selected);
 
   if (source)

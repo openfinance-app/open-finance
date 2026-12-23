@@ -99,6 +99,20 @@ describe('useSearch hooks', () => {
       expect(result.current.fetchStatus).toBe('idle');
     });
 
+    it('loads the full results page even when the same keyword is cached by the top bar', async () => {
+      mockedApiClient.get
+        .mockResolvedValueOnce({ data: { ...mockSearchResponse, query: 'velo', limit: 50 } })
+        .mockResolvedValueOnce({ data: { ...mockSearchResponse, query: 'velo', limit: 100 } });
+
+      const { result, rerender } = renderHook((limit: number) => useGlobalSearch('velo', limit), {
+        wrapper,
+        initialProps: 50,
+      });
+      await waitFor(() => expect(result.current.data?.limit).toBe(50));
+      rerender(100);
+      await waitFor(() => expect(result.current.data?.limit).toBe(100));
+    });
+
     it('should pass custom limit parameter', async () => {
       mockedApiClient.get.mockResolvedValue({ data: mockSearchResponse });
 
