@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openfinance.dto.InvestmentMovementRequest;
 import org.openfinance.dto.TransactionResponse;
 import org.openfinance.dto.TransferUpdateRequest;
 import org.openfinance.entity.Account;
@@ -160,7 +161,9 @@ class TransferUpdateBoundaryTest {
                 "destination-account",
                 "amount",
                 "currency",
-                "date",
+                "date-and-amount",
+                "date-and-investment",
+                "missing-date",
                 "missing-original",
                 "original-amount",
                 "original-currency",
@@ -177,7 +180,20 @@ class TransferUpdateBoundaryTest {
             case "destination-account" -> request.setToAccountId(3L);
             case "amount" -> request.setAmount(new BigDecimal("100.01"));
             case "currency" -> request.setCurrency("USD");
-            case "date" -> request.setDate(DATE.plusDays(1));
+            case "date-and-amount" -> {
+                request.setDate(DATE.plusDays(1));
+                request.setAmount(new BigDecimal("100.01"));
+            }
+            case "date-and-investment" -> {
+                request.setDate(DATE.plusDays(1));
+                request.setInvestment(
+                        InvestmentMovementRequest.builder()
+                                .assetId(8L)
+                                .operation(InvestmentMovementRequest.Operation.REMOVE)
+                                .quantity(BigDecimal.ONE)
+                                .build());
+            }
+            case "missing-date" -> request.setDate(null);
             default -> {
                 request.setOriginalAmount(new BigDecimal("200"));
                 request.setOriginalCurrency("USD");

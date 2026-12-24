@@ -696,6 +696,112 @@ class InvestmentMovementEditingIntegrationTest {
         assertQuantity("2");
     }
 
+    @Test
+    void correctsBothTransferDatesWithoutRebookingAnImportedPropertyReceipt() throws Exception {
+        TransactionResponse transfer = importedUnitTransfer(AssetType.REAL_ESTATE);
+        TransferUpdateRequest edit = transferEdit(transfer);
+        edit.setDate(OPENING.minusDays(1));
+        http.perform(
+                        put("/api/v1/transactions/transfers/{id}", transfer.getTransferId())
+                                .header("Authorization", "Bearer " + login.getToken())
+                                .header("X-Encryption-Session", login.getEncryptionKey())
+                                .contentType("application/json")
+                                .content(json.writeValueAsBytes(edit)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.date").value(edit.getDate().toString()));
+        EncryptionContext.setKey(keys.getKeyBySessionToken(login.getEncryptionKey()).orElseThrow());
+        List<Transaction> pair = transactions.findByTransferId(transfer.getTransferId());
+        assertThat(pair).hasSize(2).extracting(Transaction::getDate).containsOnly(edit.getDate());
+        Transaction receipt = receipt(transfer);
+        assertThat(receipt.getAssetId()).isEqualTo(holding.getId());
+        assertThat(receipt.getAmount()).isEqualByComparingTo("377.65");
+        assertThat(receipt.getInvestmentQuantity()).isEqualByComparingTo("0.125");
+        assertThat(receipt.getInvestmentValue()).isEqualByComparingTo("377.777");
+        assertThat(receipt.getAccountAmount()).isZero();
+        assertThat(receipt.isInvestmentCash()).isFalse();
+        assertThat(receipt.isInvestmentEdited()).isFalse();
+        Asset property = assets.findById(holding.getId()).orElseThrow();
+        assertThat(property.getPurchaseDate()).isEqualTo(TRANSFER_DATE);
+        assertThat(property.getQuantity()).isEqualByComparingTo("1");
+        assertThat(property.getPurchasePrice()).isEqualByComparingTo("3000");
+        for (Account account : List.of(btc, destination))
+            assertThat(accounts.findById(account.getId()).orElseThrow().getOpeningDate())
+                    .isEqualTo(edit.getDate());
+        assertCash(btc, "-377.65");
+        assertCash(destination, "0");
+        verifyNoInteractions(marketData);
+    }
+
+    @Test
+    void movingAUnitReceiptRebuildsThePositionAndCannotLeaveASaleWithoutUnits() {
+        TransactionResponse transfer = importedUnitTransfer(AssetType.CRYPTO);
+        TransferUpdateRequest edit = transferEdit(transfer);
+        LocalDate corrected = TRANSFER_DATE.plusDays(1);
+        edit.setDate(corrected);
+        service.updateTransfer(transfer.getTransferId(), userId, edit);
+        Asset updated = assets.findById(holding.getId()).orElseThrow();
+        assertThat(updated.getPurchaseDate()).isEqualTo(corrected);
+        assertThat(updated.getQuantity()).isEqualByComparingTo("0.125");
+        assertThat(updated.getTotalCost()).isEqualByComparingTo("377.777");
+
+        TransactionRequest sale = movement(Operation.SELL, "0.1", "310");
+        sale.setAccountId(destination.getId());
+        sale.setDate(corrected.plusDays(1));
+        service.createTransaction(userId, sale);
+        edit.setDate(corrected.plusDays(2));
+        assertThatThrownBy(() -> service.updateTransfer(transfer.getTransferId(), userId, edit))
+                .isInstanceOf(InvalidTransactionException.class)
+                .hasMessageContaining("Cannot remove");
+        assertThat(transactions.findByTransferId(transfer.getTransferId()))
+                .extracting(Transaction::getDate)
+                .containsOnly(corrected);
+        assertQuantity("0.025");
+        assertCash(btc, "-377.65");
+        assertCash(destination, "310");
+    }
+
+    @Test
+    void receiptCannotMoveBeforeAnExistingOpeningPosition() {
+        TransactionResponse transfer = importedUnitTransfer(AssetType.CRYPTO);
+        Asset asset = assets.findById(holding.getId()).orElseThrow();
+        asset.setImportOpeningQuantity(BigDecimal.ONE);
+        asset.setImportOpeningCost(new BigDecimal("100"));
+        assets.save(asset);
+        TransferUpdateRequest edit = transferEdit(transfer);
+        edit.setDate(TRANSFER_DATE.minusDays(1));
+        assertThatThrownBy(() -> service.updateTransfer(transfer.getTransferId(), userId, edit))
+                .isInstanceOf(InvalidTransactionException.class)
+                .hasMessageContaining("opening position");
+        assertThat(transactions.findByTransferId(transfer.getTransferId()))
+                .extracting(Transaction::getDate)
+                .containsOnly(TRANSFER_DATE);
+    }
+
+    private TransactionResponse importedUnitTransfer(AssetType type) {
+        TransactionResponse transfer = cashTransfer();
+        holding.setAccountId(destination.getId());
+        holding.setType(type);
+        holding.setPurchaseDate(TRANSFER_DATE);
+        holding.setPurchasePrice(new BigDecimal("3000"));
+        holding.setQuantity(BigDecimal.ONE);
+        assets.save(holding);
+        Transaction receipt = receipt(transfer);
+        receipt.setAssetId(holding.getId());
+        receipt.setInvestmentQuantity(new BigDecimal("0.125"));
+        receipt.setInvestmentValue(new BigDecimal("377.777"));
+        receipt.setAccountAmount(BigDecimal.ZERO);
+        transactions.save(receipt);
+        accountService.recalculateBalance(destination.getId(), userId);
+        return transfer;
+    }
+
+    private Transaction receipt(TransactionResponse transfer) {
+        return transactions.findByTransferId(transfer.getTransferId()).stream()
+                .filter(tx -> tx.getType() == TransactionType.INCOME)
+                .findFirst()
+                .orElseThrow();
+    }
+
     private Account account(String name) {
         return accounts.save(
                 Account.builder()

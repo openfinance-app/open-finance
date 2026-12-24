@@ -365,12 +365,14 @@ export function TransactionForm({
 
   const selectedType = watch('type');
   const selectedAccountId = watch('accountId');
+  const destinationId = watch('toAccountId');
   const currentCategoryId = watch('categoryId');
 
   const inputCurrency = watch('currency');
   const amountValue = watch('amount');
 
   const selectedAccount = accounts.find(a => a.id === selectedAccountId);
+  const destination = accounts.find(a => a.id === destinationId);
   const accountCurrency = selectedAccount?.currency ?? DEFAULT_CURRENCY;
 
   // Repayment auto-split preview (Task 5): fetched when an EXPENSE is linked to a liability
@@ -957,7 +959,7 @@ export function TransactionForm({
                   onValueChange={field.onChange}
                   placeholder={t('form.account')}
                   allowNone={false}
-                  excludeAccountId={selectedType === 'TRANSFER' ? watch('toAccountId') : undefined}
+                  excludeAccountId={selectedType === 'TRANSFER' ? destinationId : undefined}
                 />
               )}
             />
@@ -1009,6 +1011,7 @@ export function TransactionForm({
                 render={({ field }) => (
                   <AccountSelector
                     id="toAccountId"
+                    accountType={transaction && destination?.isActive === false ? 'all' : 'active'}
                     value={field.value}
                     onValueChange={field.onChange}
                     placeholder={t('form.account')}
@@ -1444,9 +1447,7 @@ export function TransactionForm({
                     selectedHolding?.name ??
                     transaction?.assetName ??
                     t('linkedOperation.selectedHolding'),
-                  destination:
-                    accounts.find(account => account.id === watch('toAccountId'))?.name ??
-                    t('linkedOperation.destinationAccount'),
+                  destination: destination?.name ?? t('linkedOperation.destinationAccount'),
                 }
               )}
             </p>

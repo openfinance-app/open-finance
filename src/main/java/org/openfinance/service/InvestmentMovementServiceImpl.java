@@ -278,6 +278,10 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
             asset.setImportOpeningCost(asset.getTotalCost());
             assets.save(asset);
         }
+        validateOpeningDate(asset, tx);
+    }
+
+    private void validateOpeningDate(Asset asset, Transaction tx) {
         if (asset.getImportOpeningQuantity() != null
                 && asset.getImportOpeningQuantity().signum() > 0
                 && tx.getDate().isBefore(asset.getPurchaseDate()))
@@ -363,6 +367,9 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
             Asset converted = assets.findByIdAndUserId(id, current.getUserId()).orElse(null);
             if (converted != null && converted.getType() == AssetType.REAL_ESTATE) continue;
             Asset asset = holding(id, current.getUserId());
+            // A transfer can move a previously booked receipt without applying a new instruction.
+            if (id.equals(current.getAssetId()) && current.getInvestmentQuantity() != null)
+                validateOpeningDate(asset, current);
             List<Transaction> movements =
                     transactions.findByAssetIdAndUserId(id, current.getUserId());
             if (asset.getImportOpeningQuantity() == null

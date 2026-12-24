@@ -771,21 +771,34 @@ public class TransactionService {
                         .conversionRate(request.getConversionRate())
                         .build();
         validateConversionDetails(conversion);
-        boolean unchangedBooking = sameTransferBooking(sourceTransaction, destTransaction, request);
-        if (!request.isInvestmentPresent() && unchangedBooking) {
+        boolean sameTerms = sameTransferTerms(sourceTransaction, destTransaction, request);
+        boolean unchangedBooking =
+                sameTerms
+                        && java.util.Objects.equals(sourceTransaction.getDate(), request.getDate());
+        boolean correctReceiptDate =
+                sameTerms
+                        && !unchangedBooking
+                        && request.getDate() != null
+                        && destTransaction.getInvestmentQuantity() != null
+                        && sourceTransaction.getInvestmentQuantity() == null
+                        && request.getInvestment() == null;
+        if (correctReceiptDate || (!request.isInvestmentPresent() && unchangedBooking)) {
+            if (correctReceiptDate)
+                moveReceiptDate(sourceTransaction, destTransaction, request.getDate());
             updateTransferMetadata(sourceTransaction, userId, request);
             updateTransferMetadata(destTransaction, userId, request);
             transactionRepository.save(sourceTransaction);
             transactionRepository.save(destTransaction);
+            if (correctReceiptDate) recalculateInvestment(null, destTransaction);
             return toResponseWithDecryption(sourceTransaction);
         }
-        BigDecimal previousSourceAmount = sourceTransaction.getAmount();
-        Transaction previousInvestment = InvestmentMovementService.snapshot(sourceTransaction);
         if (destTransaction.getInvestmentQuantity() != null && !unchangedBooking) {
             throw InvalidTransactionException.investment(
                     "destination",
                     "This transfer also receives investment units. Its destination movement must remain unchanged.");
         }
+        BigDecimal previousSourceAmount = sourceTransaction.getAmount();
+        Transaction previousInvestment = InvestmentMovementService.snapshot(sourceTransaction);
         BigDecimal previousDestAmount = destTransaction.getAmount();
         String previousSourceCurrency = sourceTransaction.getCurrency();
         String previousDestCurrency = destTransaction.getCurrency();
@@ -982,14 +995,31 @@ public class TransactionService {
         }
     }
 
-    private boolean sameTransferBooking(
+    /** Move the two postings without converting the original unit receipt into a cash credit. */
+    private void moveReceiptDate(Transaction source, Transaction destination, LocalDate date) {
+        Long userId = source.getUserId();
+        LocalDate earliest = date;
+        for (Transaction leg : List.of(source, destination)) {
+            Long accountId = leg.getAccountId();
+            Account account =
+                    accountRepository
+                            .findByIdAndUserId(accountId, userId)
+                            .orElseThrow(
+                                    () -> AccountNotFoundException.byIdAndUser(accountId, userId));
+            includeTransactionDate(account, date);
+            if (leg.getDate().isBefore(earliest)) earliest = leg.getDate();
+            leg.setDate(date);
+        }
+        invalidateSnapshotsFor(userId, earliest);
+    }
+
+    private boolean sameTransferTerms(
             Transaction source, Transaction destination, TransferUpdateRequest request) {
         return java.util.Objects.equals(source.getAccountId(), request.getFromAccountId())
                 && java.util.Objects.equals(destination.getAccountId(), request.getToAccountId())
                 && request.getAmount() != null
                 && source.getAmount().compareTo(request.getAmount()) == 0
                 && source.getCurrency().equalsIgnoreCase(request.getCurrency())
-                && java.util.Objects.equals(source.getDate(), request.getDate())
                 && (request.getOriginalAmount() == null
                         || (source.getOriginalAmount() != null
                                 && source.getOriginalAmount().compareTo(request.getOriginalAmount())

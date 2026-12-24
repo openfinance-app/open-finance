@@ -39,8 +39,22 @@ beforeAll(() => {
 // and we can control what the user "sees".
 
 vi.mock('@/components/ui/AccountSelector', () => ({
-  AccountSelector: ({ onValueChange }: { onValueChange: (v: number | undefined) => void }) => (
-    <button type="button" data-testid="account-selector" onClick={() => onValueChange(1)}>
+  AccountSelector: ({
+    id,
+    accountType = 'active',
+    onValueChange,
+  }: {
+    id?: string;
+    accountType?: string;
+    onValueChange: (v: number | undefined) => void;
+  }) => (
+    <button
+      type="button"
+      id={id}
+      data-account-type={accountType}
+      data-testid="account-selector"
+      onClick={() => onValueChange(1)}
+    >
       Account Selector
     </button>
   ),
@@ -303,18 +317,20 @@ const mockPayees: Payee[] = [amazonPayee, spotifyPayee, unknownPayee];
 
 interface RenderFormOptions {
   transaction?: Transaction;
+  accounts?: Account[];
   onSubmit?: ReturnType<typeof vi.fn>;
   onCancel?: ReturnType<typeof vi.fn>;
 }
 
 function renderForm({
   transaction,
+  accounts = mockAccounts,
   onSubmit = vi.fn(),
   onCancel = vi.fn(),
 }: RenderFormOptions = {}) {
   renderWithProviders(
     <TransactionForm
-      accounts={mockAccounts}
+      accounts={accounts}
       categories={mockCategories}
       onSubmit={onSubmit}
       onCancel={onCancel}
@@ -1387,6 +1403,43 @@ describe('TransactionForm', () => {
   // ── Transfer Type ─────────────────────────────────────────────────────────
 
   describe('Transfer Type', () => {
+    it('keeps both closed accounts and the exact amount when correcting a transfer date', async () => {
+      const { onSubmit } = renderForm({
+        accounts: [1, 2].map(id => ({
+          ...mockAccounts[0],
+          id,
+          isActive: false,
+          currency: 'XOF',
+        })),
+        transaction: {
+          id: 15,
+          userId: 1,
+          accountId: 1,
+          toAccountId: 2,
+          type: 'EXPENSE',
+          amount: 1250.45,
+          currency: 'XOF',
+          date: '2025-06-18',
+          transferId: 'closed-transfer',
+          isReconciled: false,
+          createdAt: '2025-06-18',
+        },
+      });
+      expect(screen.getByLabelText(/from account/i)).toHaveAttribute('data-account-type', 'all');
+      expect(screen.getByLabelText(/to account/i)).toHaveAttribute('data-account-type', 'all');
+      fireEvent.change(screen.getByLabelText(/^Date/i), { target: { value: '2025-05-01' } });
+      fireEvent.click(screen.getByRole('button', { name: /update transaction/i }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({
+        date: '2025-05-01',
+        accountId: 1,
+        toAccountId: 2,
+        amount: '1250.45',
+        currency: 'XOF',
+        investment: undefined,
+      });
+    });
+
     it.each(['EUR', 'USD'])(
       'shows the receiving instruction independently of the outgoing %s booking',
       async receivedCurrency => {
