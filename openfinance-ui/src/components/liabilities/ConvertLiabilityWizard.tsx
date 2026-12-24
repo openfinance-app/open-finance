@@ -43,6 +43,7 @@ import {
   ConversionPaymentSummary,
   LiabilityConversionPayments,
 } from '@/components/liabilities/LiabilityConversionPayments';
+import { SettledLoanReview } from '@/components/liabilities/SettledLoanReview';
 import {
   conversionPaymentRequest,
   conversionPaymentTotals,
@@ -161,7 +162,11 @@ function ConversionFlow({ initialAccountId, onClose, onConverted }: Props) {
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-medium">{item.name}</span>
                     <span className="block break-words text-sm text-text-secondary">
-                      {item.currency}
+                      {item.settlement
+                        ? t('conversion.settlement.paidOff', {
+                            count: item.settlement.repayments.length,
+                          })
+                        : item.currency}
                     </span>
                     <ConvertedAmount
                       amount={decimalValue(item, 'outstandingBalance') ?? item.outstandingBalance}
@@ -212,17 +217,20 @@ function ConversionDetails({
   const [step, setStep] = useState(1);
   const review = step === 3;
   const [selectedPayments, setSelectedPayments] = useState<SelectedConversionPayment[]>([]);
-  const [paymentsReady, setPaymentsReady] = useState(false);
+  const { settlement } = source;
+  const paymentTitle = settlement ? 'conversion.settlement.title' : 'conversion.payments.title';
+  const [paymentsReady, setPaymentsReady] = useState(!!settlement);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<LiabilityConversionRequest | null>(null);
   const [operationId] = useState(() => crypto.randomUUID());
   const mutation = useConvertLiability();
   const propertiesQuery = useProperties();
   const properties = useMemo(() => propertiesQuery.data ?? [], [propertiesQuery.data]);
-  const preset = matchesMortgagePreset(source);
+  const preset = !settlement && matchesMortgagePreset(source);
   const propertySuggested = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const debt = decimalField(source, 'outstandingBalance');
+  const funded = settlement ? decimalField(settlement, 'fundedPrincipal') : debt;
   const types = [
     'LOAN',
     'MORTGAGE',
@@ -340,12 +348,12 @@ function ConversionDetails({
     defaultValues: {
       name: source.name,
       type: 'LOAN',
-      principal: debt,
-      fundedPrincipal: debt,
+      principal: funded,
+      fundedPrincipal: funded,
       startDate: source.startDate,
       interestRate: '',
       minimumPayment: '',
-      endDate: '',
+      endDate: settlement?.paidOffDate ?? '',
       amortizationStartDate: '',
       realEstateId: '',
       insurancePercentage: '',
@@ -454,7 +462,7 @@ function ConversionDetails({
             review
               ? 'conversion.reviewTitle'
               : step === 2
-                ? 'conversion.payments.title'
+                ? paymentTitle
                 : 'conversion.detailsTitle'
           )}
         </h3>
@@ -465,15 +473,20 @@ function ConversionDetails({
           />
         )}
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
-        <span className="text-sm text-text-secondary">{t('conversion.outstanding')}</span>
-        <ConvertedAmount
-          amount={decimalValue(source, 'outstandingBalance') ?? source.outstandingBalance}
-          currency={source.currency}
-          className="font-mono font-semibold tabular-nums"
-        />
-      </div>
+      {!(settlement && step === 2) && (
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
+          <span className="text-sm text-text-secondary">{t('conversion.outstanding')}</span>
+          <ConvertedAmount
+            amount={decimalValue(source, 'outstandingBalance') ?? source.outstandingBalance}
+            currency={source.currency}
+            className="font-mono font-semibold tabular-nums"
+          />
+        </div>
+      )}
       <div hidden={step !== 1} className="space-y-4">
+        {settlement && (
+          <p className="text-sm text-text-secondary">{t('conversion.settlement.terms')}</p>
+        )}
         {preset && <p className="text-sm text-text-secondary">{t('conversion.mortgagePreset')}</p>}
         <Input
           id="liability-conversion-name"
@@ -562,6 +575,7 @@ function ConversionDetails({
                     id={`liability-conversion-${name}`}
                     value={field.value}
                     onChange={field.onChange}
+                    readOnly={!!settlement && name === 'fundedPrincipal'}
                     min={0}
                     error={errors[name]?.message}
                   />
@@ -575,6 +589,7 @@ function ConversionDetails({
             type="date"
             required
             max={today}
+            readOnly={!!settlement}
             {...register('startDate')}
             error={errors.startDate?.message}
           />
@@ -668,15 +683,21 @@ function ConversionDetails({
           )}
         </OptionalDetails>
       </div>
-      <div hidden={step !== 2}>
-        <LiabilityConversionPayments
-          source={source}
-          selected={selectedPayments}
-          onChange={setSelectedPayments}
-          active={step === 2}
-          onReadyChange={setPaymentsReady}
-        />
-      </div>
+      {settlement ? (
+        step === 2 && (
+          <SettledLoanReview settlement={settlement} currency={source.currency} showPayments />
+        )
+      ) : (
+        <div hidden={step !== 2}>
+          <LiabilityConversionPayments
+            source={source}
+            selected={selectedPayments}
+            onChange={setSelectedPayments}
+            active={step === 2}
+            onReadyChange={setPaymentsReady}
+          />
+        </div>
+      )}
       {review && (
         <div className="space-y-4">
           <dl className="space-y-3 text-sm">
@@ -779,11 +800,17 @@ function ConversionDetails({
               </ReviewRow>
             )}
           </dl>
-          <ConversionPaymentSummary payments={selectedPayments} currency={source.currency} />
-          <p className="text-sm text-text-secondary">{t('conversion.payments.effect')}</p>
-          <p className="text-sm text-text-secondary">
-            {t('conversion.effect', { count: source.transactionCount })}
-          </p>
+          {settlement ? (
+            <SettledLoanReview settlement={settlement} currency={source.currency} />
+          ) : (
+            <>
+              <ConversionPaymentSummary payments={selectedPayments} currency={source.currency} />
+              <p className="text-sm text-text-secondary">{t('conversion.payments.effect')}</p>
+              <p className="text-sm text-text-secondary">
+                {t('conversion.effect', { count: source.transactionCount })}
+              </p>
+            </>
+          )}
         </div>
       )}
       {error && (

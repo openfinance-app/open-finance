@@ -18,7 +18,11 @@ import org.openfinance.security.EncryptionKeyCache;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
-@TestPropertySource(properties = "application.import.skrooge-json-enabled=true")
+@TestPropertySource(
+        properties = {
+            "application.import.skrooge-json-enabled=true",
+            "application.scheduled.net-worth-snapshot.mode=STARTUP_ONLY"
+        })
 class LiabilityConversionIntegrationTest extends AuditApiTestSupport {
     @Autowired TransactionRepository transactions;
     @Autowired LiabilityRepository liabilities;
@@ -127,7 +131,9 @@ class LiabilityConversionIntegrationTest extends AuditApiTestSupport {
         for (LocalDate date : dates)
             before.add(history(date, date).get(0).path("netWorth").decimalValue());
         JsonNode original = json("GET", "/transactions/" + source.payment(), null, owner, 200);
+        List<Map<String, Object>> saved = savedNetWorth();
         JsonNode loan = convert(source);
+        assertThat(savedNetWorth()).isNotEmpty().isEqualTo(saved);
         money(loan, "currentBalance", "800");
         money(loan, "fundedAmount", "1200");
         money(loan, "principalPaid", "400");

@@ -20,8 +20,10 @@ interface AmortizationScheduleProps {
   contractualEndDate?: string;
 }
 
-type FilterOption = 'all' | 'paid' | 'remaining';
+type FilterOption = 'all' | 'paid' | 'interestCredit' | 'remaining';
 type PaymentRow = AmortizationPayment & { status: Exclude<FilterOption, 'all'> };
+
+const csvStatus = { paid: 'Paid', interestCredit: 'Interest credit', remaining: 'Remaining' };
 
 export function AmortizationSchedule({
   schedule,
@@ -37,9 +39,25 @@ export function AmortizationSchedule({
   const history = schedule.history ?? [];
   const forecast = schedule.payments ?? [];
   const rows: PaymentRow[] = [
-    ...history.map(payment => ({ ...payment, status: 'paid' as const })),
+    ...history.map(
+      (payment): PaymentRow => ({
+        ...payment,
+        status:
+          payment.paymentAmount === 0 && payment.interestPayment < 0 ? 'interestCredit' : 'paid',
+      })
+    ),
     ...forecast.map(payment => ({ ...payment, status: 'remaining' as const })),
   ];
+  const credits = rows.filter(row => row.status === 'interestCredit').length;
+  const counts = {
+    all: rows.length,
+    paid: history.length - credits,
+    interestCredit: credits,
+    remaining: forecast.length,
+  };
+  const options: FilterOption[] = credits
+    ? ['all', 'paid', 'interestCredit', 'remaining']
+    : ['all', 'paid', 'remaining'];
   const visible = rows.filter(payment => filter === 'all' || payment.status === filter);
   const pageCount = Math.ceil(visible.length / DEFAULT_PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(0, pageCount - 1));
@@ -152,7 +170,7 @@ export function AmortizationSchedule({
     <span
       className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${payment.status === 'paid' ? 'text-success' : 'text-text-secondary'}`}
     >
-      {payment.status === 'paid' ? (
+      {payment.status !== 'remaining' ? (
         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
       ) : (
         <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -179,7 +197,7 @@ export function AmortizationSchedule({
       headers.join(','),
       ...visible.map(payment =>
         [
-          payment.status === 'paid' ? 'Paid' : 'Remaining',
+          csvStatus[payment.status],
           payment.status === 'remaining' ? payment.paymentNumber : '',
           payment.transactionId ?? '',
           payment.paymentDate,
@@ -271,7 +289,7 @@ export function AmortizationSchedule({
           aria-label={t('amortization.statusFilter')}
           className="flex flex-wrap gap-1 rounded-lg border border-border p-1"
         >
-          {(['all', 'paid', 'remaining'] as const).map(option => (
+          {options.map(option => (
             <FilterChoice
               key={option}
               selected={filter === option}
@@ -281,13 +299,7 @@ export function AmortizationSchedule({
               }}
             >
               {t(`amortization.${option === 'all' ? 'filterAll' : option}`)}{' '}
-              <span className="ml-1 tabular-nums">
-                {option === 'all'
-                  ? rows.length
-                  : option === 'paid'
-                    ? history.length
-                    : forecast.length}
-              </span>
+              <span className="ml-1 tabular-nums">{counts[option]}</span>
             </FilterChoice>
           ))}
           <HelpTooltip
@@ -421,7 +433,7 @@ export function AmortizationSchedule({
                                 amount={column.value(payment)}
                                 currency={schedule.currency}
                                 conversionDate={
-                                  payment.status === 'paid' ? payment.paymentDate : undefined
+                                  payment.status !== 'remaining' ? payment.paymentDate : undefined
                                 }
                                 inline
                               />
@@ -470,7 +482,7 @@ export function AmortizationSchedule({
                                 amount={column.value(payment)}
                                 currency={schedule.currency}
                                 conversionDate={
-                                  payment.status === 'paid' ? payment.paymentDate : undefined
+                                  payment.status !== 'remaining' ? payment.paymentDate : undefined
                                 }
                                 inline
                               />

@@ -14,6 +14,25 @@ export interface LiabilityConversionCandidate {
   startDate: string;
   transactionCount: number;
   sourceRevision: string;
+  settlement?: LoanSettlement | null;
+}
+
+export interface LoanSettlement {
+  exactValues?: Record<string, string>;
+  fundedPrincipal: number;
+  paidOffDate: string;
+  totalPaid: number;
+  interestPaid: number;
+  interestCredit: number;
+  repayments: Array<{
+    exactValues?: Record<string, string>;
+    transactionId: number;
+    transferTransactionId: number;
+    date: string;
+    amount: number;
+    principal: number;
+    interest: number;
+  }>;
 }
 
 export interface LiabilityConversionRequest {

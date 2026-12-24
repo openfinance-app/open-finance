@@ -44,6 +44,7 @@ import {
 } from '@/hooks/useLiabilities';
 import { useTranches, getTrancheLabel } from '@/hooks/useTranches';
 import type { Liability } from '@/types/liability';
+import type { Transaction } from '@/types/transaction';
 
 type DetailTab = 'overview' | 'assets' | 'schedule' | 'payments' | 'drawdowns' | 'attachments';
 
@@ -335,17 +336,36 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
   const { data: tranches = [] } = useTranches(liability.id);
 
   const paymentTypes = ['REPAYMENT', 'INTEREST', 'INSURANCE', 'FEE'];
+  const isInterestCredit = (tx: Transaction): boolean =>
+    tx.accountId === liability.convertedFromAccountId &&
+    tx.type === 'INCOME' &&
+    tx.movementType === 'INTEREST';
+  const isPayment = (tx: Transaction): boolean =>
+    paymentTypes.includes(tx.movementType ?? '') && !isInterestCredit(tx);
+  const rows = transactions.map(tx => {
+    // On a settled loan statement the parent amount is only the reduction in principal.
+    const paymentTransfer =
+      tx.accountId === liability.convertedFromAccountId &&
+      tx.liabilityId === liability.id &&
+      tx.movementType === 'REPAYMENT' &&
+      tx.type === 'INCOME'
+        ? tx.splits?.find(
+            line => line.transferTransactionId != null && line.direction !== 'EXPENSE'
+          )
+        : undefined;
+    return {
+      ...tx,
+      paymentTransfer,
+      displayAmount:
+        decimalValue(paymentTransfer, 'amount') ?? decimalValue(tx, 'amount') ?? tx.amount,
+    };
+  });
   const groups = [
-    {
-      key: 'payments',
-      items: transactions.filter(tx => paymentTypes.includes(tx.movementType ?? '')),
-    },
-    { key: 'drawdowns', items: transactions.filter(tx => tx.movementType === 'DISBURSEMENT') },
+    { key: 'payments', items: rows.filter(isPayment) },
+    { key: 'drawdowns', items: rows.filter(tx => tx.movementType === 'DISBURSEMENT') },
     {
       key: 'other',
-      items: transactions.filter(
-        tx => tx.movementType !== 'DISBURSEMENT' && !paymentTypes.includes(tx.movementType ?? '')
-      ),
+      items: rows.filter(tx => tx.movementType !== 'DISBURSEMENT' && !isPayment(tx)),
     },
   ].filter(group => group.items.length > 0);
 
@@ -401,7 +421,9 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
       </Link>
       {liability.convertedFromAccountId != null && liability.balanceStartDate && (
         <p className="text-sm text-text-secondary">
-          {t('conversion.importedHistory', { date: date(liability.balanceStartDate) })}
+          {liability.fundingStatus === 'PAID'
+            ? t('conversion.settlement.history')
+            : t('conversion.importedHistory', { date: date(liability.balanceStartDate) })}
         </p>
       )}
       {/* Summary banner */}
@@ -458,7 +480,9 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
                       </Link>
                       {tx.movementType && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-elevated text-text-secondary border border-border text-xs font-medium flex-shrink-0">
-                          {t(`movementTypes.${tx.movementType}`)}
+                          {isInterestCredit(tx)
+                            ? t('amortization.interestCredit')
+                            : t(`movementTypes.${tx.movementType}`)}
                         </span>
                       )}
                       {tx.trancheId != null &&
@@ -497,6 +521,17 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
                         </>
                       )}
                       {date(tx.date)}
+                      {tx.paymentTransfer?.transferTransactionId != null && (
+                        <Link
+                          className="text-link relative z-10 block w-fit py-1"
+                          to={buildTransactionsLink({
+                            accountId: tx.paymentTransfer.toAccountId,
+                            highlight: tx.paymentTransfer.transferTransactionId,
+                          })}
+                        >
+                          {t('conversion.settlement.bankDebit')}
+                        </Link>
+                      )}
                       {tx.payee && tx.description && tx.payee !== tx.description && (
                         <span className="ml-2 text-text-tertiary">{tx.payee}</span>
                       )}
@@ -506,12 +541,10 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
                 <div className="text-sm font-mono font-semibold text-text-primary ml-4 flex-shrink-0">
                   {/* Transactions carry their own currency; use liability conversion for badge */}
                   <ConvertedAmount
-                    amount={decimalValue(tx, 'amount') ?? tx.amount}
+                    amount={tx.displayAmount}
                     currency={tx.currency}
                     convertedAmount={
-                      tx.currency === liability.currency
-                        ? toBase(decimalValue(tx, 'amount') ?? tx.amount)
-                        : undefined
+                      tx.currency === liability.currency ? toBase(tx.displayAmount) : undefined
                     }
                     baseCurrency={liability.baseCurrency}
                     exchangeRate={decimalValue(liability, 'exchangeRate') ?? liability.exchangeRate}

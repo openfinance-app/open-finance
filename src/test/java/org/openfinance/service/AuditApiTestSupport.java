@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -225,6 +226,11 @@ abstract class AuditApiTestSupport {
                 "EUR",
                 "description",
                 "Audit movement");
+    }
+
+    protected List<Map<String, Object>> savedNetWorth() {
+        return jdbc.queryForList(
+                "SELECT * FROM net_worth WHERE user_id = ? ORDER BY id", owner.id());
     }
 
     protected JsonNode history(LocalDate start, LocalDate end) throws Exception {

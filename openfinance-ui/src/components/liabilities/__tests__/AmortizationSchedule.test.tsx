@@ -265,6 +265,49 @@ describe('AmortizationSchedule', () => {
     ];
     const tracked = { ...mockSchedule, history };
 
+    it('separates a closing credit from the paid count and exports the offsetting amounts', async () => {
+      const createObjectURL = vi.fn((_blob: Blob) => 'blob:credit');
+      global.URL.createObjectURL = createObjectURL;
+      global.URL.revokeObjectURL = vi.fn();
+      const credit = {
+        transactionId: 43,
+        paymentNumber: 2,
+        paymentDate: '2019-12-10',
+        paymentAmount: 0,
+        principalPayment: 10,
+        interestPayment: -10,
+        remainingBalance: 0,
+      };
+      renderWithProviders(
+        <AmortizationSchedule
+          schedule={{
+            ...tracked,
+            payments: [],
+            history: [...history, credit],
+            currentBalance: 0,
+            fundingStatus: 'PAID',
+          }}
+        />
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Paid 1' }));
+      expect(
+        within(screen.getByRole('table')).queryByText('Interest credit')
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Interest credit 1' }));
+      expect(within(screen.getByRole('table')).getByRole('link')).toHaveAttribute(
+        'href',
+        expect.stringContaining('highlight=43')
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Export CSV/i }));
+      const csv = await new Promise<string>(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(createObjectURL.mock.calls[0][0]);
+      });
+      expect(csv).toContain('Interest credit,,43,2019-12-10,0,10,-10,0,0,0,0');
+      expect(csv).not.toContain('Paid,');
+    });
+
     it('shows recorded payments and estimates with separate statuses and transaction links', () => {
       renderWithProviders(<AmortizationSchedule schedule={tracked} />);
       const table = within(screen.getByRole('table'));

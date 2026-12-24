@@ -14,6 +14,7 @@ import org.openfinance.entity.TransactionSplit;
 import org.openfinance.entity.TransactionType;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.TransactionSplitRepository;
+import org.openfinance.util.LoanMovementClassification;
 import org.springframework.stereotype.Component;
 
 /** Actual posted loan charges, including charge allocations within repayments. */
@@ -29,6 +30,27 @@ public class LoanPaymentTotals {
         public BigDecimal total() {
             return interest.add(insurance).add(fees).add(other);
         }
+    }
+
+    public record Summary(Paid charges, int count, BigDecimal amount) {}
+
+    public Summary summary(Liability loan, List<Transaction> transactions) {
+        Map<Long, List<TransactionSplit>> allocations = splitAllocations(transactions);
+        Paid charges = calculate(loan, transactions, allocations);
+        int count = 0;
+        BigDecimal total = BigDecimal.ZERO;
+        for (Transaction tx : transactions) {
+            if (Boolean.TRUE.equals(tx.getIsDeleted())) continue;
+            if (LoanMovementClassification.isSourceAccount(loan, tx)) {
+                BigDecimal payment = bankPayment(loan, tx, allocations);
+                if (payment.signum() == 0) continue;
+                total = total.add(payment);
+            } else {
+                total = total.add(amount(loan, tx, tx.getAmount()));
+            }
+            count++;
+        }
+        return new Summary(charges, count, total);
     }
 
     public Paid calculate(Liability loan, List<Transaction> transactions) {
@@ -50,8 +72,20 @@ public class LoanPaymentTotals {
             Map<Long, List<TransactionSplit>> byTransaction) {
         Map<String, BigDecimal> paid = new HashMap<>();
         for (Transaction transaction : transactions) {
-            if (Boolean.TRUE.equals(transaction.getIsDeleted())
-                    || transaction.getTransferId() != null
+            if (Boolean.TRUE.equals(transaction.getIsDeleted())) continue;
+            if (LoanMovementClassification.isSettledImport(loan)
+                    && LoanMovementClassification.isSourceAccount(loan, transaction)) {
+                if (transaction.getType() == TransactionType.INCOME) {
+                    // A closing credit retires principal without any cash, reversing interest.
+                    BigDecimal cash = bankPayment(loan, transaction, byTransaction);
+                    paid.merge(
+                            "INTEREST",
+                            cash.subtract(transaction.getBalanceAmount()),
+                            BigDecimal::add);
+                }
+                continue;
+            }
+            if (transaction.getTransferId() != null
                     || transaction.getType() != TransactionType.EXPENSE) continue;
             MovementType type = transaction.getMovementType();
             if (type == MovementType.INTEREST
@@ -74,6 +108,19 @@ public class LoanPaymentTotals {
                 paid.getOrDefault("INSURANCE", BigDecimal.ZERO),
                 paid.getOrDefault("FEE", BigDecimal.ZERO),
                 paid.getOrDefault("OTHER", BigDecimal.ZERO));
+    }
+
+    /** The transfer split records the actual bank debit. A simple transfer has no splits. */
+    private BigDecimal bankPayment(
+            Liability loan, Transaction tx, Map<Long, List<TransactionSplit>> allocations) {
+        List<TransactionSplit> parts = allocations.getOrDefault(tx.getId(), List.of());
+        if (LoanMovementClassification.classify(loan, tx, !parts.isEmpty())
+                != MovementType.REPAYMENT) return BigDecimal.ZERO;
+        return parts.stream()
+                .filter(TransactionSplit::isTransfer)
+                .map(TransactionSplit::getAmount)
+                .findFirst()
+                .orElse(tx.getBalanceAmount());
     }
 
     private Map<Long, List<TransactionSplit>> splitAllocations(List<Transaction> transactions) {

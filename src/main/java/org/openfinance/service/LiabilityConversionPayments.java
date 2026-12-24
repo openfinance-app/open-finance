@@ -134,7 +134,7 @@ public class LiabilityConversionPayments {
         return category == null ? null : category.getNameKey();
     }
 
-    private static LoanComponent suggested(Category category) {
+    static LoanComponent suggested(Category category) {
         if (category == null) return null;
         String text =
                 normalize(

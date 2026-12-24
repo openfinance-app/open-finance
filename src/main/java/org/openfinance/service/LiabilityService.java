@@ -56,6 +56,7 @@ import org.openfinance.repository.UserRepository;
 import org.openfinance.security.EncryptionService;
 import org.openfinance.service.history.ReversibleOperation;
 import org.openfinance.util.AmountComparison;
+import org.openfinance.util.LoanMovementClassification;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
@@ -166,6 +167,23 @@ public class LiabilityService {
             userArgument = 0,
             idArgument = -1)
     public LiabilityResponse createLiability(Long userId, LiabilityRequest request) {
+        Liability liability = newLiability(userId, request);
+        Liability saved = saveNewLiability(liability, request);
+        invalidateSnapshotsFrom(userId, saved.getStartDate());
+        return toResponseWithDecryption(saved);
+    }
+
+    /** A conversion reclassifies an existing position. Its saved net-worth history stays valid. */
+    Liability createFromAccount(
+            Account source, LiabilityRequest terms, BigDecimal fundedPrincipal) {
+        Liability liability = newLiability(source.getUserId(), terms);
+        liability.setConvertedFromAccountId(source.getId());
+        liability.setBalanceStartDate(ReportingClock.today());
+        liability.setOpeningPrincipal(fundedPrincipal);
+        return saveNewLiability(liability, terms);
+    }
+
+    private Liability newLiability(Long userId, LiabilityRequest request) {
         if (userId == null) {
             throw new IllegalArgumentException("User ID cannot be null");
         }
@@ -194,15 +212,17 @@ public class LiabilityService {
         liability.setCurrentBalance(request.getCurrentBalance().toString());
         liability.setCreditLimit(request.getCreditLimit());
         configureAccountSource(userId, liability, request);
-        if (liability.getId() == null || !isBalanceLocked(liability)) {
-            liability.setOpeningBalance(request.getCurrentBalance());
-            liability.setOpeningPrincipal(
-                    request.getCurrentBalance().signum() > 0
-                                    || Boolean.TRUE.equals(request.getPreviouslyFunded())
-                            ? request.getPrincipal().max(request.getCurrentBalance())
-                            : BigDecimal.ZERO);
-        }
+        liability.setOpeningBalance(request.getCurrentBalance());
+        liability.setOpeningPrincipal(
+                request.getCurrentBalance().signum() > 0
+                                || Boolean.TRUE.equals(request.getPreviouslyFunded())
+                        ? request.getPrincipal().max(request.getCurrentBalance())
+                        : BigDecimal.ZERO);
+        applyOptionalTerms(liability, request);
+        return liability;
+    }
 
+    private void applyOptionalTerms(Liability liability, LiabilityRequest request) {
         if (request.getInterestRate() != null) {
             liability.setInterestRate(request.getInterestRate().toString());
         }
@@ -218,7 +238,7 @@ public class LiabilityService {
         if (request.getInstitutionId() != null) {
             org.openfinance.entity.Institution institution =
                     institutionRepository
-                            .findVisibleById(request.getInstitutionId(), userId)
+                            .findVisibleById(request.getInstitutionId(), liability.getUserId())
                             .orElseThrow(
                                     () ->
                                             new org.openfinance.exception
@@ -236,8 +256,10 @@ public class LiabilityService {
         if (request.getAdditionalFees() != null) {
             liability.setAdditionalFees(request.getAdditionalFees().toString());
         }
+    }
 
-        // Save to database
+    private Liability saveNewLiability(Liability liability, LiabilityRequest request) {
+        Long userId = liability.getUserId();
         Liability savedLiability = liabilityRepository.save(liability);
         indexLiabilitySearchTokens(savedLiability, request.getName());
         log.info(
@@ -245,8 +267,6 @@ public class LiabilityService {
                 savedLiability.getId(),
                 userId,
                 savedLiability.getType());
-        invalidateSnapshotsFrom(userId, savedLiability.getStartDate());
-
         if (request.getRealEstateId() != null) {
             updatePrimaryProperty(userId, savedLiability.getId(), request.getRealEstateId());
         }
@@ -257,9 +277,6 @@ public class LiabilityService {
             assetFinancingService.ensureDirectFinancing(
                     userId, savedLiability.getId(), request.getFinancedAssetId());
         }
-        // Decrypt and return response with calculated fields
-        LiabilityResponse liabilityCreateResponse = toResponseWithDecryption(savedLiability);
-
         // Record in operation history
         operationHistoryService.record(
                 userId,
@@ -270,7 +287,7 @@ public class LiabilityService {
                 (Object) null,
                 null);
 
-        return liabilityCreateResponse;
+        return savedLiability;
     }
 
     /** Applies only the explicitly supplied metadata; preserves financial state. */
@@ -1495,10 +1512,12 @@ public class LiabilityService {
         BigDecimal principalPaid = recordedPrincipalPaid(liability);
 
         List<Transaction> linkedTransactions =
-                transactionRepository.findByLiabilityIdAndUserId(liabilityId, userId).stream()
-                        .filter(t -> !Boolean.TRUE.equals(t.getIsDeleted()))
-                        .toList();
-        LoanPaymentTotals.Paid paid = loanPaymentTotals.calculate(liability, linkedTransactions);
+                LoanMovementClassification.isSettledImport(liability)
+                        ? transactionRepository.findIncludingConvertedAccount(liabilityId, userId)
+                        : transactionRepository.findByLiabilityIdAndUserId(liabilityId, userId);
+        LoanPaymentTotals.Summary payments =
+                loanPaymentTotals.summary(liability, linkedTransactions);
+        LoanPaymentTotals.Paid paid = payments.charges();
         BigDecimal insurancePaid = paid.insurance();
         BigDecimal feesPaid = paid.fees();
 
@@ -1537,11 +1556,8 @@ public class LiabilityService {
         }
 
         // --- Linked transactions summary (Requirement REQ-LIA-4) ---
-        int linkedTransactionCount = linkedTransactions.size();
-        BigDecimal linkedTransactionsTotalAmount =
-                linkedTransactions.stream()
-                        .map(t -> loanPaymentTotals.amount(liability, t, t.getAmount()))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int linkedTransactionCount = payments.count();
+        BigDecimal linkedTransactionsTotalAmount = payments.amount();
 
         log.info(
                 "Liability breakdown computed for liability {}: principalPaid={}, projectedInterest={}, linkedTxCount={}",
@@ -1616,9 +1632,16 @@ public class LiabilityService {
                         t -> {
                             org.openfinance.dto.TransactionResponse response =
                                     transactionService.toResponseWithDecryption(t);
+                            boolean hasSplits =
+                                    response.getSplits() != null && !response.getSplits().isEmpty();
                             response.setMovementType(
-                                    org.openfinance.util.LoanMovementClassification.classify(
-                                            loan, t));
+                                    LoanMovementClassification.classify(loan, t, hasSplits));
+                            if (LoanMovementClassification.isSettledImport(loan)
+                                    && LoanMovementClassification.isSourceAccount(loan, t)) {
+                                response.setLiabilityId(loan.getId());
+                                if (t.getType() == TransactionType.INCOME)
+                                    response.setPrincipalAmount(t.getBalanceAmount());
+                            }
                             return response;
                         })
                 .collect(Collectors.toList());

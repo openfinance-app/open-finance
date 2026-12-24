@@ -16,9 +16,27 @@ public final class LoanMovementClassification {
                 && Objects.equals(loan.getConvertedFromAccountId(), transaction.getAccountId());
     }
 
+    /** The conversion validated every entry for loans that were already paid at cutover. */
+    public static boolean isSettledImport(Liability loan) {
+        return loan.getConvertedFromAccountId() != null
+                && loan.getOpeningBalance().signum() == 0
+                && loan.getOpeningPrincipal().signum() > 0;
+    }
+
     public static MovementType classify(Liability loan, Transaction transaction) {
+        return classify(loan, transaction, false);
+    }
+
+    public static MovementType classify(
+            Liability loan, Transaction transaction, boolean hasSplits) {
         if (transaction.getMovementType() != null) return transaction.getMovementType();
         if (!isSourceAccount(loan, transaction)) return null;
+        // The only unpaired income in a verified settlement is the closing interest credit.
+        // A later category edit cannot turn it into a bank payment.
+        if (isSettledImport(loan)
+                && transaction.getType() == TransactionType.INCOME
+                && transaction.getTransferId() == null
+                && !hasSplits) return MovementType.INTEREST;
         // Transfers have one signed row per account, as in the account balance calculation.
         BigDecimal delta = transaction.getBalanceAmount();
         if (transaction.getType() != TransactionType.INCOME) delta = delta.negate();

@@ -18,6 +18,16 @@ Start with the loan name, original amount, current balance, currency and start d
 
 After saving, the loan’s detail view opens. **Linked assets** shows what the loan finances and lets you manage its allocation. The same links can be edited from an asset or property under **Linked debt**. Linking an item does not create a payment or change the loan balance. Payments, the repayment schedule and drawdowns remain in their own sections.
 
+### Converting a paid-off Skrooge loan
+
+With Skrooge import enabled, open **Liabilities → Convert imported account**. Select the account marked **Paid off**, choose the loan type (for example, **Auto Loan**) and check the agreed principal. The converter fills in the amount borrowed, opening date and payoff date from the account history.
+
+The converter normally looks for a negative balance. A closed Skrooge loan imported as **Other** can also qualify at zero when the borrowing and repayments reconcile. The converter checks each repayment against its bank transfer in the same currency. An unmatched transfer, an unexplained credit or a linked asset prevents conversion.
+
+Review the repayments before confirming. For a split payment, the bank debit covers principal and interest. A final credit in the same interest category reduces the remaining principal and net interest without adding a bank payment. The original transactions and saved net-worth history stay in place.
+
+After conversion, use **Linked Payments → View bank debit** to inspect the bank side of a split repayment. The amortization history shows any closing interest credit separately.
+
 ### Receiving a drawdown
 
 Choose **Staged funding → Receive funds**. Enter the amount and date, then choose the destination:

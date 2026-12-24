@@ -45,6 +45,9 @@ public class LoanPaymentHistory {
     }
 
     private boolean isPayment(Liability loan, Transaction tx) {
+        if (LoanMovementClassification.isSettledImport(loan)
+                && LoanMovementClassification.isSourceAccount(loan, tx))
+            return tx.getType() == TransactionType.INCOME;
         MovementType type = LoanMovementClassification.classify(loan, tx);
         if (LoanMovementClassification.isSourceAccount(loan, tx))
             return type == MovementType.REPAYMENT;
@@ -56,13 +59,13 @@ public class LoanPaymentHistory {
     private LoanPaymentHistoryEntry entry(
             Liability loan, Transaction tx, LoanPaymentTotals.Paid paid, BigDecimal balance) {
         if (LoanMovementClassification.isSourceAccount(loan, tx)) {
-            BigDecimal amount = tx.getBalanceAmount().abs();
+            BigDecimal principal = tx.getBalanceAmount().abs();
             return new LoanPaymentHistoryEntry(
                     tx.getId(),
                     tx.getDate(),
-                    amount,
-                    amount,
-                    BigDecimal.ZERO,
+                    principal.add(paid.total()),
+                    principal,
+                    paid.interest(),
                     BigDecimal.ZERO,
                     BigDecimal.ZERO,
                     BigDecimal.ZERO,

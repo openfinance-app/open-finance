@@ -308,6 +308,53 @@ describe('Liability details preserve recorded payments and incomplete schedules'
     ).toBeInTheDocument();
   });
 
+  it('shows the gross bank debit once and keeps the interest credit outside payments', () => {
+    state.transactions = [
+      transaction(1, {
+        movementType: 'REPAYMENT',
+        type: 'INCOME',
+        liabilityId: debt.id,
+        amount: 390,
+        splits: [
+          { id: 1, transactionId: 1, direction: 'EXPENSE', amount: 19.4 },
+          {
+            id: 2,
+            transactionId: 1,
+            direction: 'INCOME',
+            amount: 409.4,
+            transferTransactionId: 3,
+            toAccountId: 4,
+          },
+        ],
+      }),
+      transaction(2, {
+        movementType: 'INTEREST',
+        type: 'INCOME',
+        liabilityId: debt.id,
+        amount: 10,
+      }),
+    ];
+    mount(
+      {
+        convertedFromAccountId: 2,
+        currentBalance: 0,
+        fundingStatus: 'PAID',
+        balanceStartDate: '2025-02-01',
+      },
+      'payments'
+    );
+    expect(screen.getByText(label('conversion.settlement.history'))).toBeVisible();
+    const payments = screen.getByRole('region', { name: label('detail.operationGroups.payments') });
+    expect(payments).toHaveTextContent('€409.40');
+    expect(payments).not.toHaveTextContent('€390.00');
+    expect(
+      within(payments).getByRole('link', { name: label('conversion.settlement.bankDebit') })
+    ).toHaveAttribute('href', '/transactions?highlight=3&accountId=4');
+    const other = screen.getByRole('region', { name: label('detail.operationGroups.other') });
+    expect(other).toHaveTextContent(label('amortization.interestCredit'));
+    expect(other).toHaveTextContent('€10.00');
+  });
+
   it('groups payments and drawdowns and shows allocation, account and fallback description links', () => {
     state.tranches = [tranche()];
     state.transactions = [

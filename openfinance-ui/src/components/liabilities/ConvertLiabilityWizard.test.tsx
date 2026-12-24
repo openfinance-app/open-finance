@@ -2,7 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
-import type { ConversionPaymentCandidate } from '@/hooks/useLiabilityConversion';
+import type {
+  ConversionPaymentCandidate,
+  LiabilityConversionCandidate,
+} from '@/hooks/useLiabilityConversion';
 import { ConvertLiabilityWizard } from '@/components/liabilities/ConvertLiabilityWizard';
 
 const state = vi.hoisted(() => ({
@@ -18,7 +21,7 @@ const state = vi.hoisted(() => ({
       sourceRevision: 'a'.repeat(64),
       exactValues: { outstandingBalance: '800.00' },
     },
-  ],
+  ] as (LiabilityConversionCandidate & { exactValues: Record<string, string> })[],
   payments: [] as ConversionPaymentCandidate[],
   paymentError: false,
   paymentPending: false,
@@ -107,6 +110,70 @@ async function enterDetails() {
 }
 
 describe('Imported liability conversion', () => {
+  it('reviews a closed loan with its existing transfers and a separate interest credit', async () => {
+    const onConverted = vi.fn();
+    const user = userEvent.setup();
+    state.data[0] = {
+      ...state.data[0],
+      name: 'Car financing',
+      outstandingBalance: 0,
+      transactionCount: 3,
+      exactValues: { outstandingBalance: '0.00' },
+      settlement: {
+        fundedPrincipal: 400,
+        paidOffDate: '2024-02-05',
+        interestCredit: 10,
+        interestPaid: 9.4,
+        totalPaid: 409.4,
+        repayments: [
+          {
+            transactionId: 7,
+            transferTransactionId: 9,
+            date: '2024-02-04',
+            amount: 409.4,
+            principal: 390,
+            interest: 19.4,
+          },
+        ],
+      },
+    };
+    // No search or manual association is needed for an already paired payment.
+    state.paymentError = true;
+    renderWithProviders(<ConvertLiabilityWizard onClose={vi.fn()} onConverted={onConverted} />);
+    await user.click(
+      await screen.findByRole('radio', { name: /Car financing.*Paid off.*1 repayment/i })
+    );
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByLabelText('Agreed principal (EUR)')).toHaveValue('400');
+    expect(screen.getByLabelText('Total already borrowed (EUR)')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('End date (optional)')).toHaveValue('2024-02-05');
+    await user.selectOptions(screen.getByLabelText('Liability type'), 'AUTO_LOAN');
+    await user.click(screen.getByRole('button', { name: 'Review existing payments' }));
+    const rows = within(await screen.findByRole('region', { name: 'Existing loan payments' }));
+    expect(rows.getAllByRole('row')).toHaveLength(2);
+    expect(rows.getByText('409.4 EUR')).toBeVisible();
+    expect(rows.getByText('390 EUR')).toBeVisible();
+    expect(rows.getByText('19.4 EUR')).toBeVisible();
+    expect(screen.getByText('9.4 EUR')).toBeVisible();
+    expect(screen.getByText('10 EUR')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Review conversion' }));
+    expect(await screen.findByText(/without another bank payment/i)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Convert to liability' }));
+    await waitFor(() => expect(onConverted).toHaveBeenCalledWith(42));
+    expect(state.mutateAsync.mock.calls[0][0]).toMatchObject({
+      accountId: 8,
+      fundedPrincipal: '400',
+      payments: [],
+      liability: {
+        type: 'AUTO_LOAN',
+        currentBalance: '0',
+        principal: '400',
+        startDate: '2024-01-01',
+        endDate: '2024-02-05',
+      },
+    });
+  });
+
   it('leaves terms unfilled when no mortgage preset is configured', async () => {
     vi.stubEnv('VITE_IMPORT_MORTGAGE_PRESET_ACCOUNT_NAME', '');
     state.data[0].name = '00000000001';

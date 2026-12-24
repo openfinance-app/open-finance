@@ -575,6 +575,8 @@ public class AccountService {
         account.setDeletedDate(ReportingClock.today());
         accountRepository.save(account);
         recordAccountStatus(account, false);
+        // Only deletion removes the position. Closing and reopening retain its full value.
+        invalidateSnapshotsFrom(userId, account.getDeletedDate());
         try {
             searchTokenService.removeEntity("ACCOUNT", accountId);
         } catch (Exception e) {
@@ -760,7 +762,6 @@ public class AccountService {
                         .effectiveDate(today)
                         .active(active)
                         .build());
-        netWorthRepository.deleteByUserIdAndSnapshotDateBetween(account.getUserId(), today, today);
     }
 
     private void invalidateSnapshotsFrom(Long userId, java.time.LocalDate date) {
