@@ -121,6 +121,7 @@ const schedule: AmortizationSchedule = {
 };
 const transaction = (id: number, changes: Partial<Transaction> = {}): Transaction => ({
   id,
+  userId: 1,
   accountId: 2,
   type: 'EXPENSE',
   amount: 100,
@@ -182,6 +183,24 @@ describe('Liability details preserve recorded payments and incomplete schedules'
     renderWithProviders(<LiabilityDetailDialog liability={null} onClose={vi.fn()} />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(state.scheduleQuery).toHaveBeenCalledWith(null);
+  });
+
+  it('lets the owner edit a converted liability while protecting it from deletion', () => {
+    const liability = { ...debt, convertedFromAccountId: 2 };
+    const onEdit = vi.fn();
+    const onClose = vi.fn();
+    renderWithProviders(
+      <LiabilityDetailDialog
+        liability={liability}
+        onEdit={onEdit}
+        onDelete={vi.fn()}
+        onClose={onClose}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onEdit).toHaveBeenCalledWith(liability);
   });
 
   it.each(['overview', 'payments', 'drawdowns'] as const)(

@@ -801,6 +801,7 @@ export default function RealEstatePage() {
         <PropertyDetailView
           key={viewingPropertyId}
           propertyId={viewingPropertyId}
+          onEdit={handleEdit}
           onCompletePurchase={plan => {
             setPurchasePlan(plan);
             setViewingPropertyId(null);

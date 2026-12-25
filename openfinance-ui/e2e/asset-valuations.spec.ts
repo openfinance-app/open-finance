@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginWithRetry, registerWithRetry } from './helpers/auth';
+import { createRecordSession } from './helpers/record-session';
 import en from '../public/locales/en/assets.json' with { type: 'json' };
 import fr from '../public/locales/fr/assets.json' with { type: 'json' };
 
@@ -15,61 +15,7 @@ for (const language of ['en', 'fr'] as const) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const labels = language === 'fr' ? fr : en;
 
-    const username = `value_${language}_${Date.now()}`;
-    const credentials = {
-      username,
-      password: 'PropertyPassword123!',
-      masterPassword: 'PropertyMaster123!',
-    };
-    const registration = await registerWithRetry(page.request, {
-      ...credentials,
-      email: `${username}@example.invalid`,
-      skipSeeding: true,
-    });
-    expect(registration.status()).toBe(201);
-    const login = await loginWithRetry(page.request, credentials);
-    expect(login.ok()).toBe(true);
-    const auth = await login.json();
-    const headers = {
-      Authorization: `Bearer ${auth.token}`,
-      'X-Encryption-Session': auth.encryptionKey,
-      'X-Device-Timezone': await page.evaluate(
-        () => Intl.DateTimeFormat().resolvedOptions().timeZone
-      ),
-    };
-    const api = async (method: string, path: string, data?: unknown) => {
-      const response = await page.request.fetch(`/api/v1${path}`, { method, headers, data });
-      expect(response.ok(), `${path}: ${await response.text()}`).toBe(true);
-      return response.status() === 204 ? null : response.json();
-    };
-    await api('POST', '/users/me/onboarding', {
-      country: 'FR',
-      baseCurrency: 'EUR',
-      language,
-      dateFormat: 'YYYY-MM-DD',
-      numberFormat: language === 'fr' ? '1 234,56' : '1,234.56',
-      amountDisplayMode: 'base',
-    });
-    await page.addInitScript(
-      ({ auth, language }) => {
-        localStorage.setItem('auth_token', auth.token);
-        localStorage.setItem(
-          'auth_user',
-          JSON.stringify({
-            id: auth.userId,
-            username: auth.username,
-            baseCurrency: 'EUR',
-            onboardingComplete: true,
-          })
-        );
-        localStorage.setItem('openfinance_language', language);
-        localStorage.setItem('theme', 'dark');
-        sessionStorage.setItem('encryption_key', auth.encryptionKey);
-        sessionStorage.setItem('encryption_session', auth.encryptionKey);
-      },
-      { auth, language }
-    );
-
+    const api = await createRecordSession(page, language, 'value');
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     const today = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
@@ -92,38 +38,9 @@ for (const language of ['en', 'fr'] as const) {
       }
       return rows[0].netWorth;
     };
-    const car = await api('POST', '/assets', {
-      name: 'Alpine',
-      type: 'VEHICLE',
-      quantity: '1',
-      purchasePrice: '15000',
-      currentPrice: '12000',
-      currency: 'EUR',
-      acquisitionType: 'PURCHASE',
-      purchaseDate: yearsAgo(5),
-      condition: 'GOOD',
-    });
-    const assetPath = `/assets/${car.id}`;
-    expect(car.valuationMode).toBe('MANUAL');
-    expect(car.automaticValue ?? null).toBeNull();
-    expect(await worth(today)).toBe(12000);
-    const open = async () => {
-      await page.goto(`/assets?highlight=${car.id}`);
-      await expect(page.getByRole('dialog', { name: car.name })).toBeVisible();
-    };
     const v = labels.valuation;
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     const choose = (name: string) => page.getByRole('radio', { name, exact: true });
-    const assertHistoryLayout = async () => {
-      const dialog = page.getByRole('dialog', { name: car.name });
-      const region = dialog.getByRole('region', { name: labels.detail.tabs.valuations });
-      await expect(region).toBeVisible();
-      await expect(button(v.editAsset)).toBeInViewport({ ratio: 1 });
-      await expect(button(v.deleteAsset)).toBeInViewport({ ratio: 1 });
-      await expect(button(labels.detail.tabs.valuations)).toBeInViewport({ ratio: 1 });
-      expect(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-      expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    };
     const snap = async (name: string) => {
       const dialog = page.getByRole('dialog').last();
       await dialog.evaluate(async el => {
@@ -132,16 +49,71 @@ for (const language of ['en', 'fr'] as const) {
       expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath(`${name}-${language}.png`) });
     };
-    await open();
+    const noValuationControls = async () => {
+      await expect(choose(v.modes.AUTOMATIC)).toHaveCount(0);
+      await expect(choose(v.modes.MANUAL)).toHaveCount(0);
+      await expect(page.getByText(v.method, { exact: true })).toHaveCount(0);
+      await expect(page.locator('#currentPrice')).toHaveCount(0);
+    };
+
+    await page.goto('/assets?group=PHYSICAL');
+    await button(labels.addAsset).click();
+    await button(labels.ownership.intents.PURCHASE).click();
+    await page.locator('#name').fill('Alpine');
+    await page.locator('#purchasePrice').fill('15000');
+    await page.locator('#purchaseDate').fill(yearsAgo(5));
+    await noValuationControls();
+    await snap('add-asset');
+    await page.getByText(labels.form.physicalDetails, { exact: true }).click();
+    await page.locator('#asset-condition').selectOption('GOOD');
+    const created = page.waitForResponse(
+      response =>
+        response.request().method() === 'POST' && response.url().endsWith('/api/v1/assets')
+    );
+    await button(labels.form.createAsset).click();
+    const response = await created;
+    expect(response.status()).toBe(201);
+    expect(response.request().postDataJSON()).not.toHaveProperty('currentPrice');
+    expect(response.request().postDataJSON()).not.toHaveProperty('valuationMode');
+    const car = await response.json();
+    const assetPath = `/assets/${car.id}`;
+    expect(car.totalValue).toBe(15000);
+    expect(car.automaticValue ?? null).toBeNull();
+    expect(await worth(today)).toBe(15000);
+    const open = async () => {
+      await page.goto(`/assets?highlight=${car.id}`);
+      await expect(page.getByRole('dialog', { name: car.name })).toBeVisible();
+    };
+    const assertHistoryLayout = async () => {
+      const dialog = page.getByRole('dialog', { name: car.name });
+      const region = dialog.getByRole('region', { name: labels.detail.tabs.valuations });
+      await expect(region).toBeVisible();
+      await expect(button(labels.detail.actions.edit)).toBeInViewport({ ratio: 1 });
+      await expect(button(labels.detail.actions.delete)).toBeInViewport({ ratio: 1 });
+      await expect(button(labels.detail.tabs.valuations)).toBeInViewport({ ratio: 1 });
+      expect(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    };
     await button(labels.detail.tabs.valuations).click();
-    await expect(button(v.add)).toBeVisible();
+    await expect(page.getByText(v.empty)).toBeVisible();
+    expect((await api('GET', assetPath + '/valuations')).entries).toEqual([]);
+    await button(v.add).click();
+    const total = page.getByLabel(v.value.replace('{{currency}}', 'EUR'), { exact: true });
+    await expect(choose(v.modes.MANUAL)).toBeChecked();
+    await expect(choose(v.modes.AUTOMATIC)).toBeEnabled();
+    await total.fill('12000');
+    await button(v.save).click();
+    await expect(page.getByText(v.saved.replace('{{date}}', today))).toBeVisible();
+    expect(await worth(today)).toBe(12000);
     await expect(page.getByText(v.calculation)).toHaveCount(0);
     await assertHistoryLayout();
     await snap('manual');
     await button(v.add).click();
+    await expect(total).toBeFocused();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.getByLabel(v.date, { exact: true }).fill(yearsAgo(1));
     await expect(page.getByText(v.older.replace('{{date}}', today))).toBeVisible();
-    await page.getByLabel(v.value.replace('{{currency}}', 'EUR'), { exact: true }).fill('13700');
+    await total.fill('13700');
     await snap('backdated');
     await button(v.save).click();
     await expect(page.getByText(v.saved.replace('{{date}}', yearsAgo(1)))).toBeVisible();
@@ -151,7 +123,6 @@ for (const language of ['en', 'fr'] as const) {
 
     const edit = (day: string) => button(v.editRow.replace('{{date}}', day));
     const remove = (day: string) => button(v.deleteRow.replace('{{date}}', day));
-    const total = page.getByLabel(v.value.replace('{{currency}}', 'EUR'), { exact: true });
     const rates = page.getByLabel(/Annual rate|Residual value|Taux annuel|Valeur résiduelle/i);
     await assertHistoryLayout();
     await edit(yearsAgo(1)).click();
@@ -169,7 +140,32 @@ for (const language of ['en', 'fr'] as const) {
     expect(await worth(yearsAgo(3))).toBe(15000);
     expect(await worth(yearsAgo(2))).toBe(13500);
     expect(await worth(today)).toBe(12000);
-    await button(v.editAsset).click();
+    await button(labels.detail.actions.edit).click();
+    await expect(button(labels.form.updateAsset)).toBeVisible();
+    await noValuationControls();
+    await snap('edit-asset');
+    await page.locator('#name').fill('Alpine GT');
+    // Another session can save a new appraisal while this editor still shows older details.
+    const valuationsPath = assetPath + '/valuations';
+    await api('POST', valuationsPath, {
+      effectiveDate: today,
+      valuationMode: 'MANUAL',
+      value: '12100',
+    });
+    const updatedRows = (await api('GET', valuationsPath)).entries;
+    await button(labels.form.updateAsset).click();
+    await expect(button(labels.form.updateAsset)).toBeHidden();
+    car.name = 'Alpine GT';
+    expect((await api('GET', assetPath)).name).toBe(car.name);
+    expect((await api('GET', valuationsPath)).entries).toEqual(updatedRows);
+    expect(await worth(today)).toBe(12100);
+    await open();
+    await button(labels.detail.tabs.valuations).click();
+    await edit(today).click();
+    await expect(total).toBeFocused();
+    await expect(total).toHaveValue(/12[,\s]?100/);
+    await expect(total).not.toHaveAttribute('aria-description', /.+/);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
     await choose(v.modes.AUTOMATIC).check();
     const preview = page.getByText(v.today, { exact: true });
     await expect(preview).toBeVisible();
@@ -179,8 +175,8 @@ for (const language of ['en', 'fr'] as const) {
     ).toBeVisible();
     await expect(rates).toHaveCount(0);
     await snap('automatic');
-    await button(labels.form.updateAsset).click();
-    await expect(button(labels.form.updateAsset)).toBeHidden();
+    await button(v.saveChanges).click();
+    await expect(page.getByText(v.saved.replace('{{date}}', today))).toBeVisible();
     expect((await api('GET', assetPath)).totalValue).toBe(10800);
     expect(await worth(today)).toBe(10800);
     expect(await worth(daysAgo(1))).toBe(13500);
@@ -222,7 +218,7 @@ for (const language of ['en', 'fr'] as const) {
 
     await button(v.add).click();
     await expect(page.getByText(v.replaces)).toBeVisible();
-    await page.getByLabel(v.value.replace('{{currency}}', 'EUR'), { exact: true }).fill('9500');
+    await total.fill('9500');
     await button(v.save).click();
     await expect(page.getByText(v.saved.replace('{{date}}', today))).toBeVisible();
     expect((await api('GET', assetPath)).valuationMode).toBe('MANUAL');
@@ -320,3 +316,66 @@ for (const language of ['en', 'fr'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test('a paid purchase opens at full cost with no valuation on the form or review', async ({
+  page,
+}, info) => {
+  const api = await createRecordSession(page, 'en', 'bought');
+  const account = await api('POST', '/accounts', {
+    name: 'Purchase checking',
+    type: 'CHECKING',
+    currency: 'EUR',
+    initialBalance: '30000',
+    openingDate: '2017-01-01',
+  });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/assets?group=PHYSICAL');
+  await button(en.addAsset).click();
+  await button(en.ownership.intents.BUY).click();
+  await page.locator('#name').fill('Tiguan');
+  await page.locator('#purchasePrice').fill('26000');
+  await page.locator('#purchaseDate').fill('2018-01-20');
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(page.locator('#currentPrice')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('purchase.png') });
+  await button(en.ownership.reviewPayment).click();
+  await page.locator('#wizard-account').click();
+  await page.getByRole('option', { name: /Purchase checking/ }).click();
+  await expect(page.getByText(en.valuation.method, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(en.valuation.today, { exact: true })).toHaveCount(0);
+  await expect(button(en.ownership.confirmPurchase)).toBeEnabled();
+  await page.screenshot({ path: info.outputPath('review.png') });
+  const purchased = page.waitForResponse(
+    response =>
+      response.request().method() === 'POST' && response.url().endsWith('/api/v1/assets/purchase')
+  );
+  await button(en.ownership.confirmPurchase).click();
+  const response = await purchased;
+  expect(response.status()).toBe(201);
+  const { asset } = response.request().postDataJSON();
+  expect(asset).not.toHaveProperty('currentPrice');
+  expect(asset).not.toHaveProperty('valuationMode');
+  const { assetId } = await response.json();
+  await expect(page.getByRole('dialog', { name: 'Tiguan' })).toBeVisible();
+  await button(en.detail.tabs.valuations).click();
+  await expect(page.getByText(en.valuation.empty)).toBeVisible();
+  expect((await api('GET', '/accounts/' + account.id)).ownBalance).toBe(4000);
+  expect((await api('GET', '/assets/' + assetId)).totalValue).toBe(26000);
+  expect((await api('GET', '/dashboard')).netWorth.netWorth).toBe(30000);
+
+  // The first valuation can start on the purchase date and run uninterrupted through today.
+  await button(en.valuation.add).click();
+  await page.getByLabel(en.valuation.date, { exact: true }).fill('2018-01-20');
+  await page.getByRole('radio', { name: en.valuation.modes.AUTOMATIC }).check();
+  await button(en.valuation.save).click();
+  await expect(page.getByText(en.valuation.saved.replace('{{date}}', '2018-01-20'))).toBeVisible();
+  const updated = await api('GET', '/assets/' + assetId);
+  expect(updated.valuationMode).toBe('AUTOMATIC');
+  expect(updated.totalValue).toBeLessThan(26000);
+  expect((await api('GET', '/assets/' + assetId + '/valuations')).entries).toHaveLength(1);
+  expect((await api('GET', '/accounts/' + account.id)).ownBalance).toBe(4000);
+  expect((await api('GET', '/dashboard')).netWorth.netWorth).toBeCloseTo(
+    4000 + updated.totalValue,
+    2
+  );
+});

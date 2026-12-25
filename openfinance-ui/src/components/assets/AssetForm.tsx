@@ -4,14 +4,10 @@ import { useToday } from '@/hooks/useReportingCalendar';
 import { FormSection } from '@/components/ui/FormSection';
 import { useFormDraft } from '@/hooks/useFormDraft';
 import { OptionalDetails } from '@/components/ui/OptionalDetails';
-import { decimalField, equalDecimals, ExactDecimal } from '@/utils/exact-decimal';
-import { automaticEstimate, referenceValuation } from '@/utils/physical-depreciation';
-import { EstimateHint } from '@/components/assets/DepreciationEstimate';
-import { useAssetValuations } from '@/hooks/use-asset-valuations';
-import { ValuationMethod } from '@/components/assets/ValuationMethod';
-import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
+import { decimalField, ExactDecimal } from '@/utils/exact-decimal';
 import Decimal from 'decimal.js';
 import { CURRENCY_CODE_PATTERN } from '@/utils/currency-code';
+import { cn } from '@/lib/utils';
 /**
  * AssetForm Component
  * Task 5.2.8: Create AssetForm component with validation
@@ -39,7 +35,7 @@ import { useAuthContext } from '@/context/AuthContext';
 import { getAssetTypeName } from '@/hooks/useAssets';
 import { DEFAULT_CURRENCY } from '@/utils/currency';
 import { isValidDecimalString } from '@/utils/money';
-import type { Asset, AssetRequest, AssetType, AssetCondition } from '@/types/asset';
+import type { Asset, AssetRequest, AssetType } from '@/types/asset';
 
 const assetTypes: AssetType[] = [
   'STOCK',
@@ -56,6 +52,9 @@ const assetTypes: AssetType[] = [
   'FURNITURE',
   'OTHER',
 ];
+
+const assetSelectClass =
+  'w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150';
 
 // Helper to check if asset type is physical
 const isPhysicalAssetType = (type: AssetType): boolean => {
@@ -115,7 +114,6 @@ export function AssetForm({
             'FURNITURE',
             'OTHER',
           ]),
-          valuationMode: z.enum(['MANUAL', 'AUTOMATIC']),
           acquisitionType: z.enum(['PURCHASE', 'GIFT', 'PLANNED']).optional(),
           symbol: z.string().max(20, t('validation.symbolTooLong')).optional().or(z.literal('')),
           quantity: z
@@ -168,34 +166,9 @@ export function AssetForm({
               message: t('validation.quantityRequired'),
             });
           }
-          const automatic =
-            isPhysicalAssetType(data.type) &&
-            data.acquisitionType !== 'PLANNED' &&
-            data.valuationMode === 'AUTOMATIC';
-          if (automatic) {
-            const gift = data.acquisitionType === 'GIFT';
-            if (gift && !data.receivedValue) {
-              ctx.addIssue({
-                code: 'custom',
-                path: ['receivedValue'],
-                message: t('valuation.receivedRequired'),
-              });
-            } else if (
-              isValidDecimalString(data.purchasePrice) &&
-              new ExactDecimal(data.purchasePrice).isZero() &&
-              (!gift ||
-                (isValidDecimalString(data.receivedValue) &&
-                  new ExactDecimal(data.receivedValue).isZero()))
-            ) {
-              ctx.addIssue({
-                code: 'custom',
-                path: [gift ? 'receivedValue' : 'purchasePrice'],
-                message: t('valuation.basisRequired'),
-              });
-            }
-          } else if (
-            !isValidDecimalString(data.currentPrice) ||
-            new ExactDecimal(data.currentPrice).lt(0)
+          if (
+            !isPhysicalAssetType(data.type) &&
+            (!isValidDecimalString(data.currentPrice) || new ExactDecimal(data.currentPrice).lt(0))
           ) {
             ctx.addIssue({
               code: 'custom',
@@ -205,13 +178,6 @@ export function AssetForm({
                   ? 'validation.currentPriceRequired'
                   : 'validation.currentPriceInvalid'
               ),
-            });
-          }
-          if (data.acquisitionType === 'PLANNED' && Number(data.currentPrice) !== 0) {
-            ctx.addIssue({
-              code: 'custom',
-              path: ['currentPrice'],
-              message: t('validation.plannedValueZero'),
             });
           }
           if (data.acquisitionType !== 'PLANNED' && data.purchaseDate > today) {
@@ -227,8 +193,6 @@ export function AssetForm({
 
   type AssetFormData = z.infer<typeof assetSchema>;
 
-  // Get today's date in YYYY-MM-DD format for max date validation
-
   const defaultValues = useMemo<AssetFormData>(
     () =>
       asset
@@ -241,8 +205,7 @@ export function AssetForm({
             purchasePrice: decimalField(asset, 'purchasePrice'),
             receivedValue: asset.receivedValue == null ? '' : decimalField(asset, 'receivedValue'),
             acquisitionType: asset.acquisitionType ?? 'PURCHASE',
-            valuationMode: asset.valuationMode ?? 'MANUAL',
-            currentPrice: decimalField(asset, 'currentPrice'),
+            currentPrice: decimalField(asset, 'currentPrice', '0'),
             currency: asset.currency,
             purchaseDate: asset.purchaseDate,
             notes: asset.notes || '',
@@ -262,7 +225,6 @@ export function AssetForm({
             purchasePrice: '0',
             receivedValue: '',
             acquisitionType: initialAcquisitionType,
-            valuationMode: 'MANUAL',
             currentPrice: '0',
             currency: baseCurrency || DEFAULT_CURRENCY,
             purchaseDate: today,
@@ -294,95 +256,15 @@ export function AssetForm({
     reset(defaultValues);
   }, [defaultValues, reset]);
 
-  const [
-    selectedCurrency,
-    selectedType,
-    acquisitionType,
-    purchasePrice,
-    valuationMode,
-    rawCondition,
-    purchaseDate,
-    quantity,
-    receivedValue,
-  ] = useWatch({
+  const [selectedCurrency, selectedType, acquisitionType] = useWatch({
     control,
-    name: [
-      'currency',
-      'type',
-      'acquisitionType',
-      'purchasePrice',
-      'valuationMode',
-      'condition',
-      'purchaseDate',
-      'quantity',
-      'receivedValue',
-    ],
+    name: ['currency', 'type', 'acquisitionType'],
   });
-  useEffect(() => {
-    if (purchaseMode && !getFieldState('currentPrice').isDirty)
-      setValue('currentPrice', purchasePrice);
-  }, [purchaseMode, purchasePrice, getFieldState, setValue]);
   const isPhysicalAsset = isPhysicalAssetType(selectedType);
   useEffect(() => {
     if (!isEditing && isPhysicalAsset && !getFieldState('quantity').isDirty)
       setValue('quantity', '1');
   }, [isEditing, isPhysicalAsset, getFieldState, setValue]);
-  useEffect(() => {
-    if (acquisitionType === 'PLANNED') setValue('currentPrice', '0');
-    if (!isPhysicalAsset || acquisitionType === 'PLANNED') setValue('valuationMode', 'MANUAL');
-  }, [acquisitionType, isPhysicalAsset, setValue]);
-
-  const hasValuation = isPhysicalAsset && acquisitionType !== 'PLANNED';
-  const automatic = hasValuation && valuationMode === 'AUTOMATIC';
-  const condition = rawCondition as AssetCondition | undefined;
-  const needsHistory =
-    automatic &&
-    !!asset?.id &&
-    !purchaseMode &&
-    isPhysicalAssetType(asset.type) &&
-    asset.acquisitionType !== 'PLANNED';
-  const { data: history, isError: historyError } = useAssetValuations(asset?.id ?? 0, needsHistory);
-  const acquisitionChanged =
-    !!asset &&
-    (purchaseDate !== asset.purchaseDate ||
-      acquisitionType !== (asset.acquisitionType ?? 'PURCHASE') ||
-      !equalDecimals(quantity, decimalField(asset, 'quantity')) ||
-      !equalDecimals(purchasePrice, decimalField(asset, 'purchasePrice')) ||
-      !equalDecimals(receivedValue || '0', decimalField(asset, 'receivedValue', '0')));
-  const current =
-    needsHistory && history?.entries[0]?.valuationMode === 'AUTOMATIC'
-      ? history.entries[0]
-      : undefined;
-  const newPeriod =
-    !current ||
-    acquisitionChanged ||
-    asset?.type !== selectedType ||
-    (condition || null) !== (asset.condition ?? null);
-  const period =
-    needsHistory && history
-      ? {
-          start: newPeriod ? today : current.effectiveDate,
-          history,
-          entry: current,
-          acquisitionChanged,
-        }
-      : undefined;
-  const estimate =
-    automatic && (!needsHistory || period)
-      ? automaticEstimate(
-          {
-            type: selectedType,
-            acquisitionType,
-            purchaseDate,
-            purchasePrice,
-            quantity,
-            receivedValue,
-            condition,
-          },
-          today,
-          period
-        )
-      : null;
 
   const cancelWithGuard = useFormDraft(isDirty, !!isLoading, onCancel);
 
@@ -396,20 +278,22 @@ export function AssetForm({
       purchasePrice: data.purchasePrice.trim(),
       receivedValue: data.acquisitionType === 'GIFT' ? data.receivedValue.trim() || null : null,
       acquisitionType: data.acquisitionType,
-      currentPrice: automatic ? '0' : data.currentPrice.trim(),
       currency: data.currency,
       purchaseDate: data.purchaseDate,
       notes: data.notes || '',
     };
     // Add physical asset fields if applicable
     if (isPhysicalAsset) {
-      if (hasValuation) requestData.valuationMode = data.valuationMode;
+      // Owned items get their value from acquisition and dated entries in Value history.
+      if (data.acquisitionType === 'PLANNED') requestData.currentPrice = '0';
       requestData.serialNumber = data.serialNumber || '';
       requestData.brand = data.brand || '';
       requestData.model = data.model || '';
       requestData.condition = data.condition ?? null;
       requestData.warrantyExpiration = data.warrantyExpiration || null;
       requestData.usefulLifeYears = data.usefulLifeYears || null;
+    } else {
+      requestData.currentPrice = data.currentPrice.trim();
     }
 
     onSubmit(requestData);
@@ -418,7 +302,7 @@ export function AssetForm({
   const currentPriceField = (
     <div>
       <label htmlFor="currentPrice" className="block text-sm font-medium text-text-primary mb-1.5">
-        {t(isPhysicalAsset ? 'form.itemCurrentValue' : 'form.currentPrice')}
+        {t('form.currentPrice')}
         {'\u00a0*'}
       </label>
       <Controller
@@ -428,7 +312,6 @@ export function AssetForm({
           <NumberInput
             calculable
             id="currentPrice"
-            disabled={acquisitionType === 'PLANNED'}
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}
@@ -463,37 +346,32 @@ export function AssetForm({
           ))}
         </select>
       </div>
-      {!automatic && (
-        <div>
-          <div className="flex items-center gap-1 mb-1.5">
-            <label
-              htmlFor="usefulLifeYears"
-              className="block text-sm font-medium text-text-primary"
-            >
-              {t('form.usefulLifeYears')}
-            </label>
-            <HelpTooltip text={t('form.usefulLifeHint')} side="right" />
-          </div>
-          <Controller
-            name="usefulLifeYears"
-            control={control}
-            render={({ field }) => (
-              <NumberInput
-                id="usefulLifeYears"
-                value={
-                  field.value !== undefined && !Number.isNaN(field.value) ? String(field.value) : ''
-                }
-                onChange={val => field.onChange(val === '' ? undefined : Number(val))}
-                onBlur={field.onBlur}
-                placeholder={t('form.usefulLifePlaceholder')}
-                error={errors.usefulLifeYears?.message}
-                min="1"
-                max="50"
-              />
-            )}
-          />
+      <div>
+        <div className="flex items-center gap-1 mb-1.5">
+          <label htmlFor="usefulLifeYears" className="block text-sm font-medium text-text-primary">
+            {t('form.usefulLifeYears')}
+          </label>
+          <HelpTooltip text={t('form.usefulLifeHint')} side="right" />
         </div>
-      )}
+        <Controller
+          name="usefulLifeYears"
+          control={control}
+          render={({ field }) => (
+            <NumberInput
+              id="usefulLifeYears"
+              value={
+                field.value !== undefined && !Number.isNaN(field.value) ? String(field.value) : ''
+              }
+              onChange={val => field.onChange(val === '' ? undefined : Number(val))}
+              onBlur={field.onBlur}
+              placeholder={t('form.usefulLifePlaceholder')}
+              error={errors.usefulLifeYears?.message}
+              min="1"
+              max="50"
+            />
+          )}
+        />
+      </div>
     </div>
   );
 
@@ -525,10 +403,8 @@ export function AssetForm({
               {t('form.investmentTracked')}
             </p>
           )}
-          {/* Top Row: Type and Account */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Asset Type */}
-            <div>
+          <div className="grid grid-cols-1 items-end md:grid-cols-2 gap-4">
+            <div className={purchaseMode ? 'md:col-span-2' : undefined}>
               <div className="mb-1.5 flex items-center gap-2">
                 <label htmlFor="type" className="text-sm font-medium text-text-primary">
                   {t('form.assetType')} *
@@ -542,11 +418,7 @@ export function AssetForm({
                     .join(' ')}
                 />
               </div>
-              <select
-                id="type"
-                {...register('type')}
-                className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
-              >
+              <select id="type" {...register('type')} className={assetSelectClass}>
                 {assetTypes
                   .filter(
                     type =>
@@ -596,31 +468,36 @@ export function AssetForm({
                 </div>
               </>
             )}
-          </div>
 
-          {isPhysicalAsset && !purchaseMode && (
-            <div>
-              <div className="flex items-center gap-1.5">
-                <label htmlFor="acquisitionType">{t('form.acquisitionType')}</label>
-                {!isEditing && acquisitionType !== 'PLANNED' && (
-                  <HelpTooltip text={t('ownership.openingHint')} className="shrink-0" />
-                )}
+            {isPhysicalAsset && !purchaseMode && (
+              <div>
+                <div className="mb-1.5 flex min-h-6 items-center gap-2">
+                  <label
+                    htmlFor="acquisitionType"
+                    className="text-sm font-medium text-text-primary"
+                  >
+                    {t('form.acquisitionType')}
+                  </label>
+                  {!isEditing && acquisitionType !== 'PLANNED' && (
+                    <HelpTooltip text={t('ownership.openingHint')} className="shrink-0" />
+                  )}
+                </div>
+                <select
+                  id="acquisitionType"
+                  {...register('acquisitionType')}
+                  className={assetSelectClass}
+                >
+                  {(['PURCHASE', 'GIFT', 'PLANNED'] as const)
+                    .filter(type => asset?.acquisitionType !== 'PLANNED' || type === 'PLANNED')
+                    .map(type => (
+                      <option key={type} value={type}>
+                        {t(`form.acquisitionTypes.${type}`)}
+                      </option>
+                    ))}
+                </select>
               </div>
-              <select
-                id="acquisitionType"
-                {...register('acquisitionType')}
-                className="w-full rounded border border-border bg-surface p-2"
-              >
-                {(['PURCHASE', 'GIFT', 'PLANNED'] as const)
-                  .filter(type => asset?.acquisitionType !== 'PLANNED' || type === 'PLANNED')
-                  .map(type => (
-                    <option key={type} value={type}>
-                      {t(`form.acquisitionTypes.${type}`)}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          )}
+            )}
+          </div>
           {/* Second Row: Name and Symbol */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Asset Name */}
@@ -655,10 +532,16 @@ export function AssetForm({
             )}
           </div>
         </FormSection>
-        <FormSection title={t('common:formLayout.assetValue')}>
+        <FormSection
+          title={t(isPhysicalAsset ? 'form.acquisitionType' : 'common:formLayout.assetValue')}
+        >
           {/* Quantity and Prices Row */}
           <div
-            className={`grid grid-cols-1 items-end gap-4 ${hasValuation && acquisitionType !== 'GIFT' ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}
+            className={cn(
+              'grid items-end gap-4',
+              isPhysicalAsset ? 'grid-cols-[minmax(5rem,1fr)_minmax(0,2fr)]' : 'grid-cols-1',
+              isPhysicalAsset && acquisitionType !== 'GIFT' ? 'md:grid-cols-2' : 'md:grid-cols-3'
+            )}
           >
             {/* Quantity */}
             <div>
@@ -716,16 +599,7 @@ export function AssetForm({
                     id="purchasePrice"
                     readOnly={asset?.investmentTracked}
                     value={field.value}
-                    onChange={value => {
-                      field.onChange(value);
-                      if (
-                        !isEditing &&
-                        isPhysicalAsset &&
-                        acquisitionType === 'PURCHASE' &&
-                        !getFieldState('currentPrice').isDirty
-                      )
-                        setValue('currentPrice', value);
-                    }}
+                    onChange={field.onChange}
                     onBlur={field.onBlur}
                     placeholder="0.00"
                     error={errors.purchasePrice?.message}
@@ -736,7 +610,7 @@ export function AssetForm({
             </div>
 
             {acquisitionType === 'GIFT' && (
-              <div>
+              <div className="col-span-full md:col-span-1">
                 <div className="mb-1.5 flex items-center gap-1.5">
                   <label htmlFor="receivedValue" className="text-sm font-medium text-text-primary">
                     {t('form.receivedValue')}
@@ -762,7 +636,7 @@ export function AssetForm({
               </div>
             )}
 
-            {!hasValuation && currentPriceField}
+            {!isPhysicalAsset && currentPriceField}
           </div>
 
           {/* Currency and Purchase Date Row */}
@@ -832,53 +706,6 @@ export function AssetForm({
               />
             </div>
           </div>
-          {hasValuation && (
-            <>
-              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 sm:gap-4">
-                <Controller
-                  name="valuationMode"
-                  control={control}
-                  render={({ field }) => (
-                    <ValuationMethod value={field.value} onChange={field.onChange} />
-                  )}
-                />
-                {automatic ? (
-                  <div aria-live="polite">
-                    <div className="text-sm text-text-secondary">{t('valuation.today')}</div>
-                    <div className="flex min-h-11 items-center font-mono text-lg font-semibold tabular-nums text-text-primary">
-                      {estimate == null ? (
-                        '—'
-                      ) : (
-                        <ConvertedAmount amount={estimate} currency={selectedCurrency} />
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  currentPriceField
-                )}
-              </div>
-              <p className="text-sm text-text-secondary">
-                {automatic ? (
-                  needsHistory && historyError ? (
-                    t('valuation.loadError')
-                  ) : (
-                    <EstimateHint
-                      type={selectedType}
-                      reference={period && referenceValuation(purchaseDate, period)}
-                      savedSchedule={current?.depreciationRate != null}
-                    />
-                  )
-                ) : (
-                  t('valuation.manualHint')
-                )}
-                {asset &&
-                  !purchaseMode &&
-                  (valuationMode !== (asset.valuationMode ?? 'MANUAL') ||
-                    (automatic && newPeriod)) &&
-                  ' ' + t('valuation.switchDate')}
-              </p>
-            </>
-          )}
         </FormSection>
         {/* Physical Asset Fields (Task 9.2.5) */}
         {isPhysicalAsset && (

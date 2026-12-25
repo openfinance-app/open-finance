@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { PropertyDeleteDialog } from '@/components/real-estate/PropertyDeleteDialog';
 import { SectionTab } from '@/components/ui/SectionTab';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -53,6 +56,7 @@ import { cn } from '@/lib/utils';
 
 interface PropertyDetailViewProps {
   propertyId: number;
+  onEdit?: (property: RealEstateProperty) => void;
   onCompletePurchase?: (property: RealEstateProperty) => void;
   onClose: () => void;
 }
@@ -75,11 +79,14 @@ type TabType = 'overview' | 'costs' | 'financing' | 'equity' | 'roi' | 'gallery'
 export function PropertyDetailView({
   propertyId,
   onClose: onClosed,
+  onEdit,
   onCompletePurchase,
 }: PropertyDetailViewProps) {
   const today = useToday();
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const { t } = useTranslation('realEstate');
+  const { t: tc } = useTranslation('common');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { date: formatDate } = useDateFormatter();
   const detailScrollRef = useViewScroll(`property:${propertyId}:scroll`);
   const [activeTab, setActiveTab] = useViewState<TabType>(`property:${propertyId}:tab`, 'overview');
@@ -118,10 +125,11 @@ export function PropertyDetailView({
       <Dialog open={!closing} onOpenChange={open => !open && onClose()}>
         <DialogContent
           onAnimationEnd={onAnimationEnd}
-          className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-4xl"
+          closeLabel={tc('aria.closeModal')}
+          className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
         >
           {loadingProperty ? (
-            <div className="space-y-4">
+            <div className="space-y-4 p-4 sm:p-6">
               <DialogHeader>
                 <DialogTitle className="sr-only">{t('propertyDetail.loading')}</DialogTitle>
               </DialogHeader>
@@ -131,13 +139,13 @@ export function PropertyDetailView({
           ) : property ? (
             <>
               {/* Header */}
-              <DialogHeader className="shrink-0 pl-0 text-left">
+              <DialogHeader className="shrink-0 py-4 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-2">
                 <div className="flex items-start gap-3">
                   <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     {getPropertyTypeIcon(property.propertyType)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <DialogTitle className="mb-1 [overflow-wrap:anywhere]">
+                    <DialogTitle className="mb-1 line-clamp-2 [overflow-wrap:anywhere]">
                       {property.name}
                     </DialogTitle>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -161,7 +169,7 @@ export function PropertyDetailView({
 
               <nav
                 aria-label={t('propertyDetail.sections')}
-                className="flex shrink-0 gap-1 overflow-x-auto border-b border-border"
+                className="mx-4 flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border sm:mx-6"
               >
                 {(
                   [
@@ -201,7 +209,10 @@ export function PropertyDetailView({
                 role="region"
                 aria-label={t(`propertyDetail.tab.${activeTab}`)}
                 tabIndex={0}
-                className="min-h-0 space-y-6 overflow-y-auto overscroll-contain py-4 pr-2 [scrollbar-gutter:stable] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                className={cn(
+                  detailBodyClass,
+                  'space-y-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary'
+                )}
               >
                 {activeTab === 'costs' && <PropertyMovementsSection property={property} />}
                 {activeTab === 'financing' && property.assetId && (
@@ -897,6 +908,18 @@ export function PropertyDetailView({
                   </div>
                 )}
               </div>
+              <DetailFooter
+                onClose={onClose}
+                onEdit={onEdit ? () => onEdit(property) : undefined}
+                onDelete={() => setConfirmDelete(true)}
+              />
+              {confirmDelete && (
+                <PropertyDeleteDialog
+                  property={property}
+                  onCancel={() => setConfirmDelete(false)}
+                  onDeleted={onClosed}
+                />
+              )}
             </>
           ) : null}
         </DialogContent>

@@ -22,16 +22,7 @@ import { AssetFinancingSection } from '@/components/assets/AssetFinancingSection
  */
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  X,
-  TrendingUp,
-  TrendingDown,
-  Edit,
-  Trash2,
-  Calendar,
-  DollarSign,
-  Hash,
-} from 'lucide-react';
+import { TrendingUp, TrendingDown, Calendar, DollarSign, Hash } from 'lucide-react';
 import {
   LineChart,
   Line,
@@ -48,7 +39,7 @@ import { canRefreshAssetPrice } from '@/utils/asset-symbol';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { LastUpdatedIndicator } from './LastUpdatedIndicator';
-import { Button } from '@/components/ui/Button';
+import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
@@ -86,7 +77,7 @@ function AssetTabPanel({
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-gutter:stable] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6"
+      className={`${detailBodyClass} flex-1 space-y-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary`}
     >
       {children}
     </div>
@@ -110,7 +101,6 @@ export function AssetDetailModal({
   } = useSecondaryConversion(
     asset.isConverted && asset.baseCurrency ? asset.baseCurrency : asset.currency
   );
-  const { t: tc } = useTranslation('common');
   const { date: formatDate } = useDateFormatter();
   const { t } = useTranslation('assets');
   const [timeRange, setTimeRange] = useViewState<'1M' | '3M' | '6M' | '1Y'>(
@@ -233,25 +223,14 @@ export function AssetDetailModal({
   const hasHistoricalData = !historyUnavailable && chartData.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        data-state={closing ? 'closed' : 'open'}
-        className="detail-overlay absolute inset-0 bg-background/80 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div
-        data-state={closing ? 'closed' : 'open'}
+    <>
+      <DetailPanel
+        label={asset.name}
+        closing={closing}
         onAnimationEnd={onAnimationEnd}
-        role="dialog"
-        aria-modal="true"
-        aria-label={asset.name}
-        className="detail-panel relative flex h-[min(54rem,calc(100dvh-2rem))] sm:h-[min(48rem,calc(100dvh-2rem))] min-w-0 w-full max-w-4xl flex-col overflow-hidden rounded-[var(--radius-card)] border border-border-strong bg-surface shadow-plate-lift"
-      >
-        {/* Header */}
-        <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 sm:px-6 [@media(max-height:480px)]:pt-1">
+        onClose={onClose}
+        className="h-[min(54rem,calc(100dvh-2rem))] sm:h-[min(48rem,calc(100dvh-2rem))]"
+        header={
           <div className="min-w-0">
             <h2
               className="truncate font-display text-lg uppercase tracking-[0.06em] text-foreground"
@@ -268,18 +247,8 @@ export function AssetDetailModal({
               <p className="truncate text-sm text-muted-foreground">{asset.symbol}</p>
             )}
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            className="text-text-secondary hover:text-text-primary"
-            aria-label={tc('aria.closeModal')}
-          >
-            <X className="size-5" />
-          </Button>
-        </header>
-
+        }
+      >
         <nav
           ref={navigation}
           aria-label={t('detail.navigation')}
@@ -642,62 +611,34 @@ export function AssetDetailModal({
           )}
         </AssetTabPanel>
 
-        {/* Actions */}
-        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3 sm:gap-3 sm:px-6 [@media(max-height:480px)]:py-1">
-          {onDelete && asset.type !== 'REAL_ESTATE' && (
-            <Button
-              variant="danger-ghost"
-              className="mr-auto gap-2 max-sm:size-11 max-sm:p-0"
-              onClick={handleDelete}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-              <span className="max-sm:sr-only">
-                {t(activeTab === 'valuations' ? 'valuation.deleteAsset' : 'detail.actions.delete')}
-              </span>
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            className="shrink-0 max-sm:px-3 max-[375px]:hidden"
-            onClick={onClose}
-          >
-            {t('detail.actions.close')}
-          </Button>
-          {onEdit &&
-            asset.ownershipStatus !== 'CLOSED' &&
-            (asset.type === 'REAL_ESTATE' ? (
-              <div className="flex items-center gap-1">
-                <Button variant="primary" disabled>
-                  <Edit className="h-4 w-4 mr-2" />
-                  {t('detail.actions.edit')}
-                </Button>
-                <HelpTooltip text={t('table.realEstateEditHint')} />
-              </div>
-            ) : (
-              <Button variant="primary" className="min-w-0 max-sm:px-3" onClick={handleEdit}>
-                <Edit className="size-4 mr-2 max-sm:hidden" aria-hidden="true" />
-                {t(activeTab === 'valuations' ? 'valuation.editAsset' : 'detail.actions.edit')}
-              </Button>
-            ))}
-        </footer>
-
-        <ConfirmationDialog
-          open={showDeleteConfirm}
-          onOpenChange={open => !deleting && setShowDeleteConfirm(open)}
-          onConfirm={handleConfirmDelete}
-          title={t('detail.deleteConfirm.title')}
-          description={t('detail.deleteConfirm.message', { name: asset.name })}
-          confirmText={t('detail.deleteConfirm.confirm')}
-          variant="danger"
-          loading={deleting}
-        >
-          {deleteError && (
-            <p role="alert" className="text-sm text-error">
-              {deleteError}
-            </p>
-          )}
-        </ConfirmationDialog>
-      </div>
-    </div>
+        <DetailFooter
+          onClose={onClose}
+          onDelete={onDelete && asset.type !== 'REAL_ESTATE' ? handleDelete : undefined}
+          onEdit={onEdit && asset.ownershipStatus !== 'CLOSED' ? handleEdit : undefined}
+          editDisabled={asset.type === 'REAL_ESTATE'}
+          editHint={
+            onEdit && asset.type === 'REAL_ESTATE' && asset.ownershipStatus !== 'CLOSED'
+              ? t('table.realEstateEditHint')
+              : undefined
+          }
+        />
+      </DetailPanel>
+      <ConfirmationDialog
+        open={showDeleteConfirm}
+        onOpenChange={open => !deleting && setShowDeleteConfirm(open)}
+        onConfirm={handleConfirmDelete}
+        title={t('detail.deleteConfirm.title')}
+        description={t('detail.deleteConfirm.message', { name: asset.name })}
+        confirmText={t('detail.deleteConfirm.confirm')}
+        variant="danger"
+        loading={deleting}
+      >
+        {deleteError && (
+          <p role="alert" className="text-sm text-error">
+            {deleteError}
+          </p>
+        )}
+      </ConfirmationDialog>
+    </>
   );
 }

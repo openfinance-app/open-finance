@@ -548,6 +548,7 @@ export default function TransactionsPage() {
           fromSplitLink={detail?.fromSplitLink}
           onViewLinkedTransaction={viewLinkedTransaction}
           onClose={closeDetail}
+          onDelete={handleDelete}
           onEdit={tx => {
             setDetail(null);
             handleEdit(tx);

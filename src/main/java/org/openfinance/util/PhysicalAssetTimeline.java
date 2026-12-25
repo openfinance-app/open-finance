@@ -45,7 +45,7 @@ public final class PhysicalAssetTimeline {
         }
         // Entries are ordered by effective date and ID. A same-day correction wins.
         entries.forEach(entry -> changes.put(entry.getEffectiveDate(), entry));
-        // A non-null boundary with no rows means the owner removed the final valuation.
+        // A known acquisition with no rows uses its opening value until the first valuation.
         if (changes.isEmpty() && asset.getValuationEffectiveDate() == null) {
             PhysicalAssetValuation legacy = legacyEntry();
             changes.put(legacy.getEffectiveDate(), legacy);

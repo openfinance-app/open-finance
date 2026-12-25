@@ -45,6 +45,10 @@ public class AssetValuationServiceImpl implements AssetValuationService {
             asset.setDepreciationBasis(asset.acquisitionBasis());
         }
         if (!asset.isPhysical() || asset.getAcquisitionType() == AcquisitionType.PLANNED) return;
+        if (!request.hasValuation()) {
+            startFromAcquisition(asset);
+            return;
+        }
         asset.setValuationRecordedAt(asset.getLastUpdated());
         asset.setValuationEffectiveDate(
                 asset.usesAutomaticValuation() ? asset.getPurchaseDate() : ReportingClock.today());
@@ -87,14 +91,12 @@ public class AssetValuationServiceImpl implements AssetValuationService {
         if (!asset.isPhysical() || asset.getAcquisitionType() == AcquisitionType.PLANNED) {
             if (request.getValuationMode() == AssetValuationMode.AUTOMATIC)
                 throw invalid("owned", "Valuations require an owned physical asset");
-            // A reclassified item no longer uses the physical estimate. Keep its dated rows for
-            // undo or a later return to physical ownership.
-            asset.setValuationMode(AssetValuationMode.MANUAL);
-            asset.setValuationEffectiveDate(null);
-            asset.setDepreciationBasis(null);
-            asset.setValuationRecordedAt(null);
-            asset.setAutomaticIncrease(null);
-            asset.setValuationRemainder(BigDecimal.ZERO);
+            clearPhysicalValuation(asset);
+            return;
+        }
+        if (asset.getValuationEffectiveDate() == null && !request.hasValuation()) {
+            // Completing a plan or changing an investment into a physical item.
+            startFromAcquisition(asset);
             return;
         }
         if (acquisitionChanged(asset, previous)) {
@@ -103,6 +105,15 @@ public class AssetValuationServiceImpl implements AssetValuationService {
                 activateLatest(asset, timeline(asset));
                 return;
             }
+        }
+        if (mode == AssetValuationMode.MANUAL
+                && !request.hasValuation()
+                && asset.getQuantity().compareTo(previous.getQuantity()) != 0) {
+            // A dated appraisal is a total across all units. Correcting quantity redistributes
+            // that total without inventing a new appraisal at the former unit price.
+            requireOwned(asset);
+            asset.updateTotalValue(previous.getTotalValue());
+            return;
         }
         if (mode == AssetValuationMode.AUTOMATIC) {
             requireAutomatic(asset);
@@ -120,6 +131,17 @@ public class AssetValuationServiceImpl implements AssetValuationService {
                         ? asset.getPurchaseDate()
                         : ReportingClock.today();
         recordChange(asset, previous, request, mode, date);
+    }
+
+    private void clearPhysicalValuation(Asset asset) {
+        // A reclassified item no longer uses the physical estimate. Keep its dated rows for
+        // undo or a later return to physical ownership.
+        asset.setValuationMode(AssetValuationMode.MANUAL);
+        asset.setValuationEffectiveDate(null);
+        asset.setDepreciationBasis(null);
+        asset.setValuationRecordedAt(null);
+        asset.setAutomaticIncrease(null);
+        asset.setValuationRemainder(BigDecimal.ZERO);
     }
 
     private void recordChange(
@@ -177,8 +199,8 @@ public class AssetValuationServiceImpl implements AssetValuationService {
     }
 
     /**
-     * No appraisal remains after the last row is removed. Follow later purchase corrections unless
-     * the owner also supplied an independent estimate.
+     * Until an appraisal exists, follow purchase corrections unless the owner also supplied an
+     * independent estimate.
      */
     private boolean followsAcquisition(
             Asset asset, AssetRequest request, AssetResponse previous, AssetValuationMode mode) {
@@ -313,6 +335,18 @@ public class AssetValuationServiceImpl implements AssetValuationService {
                                 ? request.condition()
                                 : keepPeriod ? prior.getCondition() : asset.getCondition())
                 .build();
+    }
+
+    private void startFromAcquisition(Asset asset) {
+        requireOwned(asset);
+        // Mark this as a known acquisition before building the timeline. A missing boundary
+        // otherwise represents an older asset whose existing price must be preserved.
+        asset.setValuationEffectiveDate(asset.getPurchaseDate());
+        PhysicalAssetTimeline history =
+                asset.getId() == null
+                        ? new PhysicalAssetTimeline(asset, List.of(), List.of())
+                        : timeline(asset);
+        activateLatest(asset, history);
     }
 
     /** Restore the current projection only when the active period changes. */

@@ -14,12 +14,11 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
  * Each card opens the unified LiabilityDetailDialog.
  */
 import { useState, useEffect } from 'react';
-import { isAxiosError } from 'axios';
 import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import { Pencil, Trash2, CreditCard } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { LiabilityDeleteDialog } from '@/components/liabilities/LiabilityDeleteDialog';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
 import { cn } from '@/lib/utils';
@@ -48,8 +47,6 @@ export function LiabilityList({
 }: LiabilityListProps) {
   const today = useToday();
   const [deletingLiability, setDeletingLiability] = useState<Liability | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const { t: tc } = useTranslation('common');
   const { t } = useTranslation('liabilities');
   const { date: formatDate } = useDateFormatter();
@@ -65,29 +62,6 @@ export function LiabilityList({
       return () => clearTimeout(timer);
     }
   }, [highlightedId, liabilities]);
-
-  const handleDeleteClick = (liability: Liability) => {
-    setDeleteError(null);
-    setDeletingLiability(liability);
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!deletingLiability || isDeleting) return;
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      await onDelete(deletingLiability.id);
-      setDeletingLiability(null);
-    } catch (error) {
-      setDeleteError(
-        isAxiosError<{ message?: string }>(error) && error.response?.data?.message
-          ? error.response.data.message
-          : t('deleteError')
-      );
-    } finally {
-      setIsDeleting(false);
-    }
-  };
 
   // Calculate progress percentage
   const calculateProgress = (current: number, principal: number): number => {
@@ -203,7 +177,7 @@ export function LiabilityList({
                       {
                         label: tc('aria.deleteLiability'),
                         icon: Trash2,
-                        onSelect: () => handleDeleteClick(liability),
+                        onSelect: () => setDeletingLiability(liability),
                         destructive: true,
                         disabled: liability.convertedFromAccountId != null,
                       },
@@ -386,23 +360,14 @@ export function LiabilityList({
         })}
       </div>
 
-      {/* Delete Confirmation Dialog */}
-      <ConfirmationDialog
-        open={!!deletingLiability}
-        onOpenChange={open => !open && setDeletingLiability(null)}
-        onConfirm={handleConfirmDelete}
-        title={t('dialogs.deleteTitle')}
-        description={t('dialogs.deleteDescription', { name: deletingLiability?.name })}
-        confirmText={t('dialogs.deleteConfirm')}
-        variant="danger"
-        loading={isDeleting}
-      >
-        {deleteError && (
-          <p role="alert" className="text-sm text-error">
-            {deleteError}
-          </p>
-        )}
-      </ConfirmationDialog>
+      {deletingLiability && (
+        <LiabilityDeleteDialog
+          liability={deletingLiability}
+          onDelete={onDelete}
+          onCancel={() => setDeletingLiability(null)}
+          onDeleted={() => setDeletingLiability(null)}
+        />
+      )}
     </>
   );
 }

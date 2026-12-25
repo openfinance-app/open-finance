@@ -67,13 +67,17 @@ class AcquisitionPolicyBoundaryTest {
 
     @ParameterizedTest
     @CsvSource({
+        "VEHICLE,PURCHASE,,true",
+        "ELECTRONICS,GIFT,,true",
+        "VEHICLE,PLANNED,,false",
+        "STOCK,PURCHASE,,false",
         "VEHICLE,PURCHASE,AUTOMATIC,true",
         "ELECTRONICS,GIFT,AUTOMATIC,true",
         "VEHICLE,PLANNED,AUTOMATIC,false",
         "VEHICLE,PURCHASE,MANUAL,false",
         "STOCK,PURCHASE,AUTOMATIC,false"
     })
-    void onlyAutomaticPhysicalHoldingsMayOmitTheirUnitPrice(
+    void onlyOwnedPhysicalItemsWithoutAnExplicitManualValuationCanOmitPrice(
             AssetType type, AcquisitionType acquisition, AssetValuationMode mode, boolean valid) {
         AssetRequest item =
                 AssetRequest.builder()
@@ -81,7 +85,8 @@ class AcquisitionPolicyBoundaryTest {
                         .acquisitionType(acquisition)
                         .valuationMode(mode)
                         .build();
-        assertThat(VALIDATOR.validateProperty(item, "currentPrice").isEmpty()).isEqualTo(valid);
+        assertThat(VALIDATOR.validateProperty(item, "priceOrValuationValid").isEmpty())
+                .isEqualTo(valid);
     }
 
     @ParameterizedTest
@@ -113,7 +118,7 @@ class AcquisitionPolicyBoundaryTest {
         assertThat(VALIDATOR.validateProperty(property, "plannedValueValid").isEmpty())
                 .isEqualTo(valid);
         if (value == null) {
-            assertThat(VALIDATOR.validateProperty(asset, "currentPrice")).isNotEmpty();
+            assertThat(VALIDATOR.validateProperty(asset, "priceOrValuationValid")).isNotEmpty();
             assertThat(VALIDATOR.validateProperty(property, "currentValue")).isNotEmpty();
         }
     }

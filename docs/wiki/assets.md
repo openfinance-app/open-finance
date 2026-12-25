@@ -16,7 +16,7 @@ The Asset module tracks your investment portfolio — stocks, ETFs, mutual funds
 
 Use **All assets**, **Physical assets**, or **Investments** to choose what you want to manage. Filtering applies before pagination, and the summary follows the selected group. Use the sidebar to open Real Estate or Liabilities.
 
-**Add Asset** starts with a choice of physical item, investment, or property. Physical items start with a quantity of one. Enter the purchase price and choose a valuation method. Brand, condition, warranty, account and notes are optional. Recording something you already own leaves account balances unchanged. Planned items have a current value of zero until acquired.
+**Add Asset** starts with a choice of physical item, investment, or property. Physical items start with a quantity of one. Enter the purchase price per item and the purchase date. Brand, condition, warranty, account and notes are optional. Recording something you already own leaves account balances unchanged. Planned items have a current value of zero until acquired.
 
 Open an item to manage its value, costs and financing.
 
@@ -50,9 +50,11 @@ Properties shown in the asset list open their property record for management.
 
 ## Valuing a physical item
 
-**Manual** is the default. In **Edit asset**, enter your estimate **per item**. It stays in effect until you add another valuation or record an improvement that increases its value. **Value history** shows the amount used in net worth.
+New purchases start at the purchase price per item multiplied by the quantity. A gift starts at the total value received, or zero if you leave that amount blank. **Value history** shows this starting value on the chart. The list of recorded valuations stays empty until you add one.
 
-**Automatic** updates the total daily. Choose the method to preview today's value. The app uses the last manual valuation **before** the switch, or the acquisition value if there is no earlier valuation. An appraisal updates the price while the item keeps its age. If you enter a resale quote today and want to depreciate from it, keep that manual entry and start Automatic on a later date.
+Open **Value history → Add valuation** to choose a date and a method. **Manual** sets the total for all units on that date. It stays in effect until the next valuation or an improvement that adds value.
+
+**Automatic** updates the total daily. Select it to preview the estimate before saving. The app uses the last manual valuation **before** the switch, or the acquisition value if there is no earlier valuation. An appraisal updates the price while the item keeps its age. If you enter a resale quote today and want to depreciate from it, keep that manual entry and start Automatic on a later date.
 
 The value falls faster early in ownership and more slowly later. For example, take a €26,000 vehicle acquired on 20 January 2018 in excellent condition. With no appraisal, the estimate on 25 December 2026 is €9,627.07. If you valued it at €15,000 the day before, the same method gives €14,997.10. Keeping **Manual** leaves it at €15,000.
 
@@ -64,11 +66,15 @@ Open a physical item and select **Value history**. The tabs and asset actions re
 
 - **Add valuation** accepts dates from acquisition through today. A manual entry is the **total for all units** in the item’s currency. Zero is allowed. An automatic entry needs only a start date.
 - Use the **pencil** on a row to change the date, method or manual amount in place. Select **Save changes**. To avoid overwriting a different row, move the entry to an unused date.
-- Use the **trash icon** on a row and confirm **Delete valuation**. The previous valuation then covers that period. Before the first valuation, the purchase or received value applies plus any recorded increases from improvements.
+- Use the **trash icon on the row** and confirm **Delete valuation**. The previous valuation then covers that period. Before the first valuation, the purchase or received value applies plus any recorded increases from improvements. The **Delete** button in the footer applies to the whole asset.
 - One valuation applies per day. Adding an entry on an occupied date replaces that day's valuation. Editing or deleting a manual entry also updates any estimates based on it. A later manual valuation stays independent.
 - **History** lets you undo and redo changes. If a date was corrected several times, deleting it removes that date from the chart. Undo restores the latest correction.
 
-For new items, Automatic starts on the acquisition date. Changing methods in **Edit asset** takes effect today. Use a dated valuation for a different start date. Previously saved schedules retain their calculation. Sold items keep a read-only history. Valuations never create payments or change a linked loan balance.
+To apply automatic depreciation from the start, select the acquisition date as the effective date in **Value history**.
+
+Use **Edit** to correct item details. If you correct the quantity, the purchase total changes and any manual appraisal keeps its recorded total. Changes to acquisition details or condition can affect automatic estimates.
+
+Previously saved schedules retain their calculation. Sold items keep a read-only history. Valuations never create payments or change a linked loan balance.
 
 ### How the estimate works
 
@@ -89,7 +95,7 @@ Optional **Condition** adjusts the time to halve. New extends it by 10% and Exce
 | Type           | Choose from the asset types above              |
 | Quantity       | Number of units or shares                      |
 | Purchase Price | Cost per unit when you bought it               |
-| Current Price  | Per-unit estimate for physical items or market price for investments |
+| Current Price  | Market price per unit for investments          |
 | Currency       | Currency of both prices (e.g. EUR for a BTC purchase priced in euros) |
 | Purchase Date  | Used to calculate gain/loss and holding period |
 | Notes          | Optional free-text notes                       |

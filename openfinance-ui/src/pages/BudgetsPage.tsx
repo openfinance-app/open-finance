@@ -518,7 +518,12 @@ export default function BudgetsPage() {
 
       {/* Budget Detail Modal */}
       {detailBudgetId !== null && (
-        <BudgetDetailModal budgetId={detailBudgetId} onClose={() => setDetailBudgetId(null)} />
+        <BudgetDetailModal
+          budgetId={detailBudgetId}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onClose={() => setDetailBudgetId(null)}
+        />
       )}
     </BulkSelection>
   );

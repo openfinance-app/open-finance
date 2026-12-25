@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { LiabilityDeleteDialog } from '@/components/liabilities/LiabilityDeleteDialog';
 import { SectionTab } from '@/components/ui/SectionTab';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
@@ -53,6 +56,8 @@ interface LiabilityDetailDialogProps {
   liability: Liability | null;
   /** Initial tab to show when the dialog opens (defaults to 'overview') */
   initialTab?: DetailTab;
+  onEdit?: (liability: Liability) => void;
+  onDelete?: (id: number) => void | Promise<void>;
   /** Called when the dialog should be closed */
   onClose: () => void;
 }
@@ -571,12 +576,16 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
 export function LiabilityDetailDialog({
   liability,
   initialTab = 'overview',
+  onEdit,
+  onDelete,
   onClose: onClosed,
 }: LiabilityDetailDialogProps) {
   const today = useToday();
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const { t } = useTranslation('liabilities');
   const { date: formatDate } = useDateFormatter();
+  const { t: tc } = useTranslation('common');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const detailScrollRef = useViewScroll(`liability:${liability?.id}:scroll`);
   const [activeTab, setActiveTab] = useViewState<DetailTab>(
     `liability:${liability?.id}:tab`,
@@ -613,159 +622,175 @@ export function LiabilityDetailDialog({
     <Dialog open={!closing} onOpenChange={open => !open && onClose()}>
       <DialogContent
         onAnimationEnd={onAnimationEnd}
-        ref={detailScrollRef}
+        closeLabel={tc('aria.closeModal')}
         className={cn(
-          'max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto',
+          'flex max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0',
           activeTab === 'schedule' ? 'sm:max-w-[1024px]' : 'sm:max-w-[800px]'
         )}
       >
-        <DialogHeader className="min-w-0 text-left">
-          <DialogTitle className="break-words">
+        <DialogHeader className="min-w-0 shrink-0 py-4 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-2">
+          <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">
             {t('detail.title', { name: liability.name })}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="min-w-0 w-full">
-          <nav
-            aria-label={t('detail.sections')}
-            className="mb-4 flex gap-1 overflow-x-auto border-b border-border"
-          >
-            {(
-              [
-                'overview',
-                'assets',
-                'payments',
-                ...(hasSchedule ? (['schedule'] as const) : []),
-                'drawdowns',
-                'attachments',
-              ] as const
-            ).map(tab => (
-              <SectionTab key={tab} selected={activeTab === tab} onClick={() => setActiveTab(tab)}>
-                {t(tab === 'drawdowns' ? 'drawdowns.tab' : `detail.${tab}`)}
-              </SectionTab>
-            ))}
-          </nav>
+        <nav
+          aria-label={t('detail.sections')}
+          className="mx-4 flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border sm:mx-6"
+        >
+          {(
+            [
+              'overview',
+              'assets',
+              'payments',
+              ...(hasSchedule ? (['schedule'] as const) : []),
+              'drawdowns',
+              'attachments',
+            ] as const
+          ).map(tab => (
+            <SectionTab key={tab} selected={activeTab === tab} onClick={() => setActiveTab(tab)}>
+              {t(tab === 'drawdowns' ? 'drawdowns.tab' : `detail.${tab}`)}
+            </SectionTab>
+          ))}
+        </nav>
 
-          <div className="py-2 space-y-4">
-            {activeTab === 'assets' && <AssetFinancingSection liabilityId={liability.id} />}
-            {/* Tab 1: Overview */}
-            {activeTab === 'overview' && (
-              <div>
-                {liability.representedByAccountId != null ? (
-                  <div className="flex items-center gap-2 text-sm text-text-secondary">
-                    <span>{t('form.accountSource')}</span>
-                    <HelpTooltip text={t('form.accountSourceHint')} />
-                  </div>
-                ) : (
-                  <>
-                    <TotalCostHero liability={liability} />
-                    <LiabilityBreakdownPanel liability={liability} />
-                  </>
-                )}
-              </div>
-            )}
+        <div ref={detailScrollRef} className={cn(detailBodyClass, 'space-y-4')}>
+          {activeTab === 'assets' && <AssetFinancingSection liabilityId={liability.id} />}
+          {/* Tab 1: Overview */}
+          {activeTab === 'overview' && (
+            <div>
+              {liability.representedByAccountId != null ? (
+                <div className="flex items-center gap-2 text-sm text-text-secondary">
+                  <span>{t('form.accountSource')}</span>
+                  <HelpTooltip text={t('form.accountSourceHint')} />
+                </div>
+              ) : (
+                <>
+                  <TotalCostHero liability={liability} />
+                  <LiabilityBreakdownPanel liability={liability} />
+                </>
+              )}
+            </div>
+          )}
 
-            {/* Tab 2: Amortization Schedule */}
-            {activeTab === 'schedule' && hasSchedule && (
-              <div>
-                {(activeInterestOnlyTranche ||
-                  (liability.amortizationStartDate && liability.amortizationStartDate > today)) && (
-                  <p
-                    data-testid="interest-only-banner"
-                    className="mb-3 px-3 py-2 rounded-md bg-info/10 border border-info/30 text-info text-sm"
-                  >
-                    {activeInterestOnlyTranche
-                      ? activeInterestOnlyTranche.interestOnlyUntil
-                        ? t('schedule.interestOnlyPhase', {
-                            date: activeInterestOnlyTranche.interestOnlyUntil,
-                          })
-                        : t('schedule.interestOnlyPhaseOpen')
-                      : t('schedule.principalStarts', {
-                          date: formatDate(liability.amortizationStartDate!),
-                        })}
-                  </p>
-                )}
-                {isLoadingSchedule && (
-                  <div className="py-12 text-center text-text-secondary text-sm">
-                    {t('detail.loadingSchedule')}
-                  </div>
-                )}
-                {scheduleError && (
-                  <div
-                    role="alert"
-                    className="space-y-2 p-3 rounded-lg border border-error/20 text-error text-sm"
-                  >
-                    <p>{t('detail.scheduleError')}</p>
-                    <Button variant="secondary" size="sm" onClick={() => void retrySchedule()}>
-                      {t('detail.retry')}
-                    </Button>
-                  </div>
-                )}
-                {!scheduleError && amortizationSchedule && (
-                  <>
-                    {liability.fundedAmount != null &&
-                      liability.fundedAmount < liability.principal && (
-                        <p className="mb-3 text-sm text-text-secondary">
-                          {t('schedule.drawnBalanceForecast')}
-                        </p>
-                      )}
-                    <AmortizationSchedule
-                      schedule={amortizationSchedule}
-                      contractualEndDate={liability.endDate}
-                    />
-                  </>
-                )}
-              </div>
-            )}
+          {/* Tab 2: Amortization Schedule */}
+          {activeTab === 'schedule' && hasSchedule && (
+            <div>
+              {(activeInterestOnlyTranche ||
+                (liability.amortizationStartDate && liability.amortizationStartDate > today)) && (
+                <p
+                  data-testid="interest-only-banner"
+                  className="mb-3 px-3 py-2 rounded-md bg-info/10 border border-info/30 text-info text-sm"
+                >
+                  {activeInterestOnlyTranche
+                    ? activeInterestOnlyTranche.interestOnlyUntil
+                      ? t('schedule.interestOnlyPhase', {
+                          date: activeInterestOnlyTranche.interestOnlyUntil,
+                        })
+                      : t('schedule.interestOnlyPhaseOpen')
+                    : t('schedule.principalStarts', {
+                        date: formatDate(liability.amortizationStartDate!),
+                      })}
+                </p>
+              )}
+              {isLoadingSchedule && (
+                <div className="py-12 text-center text-text-secondary text-sm">
+                  {t('detail.loadingSchedule')}
+                </div>
+              )}
+              {scheduleError && (
+                <div
+                  role="alert"
+                  className="space-y-2 p-3 rounded-lg border border-error/20 text-error text-sm"
+                >
+                  <p>{t('detail.scheduleError')}</p>
+                  <Button variant="secondary" size="sm" onClick={() => void retrySchedule()}>
+                    {t('detail.retry')}
+                  </Button>
+                </div>
+              )}
+              {!scheduleError && amortizationSchedule && (
+                <>
+                  {liability.fundedAmount != null &&
+                    liability.fundedAmount < liability.principal && (
+                      <p className="mb-3 text-sm text-text-secondary">
+                        {t('schedule.drawnBalanceForecast')}
+                      </p>
+                    )}
+                  <AmortizationSchedule
+                    schedule={amortizationSchedule}
+                    contractualEndDate={liability.endDate}
+                  />
+                </>
+              )}
+            </div>
+          )}
 
-            {/* Tab 3: Linked Payments */}
-            {activeTab === 'payments' && (
-              <div>
-                {liability.representedByAccountId != null ? (
-                  <div className="flex items-center gap-2 text-sm text-text-secondary">
-                    <span>{t('form.accountSource')}</span>
-                    <HelpTooltip text={t('form.accountSourceHint')} />
+          {/* Tab 3: Linked Payments */}
+          {activeTab === 'payments' && (
+            <div>
+              {liability.representedByAccountId != null ? (
+                <div className="flex items-center gap-2 text-sm text-text-secondary">
+                  <span>{t('form.accountSource')}</span>
+                  <HelpTooltip text={t('form.accountSourceHint')} />
+                </div>
+              ) : (
+                <>
+                  <div className="mb-4">
+                    <RecordLoanPayment liability={liability} />
                   </div>
-                ) : (
-                  <>
-                    <div className="mb-4">
-                      <RecordLoanPayment liability={liability} />
-                    </div>
-                    <LinkedPaymentsTab liability={liability} />
-                  </>
-                )}
-              </div>
-            )}
+                  <LinkedPaymentsTab liability={liability} />
+                </>
+              )}
+            </div>
+          )}
 
-            {/* Tab 4: Drawdowns (staged loan tranches) */}
-            {activeTab === 'drawdowns' && (
-              <div>
-                {liability.representedByAccountId != null ? (
-                  <div className="flex items-center gap-2 text-sm text-text-secondary">
-                    <span>{t('form.accountSource')}</span>
-                    <HelpTooltip text={t('form.accountSourceHint')} />
-                  </div>
-                ) : (
-                  <TrancheDrawdownsTab liability={liability} />
-                )}
-              </div>
-            )}
+          {/* Tab 4: Drawdowns (staged loan tranches) */}
+          {activeTab === 'drawdowns' && (
+            <div>
+              {liability.representedByAccountId != null ? (
+                <div className="flex items-center gap-2 text-sm text-text-secondary">
+                  <span>{t('form.accountSource')}</span>
+                  <HelpTooltip text={t('form.accountSourceHint')} />
+                </div>
+              ) : (
+                <TrancheDrawdownsTab liability={liability} />
+              )}
+            </div>
+          )}
 
-            {/* Tab 4: Attachments */}
-            {activeTab === 'attachments' && (
-              <div className="space-y-4">
-                <AttachmentList
-                  entityType={AttachmentEntityType.LIABILITY}
-                  entityId={liability.id}
-                />
-                <AttachmentUpload
-                  entityType={AttachmentEntityType.LIABILITY}
-                  entityId={liability.id}
-                />
-              </div>
-            )}
-          </div>
+          {/* Tab 4: Attachments */}
+          {activeTab === 'attachments' && (
+            <div className="space-y-4">
+              <AttachmentList entityType={AttachmentEntityType.LIABILITY} entityId={liability.id} />
+              <AttachmentUpload
+                entityType={AttachmentEntityType.LIABILITY}
+                entityId={liability.id}
+              />
+            </div>
+          )}
         </div>
+        <DetailFooter
+          onClose={onClose}
+          onEdit={
+            onEdit
+              ? () => {
+                  onClosed();
+                  onEdit(liability);
+                }
+              : undefined
+          }
+          onDelete={onDelete ? () => setConfirmDelete(true) : undefined}
+          deleteDisabled={liability.convertedFromAccountId != null}
+        />
+        {confirmDelete && onDelete && (
+          <LiabilityDeleteDialog
+            liability={liability}
+            onCancel={() => setConfirmDelete(false)}
+            onDeleted={onClosed}
+            onDelete={onDelete}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

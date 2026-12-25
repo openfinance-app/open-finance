@@ -13,20 +13,11 @@ import { formatDecimal } from '@/utils/format';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/Dialog';
+import { PropertyDeleteDialog } from '@/components/real-estate/PropertyDeleteDialog';
 import { Edit2, Trash2, Home, Building2, Mountain, Building, Factory, MapPin } from 'lucide-react';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
-import { useDeleteProperty } from '@/hooks/useRealEstate';
 import { PropertyCoverImage } from './PropertyCoverImage';
 import { PropertyType, getPropertyTypeName, getPropertyTypeBadgeColor } from '@/types/realEstate';
 import { cn } from '@/lib/utils';
@@ -54,7 +45,6 @@ function getPropertyTypeIcon(type: string): React.ReactNode {
 
 export function PropertyCard({ property, onEdit, onView, isHighlighted }: PropertyCardProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const deleteMutation = useDeleteProperty();
   const {
     convert: convertNumber,
     convertExact: convert = convertNumber,
@@ -73,15 +63,6 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
       }
     }
   }, [isHighlighted, property.id]);
-
-  const handleDelete = async () => {
-    try {
-      await deleteMutation.mutateAsync(property.id);
-      setShowDeleteDialog(false);
-    } catch (error) {
-      console.error('Failed to delete property:', error);
-    }
-  };
 
   const appreciationColor = (property.appreciation ?? 0) >= 0 ? 'text-green-400' : 'text-red-400';
 
@@ -306,25 +287,13 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
         )}
       </Card>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('card.deleteTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('card.deleteConfirm', { name: property.name })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setShowDeleteDialog(false)}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={handleDelete} isLoading={deleteMutation.isPending}>
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {showDeleteDialog && (
+        <PropertyDeleteDialog
+          property={property}
+          onCancel={() => setShowDeleteDialog(false)}
+          onDeleted={() => setShowDeleteDialog(false)}
+        />
+      )}
     </>
   );
 }

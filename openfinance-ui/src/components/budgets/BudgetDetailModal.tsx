@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/Button';
+import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
 import { decimalValue, decimalField, ExactDecimal } from '@/utils/exact-decimal';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { formatDecimal } from '@/utils/format';
@@ -14,7 +14,7 @@ import { formatDecimal } from '@/utils/format';
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { X, TrendingUp, TrendingDown, Calendar, ChevronDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, Calendar, ChevronDown } from 'lucide-react';
 import {
   BarChart,
   Bar,
@@ -109,7 +109,7 @@ function CustomTooltip({ active, payload, label, currency }: CustomTooltipProps)
   return (
     <div
       role="tooltip"
-      className="bg-surface-elevated border border-border rounded-lg p-3 shadow-lg text-sm"
+      className="max-w-[min(16rem,calc(100vw-10rem))] whitespace-normal [overflow-wrap:anywhere] rounded-lg border border-border bg-surface-elevated p-2 text-sm shadow-lg sm:p-3"
     >
       <p className="font-semibold text-text-primary mb-2">{label}</p>
       {payload.map(entry => (
@@ -140,7 +140,7 @@ function CustomTooltip({ active, payload, label, currency }: CustomTooltipProps)
               />
             </p>
           )}
-          <div className="mt-2 flex items-center justify-between gap-6 border-t border-border pt-2">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
             <span className="text-text-secondary">{t('detail.columns.result')}</span>
             <PeriodResult entry={period} currency={currency} />
           </div>
@@ -235,19 +235,25 @@ function HistoryRow({ entry, currency }: { entry: BudgetHistoryEntry; currency: 
 
 interface BudgetDetailModalProps {
   budgetId: number;
+  onDelete?: (budgetId: number) => void;
+  onEdit?: (budgetId: number) => void;
   onClose: () => void;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function BudgetDetailModal({ budgetId, onClose: onClosed }: BudgetDetailModalProps) {
+export function BudgetDetailModal({
+  budgetId,
+  onEdit,
+  onDelete,
+  onClose: onClosed,
+}: BudgetDetailModalProps) {
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(false);
   const breakdownId = useId();
   const { isAmountsVisible } = useVisibility();
   const { format: formatCurrency } = useFormatCurrency();
   const { t } = useTranslation('budgets');
-  const { t: tc } = useTranslation('common');
 
   const { data: budget, isLoading: isBudgetLoading } = useBudget(budgetId);
   const { data: historyData, isLoading: isHistoryLoading } = useBudgetHistory(budgetId);
@@ -294,319 +300,309 @@ export function BudgetDetailModal({ budgetId, onClose: onClosed }: BudgetDetailM
   const isOverBudget = totalSpent.gt(totalAvailable);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        data-state={closing ? 'closed' : 'open'}
-        className="detail-overlay absolute inset-0 bg-background/80 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal panel */}
-      <div
-        data-state={closing ? 'closed' : 'open'}
-        onAnimationEnd={onAnimationEnd}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('detail.historyTitle', {
-          category: historyData?.categoryName ?? budget?.categoryName ?? '',
-        })}
-        className="detail-panel relative bg-surface border border-border-strong rounded-[var(--radius-card)] shadow-plate-lift max-w-4xl w-full max-h-[90vh] overflow-y-auto m-4"
-      >
-        {/* ── Header ── */}
-        <div className="sticky top-0 z-10 bg-surface border-b border-border px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
-              <Calendar className="h-5 w-5" />
-            </div>
-            <div>
-              {isLoading ? (
-                <LoadingSkeleton className="h-6 w-48" />
-              ) : (
-                <>
-                  <h2 className="text-xl font-bold text-foreground">
-                    {t('detail.historyTitle', {
-                      category: historyData?.categoryName ?? budget?.categoryName ?? '',
-                    })}
-                  </h2>
-                  {historyData && (
-                    <p className="text-sm text-muted-foreground">
-                      {t('detail.periodLabel', {
-                        period: t('form.periods.' + historyData.period),
-                        startDate: historyData.startDate,
-                        endDate: historyData.endDate,
-                      })}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
+    <DetailPanel
+      label={t('detail.historyTitle', {
+        category: historyData?.categoryName ?? budget?.categoryName ?? '',
+      })}
+      closing={closing}
+      onAnimationEnd={onAnimationEnd}
+      onClose={onClose}
+      header={
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="hidden min-[480px]:flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+            <Calendar className="h-5 w-5" />
           </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="text-text-secondary hover:text-text-primary"
-              aria-label={tc('aria.closeModal')}
-            >
-              <X className="size-5" />
-            </Button>
+          <div className="min-w-0">
+            {isLoading ? (
+              <LoadingSkeleton className="h-6 w-48" />
+            ) : (
+              <>
+                <h2 className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-foreground">
+                  {t('detail.historyTitle', {
+                    category: historyData?.categoryName ?? budget?.categoryName ?? '',
+                  })}
+                </h2>
+                {historyData && (
+                  <p className="text-sm text-muted-foreground">
+                    {t('detail.periodLabel', {
+                      period: t('form.periods.' + historyData.period),
+                      startDate: historyData.startDate,
+                      endDate: historyData.endDate,
+                    })}
+                  </p>
+                )}
+              </>
+            )}
           </div>
         </div>
-
-        {/* ── Content ── */}
-        <div className="p-4 sm:p-6">
-          {isLoading ? (
-            <div className="space-y-4">
-              <LoadingSkeleton className="h-32 w-full" />
-              <LoadingSkeleton className="h-64 w-full" />
-              <LoadingSkeleton className="h-80 w-full" />
-            </div>
-          ) : !historyData ? (
-            <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
-              {t('detail.loadError')}
-            </div>
-          ) : (
-            <>
-              {/* Summary strip */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <Card className="p-4">
-                  <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
-                    {t('summary.totalBudgeted')}
-                  </p>
-                  <p className="text-xl font-bold text-text-primary font-mono">
-                    <ConvertedAmount
-                      amount={
-                        decimalValue(historyData, 'totalBudgeted') ?? historyData.totalBudgeted
-                      }
-                      currency={historyData.currency}
-                      isConverted={false}
-                      secondaryAmount={convert(
-                        decimalValue(historyData, 'totalBudgeted') ?? historyData.totalBudgeted
-                      )}
-                      secondaryCurrency={secCurrency}
-                      secondaryExchangeRate={secondaryExchangeRate}
-                      inline
-                    />
-                  </p>
-                </Card>
-                <Card className="p-4">
-                  <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
-                    {t('summary.totalSpent')}
-                  </p>
-                  <p
-                    className={cn(
-                      'text-xl font-bold font-mono',
-                      isOverBudget ? 'text-error' : 'text-text-primary'
+      }
+    >
+      {/* ── Content ── */}
+      <div className={detailBodyClass}>
+        {isLoading ? (
+          <div className="space-y-4">
+            <LoadingSkeleton className="h-32 w-full" />
+            <LoadingSkeleton className="h-64 w-full" />
+            <LoadingSkeleton className="h-80 w-full" />
+          </div>
+        ) : !historyData ? (
+          <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
+            {t('detail.loadError')}
+          </div>
+        ) : (
+          <>
+            {/* Summary strip */}
+            <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
+              <Card className="min-w-0 p-2.5 [overflow-wrap:anywhere] sm:p-4">
+                <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
+                  {t('summary.totalBudgeted')}
+                </p>
+                <p className="text-base font-bold sm:text-xl text-text-primary font-mono">
+                  <ConvertedAmount
+                    amount={decimalValue(historyData, 'totalBudgeted') ?? historyData.totalBudgeted}
+                    currency={historyData.currency}
+                    isConverted={false}
+                    secondaryAmount={convert(
+                      decimalValue(historyData, 'totalBudgeted') ?? historyData.totalBudgeted
                     )}
-                  >
-                    <ConvertedAmount
-                      amount={decimalValue(historyData, 'totalSpent') ?? historyData.totalSpent}
-                      currency={historyData.currency}
-                      isConverted={false}
-                      secondaryAmount={convert(
-                        decimalValue(historyData, 'totalSpent') ?? historyData.totalSpent
-                      )}
-                      secondaryCurrency={secCurrency}
-                      secondaryExchangeRate={secondaryExchangeRate}
-                      inline
-                    />
-                  </p>
-                </Card>
-                <Card className="p-4">
-                  <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
-                    {t('summary.remaining')}
-                  </p>
+                    secondaryCurrency={secCurrency}
+                    secondaryExchangeRate={secondaryExchangeRate}
+                    inline
+                  />
+                </p>
+              </Card>
+              <Card className="min-w-0 p-2.5 [overflow-wrap:anywhere] sm:p-4">
+                <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
+                  {t('summary.totalSpent')}
+                </p>
+                <p
+                  className={cn(
+                    'text-base font-bold sm:text-xl font-mono',
+                    isOverBudget ? 'text-error' : 'text-text-primary'
+                  )}
+                >
+                  <ConvertedAmount
+                    amount={decimalValue(historyData, 'totalSpent') ?? historyData.totalSpent}
+                    currency={historyData.currency}
+                    isConverted={false}
+                    secondaryAmount={convert(
+                      decimalValue(historyData, 'totalSpent') ?? historyData.totalSpent
+                    )}
+                    secondaryCurrency={secCurrency}
+                    secondaryExchangeRate={secondaryExchangeRate}
+                    inline
+                  />
+                </p>
+              </Card>
+              <Card className="min-w-0 p-2.5 [overflow-wrap:anywhere] sm:p-4">
+                <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
+                  {t('summary.remaining')}
+                </p>
+                <p
+                  className={cn(
+                    'text-base font-bold sm:text-xl font-mono',
+                    isOverBudget ? 'text-error' : 'text-success'
+                  )}
+                >
+                  <ConvertedAmount
+                    amount={new ExactDecimal(decimalValue(historyData, 'totalBudgeted') ?? 0)
+                      .plus(decimalValue(historyData, 'initialCarryover') ?? 0)
+                      .minus(decimalValue(historyData, 'totalSpent') ?? 0)
+                      .toFixed()}
+                    currency={historyData.currency}
+                    isConverted={false}
+                    secondaryAmount={convert(
+                      new ExactDecimal(decimalValue(historyData, 'totalBudgeted') ?? 0)
+                        .plus(decimalValue(historyData, 'initialCarryover') ?? 0)
+                        .minus(decimalValue(historyData, 'totalSpent') ?? 0)
+                        .toFixed()
+                    )}
+                    secondaryCurrency={secCurrency}
+                    secondaryExchangeRate={secondaryExchangeRate}
+                    inline
+                  />
+                </p>
+              </Card>
+              <Card className="min-w-0 p-2.5 [overflow-wrap:anywhere] sm:p-4">
+                <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
+                  {t('detail.overallUsage')}
+                </p>
+                <div className="flex items-center gap-2">
+                  {isOverBudget ? (
+                    <TrendingUp className="h-5 w-5 text-error" />
+                  ) : (
+                    <TrendingDown className="h-5 w-5 text-success" />
+                  )}
                   <p
                     className={cn(
-                      'text-xl font-bold font-mono',
+                      'text-base font-bold sm:text-xl font-mono',
                       isOverBudget ? 'text-error' : 'text-success'
                     )}
                   >
-                    <ConvertedAmount
-                      amount={new ExactDecimal(decimalValue(historyData, 'totalBudgeted') ?? 0)
-                        .plus(decimalValue(historyData, 'initialCarryover') ?? 0)
-                        .minus(decimalValue(historyData, 'totalSpent') ?? 0)
-                        .toFixed()}
-                      currency={historyData.currency}
-                      isConverted={false}
-                      secondaryAmount={convert(
-                        new ExactDecimal(decimalValue(historyData, 'totalBudgeted') ?? 0)
-                          .plus(decimalValue(historyData, 'initialCarryover') ?? 0)
-                          .minus(decimalValue(historyData, 'totalSpent') ?? 0)
-                          .toFixed()
+                    {formatDecimal(overallPercentage, 1)}%
+                  </p>
+                </div>
+              </Card>
+            </div>
+
+            {/* Bar chart */}
+            {chartData.length > 0 && (
+              <Card className="mb-6 overflow-x-clip p-4">
+                <h2 className="text-sm font-semibold text-text-primary mb-4">
+                  {t('detail.spendingByPeriod')}
+                </h2>
+                <ResponsiveContainer width="100%" height={240} minWidth={0}>
+                  <BarChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v: number) =>
+                        isAmountsVisible
+                          ? formatCurrency(v, historyData.currency, { compact: true })
+                          : '••••••'
+                      }
+                    />
+                    <Tooltip content={<CustomTooltip currency={historyData.currency} />} />
+                    <Legend
+                      wrapperStyle={{
+                        fontSize: 12,
+                        color: 'var(--color-text-secondary)',
+                      }}
+                    />
+                    <Bar
+                      dataKey={chartBudgetedKey}
+                      fill="#c8881a"
+                      radius={[3, 3, 0, 0]}
+                      maxBarSize={40}
+                    />
+                    <Bar
+                      dataKey={chartSpentKey}
+                      fill="#c5a254"
+                      radius={[3, 3, 0, 0]}
+                      maxBarSize={40}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </Card>
+            )}
+
+            {/* History table */}
+            <Card padding="none" className="mb-6 overflow-hidden">
+              <div className="flex items-center gap-2 px-4 py-3">
+                <h2 className="min-w-0 flex-1 text-sm font-semibold text-text-primary">
+                  <button
+                    type="button"
+                    aria-expanded={isBreakdownExpanded}
+                    aria-controls={breakdownId}
+                    onClick={() => setIsBreakdownExpanded(expanded => !expanded)}
+                    className="flex w-full items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(
+                        'h-4 w-4 shrink-0 transition-transform',
+                        !isBreakdownExpanded && '-rotate-90'
                       )}
-                      secondaryCurrency={secCurrency}
-                      secondaryExchangeRate={secondaryExchangeRate}
+                    />
+                    {t('detail.periodBreakdown', { count: historyData.history.length })}
+                  </button>
+                </h2>
+                <HelpTooltip text={t('detail.allowanceExplanation')} />
+              </div>
+
+              <div
+                id={breakdownId}
+                hidden={!isBreakdownExpanded}
+                className="border-t border-border"
+              >
+                {(historyData.initialCarryover ?? 0) !== 0 && (
+                  <p className="px-4 py-3 text-sm text-text-secondary">
+                    {t('detail.initialCarry')}{' '}
+                    <ConvertedAmount
+                      amount={
+                        decimalValue(historyData, 'initialCarryover') ??
+                        historyData.initialCarryover ??
+                        0
+                      }
+                      currency={historyData.currency}
                       inline
                     />
                   </p>
-                </Card>
-                <Card className="p-4">
-                  <p className="text-xs text-text-muted mb-1 uppercase tracking-wide">
-                    {t('detail.overallUsage')}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    {isOverBudget ? (
-                      <TrendingUp className="h-5 w-5 text-error" />
-                    ) : (
-                      <TrendingDown className="h-5 w-5 text-success" />
-                    )}
-                    <p
-                      className={cn(
-                        'text-xl font-bold font-mono',
-                        isOverBudget ? 'text-error' : 'text-success'
-                      )}
-                    >
-                      {formatDecimal(overallPercentage, 1)}%
-                    </p>
+                )}
+                {historyData.history.length === 0 ? (
+                  <div className="p-8 text-center text-text-muted text-sm">
+                    {t('detail.noHistory')}
                   </div>
-                </Card>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[640px]">
+                      <thead>
+                        <tr className="border-b border-border bg-surface-elevated">
+                          <th className="py-2.5 px-3 sm:px-4 text-left text-xs font-semibold text-text-muted uppercase tracking-wide">
+                            {t('detail.columns.period')}
+                          </th>
+                          <th className="py-2.5 px-3 sm:px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                            {t('detail.columns.result')}
+                          </th>
+                          <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                            {t('card.budgeted')}
+                          </th>
+                          <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                            {t('card.carryover')}
+                          </th>
+                          <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                            {t('card.spent')}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {historyData.history.map((entry, idx) => (
+                          <HistoryRow
+                            key={`${entry.periodStart}-${idx}`}
+                            entry={entry}
+                            currency={historyData.currency}
+                          />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-
-              {/* Bar chart */}
-              {chartData.length > 0 && (
-                <Card className="p-4 mb-6">
-                  <h2 className="text-sm font-semibold text-text-primary mb-4">
-                    {t('detail.spendingByPeriod')}
-                  </h2>
-                  <ResponsiveContainer width="100%" height={240} minWidth={0}>
-                    <BarChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                      <XAxis
-                        dataKey="name"
-                        tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(v: number) =>
-                          isAmountsVisible
-                            ? formatCurrency(v, historyData.currency, { compact: true })
-                            : '••••••'
-                        }
-                      />
-                      <Tooltip content={<CustomTooltip currency={historyData.currency} />} />
-                      <Legend
-                        wrapperStyle={{
-                          fontSize: 12,
-                          color: 'var(--color-text-secondary)',
-                        }}
-                      />
-                      <Bar
-                        dataKey={chartBudgetedKey}
-                        fill="#c8881a"
-                        radius={[3, 3, 0, 0]}
-                        maxBarSize={40}
-                      />
-                      <Bar
-                        dataKey={chartSpentKey}
-                        fill="#c5a254"
-                        radius={[3, 3, 0, 0]}
-                        maxBarSize={40}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </Card>
-              )}
-
-              {/* History table */}
-              <Card padding="none" className="mb-6 overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-3">
-                  <h2 className="min-w-0 flex-1 text-sm font-semibold text-text-primary">
-                    <button
-                      type="button"
-                      aria-expanded={isBreakdownExpanded}
-                      aria-controls={breakdownId}
-                      onClick={() => setIsBreakdownExpanded(expanded => !expanded)}
-                      className="flex w-full items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <ChevronDown
-                        aria-hidden="true"
-                        className={cn(
-                          'h-4 w-4 shrink-0 transition-transform',
-                          !isBreakdownExpanded && '-rotate-90'
-                        )}
-                      />
-                      {t('detail.periodBreakdown', { count: historyData.history.length })}
-                    </button>
-                  </h2>
-                  <HelpTooltip text={t('detail.allowanceExplanation')} />
-                </div>
-
-                <div
-                  id={breakdownId}
-                  hidden={!isBreakdownExpanded}
-                  className="border-t border-border"
-                >
-                  {(historyData.initialCarryover ?? 0) !== 0 && (
-                    <p className="px-4 py-3 text-sm text-text-secondary">
-                      {t('detail.initialCarry')}{' '}
-                      <ConvertedAmount
-                        amount={
-                          decimalValue(historyData, 'initialCarryover') ??
-                          historyData.initialCarryover ??
-                          0
-                        }
-                        currency={historyData.currency}
-                        inline
-                      />
-                    </p>
-                  )}
-                  {historyData.history.length === 0 ? (
-                    <div className="p-8 text-center text-text-muted text-sm">
-                      {t('detail.noHistory')}
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[640px]">
-                        <thead>
-                          <tr className="border-b border-border bg-surface-elevated">
-                            <th className="py-2.5 px-3 sm:px-4 text-left text-xs font-semibold text-text-muted uppercase tracking-wide">
-                              {t('detail.columns.period')}
-                            </th>
-                            <th className="py-2.5 px-3 sm:px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
-                              {t('detail.columns.result')}
-                            </th>
-                            <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
-                              {t('card.budgeted')}
-                            </th>
-                            <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
-                              {t('card.carryover')}
-                            </th>
-                            <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
-                              {t('card.spent')}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {historyData.history.map((entry, idx) => (
-                            <HistoryRow
-                              key={`${entry.periodStart}-${idx}`}
-                              entry={entry}
-                              currency={historyData.currency}
-                            />
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </Card>
-              <Card className="p-4 sm:p-6">
-                <AlertSettings budgetId={budgetId} />
-              </Card>
-            </>
-          )}
-        </div>
+            </Card>
+            <Card className="p-4 sm:p-6">
+              <AlertSettings budgetId={budgetId} />
+            </Card>
+          </>
+        )}
       </div>
-    </div>,
+      <DetailFooter
+        onClose={onClose}
+        onEdit={
+          budget && onEdit
+            ? () => {
+                onClosed();
+                onEdit(budgetId);
+              }
+            : undefined
+        }
+        onDelete={
+          budget && onDelete
+            ? () => {
+                onClosed();
+                onDelete(budgetId);
+              }
+            : undefined
+        }
+      />
+    </DetailPanel>,
     document.body
   );
 }

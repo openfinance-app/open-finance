@@ -374,6 +374,73 @@ class AssetControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("A physical detail edit leaves the current valuation and revision intact")
+    void physicalMetadataUpdatePreservesValuation() throws Exception {
+        Long id = createPhysicalAsset("Car", AssetType.VEHICLE);
+        String url = "/api/v1/assets/" + id;
+        String valuations = url + "/valuations";
+        String original =
+                mockMvc.perform(
+                                get(valuations)
+                                        .header("Authorization", "Bearer " + token)
+                                        .header("X-Encryption-Session", encKey))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+
+        mockMvc.perform(
+                        put(url).header("Authorization", "Bearer " + token)
+                                .header("X-Encryption-Session", encKey)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                    {"name":"Renamed car","type":"VEHICLE","quantity":1.0,"purchasePrice":1000.00,
+                     "currency":"USD","purchaseDate":"2023-09-01"}
+                    """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Renamed car"))
+                .andExpect(jsonPath("$.totalValue").value(900))
+                .andExpect(jsonPath("$.valuationMode").value("MANUAL"));
+        mockMvc.perform(
+                        get(valuations)
+                                .header("Authorization", "Bearer " + token)
+                                .header("X-Encryption-Session", encKey))
+                .andExpect(status().isOk())
+                .andExpect(content().json(original, true));
+    }
+
+    @Test
+    @DisplayName("An explicitly manual valuation still requires a price on create and purchase")
+    void explicitManualValuationRequiresPrice() throws Exception {
+        String item =
+                """
+              {"name":"Car","type":"VEHICLE","quantity":1,"purchasePrice":1000,
+               "currency":"USD","purchaseDate":"2023-09-01","valuationMode":"MANUAL"}
+              """;
+        mockMvc.perform(
+                        post("/api/v1/assets")
+                                .header("Authorization", "Bearer " + token)
+                                .header("X-Encryption-Session", encKey)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(item))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.priceOrValuationValid").exists());
+        mockMvc.perform(
+                        post("/api/v1/assets/purchase")
+                                .header("Authorization", "Bearer " + token)
+                                .header("X-Encryption-Session", encKey)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                       {"operationId":"3bc97262-f1a8-43b4-9ded-413d1132f507","asset":%s}
+                       """
+                                                .formatted(item)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors['asset.priceOrValuationValid']").exists());
+    }
+
+    @Test
     @DisplayName("PUT /api/v1/assets/{id} - update asset successfully")
     void shouldUpdateAsset() throws Exception {
         Long assetId = createAsset("Apple Inc.", AssetType.STOCK, "AAPL");

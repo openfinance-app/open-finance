@@ -50,20 +50,20 @@ describe('Purchase effects review', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     }
   );
-  it('distinguishes automatic depreciation from an incorrect purchase price', () => {
+  it('shows only the purchase price for physical items', () => {
     renderWithProviders(
       <ReviewStep
         kind="physical"
-        valuationMode="AUTOMATIC"
-        property={{ ...property, name: 'Car', currentValue: '90000' }}
+        property={{ ...property, name: 'Car' }}
         funding={funding}
         account={account}
       />
     );
-    expect(value('Valuation method')).toHaveTextContent('Automatic valuation');
-    expect(value('Estimated total today')).toHaveTextContent('€90,000.00');
+    expect(screen.queryByText('Valuation method')).not.toBeInTheDocument();
+    expect(screen.queryByText(/current value|estimated total today/i)).not.toBeInTheDocument();
+    expect(value('Purchase Price')).toHaveTextContent('€100,000.00');
     expect(value('Payment from account')).toHaveTextContent('-€20,000.00');
-    expect(value('Net worth change')).toHaveTextContent('-€10,000.00');
+    expect(value('Net worth change')).toHaveTextContent('€0.00');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 

@@ -699,6 +699,7 @@ export default function AccountsPage() {
       {detailAccountId !== null && (
         <AccountDetailModal
           accountId={detailAccountId}
+          onDelete={account => confirmAccountAction(account, 'permanent-delete')}
           bankStatus={linked.get(detailAccountId)?.status}
           onClose={() => {
             setDetailAccountId(null);

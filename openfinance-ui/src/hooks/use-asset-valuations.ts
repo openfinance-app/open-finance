@@ -9,9 +9,8 @@ import type {
 } from '@/types/asset';
 import { buildEncryptionHeaders } from '@/utils/encryption';
 
-export function useAssetValuations(assetId: number, enabled = true) {
+export function useAssetValuations(assetId: number) {
   return useQuery({
-    enabled,
     queryKey: ['assets', 'valuations', assetId],
     queryFn: async () => {
       const response = await apiClient.get<AssetValuationHistory>(`/assets/${assetId}/valuations`, {

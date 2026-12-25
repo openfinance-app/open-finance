@@ -141,6 +141,21 @@ describe('Physical asset valuation history', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('focuses the total without a popup and still calculates an expression on Enter', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AssetValuationHistory asset={asset} />);
+    await user.click(await screen.findByRole('button', { name: 'Add valuation' }));
+    const amount = screen.getByLabelText('Total value (EUR)');
+    expect(amount).toHaveFocus();
+    expect(amount).not.toHaveAttribute('aria-description');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await user.keyboard('9+5{Enter}');
+    expect(amount).toHaveValue('14');
+    expect(post).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Add valuation' })).toHaveFocus();
+  });
+
   it('sends an exact total and shows the next effective date for a backdated entry', async () => {
     const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');

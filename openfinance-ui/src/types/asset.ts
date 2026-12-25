@@ -161,7 +161,8 @@ export interface AssetRequest {
   purchasePrice: string;
   receivedValue?: string | null;
   acquisitionType?: 'PURCHASE' | 'GIFT' | 'PLANNED';
-  currentPrice: string;
+  /** Investments supply a quote and plans use zero. Owned items use Value history. */
+  currentPrice?: string;
   currency: string;
   purchaseDate: string;
   notes?: string;
@@ -173,7 +174,6 @@ export interface AssetRequest {
   condition?: AssetCondition | null;
   warrantyExpiration?: string | null; // ISO date string (YYYY-MM-DD)
   usefulLifeYears?: number | null;
-  valuationMode?: AssetValuationMode;
   photoPath?: string;
 }
 

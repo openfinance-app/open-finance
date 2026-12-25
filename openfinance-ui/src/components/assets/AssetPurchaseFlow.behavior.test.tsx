@@ -101,7 +101,6 @@ describe('Asset purchase funding and retry boundaries', () => {
       type: 'VEHICLE',
       quantity: '1',
       purchasePrice: '100.01',
-      currentPrice: '100.01',
       currency: 'EUR',
       purchaseDate: '2025-01-01',
       acquisitionType: 'PURCHASE',
@@ -121,7 +120,7 @@ describe('Asset purchase funding and retry boundaries', () => {
         asset: expect.objectContaining({
           acquisitionType: 'PURCHASE',
           purchaseDate: expect.not.stringMatching('2030'),
-          exactValues: expect.objectContaining({ currentPrice: '9007199254740992.01' }),
+          exactValues: expect.objectContaining({ purchasePrice: '9007199254740992.01' }),
         }),
       })
     );
@@ -131,18 +130,16 @@ describe('Asset purchase funding and retry boundaries', () => {
     mount({ ...plan, purchasePrice: 100.01, exactValues: undefined });
     expect(state.form).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        asset: expect.objectContaining({ exactValues: { currentPrice: '100.01' } }),
+        asset: expect.objectContaining({ purchasePrice: 100.01 }),
       })
     );
   });
 
-  it('uses the estimated total in review and the full cost for funding', () => {
+  it('uses the full acquisition cost in review and for funding', () => {
     state.draft = {
       ...state.draft,
-      valuationMode: 'AUTOMATIC',
       quantity: '2',
       purchasePrice: '15000',
-      currentPrice: '0',
       purchaseDate: '2021-01-01',
       condition: 'GOOD',
     };
@@ -150,8 +147,7 @@ describe('Asset purchase funding and retry boundaries', () => {
     review();
     expect(currentFunding().downPaymentAmount).toBe('30000');
     expect(JSON.parse(screen.getByLabelText('Purchase review').textContent!)).toMatchObject({
-      valuationMode: 'AUTOMATIC',
-      property: { purchasePrice: '30000', currentValue: '15000' },
+      property: { purchasePrice: '30000', currentValue: '30000' },
     });
   });
 
@@ -171,7 +167,6 @@ describe('Asset purchase funding and retry boundaries', () => {
           exactValues: {
             quantity: '3.00000001',
             purchasePrice: '9007199254740993.01',
-            currentPrice: '100.01',
           },
         }),
       })

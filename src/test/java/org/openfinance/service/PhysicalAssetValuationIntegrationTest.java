@@ -85,6 +85,99 @@ class PhysicalAssetValuationIntegrationTest extends AuditApiTestSupport {
     }
 
     @Test
+    void acquisitionAloneCreatesNoAppraisalThatCouldOverrideABackdatedValuation() throws Exception {
+        Map<String, Object> input = vehicle();
+        input.remove("currentPrice");
+        input.put("quantity", "2");
+        String path = "/assets/" + create(input);
+        String rows = path + "/valuations";
+        money(get(path), "totalValue", "30000");
+        assertThat(get(rows).path("entries")).isEmpty();
+        worth(PURCHASE, "30000");
+        worth(TODAY, "30000");
+
+        input.put("purchasePrice", "14000");
+        money(json("PUT", path, input, owner, 200), "totalValue", "28000");
+        assertThat(get(rows).path("entries")).isEmpty();
+        LocalDate appraised = PURCHASE.plusYears(3);
+        money(add(path, appraised, "18000"), "totalValue", "18000");
+        worth(appraised.minusDays(1), "28000");
+        worth(appraised, "18000");
+        worth(TODAY, "18000");
+
+        money(add(path, appraised.plusYears(1), null), "totalValue", "14400");
+        input.put("name", "Renamed car");
+        money(json("PUT", path, input, owner, 200), "totalValue", "14400");
+        assertThat(get(rows).path("entries")).hasSize(2);
+        worth(TODAY, "14400");
+    }
+
+    @Test
+    void correctingQuantityRedistributesTheManualTotalWithoutCreatingANewValuation()
+            throws Exception {
+        Map<String, Object> input = vehicle();
+        input.remove("currentPrice");
+        input.put("quantity", "2");
+        String path = "/assets/" + create(input);
+        LocalDate appraised = PURCHASE.plusYears(3);
+        add(path, appraised, "18000");
+        JsonNode appraisal = get(path + "/valuations").path("entries");
+        input.put("quantity", "3");
+        JsonNode corrected = json("PUT", path, input, owner, 200);
+        money(corrected, "totalValue", "18000");
+        money(corrected, "currentPrice", "6000");
+        assertThat(get(path + "/valuations").path("entries")).isEqualTo(appraisal);
+        worth(appraised.minusDays(1), "45000");
+        worth(appraised, "18000");
+        worth(TODAY, "18000");
+    }
+
+    @Test
+    void giftWithoutAnAppraisalUsesTheReceivedTotalOnceAcrossAllUnits() throws Exception {
+        Map<String, Object> gift = vehicle();
+        gift.remove("currentPrice");
+        gift.put("acquisitionType", "GIFT");
+        gift.put("quantity", "3");
+        gift.put("purchasePrice", "0");
+        gift.put("receivedValue", "1000.01");
+        String path = "/assets/" + create(gift);
+        money(get(path), "totalValue", "1000.01");
+        assertThat(get(path + "/valuations").path("entries")).isEmpty();
+        worth(PURCHASE, "1000.01");
+        worth(TODAY, "1000.01");
+    }
+
+    @Test
+    void completingAPlanOpensAtThePurchaseTotalWithoutRecordingAnAppraisal() throws Exception {
+        long bank = account(owner);
+        Map<String, Object> item = vehicle();
+        item.put("acquisitionType", "PLANNED");
+        item.put("purchasePrice", "225.50");
+        item.put("quantity", "2");
+        item.put("currentPrice", "0");
+        long id = create(item);
+        item.put("acquisitionType", "PURCHASE");
+        item.put("purchaseDate", TODAY.toString());
+        item.remove("currentPrice");
+        Map<String, Object> order =
+                data(
+                        "accountId",
+                        bank,
+                        "operationId",
+                        UUID.randomUUID().toString(),
+                        "plannedAssetId",
+                        id,
+                        "asset",
+                        item);
+        assertThat(json("POST", "/assets/purchase", order, owner, 201).path("assetId").asLong())
+                .isEqualTo(id);
+        money(get("/assets/" + id), "totalValue", "451");
+        assertThat(get("/assets/" + id + "/valuations").path("entries")).isEmpty();
+        money(get("/accounts/" + bank), "ownBalance", "549");
+        worth(TODAY, "1000");
+    }
+
+    @Test
     void automaticFollowsTheLastEarlierValuationAndRecalculatesAfterCorrections() throws Exception {
         String path = "/assets/" + create(vehicle());
         String rows = path + "/valuations";

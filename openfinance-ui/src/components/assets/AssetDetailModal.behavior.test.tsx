@@ -261,7 +261,10 @@ describe('Asset details ownership and history boundaries', () => {
   });
 
   it('keeps the tab bar and asset actions outside a separate scrollable region for each tab', () => {
-    mount({ type: 'VEHICLE', isPhysical: true, symbol: undefined }, { onEdit: vi.fn() });
+    mount(
+      { type: 'VEHICLE', isPhysical: true, symbol: undefined },
+      { onEdit: vi.fn(), onDelete: vi.fn() }
+    );
     const pane = (name: string) =>
       screen.getByRole('region', { name: i18n.t(`assets:detail.tabs.${name}`) });
     const overview = pane('overview');
@@ -274,9 +277,10 @@ describe('Asset details ownership and history boundaries', () => {
     expect(overview).not.toBeInTheDocument();
     expect(historyPanel.scrollTop).toBe(0);
     expect(historyPanel).toContainElement(screen.getByText('Valuations for 8'));
-    expect(historyPanel).not.toContainElement(
-      screen.getByRole('button', { name: i18n.t('assets:valuation.editAsset') })
-    );
+    const footer = screen.getByRole('button', { name: 'Delete' }).closest('footer');
+    expect(footer).toContainElement(screen.getByRole('button', { name: 'Close' }));
+    expect(footer).toContainElement(screen.getByRole('button', { name: 'Edit' }));
+    expect(historyPanel).not.toContainElement(footer);
     tab('overview');
     expect(pane('overview').scrollTop).toBe(218);
   });

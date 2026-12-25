@@ -129,8 +129,8 @@ public class AssetRequest {
     /**
      * Current market price per unit in the specified currency.
      *
-     * <p>This field is used when creating an asset. For updates, prices can be refreshed via market
-     * data integration or manually updated.
+     * <p>Owned physical items can omit both price and mode. They open at acquisition value and keep
+     * their dated valuations on subsequent detail edits.
      *
      * <p>Requirement REQ-2.6.4: Track current price for portfolio valuation
      */
@@ -138,17 +138,9 @@ public class AssetRequest {
     @Digits(integer = 26, fraction = 18, message = "{asset.current.price.digits}")
     private BigDecimal currentPrice;
 
-    /** Automatic valuations have no user-supplied unit price. Keep errors on the price field. */
-    @NotNull(message = "{asset.current.price.required}")
-    public BigDecimal getCurrentPrice() {
-        if (currentPrice == null
-                && valuationMode == AssetValuationMode.AUTOMATIC
-                && type != null
-                && type.isPhysical()
-                && acquisitionType != org.openfinance.entity.AcquisitionType.PLANNED) {
-            return BigDecimal.ZERO;
-        }
-        return currentPrice;
+    /** A supplied price (including zero) or a method requests an explicit valuation. */
+    public boolean hasValuation() {
+        return currentPrice != null || valuationMode != null;
     }
 
     /**
@@ -314,6 +306,17 @@ public class AssetRequest {
      */
     @Size(max = 500, message = "{asset.photo.max}")
     private String photoPath;
+
+    /** Quotes, plans and explicitly manual valuations require a unit price. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @AssertTrue(message = "{asset.current.price.required}")
+    public boolean isPriceOrValuationValid() {
+        return currentPrice != null
+                || (type != null
+                        && type.isPhysical()
+                        && acquisitionType != org.openfinance.entity.AcquisitionType.PLANNED
+                        && valuationMode != AssetValuationMode.MANUAL);
+    }
 
     @AssertTrue(message = "{asset.physical.quantity.min}")
     public boolean isPhysicalQuantityValid() {

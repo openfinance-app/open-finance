@@ -24,6 +24,8 @@ interface NumberInputProps {
   required?: boolean;
   /** Allow monetary expressions to be applied with Enter. */
   calculable?: boolean;
+  /** Keep expression entry available without opening a hint on programmatic focus. */
+  showCalculationExample?: boolean;
   /** Minimum canonical value (as string/number with dot decimal). */
   min?: string | number;
   /** Maximum canonical value. */
@@ -117,6 +119,7 @@ export function NumberInput({
   readOnly,
   required,
   calculable = false,
+  showCalculationExample = true,
   min,
   max,
   maxFractionDigits,
@@ -263,7 +266,7 @@ export function NumberInput({
   );
   return (
     <div className="relative w-full">
-      {calculable && !readOnly && !disabled ? (
+      {calculable && showCalculationExample && !readOnly && !disabled ? (
         <HelpTooltip
           text={t('input.calculationExample')}
           side="bottom"

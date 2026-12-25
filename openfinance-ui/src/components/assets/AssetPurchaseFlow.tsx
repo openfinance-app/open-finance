@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/Button';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useOwnershipOperation } from '@/hooks/useOwnershipOperation';
 import { ExactDecimal } from '@/utils/exact-decimal';
-import { automaticEstimate } from '@/utils/physical-depreciation';
 import { apiErrorMessage } from '@/utils/api-error';
 import type { Asset, AssetRequest } from '@/types/asset';
 
@@ -51,11 +50,6 @@ export function AssetPurchaseFlow({
             ...plan,
             acquisitionType: 'PURCHASE' as const,
             purchaseDate: today,
-            currentPrice: plan.purchasePrice,
-            exactValues: {
-              ...plan.exactValues,
-              currentPrice: plan.exactValues?.purchasePrice ?? String(plan.purchasePrice),
-            },
           }
         : undefined,
     [plan, today]
@@ -69,11 +63,9 @@ export function AssetPurchaseFlow({
             id: plan?.id ?? 0,
             quantity: Number(draft.quantity),
             purchasePrice: Number(draft.purchasePrice),
-            currentPrice: Number(draft.currentPrice),
             exactValues: {
               quantity: draft.quantity,
               purchasePrice: draft.purchasePrice,
-              currentPrice: draft.currentPrice,
             },
           } as Asset)
         : opening,
@@ -218,17 +210,13 @@ export function AssetPurchaseFlow({
       </fieldset>
       <ReviewStep
         kind="physical"
-        valuationMode={draft.valuationMode ?? 'MANUAL'}
         property={{
           name: draft.name,
           address: '',
           propertyType: '',
           purchasePrice: price.toFixed(),
           purchaseDate: draft.purchaseDate,
-          currentValue:
-            draft.valuationMode === 'AUTOMATIC'
-              ? (automaticEstimate(draft, today) ?? '0')
-              : new ExactDecimal(draft.quantity).times(draft.currentPrice).toFixed(),
+          currentValue: price.toFixed(),
           currency: draft.currency,
         }}
         funding={funding}

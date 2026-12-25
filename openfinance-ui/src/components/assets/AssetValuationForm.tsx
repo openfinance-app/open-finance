@@ -214,6 +214,7 @@ export function AssetValuationForm({
                 <NumberInput
                   id="valuation-value"
                   calculable
+                  showCalculationExample={false}
                   min="0"
                   placeholder="0.00"
                   value={field.value}

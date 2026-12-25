@@ -535,7 +535,8 @@ export default function RecurringTransactionsPage() {
         <RecurringTransactionDetailModal
           recurringTransaction={detailTransaction}
           onClose={() => setDetailTransaction(null)}
-          onEdit={rt => handleEdit(rt)}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
         />
       )}
     </BulkSelection>

@@ -70,6 +70,22 @@ vi.mock('@/components/ui/ExchangeRateDisplay', () => ({
 const mockOnSubmit = vi.fn();
 const mockOnCancel = vi.fn();
 
+function expectNoValuationControls(): void {
+  expect(screen.queryByText('Valuation method')).not.toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: /Manual|Automatic/i })).not.toBeInTheDocument();
+  expect(
+    screen.queryByLabelText(/Estimated value per item|Current price/i)
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText('Estimated total today')).not.toBeInTheDocument();
+}
+
+function expectNoValuationSubmitted(): void {
+  expect(mockOnSubmit).toHaveBeenCalledOnce();
+  const submitted = mockOnSubmit.mock.calls[0][0];
+  expect(submitted).not.toHaveProperty('valuationMode');
+  expect(submitted).not.toHaveProperty('currentPrice');
+}
+
 describe('AssetForm', () => {
   beforeEach(() => {
     clearAuthentication();
@@ -169,6 +185,7 @@ describe('AssetForm', () => {
         onCancel={mockOnCancel}
       />
     );
+    expectNoValuationControls();
     expect(screen.getByLabelText(/Quantity/i)).toHaveValue('1');
     expect(screen.queryByRole('option', { name: 'Stock' })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Brand$/i).closest('details')).not.toHaveAttribute('open');
@@ -183,78 +200,29 @@ describe('AssetForm', () => {
           type: 'VEHICLE',
           quantity: '1',
           purchasePrice: '123.000000000000000001',
-          currentPrice: '123.000000000000000001',
         })
       )
     );
+    expectNoValuationSubmitted();
   });
 
-  it('keeps the entered manual price while previewing and saving automatic depreciation', async () => {
-    renderWithProviders(
-      <AssetForm
-        initialType="VEHICLE"
-        kind="physical"
-        onSubmit={mockOnSubmit}
-        onCancel={mockOnCancel}
-      />
-    );
-    const user = userEvent.setup();
-    expect(screen.getByRole('radio', { name: 'Manual' })).toBeChecked();
-    fireEvent.change(screen.getByLabelText(/Asset Name/i), { target: { value: 'Family car' } });
-    fireEvent.change(screen.getByLabelText(/Purchase price per item/i), {
-      target: { value: '15000' },
-    });
-    fireEvent.change(screen.getByLabelText(/Estimated value per item/i), {
-      target: { value: '12300' },
-    });
-    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
-    expect(screen.queryByLabelText(/Estimated value per item/i)).not.toBeInTheDocument();
-    expect(screen.getByText('Estimated total today')).toBeVisible();
-    expect(screen.queryByLabelText(/Annual rate|Residual value/)).not.toBeInTheDocument();
-    expect(screen.getByText(/estimate updates daily/)).toBeVisible();
-    await user.click(screen.getByText(/Physical Asset Details/i));
-    await user.selectOptions(screen.getByLabelText(/^Condition$/), 'GOOD');
-    expect(screen.queryByLabelText(/Useful Life/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'Manual' }));
-    expect(screen.getByLabelText(/Estimated value per item/i)).toHaveValue('12,300');
-    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
-    await user.click(screen.getByRole('button', { name: /Create Asset/i }));
-    await waitFor(() =>
-      expect(mockOnSubmit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          valuationMode: 'AUTOMATIC',
-          condition: 'GOOD',
-          currentPrice: '0',
-          purchasePrice: '15000',
-        })
-      )
-    );
-  });
-
-  it('requires a positive acquisition value and keeps the last known price of a collectible', async () => {
-    renderWithProviders(
-      <AssetForm initialType="COLLECTIBLE" onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
-    );
+  it('drops the investment quote when switching to a physical item', async () => {
+    renderWithProviders(<AssetForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />);
     const user = userEvent.setup();
     fireEvent.change(screen.getByLabelText(/Asset Name/i), { target: { value: 'Camera' } });
-    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    fireEvent.change(screen.getByLabelText(/Current Price/i), { target: { value: '850' } });
+    await user.selectOptions(screen.getByLabelText(/Asset Type/i), 'COLLECTIBLE');
+    await user.click(screen.getByText(/Physical Asset Details/i));
+    await user.selectOptions(screen.getByLabelText(/^Condition$/), 'GOOD');
+    expectNoValuationControls();
     await user.click(screen.getByRole('button', { name: /Create Asset/i }));
-    expect(await screen.findByText(/positive acquisition value/)).toBeVisible();
-    expect(screen.getByText(/last known value/)).toBeVisible();
-    expect(screen.queryByLabelText(/Annual rate|Residual value/)).not.toBeInTheDocument();
-    expect(mockOnSubmit).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText(/Purchase price per item/i), {
-      target: { value: '1200' },
+    await waitFor(expectNoValuationSubmitted);
+    expect(mockOnSubmit.mock.calls[0][0]).toMatchObject({
+      type: 'COLLECTIBLE',
+      quantity: '1',
+      purchasePrice: '0',
+      condition: 'GOOD',
     });
-    await user.click(screen.getByRole('button', { name: /Create Asset/i }));
-    await waitFor(() =>
-      expect(mockOnSubmit).toHaveBeenCalledWith(
-        expect.objectContaining({ valuationMode: 'AUTOMATIC', purchasePrice: '1200' })
-      )
-    );
-    const submitted = mockOnSubmit.mock.calls[0][0];
-    expect(submitted).not.toHaveProperty('depreciationRate');
-    expect(submitted).not.toHaveProperty('residualPercent');
   });
 
   it('keeps a planned physical item out of current value without requiring users to zero it manually', async () => {
@@ -265,9 +233,8 @@ describe('AssetForm', () => {
     fireEvent.change(screen.getByLabelText(/Purchase price per item/i), {
       target: { value: '25000' },
     });
-    await userEvent.selectOptions(screen.getByLabelText(/acquisition/i), 'PLANNED');
-    expect(screen.queryByRole('radio', { name: 'Automatic' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Estimated value per item/i)).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Acquisition' }), 'PLANNED');
+    expectNoValuationControls();
     await userEvent.click(screen.getByRole('button', { name: /Create Asset/i }));
     await waitFor(() =>
       expect(mockOnSubmit).toHaveBeenCalledWith(
@@ -493,32 +460,46 @@ describe('AssetForm', () => {
   });
 
   describe('Submission', () => {
-    it('retains exact quantity and prices when saving an existing asset', async () => {
-      const asset = {
-        id: 1,
-        userId: 1,
-        name: 'Precise asset',
-        type: 'VEHICLE',
-        acquisitionType: 'PURCHASE',
-        quantity: 2,
-        purchasePrice: 10006858.91125675,
-        currentPrice: 10006858.91125675,
-        currency: 'EUR',
-        purchaseDate: '2026-01-01',
-        exactValues: {
-          quantity: '2.000000000000000001',
-          purchasePrice: '10006858.9112567483',
-          currentPrice: '10006858.9112567484',
-        },
-      } as Asset;
-      renderWithProviders(
-        <AssetForm asset={asset} onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
-      );
-      await userEvent.setup().click(screen.getByRole('button', { name: /update asset/i }));
-      await waitFor(() =>
-        expect(mockOnSubmit).toHaveBeenCalledWith(expect.objectContaining(asset.exactValues))
-      );
-    });
+    it.each(['VEHICLE', 'STOCK'] as const)(
+      'preserves the exact editable quantities and prices of a %s',
+      async type => {
+        const asset: Asset = {
+          id: 1,
+          userId: 1,
+          name: 'Precise asset',
+          type,
+          acquisitionType: 'PURCHASE',
+          quantity: 2,
+          purchasePrice: 10006858.91125675,
+          currentPrice: 10006858.91125675,
+          currency: 'EUR',
+          purchaseDate: '2026-01-01',
+          createdAt: '',
+          updatedAt: '',
+          lastUpdated: '',
+          totalValue: 20013717.8225135,
+          totalCost: 20013717.8225135,
+          unrealizedGain: 0,
+          gainPercentage: 0,
+          holdingDays: 1,
+          exactValues: {
+            quantity: '2.000000000000000001',
+            purchasePrice: '10006858.9112567483',
+            currentPrice: '10006858.9112567484',
+          },
+        };
+        renderWithProviders(
+          <AssetForm asset={asset} onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
+        );
+        await userEvent.setup().click(screen.getByRole('button', { name: /update asset/i }));
+        await waitFor(() => expect(mockOnSubmit).toHaveBeenCalledOnce());
+        const submitted = mockOnSubmit.mock.calls[0][0];
+        expect(submitted.quantity).toBe(asset.exactValues?.quantity);
+        expect(submitted.purchasePrice).toBe(asset.exactValues?.purchasePrice);
+        if (type === 'STOCK') expect(submitted.currentPrice).toBe(asset.exactValues?.currentPrice);
+        else expect(submitted).not.toHaveProperty('currentPrice');
+      }
+    );
 
     it('sends explicit null after clearing an existing linked account', async () => {
       const asset: Asset = {
@@ -631,12 +612,49 @@ describe('AssetForm', () => {
         expect.objectContaining({
           acquisitionType: 'GIFT',
           purchasePrice: '0',
-          currentPrice: '0',
           warrantyExpiration: '2021-01-01',
         })
       )
     );
   });
+  it.each(['MANUAL', 'AUTOMATIC'] as const)(
+    'leaves an existing %s valuation to Value history',
+    async valuationMode => {
+      const asset: Asset = {
+        id: 8,
+        userId: 1,
+        name: 'Tiguan',
+        type: 'VEHICLE',
+        isPhysical: true,
+        quantity: 1,
+        purchasePrice: 26000,
+        currentPrice: 15000,
+        currency: 'EUR',
+        exactValues: { currentPrice: '15000.000000000000000001' },
+        purchaseDate: '2018-01-20',
+        acquisitionType: 'PURCHASE',
+        valuationMode,
+        lastUpdated: '',
+        createdAt: '',
+        updatedAt: '',
+        totalCost: 26000,
+        totalValue: 15000,
+        unrealizedGain: -11000,
+        gainPercentage: -42.31,
+        holdingDays: 1,
+      };
+      renderWithProviders(
+        <AssetForm asset={asset} onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
+      );
+      expectNoValuationControls();
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText(/Asset Name/i), ' updated');
+      await user.click(screen.getByRole('button', { name: /Update Asset/i }));
+      await waitFor(expectNoValuationSubmitted);
+      expect(mockOnSubmit.mock.calls[0][0].name).toBe('Tiguan updated');
+    }
+  );
+
   it('sends explicit clears for ordinary physical-asset metadata', async () => {
     const asset: Asset = {
       id: 1,
@@ -704,7 +722,7 @@ describe('AssetForm', () => {
       )
     );
   });
-  it('updates the default purchase valuation until the user explicitly changes it', async () => {
+  it('uses only the acquisition price in the purchase flow', async () => {
     renderWithProviders(
       <AssetForm
         purchaseMode
@@ -717,22 +735,10 @@ describe('AssetForm', () => {
     fireEvent.change(screen.getByLabelText(/Purchase price per item/i), {
       target: { value: '123.000000000000000001' },
     });
-    expect(screen.getByLabelText(/Estimated value per item/i)).toHaveValue(
-      '123.000000000000000001'
-    );
-    fireEvent.change(screen.getByLabelText(/Estimated value per item/i), {
-      target: { value: '99.000000000000000001' },
-    });
-    fireEvent.change(screen.getByLabelText(/Purchase price per item/i), {
-      target: { value: '150' },
-    });
-    expect(screen.getByLabelText(/Estimated value per item/i)).toHaveValue('99.000000000000000001');
+    expectNoValuationControls();
     fireEvent.click(screen.getByRole('button', { name: /Create Asset/i }));
-    await waitFor(() =>
-      expect(mockOnSubmit).toHaveBeenCalledWith(
-        expect.objectContaining({ purchasePrice: '150', currentPrice: '99.000000000000000001' })
-      )
-    );
+    await waitFor(expectNoValuationSubmitted);
+    expect(mockOnSubmit.mock.calls[0][0].purchasePrice).toBe('123.000000000000000001');
   });
 
   it.each(['', '0', '0.123456789012345678'])(
@@ -742,7 +748,8 @@ describe('AssetForm', () => {
         <AssetForm initialType="VEHICLE" onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
       );
       fireEvent.change(screen.getByLabelText(/Asset Name/i), { target: { value: 'Gift' } });
-      await userEvent.selectOptions(screen.getByLabelText(/acquisition/i), 'GIFT');
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Acquisition' }), 'GIFT');
+      expectNoValuationControls();
       fireEvent.change(screen.getByLabelText('Total value when received'), {
         target: { value: received },
       });
@@ -752,6 +759,7 @@ describe('AssetForm', () => {
           expect.objectContaining({ acquisitionType: 'GIFT', receivedValue: received || null })
         )
       );
+      expectNoValuationSubmitted();
     }
   );
 
@@ -760,7 +768,7 @@ describe('AssetForm', () => {
       <AssetForm initialType="VEHICLE" onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
     );
     fireEvent.change(screen.getByLabelText(/Asset Name/i), { target: { value: 'Gift' } });
-    await userEvent.selectOptions(screen.getByLabelText(/acquisition/i), 'GIFT');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Acquisition' }), 'GIFT');
     fireEvent.change(screen.getByLabelText('Total value when received'), {
       target: { value: '-1' },
     });
@@ -776,7 +784,10 @@ describe('AssetForm', () => {
         <AssetForm initialType="VEHICLE" onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
       );
       fireEvent.change(screen.getByLabelText(/Asset Name/i), { target: { value: 'Future car' } });
-      await userEvent.selectOptions(screen.getByLabelText(/acquisition/i), acquisition);
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'Acquisition' }),
+        acquisition
+      );
       const date = document.getElementById('purchaseDate')!;
       fireEvent.change(date, { target: { value: '2099-01-01' } });
       fireEvent.submit(date.closest('form')!);

@@ -363,6 +363,8 @@ export default function LiabilitiesPage() {
           null
         }
         onClose={() => setDetailId(null)}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
       />
     </BulkSelection>
   );

@@ -276,8 +276,9 @@ describe('account history and editing behavior', () => {
 
   it('keeps converted loan accounts read-only', () => {
     state.account.mockReturnValue({ data: { ...account, liabilityConvertedAt: '2024-06-01' } });
-    renderWithProviders(<AccountDetailModal accountId={1} onClose={vi.fn()} />);
+    renderWithProviders(<AccountDetailModal accountId={1} onClose={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.getByRole('button', { name: /^Edit$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
   });
 
   it.each([

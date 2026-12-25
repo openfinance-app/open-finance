@@ -24,8 +24,6 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  X,
-  Edit2,
   Wallet,
   CreditCard,
   PiggyBank,
@@ -45,7 +43,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { Button } from '@/components/ui/Button';
+import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
@@ -63,7 +61,12 @@ import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useCurrencyDisplay } from '@/context/CurrencyDisplayContext';
 import { DEFAULT_CURRENCY } from '@/utils/currency';
 import { cn } from '@/lib/utils';
-import { holdsInvestments, type AccountType, type AccountRequest } from '@/types/account';
+import {
+  holdsInvestments,
+  type Account,
+  type AccountType,
+  type AccountRequest,
+} from '@/types/account';
 
 // ─── Icon + name maps ───────────────────────────────────────────────────────
 
@@ -92,6 +95,7 @@ interface AccountDetailModalProps {
   bankStatus?: BankSyncStatus;
   onClose: () => void;
   onEdit?: () => void;
+  onDelete?: (account: Account) => void;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -103,6 +107,7 @@ export function AccountDetailModal({
   bankStatus,
   onClose: onClosed,
   onEdit,
+  onDelete,
 }: AccountDetailModalProps) {
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const [period, setPeriod] = useViewState(`account:${accountId}:period`, '3M');
@@ -111,7 +116,6 @@ export function AccountDetailModal({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const { format: formatCurrency } = useFormatCurrency();
-  const { t: tc } = useTranslation('common');
   const { date: formatDate } = useDateFormatter();
   const { t } = useTranslation('accounts');
   const { displayMode } = useCurrencyDisplay();
@@ -182,26 +186,13 @@ export function AccountDetailModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        data-state={closing ? 'closed' : 'open'}
-        className="detail-overlay absolute inset-0 bg-background/80 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal panel */}
-      <div
-        ref={detailScrollRef}
-        data-state={closing ? 'closed' : 'open'}
+    <>
+      <DetailPanel
+        label={account?.name || t('detail.details')}
+        closing={closing}
         onAnimationEnd={onAnimationEnd}
-        role="dialog"
-        aria-modal="true"
-        aria-label={account?.name || t('detail.details')}
-        className="detail-panel relative bg-surface border border-border-strong rounded-[var(--radius-card)] shadow-plate-lift max-w-4xl w-full max-h-[90vh] overflow-y-auto m-4"
-      >
-        {/* ── Header ── */}
-        <div className="sticky top-0 z-10 bg-surface border-b border-border px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
+        onClose={onClose}
+        header={
           <div className="flex min-w-0 items-center gap-3">
             {account && (
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
@@ -222,10 +213,12 @@ export function AccountDetailModal({
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h2 className="text-xl font-bold text-foreground">{account?.name}</h2>
+                    <h2 className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-foreground">
+                      {account?.name}
+                    </h2>
                     {account && bankStatus && <AccountSyncBadge status={bankStatus} />}
                   </div>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
                     {account ? t('form.types.' + account.type) : ''} · {account?.currency}
                     {account?.institution && (
                       <>
@@ -253,36 +246,10 @@ export function AccountDetailModal({
               )}
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!!account?.liabilityConvertedAt}
-              onClick={() => {
-                setSaveError(null);
-                setIsEditModalOpen(true);
-              }}
-              className="hidden sm:flex"
-            >
-              <Edit2 className="h-4 w-4 mr-1.5" />
-              {t('detail.edit')}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="text-text-secondary hover:text-text-primary"
-              aria-label={tc('aria.closeModal')}
-            >
-              <X className="size-5" />
-            </Button>
-          </div>
-        </div>
-
+        }
+      >
         {/* ── Content ── */}
-        <div className="p-4 sm:p-6">
+        <div ref={detailScrollRef} className={detailBodyClass}>
           {isLoadingAccount ? (
             <div className="space-y-4">
               <LoadingSkeleton className="h-10 w-full" />
@@ -609,8 +576,28 @@ export function AccountDetailModal({
             </>
           )}
         </div>
-      </div>
-
+        <DetailFooter
+          onClose={onClose}
+          onEdit={
+            account
+              ? () => {
+                  setSaveError(null);
+                  setIsEditModalOpen(true);
+                }
+              : undefined
+          }
+          editDisabled={!!account?.liabilityConvertedAt}
+          onDelete={
+            account && onDelete
+              ? () => {
+                  onClosed();
+                  onDelete(account);
+                }
+              : undefined
+          }
+          deleteDisabled={!!account?.liabilityConvertedAt}
+        />
+      </DetailPanel>
       {/* Edit Dialog */}
       {account && (
         <FormDialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
@@ -628,6 +615,6 @@ export function AccountDetailModal({
           </DialogContent>
         </FormDialog>
       )}
-    </div>
+    </>
   );
 }

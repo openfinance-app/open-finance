@@ -254,7 +254,7 @@ public class AssetService {
 
         // Save to database
         Asset savedAsset = assetRepository.save(asset);
-        if (savedAsset.isPhysical()) valuations.recordInitial(savedAsset);
+        if (savedAsset.isPhysical() && request.hasValuation()) valuations.recordInitial(savedAsset);
         priceHistory.record(
                 userId,
                 savedAsset,
