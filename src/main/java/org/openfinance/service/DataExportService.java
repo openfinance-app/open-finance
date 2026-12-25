@@ -38,6 +38,7 @@ public class DataExportService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final AssetRepository assetRepository;
+    private final PhysicalAssetValuationRepository assetValuations;
     private final LiabilityRepository liabilityRepository;
     private final BudgetRepository budgetRepository;
     private final CategoryRepository categoryRepository;
@@ -95,6 +96,7 @@ public class DataExportService {
         if (request.isIncludeAssets()) {
             List<Map<String, Object>> assets = exportAssets(userId);
             exportData.put("assets", assets);
+            exportData.put("physicalAssetValuations", exportValuations(userId));
             assetCount = assets.size();
             log.debug("Exported {} assets", assetCount);
         }
@@ -354,6 +356,28 @@ public class DataExportService {
                                             : asset.getSoldDate().toString());
                             data.put("saleTransactionId", asset.getSaleTransactionId());
                             data.put("currentPrice", asset.getCurrentPrice());
+                            data.put(
+                                    "totalValue",
+                                    asset.getQuantity() == null || asset.getCurrentPrice() == null
+                                            ? null
+                                            : asset.getTotalValue());
+                            data.put(
+                                    "valuationMode",
+                                    asset.isPhysical() ? asset.getValuationMode() : null);
+                            data.put("valuationEffectiveDate", asset.getValuationEffectiveDate());
+                            data.put(
+                                    "valuationRecordedAt",
+                                    formatDateTime(asset.getValuationRecordedAt()));
+                            data.put("usefulLifeYears", asset.getUsefulLifeYears());
+                            data.put(
+                                    "depreciationRate",
+                                    asset.isPhysical() ? asset.depreciation().annualRate() : null);
+                            data.put(
+                                    "residualPercent",
+                                    asset.isPhysical()
+                                            ? asset.depreciation().residualPercent()
+                                            : null);
+                            data.put("condition", asset.getCondition());
                             data.put("currency", asset.getCurrency());
                             data.put(
                                     "purchaseDate",
@@ -367,6 +391,34 @@ public class DataExportService {
                             return data;
                         })
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Export actual dated changes, including same-day corrections, without synthetic chart points.
+     */
+    private List<Map<String, Object>> exportValuations(Long userId) {
+        return assetValuations.findByUserIdOrderByEffectiveDateAscIdAsc(userId).stream()
+                .map(
+                        valuation -> {
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            boolean automatic =
+                                    valuation.getValuationMode() == AssetValuationMode.AUTOMATIC;
+                            row.put("id", valuation.getId());
+                            row.put("assetId", valuation.getAssetId());
+                            row.put("effectiveDate", valuation.getEffectiveDate());
+                            row.put("valuationMode", valuation.getValuationMode());
+                            row.put("manualValue", automatic ? null : valuation.getRecordedValue());
+                            row.put(
+                                    "acquisitionBasis",
+                                    automatic ? valuation.getRecordedValue() : null);
+                            row.put("usefulLifeYears", valuation.getUsefulLifeYears());
+                            row.put("depreciationRate", valuation.getDepreciationRate());
+                            row.put("residualPercent", valuation.getResidualPercent());
+                            row.put("condition", valuation.getCondition());
+                            row.put("createdAt", formatDateTime(valuation.getCreatedAt()));
+                            return row;
+                        })
+                .toList();
     }
 
     /** Export liabilities. */
@@ -512,6 +564,8 @@ public class DataExportService {
         writeCsvSection(writer, "Categories", (List<?>) data.get("categories"));
         writeCsvSection(writer, "Transactions", (List<?>) data.get("transactions"));
         writeCsvSection(writer, "Assets", (List<?>) data.get("assets"));
+        writeCsvSection(
+                writer, "Physical Asset Valuations", (List<?>) data.get("physicalAssetValuations"));
         writeCsvSection(writer, "Liabilities", (List<?>) data.get("liabilities"));
         writeCsvSection(writer, "Budgets", (List<?>) data.get("budgets"));
         writeCsvSection(writer, "Real Estate", (List<?>) data.get("realEstate"));

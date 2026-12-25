@@ -237,7 +237,10 @@ export function PhysicalAssetCard({
       >
         {!isPlanned && !isClosed && (
           <div>
-            <div className="text-xs text-text-secondary mb-1">{t('physicalCard.currentValue')}</div>
+            <div className="text-xs text-text-secondary mb-1">
+              {t('physicalCard.currentValue')}
+              {asset.valuationMode && <span> · {t(`valuation.modes.${asset.valuationMode}`)}</span>}
+            </div>
             <div className="text-lg font-bold text-text-primary">
               {/* Reference REQ-10.1: Show asset value with base-currency conversion hint */}
               <ConvertedAmount
@@ -302,8 +305,7 @@ export function PhysicalAssetCard({
         </div>
       )}
 
-      {/* Useful Life Indicator */}
-      {asset.usefulLifeYears && (
+      {asset.valuationMode !== 'AUTOMATIC' && !!asset.usefulLifeYears && (
         <div className="flex items-center gap-2 text-sm text-text-tertiary">
           <Info className="h-4 w-4" />
           <span>

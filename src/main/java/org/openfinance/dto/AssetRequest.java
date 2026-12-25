@@ -1,6 +1,7 @@
 package org.openfinance.dto;
 
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -16,6 +17,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.openfinance.entity.AssetCondition;
 import org.openfinance.entity.AssetType;
+import org.openfinance.entity.AssetValuationMode;
 import org.openfinance.util.ReportingClock;
 import org.openfinance.validation.ValidCurrency;
 
@@ -132,10 +134,22 @@ public class AssetRequest {
      *
      * <p>Requirement REQ-2.6.4: Track current price for portfolio valuation
      */
-    @NotNull(message = "{asset.current.price.required}")
     @DecimalMin(value = "0.00", message = "{asset.current.price.min}")
     @Digits(integer = 26, fraction = 18, message = "{asset.current.price.digits}")
     private BigDecimal currentPrice;
+
+    /** Automatic valuations have no user-supplied unit price. Keep errors on the price field. */
+    @NotNull(message = "{asset.current.price.required}")
+    public BigDecimal getCurrentPrice() {
+        if (currentPrice == null
+                && valuationMode == AssetValuationMode.AUTOMATIC
+                && type != null
+                && type.isPhysical()
+                && acquisitionType != org.openfinance.entity.AcquisitionType.PLANNED) {
+            return BigDecimal.ZERO;
+        }
+        return currentPrice;
+    }
 
     /**
      * Currency code in ISO 4217 format (e.g., "USD", "EUR", "GBP").
@@ -248,7 +262,7 @@ public class AssetRequest {
     }
 
     /**
-     * Expected useful life in years (for depreciation calculation).
+     * Expected useful life in years for planning.
      *
      * <p>Typical values:
      *
@@ -264,6 +278,18 @@ public class AssetRequest {
     @Min(value = 1, message = "{asset.useful.life.min}")
     @Max(value = 50, message = "{asset.useful.life.max}")
     private Integer usefulLifeYears;
+
+    private AssetValuationMode valuationMode;
+
+    @DecimalMin("0.01")
+    @DecimalMax("100")
+    @Digits(integer = 3, fraction = 2)
+    private BigDecimal depreciationRate;
+
+    @DecimalMin("0")
+    @DecimalMax("100")
+    @Digits(integer = 3, fraction = 2)
+    private BigDecimal residualPercent;
 
     @com.fasterxml.jackson.annotation.JsonIgnore private boolean usefulLifeYearsPresent;
 

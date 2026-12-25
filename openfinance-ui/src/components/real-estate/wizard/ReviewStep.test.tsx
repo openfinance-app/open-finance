@@ -50,6 +50,23 @@ describe('Purchase effects review', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     }
   );
+  it('distinguishes automatic depreciation from an incorrect purchase price', () => {
+    renderWithProviders(
+      <ReviewStep
+        kind="physical"
+        valuationMode="AUTOMATIC"
+        property={{ ...property, name: 'Car', currentValue: '90000' }}
+        funding={funding}
+        account={account}
+      />
+    );
+    expect(value('Valuation method')).toHaveTextContent('Automatic valuation');
+    expect(value('Estimated total today')).toHaveTextContent('€90,000.00');
+    expect(value('Payment from account')).toHaveTextContent('-€20,000.00');
+    expect(value('Net worth change')).toHaveTextContent('-€10,000.00');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('explicitly reviews a deliberately zero valuation and its net-worth decrease', () => {
     renderWithProviders(
       <ReviewStep

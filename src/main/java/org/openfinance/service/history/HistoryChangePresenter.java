@@ -39,6 +39,10 @@ public class HistoryChangePresenter {
                     "condition",
                     "warranty_expiration",
                     "useful_life_years",
+                    "depreciation_rate",
+                    "residual_percent",
+                    "valuation_mode",
+                    "valuation_effective_date",
                     "address",
                     "latitude",
                     "longitude",
@@ -67,6 +71,7 @@ public class HistoryChangePresenter {
                     "purchase_price",
                     "current_value",
                     "recorded_value",
+                    "depreciation_basis",
                     "received_value",
                     "rental_income",
                     "current_balance",
@@ -256,8 +261,8 @@ public class HistoryChangePresenter {
     }
 
     private List<FieldChange> fields(Change change, Values values) {
-        Map<String, String> before = change.before() == null ? Map.of() : change.before();
-        Map<String, String> after = change.after() == null ? Map.of() : change.after();
+        Map<String, String> before = displayFields(change.table(), change.before());
+        Map<String, String> after = displayFields(change.table(), change.after());
         List<FieldChange> fields = new ArrayList<>();
         for (String field : FIELDS) {
             if (!Objects.equals(before.get(field), after.get(field))) {
@@ -267,6 +272,22 @@ public class HistoryChangePresenter {
                                 values.present(field, before.get(field), false),
                                 values.present(field, after.get(field), true)));
             }
+        }
+        return fields;
+    }
+
+    /** Never present the unused unit-price column as an automatic valuation of zero. */
+    public static Map<String, String> displayFields(String table, Map<String, String> stored) {
+        if (stored == null) return Map.of();
+        if (!"assets".equals(table) && !"physical_asset_valuations".equals(table)) return stored;
+        Map<String, String> fields = new HashMap<>(stored);
+        boolean automatic = "AUTOMATIC".equals(fields.get("valuation_mode"));
+        if ("assets".equals(table)) {
+            if (automatic) fields.remove("current_price");
+            if (fields.get("valuation_effective_date") == null) fields.remove("valuation_mode");
+        } else {
+            fields.put("condition", fields.remove("asset_condition"));
+            if (automatic) fields.put("depreciation_basis", fields.remove("recorded_value"));
         }
         return fields;
     }

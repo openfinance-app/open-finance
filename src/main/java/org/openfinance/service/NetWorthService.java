@@ -17,6 +17,7 @@ import org.openfinance.entity.Asset;
 import org.openfinance.entity.Liability;
 import org.openfinance.entity.MovementType;
 import org.openfinance.entity.NetWorth;
+import org.openfinance.entity.PhysicalAssetValuation;
 import org.openfinance.entity.RealEstateProperty;
 import org.openfinance.entity.RealEstateValueHistory;
 import org.openfinance.entity.Transaction;
@@ -27,9 +28,11 @@ import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.CurrencyRepository;
 import org.openfinance.repository.LiabilityRepository;
 import org.openfinance.repository.NetWorthRepository;
+import org.openfinance.repository.PhysicalAssetValuationRepository;
 import org.openfinance.repository.RealEstateValueHistoryRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.util.AccountValuation;
+import org.openfinance.util.PhysicalAssetTimeline;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -95,6 +98,7 @@ public class NetWorthService {
     private final DefaultCurrencyProvider defaultCurrencyProvider;
     private final NetWorthSnapshotWriter snapshotWriter;
     private final HistoricalAssetValuationService historicalAssetValuation;
+    private final PhysicalAssetValuationRepository physicalValuations;
 
     /**
      * Per-user monitors serializing the read-modify-write in {@link #saveNetWorthSnapshot} so two
@@ -843,7 +847,16 @@ public class NetWorthService {
         return List.copyOf(points.values());
     }
 
-    private java.util.SortedSet<LocalDate> observationDates(
+    /** A dated correction may invalidate only the interior of a previously complete range. */
+    public static boolean needsHistoryBackfill(
+            List<NetWorth> history, LocalDate start, LocalDate end) {
+        if (history.size() < 3) return true;
+        Set<LocalDate> required = observationDates(start, end);
+        for (NetWorth snapshot : history) required.remove(snapshot.getSnapshotDate());
+        return !required.isEmpty();
+    }
+
+    private static java.util.SortedSet<LocalDate> observationDates(
             LocalDate startDate, LocalDate effectiveEnd) {
         java.util.SortedSet<LocalDate> dates =
                 new java.util.TreeSet<>(List.of(startDate, effectiveEnd));
@@ -916,6 +929,8 @@ public class NetWorthService {
                         .filter(t -> t.getLiabilityId() != null)
                         .collect(Collectors.groupingBy(Transaction::getLiabilityId));
 
+        Map<Long, PhysicalAssetTimeline> timelines =
+                physicalTimelines(userId, assets, allTransactions);
         int savedCount = 0;
         for (LocalDate targetDate : snapshotDates) {
 
@@ -977,8 +992,7 @@ public class NetWorthService {
                         totalAssets =
                                 totalAssets.add(
                                         convertToBaseCurrency(
-                                                historicalPhysicalValue(
-                                                        asset, allTransactions, targetDate),
+                                                timelines.get(asset.getId()).valueAt(targetDate),
                                                 asset.getCurrency(),
                                                 baseCurrency,
                                                 targetDate));
@@ -1356,42 +1370,37 @@ public class NetWorthService {
         return historical.max(BigDecimal.ZERO);
     }
 
+    /** Group once per report, including improvements already present in the user's ledger. */
+    private Map<Long, PhysicalAssetTimeline> physicalTimelines(
+            Long userId, List<Asset> assets, List<Transaction> transactions) {
+        if (assets.stream().noneMatch(Asset::isPhysical)) return Map.of();
+        Map<Long, List<PhysicalAssetValuation>> entries =
+                physicalValuations.findByUserIdOrderByEffectiveDateAscIdAsc(userId).stream()
+                        .collect(Collectors.groupingBy(PhysicalAssetValuation::getAssetId));
+        Map<Long, List<Transaction>> costs =
+                transactions.stream()
+                        .filter(tx -> tx.getAssetId() != null)
+                        .collect(Collectors.groupingBy(Transaction::getAssetId));
+        Map<Long, PhysicalAssetTimeline> result = new java.util.HashMap<>();
+        for (Asset asset : assets) {
+            if (!asset.isPhysical()
+                    || asset.getAcquisitionType() == org.openfinance.entity.AcquisitionType.PLANNED)
+                continue;
+            Long id = asset.getId();
+            result.put(
+                    id,
+                    new PhysicalAssetTimeline(
+                            asset,
+                            entries.getOrDefault(id, List.of()),
+                            costs.getOrDefault(id, List.of())));
+        }
+        return result;
+    }
+
     /**
      * Computes the historical balance of an account at a given date by reversing transactions that
      * occurred after that date.
      */
-    /** Reconstruct value from valuation contributions, never from the price of improvements. */
-    private BigDecimal historicalPhysicalValue(
-            Asset asset, List<Transaction> transactions, LocalDate date) {
-        java.time.LocalDateTime anchor = asset.getValuationRecordedAt();
-        boolean anchored = anchor != null && !ReportingClock.dateOf(anchor).isAfter(date);
-        BigDecimal value =
-                anchored
-                        ? asset.getTotalValue()
-                        : asset.getAcquisitionType() == org.openfinance.entity.AcquisitionType.GIFT
-                                ? (asset.getReceivedValue() == null
-                                        ? BigDecimal.ZERO
-                                        : asset.getReceivedValue())
-                                : asset.getPurchasePrice().multiply(asset.getQuantity());
-        for (Transaction transaction : transactions) {
-            if (!asset.getId().equals(transaction.getAssetId())
-                    || Boolean.TRUE.equals(transaction.getIsDeleted())
-                    || transaction.getMovementType()
-                            != org.openfinance.entity.MovementType.CAPITAL_IMPROVEMENT) continue;
-            BigDecimal change = org.openfinance.util.ValuationContributions.amount(transaction);
-            if (anchored) {
-                if (!org.openfinance.util.ValuationContributions.applies(
-                        transaction.getDate(),
-                        transaction.getCreatedAt(),
-                        ReportingClock.dateOf(anchor),
-                        anchor)) continue;
-                value = value.subtract(change);
-            }
-            if (!transaction.getDate().isAfter(date)) value = value.add(change);
-        }
-        return value.max(BigDecimal.ZERO);
-    }
-
     private BigDecimal computeHistoricalBalance(
             Account account,
             LocalDate targetDate,

@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.openfinance.entity.AcquisitionType;
 import org.openfinance.entity.AssetCondition;
 import org.openfinance.entity.AssetType;
+import org.openfinance.entity.AssetValuationMode;
 import org.openfinance.entity.LiabilityType;
 
 @DisplayName("Request policies reject impossible possessions and preserve partial-update intent")
@@ -62,6 +63,25 @@ class AcquisitionPolicyBoundaryTest {
                 .isEqualTo(valid);
         if (quantity == null)
             assertThat(VALIDATOR.validateProperty(request, "quantity")).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "VEHICLE,PURCHASE,AUTOMATIC,true",
+        "ELECTRONICS,GIFT,AUTOMATIC,true",
+        "VEHICLE,PLANNED,AUTOMATIC,false",
+        "VEHICLE,PURCHASE,MANUAL,false",
+        "STOCK,PURCHASE,AUTOMATIC,false"
+    })
+    void onlyAutomaticPhysicalHoldingsMayOmitTheirUnitPrice(
+            AssetType type, AcquisitionType acquisition, AssetValuationMode mode, boolean valid) {
+        AssetRequest item =
+                AssetRequest.builder()
+                        .type(type)
+                        .acquisitionType(acquisition)
+                        .valuationMode(mode)
+                        .build();
+        assertThat(VALIDATOR.validateProperty(item, "currentPrice").isEmpty()).isEqualTo(valid);
     }
 
     @ParameterizedTest

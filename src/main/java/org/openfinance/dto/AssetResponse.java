@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.openfinance.entity.AssetCondition;
 import org.openfinance.entity.AssetType;
+import org.openfinance.entity.AssetValuationMode;
 
 /**
  * Data Transfer Object for asset responses.
@@ -209,23 +210,36 @@ public class AssetResponse {
     /** Warranty expiration date for physical assets. */
     private LocalDate warrantyExpiration;
 
-    /** Expected useful life in years (for depreciation calculation). */
+    /** Expected useful life in years for planning. */
     private Integer usefulLifeYears;
+
+    private AssetValuationMode valuationMode;
+    private LocalDate valuationEffectiveDate;
+    private BigDecimal automaticIncrease;
+
+    /** The active automatic total, including any improvements outside the last appraisal. */
+    private BigDecimal automaticValue;
+
+    private BigDecimal depreciationRate;
+    private BigDecimal residualPercent;
+
+    /** Opening amount for the active period, or the acquisition basis in manual mode. */
+    private BigDecimal depreciationBasis;
 
     /** Path to photo or image file for the asset. */
     private String photoPath;
 
     /**
-     * Depreciated value of the asset (for physical assets with useful life).
+     * Age-based estimate from the beginning of the valuation period.
      *
-     * <p><strong>Calculated field</strong> - computed using straight-line depreciation.
+     * <p><strong>Calculated field</strong> - before adjustment for condition.
      */
     private BigDecimal depreciatedValue;
 
     /**
-     * Condition-adjusted value (depreciated value * condition retention factor).
+     * Value accounting for the condition of a physical item.
      *
-     * <p><strong>Calculated field</strong> - applies condition multiplier to depreciated value.
+     * <p><strong>Calculated field</strong> - excludes separately recorded improvements.
      */
     private BigDecimal conditionAdjustedValue;
 

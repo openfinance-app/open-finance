@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useOwnershipOperation } from '@/hooks/useOwnershipOperation';
 import { ExactDecimal } from '@/utils/exact-decimal';
+import { automaticEstimate } from '@/utils/physical-depreciation';
 import { apiErrorMessage } from '@/utils/api-error';
 import type { Asset, AssetRequest } from '@/types/asset';
 
@@ -217,13 +218,17 @@ export function AssetPurchaseFlow({
       </fieldset>
       <ReviewStep
         kind="physical"
+        valuationMode={draft.valuationMode ?? 'MANUAL'}
         property={{
           name: draft.name,
           address: '',
           propertyType: '',
           purchasePrice: price.toFixed(),
           purchaseDate: draft.purchaseDate,
-          currentValue: new ExactDecimal(draft.quantity).times(draft.currentPrice).toFixed(),
+          currentValue:
+            draft.valuationMode === 'AUTOMATIC'
+              ? (automaticEstimate(draft, today) ?? '0')
+              : new ExactDecimal(draft.quantity).times(draft.currentPrice).toFixed(),
           currency: draft.currency,
         }}
         funding={funding}

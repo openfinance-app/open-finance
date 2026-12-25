@@ -29,7 +29,9 @@ import org.openfinance.entity.Account;
 import org.openfinance.entity.AccountType;
 import org.openfinance.entity.Asset;
 import org.openfinance.entity.AssetType;
+import org.openfinance.entity.AssetValuationMode;
 import org.openfinance.entity.Category;
+import org.openfinance.entity.PhysicalAssetValuation;
 import org.openfinance.entity.PropertyType;
 import org.openfinance.entity.RealEstateProperty;
 import org.openfinance.entity.Transaction;
@@ -40,6 +42,7 @@ import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.BudgetRepository;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.LiabilityRepository;
+import org.openfinance.repository.PhysicalAssetValuationRepository;
 import org.openfinance.repository.RealEstateRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.TransactionSplitRepository;
@@ -49,6 +52,7 @@ class DataExportServiceTest {
     @Mock AccountRepository accounts;
     @Mock TransactionRepository transactions;
     @Mock AssetRepository assets;
+    @Mock PhysicalAssetValuationRepository valuations;
     @Mock LiabilityRepository liabilities;
     @Mock BudgetRepository budgets;
     @Mock CategoryRepository categories;
@@ -80,6 +84,7 @@ class DataExportServiceTest {
                 accounts,
                 transactions,
                 assets,
+                valuations,
                 liabilities,
                 budgets,
                 categories,
@@ -193,6 +198,55 @@ class DataExportServiceTest {
         assertThat(exported.get(1).path("splits").isEmpty()).isTrue();
         assertThat(exported.get(500).path("splits").get(0).path("id").asLong()).isEqualTo(3);
         verify(splits, org.mockito.Mockito.times(2)).findByTransactionIdIn(anyList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"JSON", "CSV"})
+    void physicalValuationsDistinguishTheManualTotalFromTheDepreciationBasis(String format)
+            throws Exception {
+        LocalDate day = LocalDate.of(2022, 1, 1);
+        when(valuations.findByUserIdOrderByEffectiveDateAscIdAsc(1L))
+                .thenReturn(
+                        List.of(
+                                PhysicalAssetValuation.builder()
+                                        .id(1L)
+                                        .assetId(77L)
+                                        .effectiveDate(day)
+                                        .valuationMode(AssetValuationMode.MANUAL)
+                                        .recordedValue(new BigDecimal("12000.45"))
+                                        .build(),
+                                PhysicalAssetValuation.builder()
+                                        .id(2L)
+                                        .assetId(77L)
+                                        .effectiveDate(day.plusYears(1))
+                                        .valuationMode(AssetValuationMode.AUTOMATIC)
+                                        .recordedValue(new BigDecimal("15000"))
+                                        .depreciationRate(new BigDecimal("12.25"))
+                                        .residualPercent(new BigDecimal("20"))
+                                        .build()));
+        byte[] content =
+                service.exportUserData(1L, DataExportRequest.builder().format(format).build())
+                        .content();
+        if (format.equals("JSON")) {
+            JsonNode history = new ObjectMapper().readTree(content).path("physicalAssetValuations");
+            assertThat(history).hasSize(2);
+            assertThat(history.get(0).path("manualValue").decimalValue())
+                    .isEqualByComparingTo("12000.45");
+            assertThat(history.get(1).path("manualValue").isNull()).isTrue();
+            assertThat(history.get(1).path("acquisitionBasis").decimalValue())
+                    .isEqualByComparingTo("15000");
+            assertThat(history.get(1).path("effectiveDate").asText()).isEqualTo("2023-01-01");
+            assertThat(history.get(1).path("depreciationRate").decimalValue())
+                    .isEqualByComparingTo("12.25");
+            assertThat(history.get(1).path("residualPercent").decimalValue())
+                    .isEqualByComparingTo("20");
+        } else {
+            assertThat(new String(content, StandardCharsets.UTF_8))
+                    .contains(
+                            "=== Physical Asset Valuations ===",
+                            "77,2022-01-01,MANUAL,12000.45,",
+                            "77,2023-01-01,AUTOMATIC,,15000,,12.25,20");
+        }
     }
 
     @Test

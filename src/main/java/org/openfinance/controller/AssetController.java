@@ -12,6 +12,8 @@ import org.openfinance.dto.AssetRequest;
 import org.openfinance.dto.AssetResponse;
 import org.openfinance.dto.AssetSearchCriteria;
 import org.openfinance.dto.AssetSummaryResponse;
+import org.openfinance.dto.AssetValuationHistory;
+import org.openfinance.dto.AssetValuationRequest;
 import org.openfinance.entity.AssetType;
 import org.openfinance.entity.User;
 import org.openfinance.service.AssetService;
@@ -76,6 +78,44 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 public class AssetController {
     private final AssetService assetService;
+
+    @GetMapping("/{id}/valuations")
+    public AssetValuationHistory getValuations(
+            @PathVariable("id") Long id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return assetService.getValuations(id, user.getId());
+    }
+
+    @PostMapping("/{id}/valuations")
+    public ResponseEntity<AssetResponse> recordValuation(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody AssetValuationRequest request,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(assetService.changeValuation(id, user.getId(), null, null, request));
+    }
+
+    @PutMapping("/{id}/valuations/{date}")
+    public AssetResponse editValuation(
+            @PathVariable("id") Long id,
+            @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(value = "revision", required = false) Long revision,
+            @Valid @RequestBody AssetValuationRequest request,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return assetService.changeValuation(id, user.getId(), date, revision, request);
+    }
+
+    @DeleteMapping("/{id}/valuations/{date}")
+    public AssetResponse deleteValuation(
+            @PathVariable("id") Long id,
+            @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(value = "revision", required = false) Long revision,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return assetService.changeValuation(id, user.getId(), date, revision, null);
+    }
 
     /**
      * Creates a new investment asset for the authenticated user.

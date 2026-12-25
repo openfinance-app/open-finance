@@ -83,6 +83,7 @@ class AssetServiceTest {
     @Mock private org.openfinance.repository.TransactionRepository transactionRepository;
 
     @Mock private AssetPriceHistoryWriter priceHistory;
+    @Mock private AssetValuationService valuations;
 
     @InjectMocks private AssetService assetService;
 
@@ -1225,8 +1226,8 @@ class AssetServiceTest {
                         .build();
 
         // Calculated values
-        BigDecimal depreciatedValue = new BigDecimal("2400.00"); // 3000 - (3000/10*2)
-        BigDecimal conditionAdjustedValue = new BigDecimal("1488.00"); // 2400 * 0.62
+        BigDecimal depreciatedValue = new BigDecimal("2430.00"); // 3000 × 0.90²
+        BigDecimal conditionAdjustedValue = new BigDecimal("2430.00"); // Normal wear
 
         AssetResponse response =
                 AssetResponse.builder()

@@ -6,6 +6,8 @@ import i18n from '@/test/i18n-test';
 import type { Asset, AssetRequest } from '@/types/asset';
 import type { FundingStepState } from '@/components/real-estate/wizard/types';
 import { AssetPurchaseFlow } from '@/components/assets/AssetPurchaseFlow';
+vi.mock('@/hooks/useReportingCalendar', () => ({ useToday: () => '2026-01-01' }));
+
 const state = vi.hoisted(() => ({
   draft: {} as AssetRequest,
   patch: {} as Partial<FundingStepState>,
@@ -132,6 +134,25 @@ describe('Asset purchase funding and retry boundaries', () => {
         asset: expect.objectContaining({ exactValues: { currentPrice: '100.01' } }),
       })
     );
+  });
+
+  it('uses the estimated total in review and the full cost for funding', () => {
+    state.draft = {
+      ...state.draft,
+      valuationMode: 'AUTOMATIC',
+      quantity: '2',
+      purchasePrice: '15000',
+      currentPrice: '0',
+      purchaseDate: '2021-01-01',
+      condition: 'GOOD',
+    };
+    mount();
+    review();
+    expect(currentFunding().downPaymentAmount).toBe('30000');
+    expect(JSON.parse(screen.getByLabelText('Purchase review').textContent!)).toMatchObject({
+      valuationMode: 'AUTOMATIC',
+      property: { purchasePrice: '30000', currentValue: '15000' },
+    });
   });
 
   it('preserves precise quantity and price when returning from review to edit', () => {

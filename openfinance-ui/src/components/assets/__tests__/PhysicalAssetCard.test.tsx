@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
-import { PhysicalAssetCard } from '../PhysicalAssetCard';
-import { AssetCoverImage } from '../AssetCoverImage';
+import { PhysicalAssetCard } from '@/components/assets/PhysicalAssetCard';
+import type { Asset } from '@/types/asset';
 
-vi.mock('../AssetCoverImage', () => ({
-  AssetCoverImage: ({ asset }: any) => <div data-testid="asset-cover">cover-{asset.id}</div>,
+vi.mock('@/components/assets/AssetCoverImage', () => ({
+  AssetCoverImage: ({ asset }: { asset: Asset }) => <div>cover-{asset.id}</div>,
 }));
 
 vi.mock('@/hooks/useSecondaryConversion', () => ({
@@ -17,11 +17,19 @@ vi.mock('@/hooks/useSecondaryConversion', () => ({
 }));
 
 vi.mock('@/components/ui/ConvertedAmount', () => ({
-  ConvertedAmount: ({ amount }: any) => <span data-testid="converted-amount">{amount}</span>,
+  ConvertedAmount: ({ amount }: { amount: string | number }) => <span>{amount}</span>,
 }));
 
-const mockAsset = {
+const mockAsset: Asset = {
   id: 1,
+  userId: 1,
+  purchaseDate: '2024-01-01',
+  createdAt: '2024-01-01T10:00:00',
+  updatedAt: '2025-01-01T10:00:00',
+  lastUpdated: '2025-01-01T10:00:00',
+  holdingDays: 366,
+  unrealizedGain: -500,
+  gainPercentage: -0.25,
   name: 'MacBook Pro',
   type: 'ELECTRONICS',
   currency: 'USD',
@@ -35,8 +43,8 @@ const mockAsset = {
   serialNumber: 'ABC123456',
   condition: 'GOOD',
   isWarrantyValid: true,
-  warrantyExpiry: '2025-12-31',
-} as any;
+  warrantyExpiration: '2025-12-31',
+};
 
 describe('PhysicalAssetCard', () => {
   beforeEach(() => {
@@ -47,6 +55,23 @@ describe('PhysicalAssetCard', () => {
   it('renders asset name', () => {
     renderWithProviders(<PhysicalAssetCard asset={mockAsset} />);
     expect(screen.getByText('MacBook Pro')).toBeInTheDocument();
+  });
+
+  it('shows the automatic method without exposing saved settings', () => {
+    renderWithProviders(
+      <PhysicalAssetCard
+        asset={{
+          ...mockAsset,
+          valuationMode: 'AUTOMATIC',
+          depreciationRate: 12.5,
+          residualPercent: 15,
+          usefulLifeYears: 5,
+        }}
+      />
+    );
+    expect(screen.getByText(/Automatic/)).toBeVisible();
+    expect(screen.queryByText(/per year|Minimum 15%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Useful life/)).not.toBeInTheDocument();
   });
 
   it.each([-59, 365])(
@@ -177,7 +202,7 @@ describe('PhysicalAssetCard', () => {
 
   it('renders the attachment-backed cover image component', () => {
     renderWithProviders(<PhysicalAssetCard asset={mockAsset} />);
-    expect(screen.getByTestId('asset-cover')).toHaveTextContent('cover-1');
+    expect(screen.getByText('cover-1')).toBeInTheDocument();
     // The legacy static placeholder/photoPath block is replaced by AssetCoverImage
     expect(screen.queryByText('No photo')).not.toBeInTheDocument();
   });

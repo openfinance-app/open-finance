@@ -167,6 +167,21 @@ class MarketDataServiceTest {
     }
 
     @Test
+    void quoteRefreshCannotOverwritePhysicalItemsWithTickerLikeSymbols() {
+        Asset car = createMockAsset(1L, 10L, "F", new BigDecimal("12000"));
+        car.setType(AssetType.VEHICLE);
+        when(assetRepository.findById(1L)).thenReturn(Optional.of(car));
+        when(assetRepository.findByUserId(10L)).thenReturn(List.of(car));
+
+        assertThat(marketDataService.updateAssetPrice(1L)).isFalse();
+        assertThat(marketDataService.updateAssetPrices(10L)).isZero();
+        assertThat(car.getCurrentPrice()).isEqualByComparingTo("12000");
+        verifyNoInteractions(marketDataProvider, priceHistory);
+        verify(assetRepository, never()).save(any());
+        verify(assetRepository, never()).saveAll(anyList());
+    }
+
+    @Test
     void shouldReturnFalseWhenAssetHasNoSymbol() {
         // Given: Asset with no symbol
         Asset asset = createMockAsset(1L, 1L, null, new BigDecimal("100.00"));

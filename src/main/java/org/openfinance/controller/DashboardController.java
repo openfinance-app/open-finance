@@ -592,17 +592,9 @@ public class DashboardController {
         List<NetWorth> history =
                 netWorthService.getNetWorthHistory(userId, effectiveStart, effectiveEnd);
 
-        // Include the requested boundaries as well as month starts. A completed
-        // month needs its closing observation to report the change across the period.
-        // Backfill only creates missing observations and respects dated activity.
-        boolean sparse = history.size() < 3;
-        // history is ordered ascending, so the first element is the earliest snapshot.
-        boolean startUncovered =
-                history.isEmpty() || history.get(0).getSnapshotDate().isAfter(effectiveStart);
-        boolean endUncovered =
-                history.isEmpty()
-                        || history.get(history.size() - 1).getSnapshotDate().isBefore(effectiveEnd);
-        if (!recalculate && (sparse || startUncovered || endUncovered)) {
+        // Check the same month starts and exact boundaries that backfill reconstructs.
+        if (!recalculate
+                && NetWorthService.needsHistoryBackfill(history, effectiveStart, effectiveEnd)) {
             int backfilled =
                     netWorthService.backfillNetWorthHistory(
                             userId, effectiveStart, effectiveEnd, userCurrency);

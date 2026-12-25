@@ -45,6 +45,62 @@ class HistoryChangePresenterTest {
     }
 
     @Test
+    void automaticValuationsShowTheirBasisAndNeverPresentAnUnusedZeroPrice() {
+        Map<String, String> before =
+                Map.of(
+                        "name",
+                        "Bike",
+                        "current_price",
+                        "800",
+                        "valuation_mode",
+                        "MANUAL",
+                        "valuation_effective_date",
+                        "2025-03-01");
+        Map<String, String> after =
+                Map.of(
+                        "name",
+                        "Bike",
+                        "current_price",
+                        "0",
+                        "valuation_mode",
+                        "AUTOMATIC",
+                        "valuation_effective_date",
+                        "2026-03-01");
+        Map<String, String> change =
+                Map.of(
+                        "asset_id",
+                        "12",
+                        "valuation_mode",
+                        "AUTOMATIC",
+                        "effective_date",
+                        "2026-03-01",
+                        "recorded_value",
+                        "1000",
+                        "asset_condition",
+                        "GOOD");
+        List<HistoryRecordChange> records =
+                presenter.present(
+                        entry(),
+                        new HistoryChangeSet(
+                                1,
+                                List.of(
+                                        new HistoryChangeSet.Change("assets", 12L, before, after),
+                                        new HistoryChangeSet.Change(
+                                                "physical_asset_valuations", 5L, null, change)),
+                                List.of()));
+        assertThat(records.getFirst().fields())
+                .contains(
+                        new HistoryRecordChange.FieldChange("current_price", "800", null),
+                        new HistoryRecordChange.FieldChange(
+                                "valuation_mode", "MANUAL", "AUTOMATIC"));
+        assertThat(records.getLast().fields())
+                .contains(
+                        new HistoryRecordChange.FieldChange("depreciation_basis", null, "1000"),
+                        new HistoryRecordChange.FieldChange("condition", null, "GOOD"));
+        assertThat(after).containsEntry("current_price", "0");
+    }
+
+    @Test
     @DisplayName("Child interest changes retain exact old/new values and readable account context")
     void presentsChildChanges() {
         when(states.label("accounts", 12L, 7L)).thenReturn("Savings");

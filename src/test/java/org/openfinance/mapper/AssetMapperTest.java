@@ -422,7 +422,7 @@ class AssetMapperTest {
             assertThat(response.getConditionAdjustedValue())
                     .isNotNull(); // Condition adjustment applied
             assertThat(response.getConditionAdjustedValue())
-                    .isLessThan(response.getDepreciatedValue()); // Further reduced
+                    .isEqualByComparingTo(response.getDepreciatedValue()); // Normal wear
         }
 
         @Test

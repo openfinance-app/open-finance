@@ -163,6 +163,7 @@ class NetWorthServiceTest {
 
     @Mock private NetWorthSnapshotWriter snapshotWriter;
     @Mock private HistoricalAssetValuationService historicalAssetValuation;
+    @Mock private org.openfinance.repository.PhysicalAssetValuationRepository physicalValuations;
 
     @Mock
     private org.openfinance.repository.PropertyStatusHistoryRepository

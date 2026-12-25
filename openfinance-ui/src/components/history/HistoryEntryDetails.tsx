@@ -11,7 +11,7 @@ import { historyFieldChanges } from '@/utils/history-changes';
 import type { OperationHistoryResponse } from '@/types/history';
 
 const amounts =
-  /amount|balance|price|value|valuation|principal|payment|income|expense|cost|fee|limit|allocation|interest|rate|deposit|withdraw|profit|loss|rent|splits|quantity|percentage/i;
+  /amount|balance|price|value|valuation(?!_mode|_effective_date)|depreciation_basis|principal|payment|income|expense|cost|fee|limit|allocation|interest|rate|deposit|withdraw|profit|loss|rent|splits|quantity|percentage|residual_percent/i;
 const enumFields = new Set([
   'type',
   'account_type',
@@ -22,6 +22,7 @@ const enumFields = new Set([
   'movement_type',
   'acquisition_type',
   'condition',
+  'valuation_mode',
   'frequency',
   'period',
   'interest_period',

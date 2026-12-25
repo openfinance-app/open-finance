@@ -475,6 +475,10 @@ public class OperationHistoryService {
                         "frequency",
                         "next_occurrence",
                         "current_price",
+                        "valuation_mode",
+                        "valuation_effective_date",
+                        "depreciation_rate",
+                        "residual_percent",
                         "purchase_price",
                         "quantity",
                         "current_value",
@@ -495,9 +499,23 @@ public class OperationHistoryService {
                         "rollover_overspending",
                         "period",
                         "category_id");
+        if ("physical_asset_valuations".equals(change.table())) {
+            visible =
+                    Set.of(
+                            "effective_date",
+                            "valuation_mode",
+                            "recorded_value",
+                            "depreciation_basis",
+                            "depreciation_rate",
+                            "residual_percent",
+                            "useful_life_years",
+                            "condition");
+        }
         Map<String, Object[]> diff = new LinkedHashMap<>();
-        Map<String, String> before = change.before() == null ? Map.of() : change.before();
-        Map<String, String> after = change.after() == null ? Map.of() : change.after();
+        Map<String, String> before =
+                HistoryChangePresenter.displayFields(change.table(), change.before());
+        Map<String, String> after =
+                HistoryChangePresenter.displayFields(change.table(), change.after());
         for (String field : visible) {
             if (!java.util.Objects.equals(before.get(field), after.get(field)))
                 diff.put(

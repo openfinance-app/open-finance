@@ -189,6 +189,74 @@ describe('AssetForm', () => {
     );
   });
 
+  it('keeps the entered manual price while previewing and saving automatic depreciation', async () => {
+    renderWithProviders(
+      <AssetForm
+        initialType="VEHICLE"
+        kind="physical"
+        onSubmit={mockOnSubmit}
+        onCancel={mockOnCancel}
+      />
+    );
+    const user = userEvent.setup();
+    expect(screen.getByRole('radio', { name: 'Manual' })).toBeChecked();
+    fireEvent.change(screen.getByLabelText(/Asset Name/i), { target: { value: 'Family car' } });
+    fireEvent.change(screen.getByLabelText(/Purchase price per item/i), {
+      target: { value: '15000' },
+    });
+    fireEvent.change(screen.getByLabelText(/Estimated value per item/i), {
+      target: { value: '12300' },
+    });
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    expect(screen.queryByLabelText(/Estimated value per item/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Estimated total today')).toBeVisible();
+    expect(screen.queryByLabelText(/Annual rate|Residual value/)).not.toBeInTheDocument();
+    expect(screen.getByText(/estimate updates daily/)).toBeVisible();
+    await user.click(screen.getByText(/Physical Asset Details/i));
+    await user.selectOptions(screen.getByLabelText(/^Condition$/), 'GOOD');
+    expect(screen.queryByLabelText(/Useful Life/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Manual' }));
+    expect(screen.getByLabelText(/Estimated value per item/i)).toHaveValue('12,300');
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    await user.click(screen.getByRole('button', { name: /Create Asset/i }));
+    await waitFor(() =>
+      expect(mockOnSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          valuationMode: 'AUTOMATIC',
+          condition: 'GOOD',
+          currentPrice: '0',
+          purchasePrice: '15000',
+        })
+      )
+    );
+  });
+
+  it('requires a positive acquisition value and keeps the last known price of a collectible', async () => {
+    renderWithProviders(
+      <AssetForm initialType="COLLECTIBLE" onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
+    );
+    const user = userEvent.setup();
+    fireEvent.change(screen.getByLabelText(/Asset Name/i), { target: { value: 'Camera' } });
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    await user.click(screen.getByRole('button', { name: /Create Asset/i }));
+    expect(await screen.findByText(/positive acquisition value/)).toBeVisible();
+    expect(screen.getByText(/last known value/)).toBeVisible();
+    expect(screen.queryByLabelText(/Annual rate|Residual value/)).not.toBeInTheDocument();
+    expect(mockOnSubmit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Purchase price per item/i), {
+      target: { value: '1200' },
+    });
+    await user.click(screen.getByRole('button', { name: /Create Asset/i }));
+    await waitFor(() =>
+      expect(mockOnSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ valuationMode: 'AUTOMATIC', purchasePrice: '1200' })
+      )
+    );
+    const submitted = mockOnSubmit.mock.calls[0][0];
+    expect(submitted).not.toHaveProperty('depreciationRate');
+    expect(submitted).not.toHaveProperty('residualPercent');
+  });
+
   it('keeps a planned physical item out of current value without requiring users to zero it manually', async () => {
     renderWithProviders(
       <AssetForm initialType="VEHICLE" onSubmit={mockOnSubmit} onCancel={mockOnCancel} />
@@ -198,6 +266,7 @@ describe('AssetForm', () => {
       target: { value: '25000' },
     });
     await userEvent.selectOptions(screen.getByLabelText(/acquisition/i), 'PLANNED');
+    expect(screen.queryByRole('radio', { name: 'Automatic' })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Estimated value per item/i)).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /Create Asset/i }));
     await waitFor(() =>

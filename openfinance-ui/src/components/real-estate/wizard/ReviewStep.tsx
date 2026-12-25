@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { ExactDecimal, decimalField } from '@/utils/exact-decimal';
 import type { Account } from '@/types/account';
+import type { AssetValuationMode } from '@/types/asset';
 import type { Liability } from '@/types/liability';
 import type { FundingStepState, PropertyStepState } from './types';
 
@@ -11,6 +12,7 @@ interface ReviewStepProps {
   account?: Account;
   mortgage?: Liability;
   kind?: 'property' | 'physical';
+  valuationMode?: AssetValuationMode;
 }
 
 /** Review the actual bank movements and their net effect before committing the purchase. */
@@ -20,9 +22,11 @@ export function ReviewStep({
   account,
   mortgage,
   kind = 'property',
+  valuationMode,
 }: ReviewStepProps) {
   const { t } = useTranslation('realEstate');
   const { t: ta } = useTranslation('assets');
+  const automatic = kind === 'physical' && valuationMode === 'AUTOMATIC';
   const price = new ExactDecimal(property.purchasePrice || '0');
   const value = new ExactDecimal(property.currentValue || '0');
   const loan = new ExactDecimal(funding.source === 'none' ? '0' : funding.loanAmount || '0');
@@ -60,7 +64,7 @@ export function ReviewStep({
       {funding.loanAlreadyReceived && (
         <p className="text-sm text-text-secondary">{t('wizard.existingReceiptHint')}</p>
       )}
-      {!value.eq(price) && (
+      {!automatic && !value.eq(price) && (
         <p
           role="status"
           className="text-sm text-warning rounded-lg border border-warning/30 bg-warning/5 p-3"
@@ -73,7 +77,13 @@ export function ReviewStep({
         <dd>{property.name}</dd>
         <dt>{t('form.purchasePrice')}</dt>
         <dd>{amount(price)}</dd>
-        <dt>{t('form.currentValue')}</dt>
+        {kind === 'physical' && valuationMode && (
+          <>
+            <dt>{ta('valuation.method')}</dt>
+            <dd>{ta(automatic ? 'valuation.automaticLabel' : 'valuation.manualLabel')}</dd>
+          </>
+        )}
+        <dt>{automatic ? ta('valuation.today') : t('form.currentValue')}</dt>
         <dd>{amount(value)}</dd>
         <dt>{t('wizard.fundingSource')}</dt>
         <dd>

@@ -66,6 +66,26 @@ describe('Operation history details', () => {
     expect(screen.getByText('Reviewed')).toBeVisible();
     expect(screen.getAllByText('—')).toHaveLength(2);
   });
+  it('labels valuation methods while hiding the monetary basis in privacy mode', async () => {
+    state.visible = false;
+    state.details.mockResolvedValue(
+      page([
+        {
+          ...record([
+            { field: 'valuation_mode', before: 'MANUAL', after: 'AUTOMATIC' },
+            { field: 'depreciation_basis', before: null, after: '15000' },
+          ]),
+          recordType: 'physical_asset_valuations',
+        },
+      ])
+    );
+    renderWithProviders(<HistoryEntryDetails entry={entry} />);
+    expect(await screen.findByText(tr('records.physical_asset_valuations'))).toBeVisible();
+    expect(screen.getByText(tr('values.MANUAL'))).toBeVisible();
+    expect(screen.getByText(tr('values.AUTOMATIC'))).toBeVisible();
+    expect(screen.getAllByText('••••')).toHaveLength(2);
+    expect(screen.queryByText(/15000/)).not.toBeInTheDocument();
+  });
   it('hides financial values in both record context and changed fields', async () => {
     state.visible = false;
     state.details.mockResolvedValue(

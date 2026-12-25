@@ -118,6 +118,7 @@ class AssetImprovementSyncTest {
                         exchangeRateService,
                         netWorthRepository,
                         org.mockito.Mockito.mock(AssetPriceHistoryWriter.class),
+                        org.mockito.Mockito.mock(AssetValuationService.class),
                         operationHistoryService,
                         searchTokenService,
                         org.mockito.Mockito.mock(AttachmentService.class),

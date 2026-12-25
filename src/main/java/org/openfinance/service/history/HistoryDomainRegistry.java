@@ -17,6 +17,7 @@ public final class HistoryDomainRegistry {
                     "account_status_history",
                     "assets",
                     "asset_price_history",
+                    "physical_asset_valuations",
                     "liabilities",
                     "real_estate_properties",
                     "property_status_history",

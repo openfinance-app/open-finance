@@ -2,6 +2,7 @@ package org.openfinance.service.history;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /** Null columns must be retained, independently of the HTTP mapper's inclusion policy. */
@@ -19,9 +20,41 @@ public class HistoryPayloadCodec {
 
     public HistoryChangeSet read(String json) {
         try {
-            return mapper.readValue(json, HistoryChangeSet.class);
+            HistoryChangeSet state = mapper.readValue(json, HistoryChangeSet.class);
+            for (HistoryChangeSet.Change change : state.changes()) {
+                applyValuationDefaults(change.table(), change.before());
+                applyValuationDefaults(change.table(), change.after());
+            }
+            return state;
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Cannot read reversible action", exception);
         }
+    }
+
+    /** Mirror V134's nullable additions without relaxing exact undo checks on later changes. */
+    private void applyValuationDefaults(String table, Map<String, String> row) {
+        if (row == null) return;
+        if ("assets".equals(table)) {
+            applyLegacyValuationDefaults(row);
+            if (!row.containsKey("valuation_mode")) return;
+            row.putIfAbsent("depreciation_basis", null);
+        } else if (!"physical_asset_valuations".equals(table)) return;
+        row.putIfAbsent("depreciation_rate", null);
+        row.putIfAbsent("residual_percent", null);
+    }
+
+    /**
+     * Mirror V133 for encrypted asset snapshots that predate all three columns. The state store
+     * still checks every column and value, including any subsequent change to the valuation.
+     */
+    private void applyLegacyValuationDefaults(Map<String, String> row) {
+        if (row == null
+                || !row.containsKey("valuation_recorded_at")
+                || row.containsKey("valuation_mode")
+                || row.containsKey("valuation_effective_date")
+                || row.containsKey("automatic_increase")) return;
+        row.put("valuation_mode", "MANUAL");
+        row.put("valuation_effective_date", null);
+        row.put("automatic_increase", null);
     }
 }

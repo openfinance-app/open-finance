@@ -183,6 +183,7 @@ public class MarketDataService {
                                             "Asset not found: " + assetId);
                                 });
 
+        if (asset.isPhysical()) return false;
         String symbol = normalizeSymbol(asset);
         if (asset.getAcquisitionType() == AcquisitionType.PLANNED) {
             return false;
@@ -275,7 +276,11 @@ public class MarketDataService {
         // Filter assets with symbols
         List<Asset> assetsWithSymbols =
                 assets.stream()
-                        .filter(asset -> asset.getAcquisitionType() != AcquisitionType.PLANNED)
+                        .filter(
+                                asset ->
+                                        !asset.isPhysical()
+                                                && asset.getAcquisitionType()
+                                                        != AcquisitionType.PLANNED)
                         .filter(
                                 asset ->
                                         asset.getSymbol() != null

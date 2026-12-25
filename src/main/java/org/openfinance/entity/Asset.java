@@ -5,6 +5,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.*;
@@ -13,6 +14,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.openfinance.converter.EncryptedBigDecimalConverter;
 import org.openfinance.converter.EncryptedStringConverter;
 import org.openfinance.converter.ExactDecimalConverter;
+import org.openfinance.util.PhysicalDepreciation;
 import org.openfinance.util.ReportingClock;
 
 /**
@@ -44,9 +46,6 @@ import org.openfinance.util.ReportingClock;
 @ToString(onlyExplicitlyIncluded = true)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Asset {
-
-    /** Residual (salvage) value floor for a fully-depreciated physical asset: 10% of total cost. */
-    private static final BigDecimal SALVAGE_RATE = new BigDecimal("0.10");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -197,6 +196,30 @@ public class Asset {
     @Column(name = "valuation_recorded_at")
     private LocalDateTime valuationRecordedAt;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "valuation_mode", nullable = false, length = 16)
+    private AssetValuationMode valuationMode = AssetValuationMode.MANUAL;
+
+    @Column(name = "valuation_effective_date", length = 10)
+    private LocalDate valuationEffectiveDate;
+
+    /** Only explicit value changes, independent of the amount spent on improvements. */
+    @Convert(converter = EncryptedBigDecimalConverter.class)
+    @Column(name = "automatic_increase", length = 512)
+    private BigDecimal automaticIncrease;
+
+    @Column(name = "depreciation_rate", precision = 5, scale = 2)
+    private BigDecimal depreciationRate;
+
+    @Column(name = "residual_percent", precision = 5, scale = 2)
+    private BigDecimal residualPercent;
+
+    /** Projected opening value of the current automatic period, before subsequent improvements. */
+    @Column(name = "depreciation_basis", length = 512)
+    @Convert(converter = EncryptedBigDecimalConverter.class)
+    private BigDecimal depreciationBasis;
+
     /** Loaded from the active expense ledger when computing portfolio cost and return. */
     @Transient private BigDecimal capitalizedCost;
 
@@ -298,8 +321,7 @@ public class Asset {
     private LocalDate warrantyExpiration;
 
     /**
-     * Expected useful life in years (for depreciation calculation). Used for straight-line
-     * depreciation of physical assets.
+     * Expected useful life in years for planning. It does not set the valuation schedule.
      *
      * <p>Typical values:
      *
@@ -347,12 +369,23 @@ public class Asset {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    /**
-     * Calculates the total value of this asset (quantity * currentPrice).
-     *
-     * @return total current value
-     */
+    /** Automatic values follow the user's reporting date without a scheduled database write. */
+    public BigDecimal getCurrentPrice() {
+        if (!usesAutomaticValuation()) return currentPrice;
+        return getTotalValue().divide(quantity, 18, RoundingMode.HALF_UP).stripTrailingZeros();
+    }
+
+    public boolean usesAutomaticValuation() {
+        return isPhysical() && valuationMode == AssetValuationMode.AUTOMATIC;
+    }
+
     public BigDecimal getTotalValue() {
+        if (usesAutomaticValuation()) {
+            // A change of reporting timezone can briefly put an acquisition in tomorrow's date.
+            if (ReportingClock.today().isBefore(purchaseDate)) return BigDecimal.ZERO;
+            return getConditionAdjustedValue()
+                    .add(automaticIncrease == null ? BigDecimal.ZERO : automaticIncrease);
+        }
         return quantity.multiply(currentPrice)
                 .add(valuationRemainder == null ? BigDecimal.ZERO : valuationRemainder);
     }
@@ -394,91 +427,57 @@ public class Asset {
         return getUnrealizedGain().divide(basis, 4, java.math.RoundingMode.HALF_UP);
     }
 
-    /**
-     * Calculates the depreciated value of a physical asset using straight-line depreciation. Only
-     * applicable to physical assets with a useful life defined.
-     *
-     * <p>Formula: Purchase Price - (Purchase Price / Useful Life * Years Owned)
-     *
-     * @return depreciated value, or current price if not a depreciating physical asset
-     */
-    public BigDecimal getDepreciatedValue() {
-        // Only calculate depreciation for physical assets with useful life
-        if (type == null
-                || !type.isPhysical()
-                || acquisitionType == AcquisitionType.PLANNED
-                || getPerformanceBasis() == null) {
+    /** Acquisition value excluding later expenses, whose market effect is separately chosen. */
+    public BigDecimal acquisitionBasis() {
+        if (acquisitionType == AcquisitionType.PLANNED || purchasePrice == null || quantity == null)
             return null;
-        }
-
-        // Use explicit usefulLifeYears, then fall back to type default
-        Integer effectiveLife = usefulLifeYears;
-        if (effectiveLife == null || effectiveLife <= 0) {
-            effectiveLife = type.getDefaultUsefulLifeYears();
-        }
-        if (effectiveLife == null || effectiveLife <= 0) {
-            return null;
-        }
-
-        // Calculate years owned
-        long daysOwned =
-                java.time.temporal.ChronoUnit.DAYS.between(purchaseDate, ReportingClock.today());
-        BigDecimal yearsOwned =
-                BigDecimal.valueOf(daysOwned)
-                        .divide(BigDecimal.valueOf(365), 4, java.math.RoundingMode.HALF_UP);
-
-        // If asset is fully depreciated, return salvage value (10% of purchase price)
-        if (yearsOwned.compareTo(BigDecimal.valueOf(effectiveLife)) >= 0) {
-            return getPerformanceBasis().multiply(SALVAGE_RATE);
-        }
-
-        // Calculate annual depreciation
-        BigDecimal annualDepreciation =
-                getPerformanceBasis()
-                        .divide(
-                                BigDecimal.valueOf(effectiveLife),
-                                4,
-                                java.math.RoundingMode.HALF_UP);
-        BigDecimal totalDepreciation = annualDepreciation.multiply(yearsOwned);
-
-        // Depreciated value = Purchase Cost - Total Depreciation
-        BigDecimal depreciatedValue = getPerformanceBasis().subtract(totalDepreciation);
-
-        // Never go below 10% salvage value
-        BigDecimal salvageValue = getPerformanceBasis().multiply(SALVAGE_RATE);
-        return depreciatedValue.max(salvageValue);
+        BigDecimal cost = quantity.multiply(purchasePrice);
+        if (acquisitionType != AcquisitionType.GIFT) return cost;
+        return receivedValue == null ? null : cost.add(receivedValue);
     }
 
-    /**
-     * Calculates the condition-adjusted value of a physical asset. Applies the condition retention
-     * factor to the depreciated value.
-     *
-     * @return condition-adjusted value, or depreciated value if condition is not set
-     */
+    /** A change of decimal padding alone does not affect a gift's value. */
+    public boolean sameReceivedValue(BigDecimal previous) {
+        return receivedValue == null
+                ? previous == null
+                : previous != null && receivedValue.compareTo(previous) == 0;
+    }
+
+    public PhysicalDepreciation depreciation() {
+        // V133/V134 automatic assets without an override used the original type defaults.
+        if (usesAutomaticValuation()
+                && valuationEffectiveDate != null
+                && depreciationBasis == null
+                && depreciationRate == null
+                && residualPercent == null) return PhysicalDepreciation.legacy(type, null, null);
+        return PhysicalDepreciation.forType(type, depreciationRate, residualPercent);
+    }
+
+    public BigDecimal automaticBasis() {
+        return usesAutomaticValuation() && depreciationBasis != null
+                ? depreciationBasis
+                : acquisitionBasis();
+    }
+
+    public BigDecimal getDepreciatedValue() {
+        return estimate(null);
+    }
+
     public BigDecimal getConditionAdjustedValue() {
-        if (!isPhysical() || getPerformanceBasis() == null) {
-            return null;
-        }
-        if (condition == null) {
-            return getDepreciatedValue();
-        }
+        return estimate(condition);
+    }
 
-        // On purchase day (daysOwned == 0), return full cost — condition wear hasn't
-        // accrued yet
-        if (purchaseDate != null) {
-            long daysOwned =
-                    java.time.temporal.ChronoUnit.DAYS.between(
-                            purchaseDate, ReportingClock.today());
-            if (daysOwned == 0) {
-                return getPerformanceBasis();
-            }
-        }
-
-        BigDecimal baseValue = getDepreciatedValue();
-        if (baseValue == null) {
-            return null;
-        }
-        return baseValue.multiply(condition.getValueRetentionRate());
+    private BigDecimal estimate(AssetCondition adjustment) {
+        if (!isPhysical()) return null;
+        LocalDate today = ReportingClock.today();
+        LocalDate date = soldDate != null && soldDate.isBefore(today) ? soldDate : today;
+        return depreciation()
+                .estimateFrom(
+                        automaticBasis(),
+                        purchaseDate,
+                        usesAutomaticValuation() ? valuationEffectiveDate : purchaseDate,
+                        date,
+                        adjustment);
     }
 
     /**

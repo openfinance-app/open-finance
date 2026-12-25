@@ -41,6 +41,10 @@ public class InvalidTransactionException extends RuntimeException implements Loc
         this.messageArgs = messageArgs.clone();
     }
 
+    public static InvalidTransactionException assetValuation(String key, String message) {
+        return new InvalidTransactionException(message, "error.asset.valuation." + key);
+    }
+
     public static InvalidTransactionException liabilityConversion(String key, String message) {
         return new InvalidTransactionException(message, "error.liabilityConversion." + key);
     }

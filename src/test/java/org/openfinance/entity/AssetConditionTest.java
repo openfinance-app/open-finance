@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Unit tests for AssetCondition enum.
  *
- * <p>Tests enum values, display names, value retention factors, descriptions, and business logic
- * for physical asset condition assessment.
+ * <p>Tests enum values, display names, condition adjustments, descriptions, and business logic for
+ * physical asset condition assessment.
  *
  * <p>Requirements: Physical Asset Tracking - Asset condition affects depreciation and current
  * market value estimation.
@@ -108,60 +108,17 @@ class AssetConditionTest {
         }
     }
 
-    // ========== VALUE RETENTION FACTOR TESTS ==========
-
     @Test
-    @DisplayName("Should return 0.95 retention factor for NEW condition")
-    void shouldReturnCorrectRetentionFactorForNew() {
-        assertThat(AssetCondition.NEW.getValueRetentionFactor()).isEqualTo(0.95);
-    }
-
-    @Test
-    @DisplayName("Should return 0.82 retention factor for EXCELLENT condition")
-    void shouldReturnCorrectRetentionFactorForExcellent() {
-        assertThat(AssetCondition.EXCELLENT.getValueRetentionFactor()).isEqualTo(0.82);
-    }
-
-    @Test
-    @DisplayName("Should return 0.62 retention factor for GOOD condition")
-    void shouldReturnCorrectRetentionFactorForGood() {
-        assertThat(AssetCondition.GOOD.getValueRetentionFactor()).isEqualTo(0.62);
-    }
-
-    @Test
-    @DisplayName("Should return 0.37 retention factor for FAIR condition")
-    void shouldReturnCorrectRetentionFactorForFair() {
-        assertThat(AssetCondition.FAIR.getValueRetentionFactor()).isEqualTo(0.37);
-    }
-
-    @Test
-    @DisplayName("Should return 0.12 retention factor for POOR condition")
-    void shouldReturnCorrectRetentionFactorForPoor() {
-        assertThat(AssetCondition.POOR.getValueRetentionFactor()).isEqualTo(0.12);
-    }
-
-    @Test
-    @DisplayName("Should return retention factors in descending order")
-    void shouldReturnRetentionFactorsInDescendingOrder() {
-        double newFactor = AssetCondition.NEW.getValueRetentionFactor();
-        double excellentFactor = AssetCondition.EXCELLENT.getValueRetentionFactor();
-        double goodFactor = AssetCondition.GOOD.getValueRetentionFactor();
-        double fairFactor = AssetCondition.FAIR.getValueRetentionFactor();
-        double poorFactor = AssetCondition.POOR.getValueRetentionFactor();
-
-        assertThat(newFactor).isGreaterThan(excellentFactor);
-        assertThat(excellentFactor).isGreaterThan(goodFactor);
-        assertThat(goodFactor).isGreaterThan(fairFactor);
-        assertThat(fairFactor).isGreaterThan(poorFactor);
-    }
-
-    @Test
-    @DisplayName("Should return retention factors between 0 and 1")
-    void shouldReturnRetentionFactorsBetweenZeroAndOne() {
-        for (AssetCondition condition : AssetCondition.values()) {
-            double factor = condition.getValueRetentionFactor();
-            assertThat(factor).isGreaterThanOrEqualTo(0.0).isLessThanOrEqualTo(1.0);
-        }
+    @DisplayName("Value adjustments are relative to ordinary wear for the same age")
+    void adjustmentsAreModerateAndOrdered() {
+        assertThat(AssetCondition.NEW.valueMultiplier()).isEqualByComparingTo("1.10");
+        assertThat(AssetCondition.EXCELLENT.valueMultiplier()).isEqualByComparingTo("1.05");
+        assertThat(AssetCondition.GOOD.valueMultiplier()).isEqualByComparingTo("1");
+        assertThat(AssetCondition.FAIR.valueMultiplier()).isEqualByComparingTo("0.90");
+        assertThat(AssetCondition.POOR.valueMultiplier()).isEqualByComparingTo("0.80");
+        assertThat(AssetCondition.values())
+                .extracting(AssetCondition::valueMultiplier)
+                .isSortedAccordingTo(java.util.Comparator.reverseOrder());
     }
 
     // ========== DESCRIPTION TESTS ==========

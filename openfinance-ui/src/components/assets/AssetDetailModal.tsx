@@ -1,3 +1,4 @@
+import { assetChartTooltipStyle } from '@/components/assets/asset-chart';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { SectionTab } from '@/components/ui/SectionTab';
 import { LinkedText } from '@/components/ui/LinkedText';
@@ -19,7 +20,7 @@ import { AssetFinancingSection } from '@/components/assets/AssetFinancingSection
  *
  * Modal displaying detailed asset information with historical price chart
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   X,
@@ -54,6 +55,7 @@ import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
 import { AssetGallery } from './AssetGallery';
 import { AssetCostsSection } from './AssetCostsSection';
+import { AssetValuationHistory } from '@/components/assets/AssetValuationHistory';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
 import { getAssetTypeName } from '@/hooks/useAssets';
@@ -65,6 +67,30 @@ interface AssetDetailModalProps {
   onEdit?: (asset: Asset) => void;
   onCompletePurchase?: (asset: Asset) => void;
   onDelete?: (assetId: number) => void | Promise<void>;
+}
+
+/** Key each pane so its scroll position is saved before shorter content can clamp it to zero. */
+function AssetTabPanel({
+  field,
+  label,
+  children,
+}: {
+  field: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const scrollRef = useViewScroll(field);
+  return (
+    <div
+      ref={scrollRef}
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      className="min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-gutter:stable] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6"
+    >
+      {children}
+    </div>
+  );
 }
 
 export function AssetDetailModal({
@@ -91,9 +117,8 @@ export function AssetDetailModal({
     `asset:${asset.id}:period`,
     '3M'
   );
-  const detailScrollRef = useViewScroll(`asset:${asset.id}:scroll`);
-  const [activeTab, setActiveTab] = useViewState<
-    'overview' | 'costs' | 'financing' | 'gallery' | 'attachments'
+  const [selectedTab, setActiveTab] = useViewState<
+    'overview' | 'valuations' | 'costs' | 'financing' | 'gallery' | 'attachments'
   >(`asset:${asset.id}:tab`, 'overview');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -132,7 +157,25 @@ export function AssetDetailModal({
     const amount = new ExactDecimal(decimalValue(asset, field) ?? asset[field]);
     return (isConverted ? amount.times(decimalValue(asset, 'exchangeRate')!) : amount).toFixed();
   };
-  const symbol = asset.symbol?.trim();
+  const hasValuations = asset.isPhysical && asset.acquisitionType !== 'PLANNED';
+  // A saved section can become unavailable if the item is reclassified.
+  const activeTab =
+    (selectedTab === 'valuations' && !hasValuations) ||
+    (selectedTab === 'financing' && !asset.isPhysical)
+      ? 'overview'
+      : selectedTab;
+  const scrollField = `asset:${asset.id}:${activeTab}:scroll`;
+  const navigation = useRef<HTMLElement>(null);
+  const tabLabel = (tab: typeof selectedTab) =>
+    t(`detail.tabs.${tab === 'costs' && !asset.isPhysical ? 'operations' : tab}`);
+  useEffect(() => {
+    navigation.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({
+      inline: 'nearest',
+      block: 'nearest',
+    });
+  }, [activeTab]);
+
+  const symbol = canRefreshAssetPrice(asset) ? asset.symbol?.trim() : undefined;
   const historySymbol =
     asset.type === 'CRYPTO' && symbol && !symbol.includes('-')
       ? `${symbol.toUpperCase()}-USD`
@@ -190,7 +233,7 @@ export function AssetDetailModal({
   const hasHistoricalData = !historyUnavailable && chartData.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         data-state={closing ? 'closed' : 'open'}
@@ -200,24 +243,30 @@ export function AssetDetailModal({
 
       {/* Modal */}
       <div
-        ref={detailScrollRef}
         data-state={closing ? 'closed' : 'open'}
         onAnimationEnd={onAnimationEnd}
         role="dialog"
         aria-modal="true"
         aria-label={asset.name}
-        className="detail-panel relative bg-surface border border-border-strong rounded-[var(--radius-card)] shadow-plate-lift max-w-4xl w-full max-h-[90vh] overflow-y-auto m-4"
+        className="detail-panel relative flex h-[min(54rem,calc(100dvh-2rem))] sm:h-[min(48rem,calc(100dvh-2rem))] min-w-0 w-full max-w-4xl flex-col overflow-hidden rounded-[var(--radius-card)] border border-border-strong bg-surface shadow-plate-lift"
       >
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-surface px-6 py-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-foreground">{asset.name}</h2>
+        <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 sm:px-6 [@media(max-height:480px)]:pt-1">
+          <div className="min-w-0">
+            <h2
+              className="truncate font-display text-lg uppercase tracking-[0.06em] text-foreground"
+              title={asset.name}
+            >
+              {asset.name}
+            </h2>
             {asset.acquisitionType && asset.acquisitionType !== 'PURCHASE' && (
               <p className="text-sm text-text-secondary">
                 {t(`form.acquisitionTypes.${asset.acquisitionType}`)}
               </p>
             )}
-            {asset.symbol && <p className="text-sm text-muted-foreground">{asset.symbol}</p>}
+            {asset.symbol && (
+              <p className="truncate text-sm text-muted-foreground">{asset.symbol}</p>
+            )}
           </div>
           <Button
             type="button"
@@ -229,415 +278,425 @@ export function AssetDetailModal({
           >
             <X className="size-5" />
           </Button>
-        </div>
+        </header>
 
-        {/* Content */}
-        <div className="p-6">
-          <div className="w-full">
-            <nav
-              aria-label={t('detail.navigation')}
-              className="mb-4 flex gap-1 overflow-x-auto border-b border-border"
-            >
-              {(['overview', 'costs', 'financing', 'gallery', 'attachments'] as const)
-                .filter(tab => tab !== 'financing' || asset.isPhysical)
-                .map(tab => (
-                  <SectionTab
-                    key={tab}
-                    help={
-                      tab === 'gallery' && activeTab === tab ? t('detail.gallery.hint') : undefined
-                    }
-                    selected={activeTab === tab}
-                    onClick={() => setActiveTab(tab)}
-                  >
-                    {t(`detail.tabs.${tab === 'costs' && !asset.isPhysical ? 'operations' : tab}`)}
-                  </SectionTab>
-                ))}
-            </nav>
+        <nav
+          ref={navigation}
+          aria-label={t('detail.navigation')}
+          className="mx-4 flex shrink-0 scroll-px-2 gap-1 overflow-x-auto overscroll-x-contain border-b border-border sm:mx-6"
+        >
+          {(['overview', 'valuations', 'costs', 'financing', 'gallery', 'attachments'] as const)
+            .filter(tab => tab !== 'valuations' || hasValuations)
+            .filter(tab => tab !== 'financing' || asset.isPhysical)
+            .map(tab => (
+              <SectionTab
+                key={tab}
+                help={tab === 'gallery' && activeTab === tab ? t('detail.gallery.hint') : undefined}
+                selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+              >
+                {tabLabel(tab)}
+              </SectionTab>
+            ))}
+        </nav>
 
-            {/* Tab Content */}
-            <div className="py-4 space-y-6">
-              {activeTab === 'overview' && asset.type !== 'REAL_ESTATE' && (
-                <OwnershipActions
-                  showTradeActions={false}
-                  target={{
-                    id: asset.id,
-                    name: asset.name,
-                    currency: asset.currency,
-                    quantity: decimalField(asset, 'quantity'),
-                    currentValue: decimalField(asset, 'totalValue'),
-                    purchaseDate: asset.purchaseDate,
-                    financial: !asset.isPhysical,
-                    accountId: asset.accountId,
-                  }}
-                  acquisitionType={asset.acquisitionType}
-                  closed={asset.ownershipStatus === 'CLOSED'}
-                  soldDate={asset.soldDate}
-                  saleProceeds={asset.saleProceeds}
-                  realizedGain={asset.realizedGain}
-                  onComplete={onCompletePurchase ? () => onCompletePurchase(asset) : undefined}
-                />
+        {/* Tab Content */}
+        <AssetTabPanel key={scrollField} field={scrollField} label={tabLabel(activeTab)}>
+          {activeTab === 'overview' && asset.type !== 'REAL_ESTATE' && (
+            <OwnershipActions
+              showTradeActions={false}
+              target={{
+                id: asset.id,
+                name: asset.name,
+                currency: asset.currency,
+                quantity: decimalField(asset, 'quantity'),
+                currentValue: decimalField(asset, 'totalValue'),
+                purchaseDate: asset.purchaseDate,
+                financial: !asset.isPhysical,
+                accountId: asset.accountId,
+              }}
+              acquisitionType={asset.acquisitionType}
+              closed={asset.ownershipStatus === 'CLOSED'}
+              soldDate={asset.soldDate}
+              saleProceeds={asset.saleProceeds}
+              realizedGain={asset.realizedGain}
+              onComplete={onCompletePurchase ? () => onCompletePurchase(asset) : undefined}
+            />
+          )}
+          {activeTab === 'overview' && asset.ownershipStatus !== 'CLOSED' && (
+            <>
+              {asset.acquisitionType === 'PLANNED' && (
+                <p className="text-sm text-text-secondary">{t('plannedNotice')}</p>
               )}
-              {activeTab === 'overview' && asset.ownershipStatus !== 'CLOSED' && (
-                <>
-                  {asset.acquisitionType === 'PLANNED' && (
-                    <p className="text-sm text-text-secondary">{t('plannedNotice')}</p>
-                  )}
-                  {asset.acquisitionType === 'GIFT' && asset.receivedValue == null && (
-                    <p className="text-sm text-text-secondary">{t('performanceUnavailable')}</p>
-                  )}
-                  {/* Key Metrics */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {asset.acquisitionType !== 'PLANNED' && (
-                      <div className="bg-background border border-border rounded-lg p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <DollarSign className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm text-muted-foreground">
-                            {t('detail.metrics.currentValue')}
-                          </span>
-                        </div>
-                        <p className="text-2xl font-bold text-foreground">
-                          {/* REQ-2.2: Display current value with base-currency conversion when available */}
-                          <ConvertedAmount
-                            amount={decimalValue(asset, 'totalValue') ?? asset.totalValue}
-                            currency={asset.currency}
-                            convertedAmount={
-                              decimalValue(asset, 'valueInBaseCurrency') ??
-                              asset.valueInBaseCurrency
-                            }
-                            baseCurrency={asset.baseCurrency}
-                            exchangeRate={decimalValue(asset, 'exchangeRate') ?? asset.exchangeRate}
-                            isConverted={asset.isConverted}
-                            secondaryAmount={
-                              decimalValue(asset, 'valueInSecondaryCurrency') ??
-                              asset.valueInSecondaryCurrency
-                            }
-                            secondaryCurrency={asset.secondaryCurrency}
-                          />
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {formatExactNumber(decimalValue(asset, 'quantity') ?? asset.quantity)} ×{' '}
-                          <ConvertedAmount
-                            amount={unitPrice('currentPrice')}
-                            currency={chartCurrency}
-                            isConverted={false}
-                            secondaryAmount={convertChart(unitPrice('currentPrice'))}
-                            secondaryCurrency={secCurrencyChart}
-                            secondaryExchangeRate={secExRateChart}
-                            inline
-                          />
-                        </p>
-                      </div>
-                    )}
-                    <div className="bg-background border border-border rounded-lg p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <DollarSign className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm text-muted-foreground">
-                          {t(
-                            asset.acquisitionType === 'PLANNED'
-                              ? 'form.targetPrice'
-                              : 'detail.metrics.costBasis'
-                          )}
-                        </span>
-                      </div>
-                      <p className="text-2xl font-bold text-foreground">
-                        {/* Cost basis converted to base currency using same rate as totalValue */}
-                        <ConvertedAmount
-                          amount={decimalValue(asset, 'totalCost') ?? asset.totalCost}
-                          currency={asset.currency}
-                          convertedAmount={
-                            asset.isConverted && decimalValue(asset, 'exchangeRate') != null
-                              ? new ExactDecimal(
-                                  decimalValue(asset, 'totalCost') ?? asset.totalCost
-                                )
-                                  .times(decimalValue(asset, 'exchangeRate')!)
-                                  .toFixed()
-                              : undefined
-                          }
-                          baseCurrency={asset.baseCurrency}
-                          exchangeRate={decimalValue(asset, 'exchangeRate') ?? asset.exchangeRate}
-                          isConverted={asset.isConverted}
-                        />
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {formatExactNumber(decimalValue(asset, 'quantity') ?? asset.quantity)} ×{' '}
-                        <ConvertedAmount
-                          amount={unitPrice('purchasePrice')}
-                          currency={chartCurrency}
-                          isConverted={false}
-                          secondaryAmount={convertChart(unitPrice('purchasePrice'))}
-                          secondaryCurrency={secCurrencyChart}
-                          secondaryExchangeRate={secExRateChart}
-                          inline
-                        />
-                      </p>
+              {asset.acquisitionType === 'GIFT' && asset.receivedValue == null && (
+                <p className="text-sm text-text-secondary">{t('performanceUnavailable')}</p>
+              )}
+              {/* Key Metrics */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {asset.acquisitionType !== 'PLANNED' && (
+                  <div className="bg-background border border-border rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <DollarSign className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">
+                        {t('detail.metrics.currentValue')}
+                      </span>
                     </div>
-
-                    {asset.acquisitionType !== 'PLANNED' && (
-                      <div className="bg-background border border-border rounded-lg p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          {(asset.unrealizedGain ?? 0) >= 0 ? (
-                            <TrendingUp className="h-4 w-4 text-green-600" />
-                          ) : (
-                            <TrendingDown className="h-4 w-4 text-red-600" />
-                          )}
-                          <span className="text-sm text-muted-foreground">
-                            {t('detail.metrics.gainLoss')}
-                          </span>
-                        </div>
-                        <p
-                          className={`text-2xl font-bold ${getGainLossColor(asset.unrealizedGain)}`}
-                        >
-                          {/* Gain/Loss converted to base currency using same rate */}
-                          <AssetReturn asset={asset} mode="amount" />
-                        </p>
-                        <p className={`text-xs mt-1 ${getGainLossColor(asset.unrealizedGain)}`}>
-                          <AssetReturn asset={asset} mode="percentage" />
-                        </p>
-                      </div>
+                    <p className="text-2xl font-bold text-foreground">
+                      {/* REQ-2.2: Display current value with base-currency conversion when available */}
+                      <ConvertedAmount
+                        amount={decimalValue(asset, 'totalValue') ?? asset.totalValue}
+                        currency={asset.currency}
+                        convertedAmount={
+                          decimalValue(asset, 'valueInBaseCurrency') ?? asset.valueInBaseCurrency
+                        }
+                        baseCurrency={asset.baseCurrency}
+                        exchangeRate={decimalValue(asset, 'exchangeRate') ?? asset.exchangeRate}
+                        isConverted={asset.isConverted}
+                        secondaryAmount={
+                          decimalValue(asset, 'valueInSecondaryCurrency') ??
+                          asset.valueInSecondaryCurrency
+                        }
+                        secondaryCurrency={asset.secondaryCurrency}
+                      />
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {formatExactNumber(decimalValue(asset, 'quantity') ?? asset.quantity)} ×{' '}
+                      <ConvertedAmount
+                        amount={unitPrice('currentPrice')}
+                        currency={chartCurrency}
+                        isConverted={false}
+                        secondaryAmount={convertChart(unitPrice('currentPrice'))}
+                        secondaryCurrency={secCurrencyChart}
+                        secondaryExchangeRate={secExRateChart}
+                        inline
+                      />
+                    </p>
+                    {hasValuations && (
+                      <button
+                        type="button"
+                        className="mt-1 min-h-11 text-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+                        onClick={() => setActiveTab('valuations')}
+                      >
+                        {t(
+                          asset.valuationMode === 'AUTOMATIC'
+                            ? 'valuation.automaticLabel'
+                            : 'valuation.manualLabel'
+                        )}
+                      </button>
                     )}
                   </div>
-
-                  {/* Historical Price Chart */}
-                  {asset.symbol && (
-                    <div className="bg-background border border-border rounded-lg p-6">
-                      <div className="flex items-center justify-between mb-4">
-                        <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-                          {t('detail.sections.priceHistory')}
-                          <HelpTooltip
-                            text={t('detail.historyHint', { currency: chartCurrency })}
-                          />
-                        </h3>
-                        <div className="flex gap-2">
-                          {(['1M', '3M', '6M', '1Y'] as const).map(range => (
-                            <FilterChoice
-                              key={range}
-                              selected={timeRange === range}
-                              onClick={() => setTimeRange(range)}
-                            >
-                              {range}
-                            </FilterChoice>
-                          ))}
-                        </div>
-                      </div>
-
-                      {isLoadingHistory && <LoadingSkeleton className="h-64" />}
-
-                      {!isLoadingHistory && historyUnavailable && (
-                        <p role="alert" className="text-sm text-error py-8">
-                          {t('detail.historyError', { currency: chartCurrency })}
-                        </p>
+                )}
+                <div className="bg-background border border-border rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <DollarSign className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">
+                      {t(
+                        asset.acquisitionType === 'PLANNED'
+                          ? 'form.targetPrice'
+                          : 'detail.metrics.costBasis'
                       )}
+                    </span>
+                  </div>
+                  <p className="text-2xl font-bold text-foreground">
+                    {/* Cost basis converted to base currency using same rate as totalValue */}
+                    <ConvertedAmount
+                      amount={decimalValue(asset, 'totalCost') ?? asset.totalCost}
+                      currency={asset.currency}
+                      convertedAmount={
+                        asset.isConverted && decimalValue(asset, 'exchangeRate') != null
+                          ? new ExactDecimal(decimalValue(asset, 'totalCost') ?? asset.totalCost)
+                              .times(decimalValue(asset, 'exchangeRate')!)
+                              .toFixed()
+                          : undefined
+                      }
+                      baseCurrency={asset.baseCurrency}
+                      exchangeRate={decimalValue(asset, 'exchangeRate') ?? asset.exchangeRate}
+                      isConverted={asset.isConverted}
+                    />
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {formatExactNumber(decimalValue(asset, 'quantity') ?? asset.quantity)} ×{' '}
+                    <ConvertedAmount
+                      amount={unitPrice('purchasePrice')}
+                      currency={chartCurrency}
+                      isConverted={false}
+                      secondaryAmount={convertChart(unitPrice('purchasePrice'))}
+                      secondaryCurrency={secCurrencyChart}
+                      secondaryExchangeRate={secExRateChart}
+                      inline
+                    />
+                  </p>
+                </div>
 
-                      {!isLoadingHistory && hasHistoricalData && (
-                        <ResponsiveContainer width="100%" height={300} minWidth={0}>
-                          <LineChart data={chartData}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                            <XAxis
-                              dataKey="date"
-                              stroke="#888"
-                              tick={{ fill: '#888', fontSize: 12 }}
-                            />
-                            <YAxis
-                              stroke="#888"
-                              tick={{ fill: '#888', fontSize: 12 }}
-                              tickFormatter={value =>
-                                formatCurrency(value, chartCurrency, { compact: true })
-                              }
-                            />
-                            <Tooltip
-                              contentStyle={{
-                                backgroundColor: '#1a1a1a',
-                                border: '1px solid #333',
-                                borderRadius: '8px',
-                                color: '#fff',
-                              }}
-                              formatter={(value: number | undefined) => [
-                                value != null ? formatCurrency(value, chartCurrency) : 'N/A',
-                                t('detail.closingPrice'),
-                              ]}
-                            />
-                            <Line
-                              type="monotone"
-                              dataKey="price"
-                              stroke="#c5a254"
-                              strokeWidth={2}
-                              dot={false}
-                              activeDot={{ r: 6 }}
-                            />
-                          </LineChart>
-                        </ResponsiveContainer>
+                {asset.acquisitionType !== 'PLANNED' && (
+                  <div className="bg-background border border-border rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      {(asset.unrealizedGain ?? 0) >= 0 ? (
+                        <TrendingUp className="h-4 w-4 text-green-600" />
+                      ) : (
+                        <TrendingDown className="h-4 w-4 text-red-600" />
                       )}
-
-                      {!isLoadingHistory && !historyUnavailable && !hasHistoricalData && (
-                        <div className="flex items-center justify-center h-64 text-muted-foreground">
-                          <p className="text-sm">
-                            {asset.symbol
-                              ? t('detail.noHistoricalData')
-                              : t('detail.addSymbolForHistory')}
-                          </p>
-                        </div>
-                      )}
+                      <span className="text-sm text-muted-foreground">
+                        {t('detail.metrics.gainLoss')}
+                      </span>
                     </div>
-                  )}
+                    <p className={`text-2xl font-bold ${getGainLossColor(asset.unrealizedGain)}`}>
+                      {/* Gain/Loss converted to base currency using same rate */}
+                      <AssetReturn asset={asset} mode="amount" />
+                    </p>
+                    <p className={`text-xs mt-1 ${getGainLossColor(asset.unrealizedGain)}`}>
+                      <AssetReturn asset={asset} mode="percentage" />
+                    </p>
+                  </div>
+                )}
+              </div>
 
-                  {/* Asset Details */}
-                  <div className="bg-background border border-border rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-foreground mb-4">
-                      {t('detail.sections.assetDetails')}
+              {/* Historical Price Chart */}
+              {symbol && (
+                <div className="min-w-0 overflow-x-clip rounded-lg border border-border bg-background p-4 sm:p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                      {t('detail.sections.priceHistory')}
+                      <HelpTooltip text={t('detail.historyHint', { currency: chartCurrency })} />
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="flex items-start gap-3">
-                        <Hash className="h-5 w-5 text-muted-foreground mt-0.5" />
-                        <div>
-                          <p className="text-sm text-muted-foreground">{t('detail.fields.type')}</p>
-                          <p className="text-sm font-medium text-foreground">
-                            {getAssetTypeName(asset.type)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start gap-3">
-                        <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
-                        <div>
-                          <p className="text-sm text-muted-foreground">
-                            {t(
-                              asset.acquisitionType === 'PLANNED'
-                                ? 'form.targetDate'
-                                : asset.acquisitionType === 'GIFT'
-                                  ? 'form.receivedDate'
-                                  : 'detail.fields.purchaseDate'
-                            )}
-                          </p>
-                          <p className="text-sm font-medium text-foreground">
-                            {formatDate(asset.purchaseDate)}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {asset.acquisitionType !== 'PLANNED' &&
-                              t('detail.fields.daysHeld', { count: asset.holdingDays })}
-                          </p>
-                        </div>
-                      </div>
-
-                      {asset.acquisitionType === 'GIFT' && (
-                        <div>
-                          <p className="text-sm text-text-secondary">{t('form.receivedValue')}</p>
-                          <p className="text-sm font-medium">
-                            {asset.receivedValue == null ? (
-                              t('notApplicable')
-                            ) : (
-                              <CurrencyAmount
-                                amount={decimalValue(asset, 'receivedValue') ?? asset.receivedValue}
-                                currency={asset.currency}
-                                conversionDate={asset.purchaseDate}
-                              />
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {asset.accountName && (
-                        <div className="flex items-start gap-3">
-                          <DollarSign className="h-5 w-5 text-muted-foreground mt-0.5" />
-                          <div>
-                            <p className="text-sm text-muted-foreground">
-                              {t('detail.fields.account')}
-                            </p>
-                            <p className="text-sm font-medium text-foreground">
-                              {asset.accountName}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex items-start gap-3">
-                        <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
-                        <div>
-                          <p className="text-sm text-muted-foreground">
-                            {t('detail.fields.lastUpdated')}
-                          </p>
-                          <LastUpdatedIndicator
-                            lastUpdated={asset.lastUpdated}
-                            showWarning={canRefreshAssetPrice(asset)}
-                            size="sm"
-                          />
-                        </div>
-                      </div>
+                    <div className="grid w-full grid-cols-4 gap-1 sm:w-auto sm:gap-2">
+                      {(['1M', '3M', '6M', '1Y'] as const).map(range => (
+                        <FilterChoice
+                          key={range}
+                          className="max-sm:px-1"
+                          selected={timeRange === range}
+                          onClick={() => setTimeRange(range)}
+                        >
+                          {range}
+                        </FilterChoice>
+                      ))}
                     </div>
-
-                    {asset.notes && (
-                      <div className="mt-4 pt-4 border-t border-border">
-                        <p className="text-sm text-muted-foreground mb-2">
-                          {t('detail.fields.notes')}
-                        </p>
-                        <p className="text-sm text-foreground">
-                          <LinkedText text={asset.notes} />
-                        </p>
-                      </div>
-                    )}
                   </div>
-                </>
-              )}
 
-              {activeTab === 'costs' && <AssetCostsSection asset={asset} />}
-              {activeTab === 'financing' && <AssetFinancingSection assetId={asset.id} />}
-              {/* Gallery Tab (display only — upload/delete in Attachments tab) */}
-              {activeTab === 'gallery' && <AssetGallery assetId={asset.id} />}
+                  {isLoadingHistory && (
+                    <LoadingSkeleton className="h-[clamp(10rem,30dvh,18.75rem)]" />
+                  )}
 
-              {/* Attachments Tab */}
-              {activeTab === 'attachments' && (
-                <div className="space-y-4">
-                  <AttachmentList entityType={AttachmentEntityType.ASSET} entityId={asset.id} />
-                  <AttachmentUpload entityType={AttachmentEntityType.ASSET} entityId={asset.id} />
+                  {!isLoadingHistory && historyUnavailable && (
+                    <p role="alert" className="text-sm text-error py-8">
+                      {t('detail.historyError', { currency: chartCurrency })}
+                    </p>
+                  )}
+
+                  {!isLoadingHistory && hasHistoricalData && (
+                    <div className="h-[clamp(10rem,30dvh,18.75rem)]">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                        <LineChart data={chartData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                          <XAxis
+                            dataKey="date"
+                            stroke="var(--color-text-secondary)"
+                            tick={{ fontSize: 12 }}
+                          />
+                          <YAxis
+                            stroke="var(--color-text-secondary)"
+                            tick={{ fontSize: 12 }}
+                            tickFormatter={value =>
+                              formatCurrency(value, chartCurrency, { compact: true })
+                            }
+                          />
+                          <Tooltip
+                            contentStyle={assetChartTooltipStyle}
+                            formatter={(value: number | undefined) => [
+                              value != null ? formatCurrency(value, chartCurrency) : 'N/A',
+                              t('detail.closingPrice'),
+                            ]}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="price"
+                            stroke="var(--color-primary)"
+                            strokeWidth={2}
+                            dot={false}
+                            activeDot={{ r: 6 }}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+
+                  {!isLoadingHistory && !historyUnavailable && !hasHistoricalData && (
+                    <div className="flex h-[clamp(10rem,30dvh,18.75rem)] items-center justify-center text-muted-foreground">
+                      <p className="text-sm">
+                        {asset.symbol
+                          ? t('detail.noHistoricalData')
+                          : t('detail.addSymbolForHistory')}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
 
-            {/* Actions */}
-            <div className="flex flex-wrap justify-end gap-3 mt-6">
-              <Button variant="secondary" onClick={onClose}>
-                {t('detail.actions.close')}
-              </Button>
-              {onDelete && asset.type !== 'REAL_ESTATE' && (
-                <Button variant="danger" onClick={handleDelete}>
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  {t('detail.actions.delete')}
-                </Button>
-              )}
-              {onEdit &&
-                asset.ownershipStatus !== 'CLOSED' &&
-                (asset.type === 'REAL_ESTATE' ? (
-                  <div className="flex items-center gap-1">
-                    <Button variant="primary" disabled>
-                      <Edit className="h-4 w-4 mr-2" />
-                      {t('detail.actions.edit')}
-                    </Button>
-                    <HelpTooltip text={t('table.realEstateEditHint')} />
+              {/* Asset Details */}
+              <div className="bg-background border border-border rounded-lg p-6">
+                <h3 className="text-lg font-semibold text-foreground mb-4">
+                  {t('detail.sections.assetDetails')}
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="flex items-start gap-3">
+                    <Hash className="h-5 w-5 text-muted-foreground mt-0.5" />
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t('detail.fields.type')}</p>
+                      <p className="text-sm font-medium text-foreground">
+                        {getAssetTypeName(asset.type)}
+                      </p>
+                    </div>
                   </div>
-                ) : (
-                  <Button variant="primary" onClick={handleEdit}>
-                    <Edit className="h-4 w-4 mr-2" />
-                    {t('detail.actions.edit')}
-                  </Button>
-                ))}
-            </div>
 
-            <ConfirmationDialog
-              open={showDeleteConfirm}
-              onOpenChange={open => !deleting && setShowDeleteConfirm(open)}
-              onConfirm={handleConfirmDelete}
-              title={t('detail.deleteConfirm.title')}
-              description={t('detail.deleteConfirm.message', { name: asset.name })}
-              confirmText={t('detail.deleteConfirm.confirm')}
-              variant="danger"
-              loading={deleting}
+                  <div className="flex items-start gap-3">
+                    <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        {t(
+                          asset.acquisitionType === 'PLANNED'
+                            ? 'form.targetDate'
+                            : asset.acquisitionType === 'GIFT'
+                              ? 'form.receivedDate'
+                              : 'detail.fields.purchaseDate'
+                        )}
+                      </p>
+                      <p className="text-sm font-medium text-foreground">
+                        {formatDate(asset.purchaseDate)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {asset.acquisitionType !== 'PLANNED' &&
+                          t('detail.fields.daysHeld', { count: asset.holdingDays })}
+                      </p>
+                    </div>
+                  </div>
+
+                  {asset.acquisitionType === 'GIFT' && (
+                    <div>
+                      <p className="text-sm text-text-secondary">{t('form.receivedValue')}</p>
+                      <p className="text-sm font-medium">
+                        {asset.receivedValue == null ? (
+                          t('notApplicable')
+                        ) : (
+                          <CurrencyAmount
+                            amount={decimalValue(asset, 'receivedValue') ?? asset.receivedValue}
+                            currency={asset.currency}
+                            conversionDate={asset.purchaseDate}
+                          />
+                        )}
+                      </p>
+                    </div>
+                  )}
+                  {asset.accountName && (
+                    <div className="flex items-start gap-3">
+                      <DollarSign className="h-5 w-5 text-muted-foreground mt-0.5" />
+                      <div>
+                        <p className="text-sm text-muted-foreground">
+                          {t('detail.fields.account')}
+                        </p>
+                        <p className="text-sm font-medium text-foreground">{asset.accountName}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-start gap-3">
+                    <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        {t('detail.fields.lastUpdated')}
+                      </p>
+                      <LastUpdatedIndicator
+                        lastUpdated={asset.lastUpdated}
+                        showWarning={canRefreshAssetPrice(asset)}
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {asset.notes && (
+                  <div className="mt-4 pt-4 border-t border-border">
+                    <p className="text-sm text-muted-foreground mb-2">{t('detail.fields.notes')}</p>
+                    <p className="text-sm text-foreground">
+                      <LinkedText text={asset.notes} />
+                    </p>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {activeTab === 'valuations' && hasValuations && (
+            <AssetValuationHistory key={asset.id} asset={asset} />
+          )}
+          {activeTab === 'costs' && <AssetCostsSection asset={asset} />}
+          {activeTab === 'financing' && <AssetFinancingSection assetId={asset.id} />}
+          {/* Gallery Tab (display only — upload/delete in Attachments tab) */}
+          {activeTab === 'gallery' && <AssetGallery assetId={asset.id} />}
+
+          {/* Attachments Tab */}
+          {activeTab === 'attachments' && (
+            <div className="space-y-4">
+              <AttachmentList entityType={AttachmentEntityType.ASSET} entityId={asset.id} />
+              <AttachmentUpload entityType={AttachmentEntityType.ASSET} entityId={asset.id} />
+            </div>
+          )}
+        </AssetTabPanel>
+
+        {/* Actions */}
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3 sm:gap-3 sm:px-6 [@media(max-height:480px)]:py-1">
+          {onDelete && asset.type !== 'REAL_ESTATE' && (
+            <Button
+              variant="danger-ghost"
+              className="mr-auto gap-2 max-sm:size-11 max-sm:p-0"
+              onClick={handleDelete}
             >
-              {deleteError && (
-                <p role="alert" className="text-sm text-error">
-                  {deleteError}
-                </p>
-              )}
-            </ConfirmationDialog>
-          </div>
-        </div>
+              <Trash2 className="size-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">
+                {t(activeTab === 'valuations' ? 'valuation.deleteAsset' : 'detail.actions.delete')}
+              </span>
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            className="shrink-0 max-sm:px-3 max-[375px]:hidden"
+            onClick={onClose}
+          >
+            {t('detail.actions.close')}
+          </Button>
+          {onEdit &&
+            asset.ownershipStatus !== 'CLOSED' &&
+            (asset.type === 'REAL_ESTATE' ? (
+              <div className="flex items-center gap-1">
+                <Button variant="primary" disabled>
+                  <Edit className="h-4 w-4 mr-2" />
+                  {t('detail.actions.edit')}
+                </Button>
+                <HelpTooltip text={t('table.realEstateEditHint')} />
+              </div>
+            ) : (
+              <Button variant="primary" className="min-w-0 max-sm:px-3" onClick={handleEdit}>
+                <Edit className="size-4 mr-2 max-sm:hidden" aria-hidden="true" />
+                {t(activeTab === 'valuations' ? 'valuation.editAsset' : 'detail.actions.edit')}
+              </Button>
+            ))}
+        </footer>
+
+        <ConfirmationDialog
+          open={showDeleteConfirm}
+          onOpenChange={open => !deleting && setShowDeleteConfirm(open)}
+          onConfirm={handleConfirmDelete}
+          title={t('detail.deleteConfirm.title')}
+          description={t('detail.deleteConfirm.message', { name: asset.name })}
+          confirmText={t('detail.deleteConfirm.confirm')}
+          variant="danger"
+          loading={deleting}
+        >
+          {deleteError && (
+            <p role="alert" className="text-sm text-error">
+              {deleteError}
+            </p>
+          )}
+        </ConfirmationDialog>
       </div>
     </div>
   );

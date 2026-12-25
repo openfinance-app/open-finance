@@ -848,10 +848,10 @@ class AssetControllerIntegrationTest {
                                 .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.depreciatedValue").exists())
-                // Depreciation calculation: 10% salvage, 90% depreciates over 15 years
-                // After ~2 years (730 days): actual calculation based on days owned
-                // Expected value approximately $26,000 with tolerance for date calculation
-                .andExpect(jsonPath("$.depreciatedValue").value(closeTo(26000.0, 500.0)))
+                // Vehicle age determines the estimate. The planning field does not affect it.
+                .andExpect(jsonPath("$.depreciationRate").doesNotExist())
+                .andExpect(jsonPath("$.residualPercent").doesNotExist())
+                .andExpect(jsonPath("$.depreciatedValue").value(21428.571428571428))
                 .andExpect(jsonPath("$.isPhysical").value(true));
     }
 
@@ -862,7 +862,7 @@ class AssetControllerIntegrationTest {
                 AssetRequest.builder()
                         .name("Laptop")
                         .type(AssetType.ELECTRONICS)
-                        .condition(AssetCondition.GOOD) // Retention factor 0.62
+                        .condition(AssetCondition.GOOD) // Ordinary wear
                         .usefulLifeYears(5)
                         .quantity(new BigDecimal("1.0"))
                         .purchasePrice(new BigDecimal("2000.00"))

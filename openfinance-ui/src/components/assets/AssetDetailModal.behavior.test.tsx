@@ -11,6 +11,9 @@ vi.mock('@/hooks/useMarketData', () => ({ useHistoricalPrices: history }));
 vi.mock('@/hooks/useSecondaryConversion', () => ({
   useSecondaryConversion: () => ({ convert: () => undefined }),
 }));
+vi.mock('@/components/assets/AssetValuationHistory', () => ({
+  AssetValuationHistory: ({ asset }: { asset: Asset }) => <p>Valuations for {asset.id}</p>,
+}));
 vi.mock('@/components/assets/AssetCostsSection', () => ({
   AssetCostsSection: ({ asset }: { asset: Asset }) => <p>Costs for {asset.id}</p>,
 }));
@@ -227,6 +230,55 @@ describe('Asset details ownership and history boundaries', () => {
     expect(
       screen.queryByRole('button', { name: i18n.t('assets:detail.actions.delete') })
     ).not.toBeInTheDocument();
+  });
+
+  it('opens physical valuations instead of requesting symbol quotes, and handles reclassification', () => {
+    const car = {
+      ...asset,
+      type: 'VEHICLE' as const,
+      isPhysical: true,
+      valuationMode: 'AUTOMATIC' as const,
+    };
+    const view = mount(car);
+    expect(history).toHaveBeenLastCalledWith(null, expect.any(String), expect.any(String), 'EUR');
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('assets:valuation.automaticLabel') })
+    );
+    expect(screen.getByText('Valuations for 8')).toBeVisible();
+    view.rerender(<AssetDetailModal asset={asset} onClose={vi.fn()} />);
+    expect(
+      screen.queryByRole('button', { name: i18n.t('assets:detail.tabs.valuations') })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: i18n.t('assets:detail.tabs.overview') })
+    ).toHaveAttribute('aria-pressed', 'true');
+    view.rerender(
+      <AssetDetailModal asset={{ ...car, acquisitionType: 'PLANNED' }} onClose={vi.fn()} />
+    );
+    expect(
+      screen.queryByRole('button', { name: i18n.t('assets:detail.tabs.valuations') })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the tab bar and asset actions outside a separate scrollable region for each tab', () => {
+    mount({ type: 'VEHICLE', isPhysical: true, symbol: undefined }, { onEdit: vi.fn() });
+    const pane = (name: string) =>
+      screen.getByRole('region', { name: i18n.t(`assets:detail.tabs.${name}`) });
+    const overview = pane('overview');
+    expect(overview).toHaveAttribute('tabindex', '0');
+    expect(overview).not.toContainElement(screen.getByRole('navigation'));
+    overview.scrollTop = 218;
+    fireEvent.scroll(overview);
+    tab('valuations');
+    const historyPanel = pane('valuations');
+    expect(overview).not.toBeInTheDocument();
+    expect(historyPanel.scrollTop).toBe(0);
+    expect(historyPanel).toContainElement(screen.getByText('Valuations for 8'));
+    expect(historyPanel).not.toContainElement(
+      screen.getByRole('button', { name: i18n.t('assets:valuation.editAsset') })
+    );
+    tab('overview');
+    expect(pane('overview').scrollTop).toBe(218);
   });
 
   it('opens physical cost, financing, gallery, and attachment tabs for the same asset', () => {

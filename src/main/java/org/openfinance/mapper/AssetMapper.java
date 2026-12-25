@@ -58,6 +58,7 @@ public interface AssetMapper {
     @Mapping(target = "userId", ignore = true)
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "account", ignore = true)
+    @Mapping(target = "valuationMode", ignore = true)
     @Mapping(target = "lastUpdated", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
@@ -79,6 +80,7 @@ public interface AssetMapper {
     @Mapping(target = "userId", ignore = true)
     @Mapping(target = "user", ignore = true)
     @Mapping(target = "account", ignore = true)
+    @Mapping(target = "valuationMode", ignore = true)
     @Mapping(target = "lastUpdated", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
@@ -102,6 +104,7 @@ public interface AssetMapper {
      * @return the asset response DTO with all calculated fields populated
      */
     @Mapping(target = "accountName", ignore = true)
+    @Mapping(target = "automaticIncrease", ignore = true)
     AssetResponse toResponse(Asset asset);
 
     /**
@@ -116,8 +119,8 @@ public interface AssetMapper {
      *   <li>unrealizedGain = (currentPrice - purchasePrice) × quantity
      *   <li>gainPercentage = (currentPrice - purchasePrice) ÷ purchasePrice
      *   <li>holdingDays = days between purchase date and current date
-     *   <li>depreciatedValue = value after straight-line depreciation (physical assets)
-     *   <li>conditionAdjustedValue = depreciated value × condition factor (physical assets)
+     *   <li>depreciatedValue = age-based estimate (physical assets)
+     *   <li>conditionAdjustedValue = estimate for the recorded condition (physical assets)
      *   <li>isPhysical = whether this is a physical asset type
      *   <li>isWarrantyValid = whether warranty is still active
      * </ul>

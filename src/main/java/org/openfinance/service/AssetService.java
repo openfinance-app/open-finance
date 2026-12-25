@@ -18,13 +18,17 @@ import org.openfinance.dto.AssetRequest;
 import org.openfinance.dto.AssetResponse;
 import org.openfinance.dto.AssetSearchCriteria;
 import org.openfinance.dto.AssetSummaryResponse;
+import org.openfinance.dto.AssetValuationHistory;
+import org.openfinance.dto.AssetValuationRequest;
 import org.openfinance.dto.MetadataUpdateRequest;
 import org.openfinance.entity.Account;
 import org.openfinance.entity.AcquisitionType;
 import org.openfinance.entity.Asset;
 import org.openfinance.entity.AssetType;
+import org.openfinance.entity.AssetValuationMode;
 import org.openfinance.entity.EntityType;
 import org.openfinance.entity.OperationType;
+import org.openfinance.entity.Transaction;
 import org.openfinance.exception.AccountNotFoundException;
 import org.openfinance.exception.AssetNotFoundException;
 import org.openfinance.exception.InvalidAssetStateException;
@@ -40,6 +44,7 @@ import org.openfinance.security.EncryptionService;
 import org.openfinance.service.history.ReversibleOperation;
 import org.openfinance.specification.AssetSpecification;
 import org.openfinance.util.AmountComparison;
+import org.openfinance.util.PhysicalAssetTimeline;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
@@ -100,6 +105,7 @@ public class AssetService {
     private final ExchangeRateService exchangeRateService;
     private final NetWorthRepository netWorthRepository;
     private final AssetPriceHistoryWriter priceHistory;
+    private final AssetValuationService valuations;
     private final OperationHistoryService operationHistoryService;
     private final SearchTokenService searchTokenService;
     private final AttachmentService attachmentService;
@@ -144,6 +150,56 @@ public class AssetService {
             idArgument = -1)
     public AssetResponse createAsset(Long userId, AssetRequest request) {
         return createAssetInternal(userId, request, false);
+    }
+
+    @Transactional(readOnly = true)
+    public AssetValuationHistory getValuations(Long assetId, Long userId) {
+        Asset asset =
+                assetRepository
+                        .findByIdAndUserId(assetId, userId)
+                        .orElseThrow(() -> AssetNotFoundException.byIdAndUser(assetId, userId));
+        return valuations.history(asset);
+    }
+
+    @Caching(
+            evict = {
+                @CacheEvict(
+                        value = {
+                            "dashboardSummary",
+                            "netWorthSummary",
+                            "assetAllocation",
+                            "networthAllocation"
+                        },
+                        key = "#userId"),
+                @CacheEvict(value = "portfolioPerformance", allEntries = true)
+            })
+    @ReversibleOperation(
+            entity = EntityType.ASSET,
+            operation = OperationType.UPDATE,
+            userArgument = 1,
+            idArgument = 0)
+    public AssetResponse changeValuation(
+            Long assetId,
+            Long userId,
+            LocalDate originalDate,
+            Long revision,
+            AssetValuationRequest request) {
+        Asset asset =
+                assetRepository
+                        .findByIdAndUserId(assetId, userId)
+                        .orElseThrow(() -> AssetNotFoundException.byIdAndUser(assetId, userId));
+        AssetResponse before = toResponseWithDecryption(asset);
+        valuations.change(asset, originalDate, revision, request);
+        assetRepository.save(asset);
+        operationHistoryService.record(
+                userId,
+                EntityType.ASSET,
+                assetId,
+                asset.getName(),
+                OperationType.UPDATE,
+                before,
+                null);
+        return toResponseWithDecryption(asset);
     }
 
     public AssetResponse createPropertyAsset(Long userId, AssetRequest request) {
@@ -193,12 +249,12 @@ public class AssetService {
 
         // Set lastUpdated timestamp to now (initial price entry)
         asset.setLastUpdated(LocalDateTime.now());
-        if (!propertyWrite && asset.isPhysical()) {
-            asset.setValuationRecordedAt(asset.getLastUpdated());
-        }
+        if (asset.isPhysical() || request.getValuationMode() == AssetValuationMode.AUTOMATIC)
+            valuations.initialize(asset, request);
 
         // Save to database
         Asset savedAsset = assetRepository.save(asset);
+        if (savedAsset.isPhysical()) valuations.recordInitial(savedAsset);
         priceHistory.record(
                 userId,
                 savedAsset,
@@ -460,6 +516,7 @@ public class AssetService {
                                                                 .CAPITAL_IMPROVEMENT)) {
             throw InvalidAssetStateException.typeHasImprovements(assetId);
         }
+        if (asset.isPhysical()) valuations.preserveExisting(asset);
         AssetResponse beforeAssetSnapshot = toResponseWithDecryption(asset);
 
         // Store old price and purchase date to detect changes relevant to net worth
@@ -486,8 +543,9 @@ public class AssetService {
             asset.setAccountId(request.getAccountId());
             asset.setAccount(null);
         }
-        if (asset.getCurrentPrice().compareTo(oldPrice) != 0
-                || asset.getQuantity().compareTo(oldQuantity) != 0) {
+        if (!asset.isPhysical()
+                && (asset.getCurrentPrice().compareTo(oldPrice) != 0
+                        || asset.getQuantity().compareTo(oldQuantity) != 0)) {
             // An explicit unit price already defines the total exactly; do not round it by
             // redistributing that total at the scale used for derived valuations.
             asset.setValuationRemainder(BigDecimal.ZERO);
@@ -532,18 +590,13 @@ public class AssetService {
         }
 
         // Update lastUpdated timestamp if price changed (Requirement 2.6.5)
-        if (!propertyWrite
-                && asset.isPhysical()
-                && request.getCurrentPrice() != null
-                && asset.getValuationRecordedAt() == null) {
-            asset.setValuationRecordedAt(LocalDateTime.now());
-        }
-        if (request.getCurrentPrice() != null
+        if (asset.isPhysical()
+                || asset.getValuationEffectiveDate() != null
+                || request.getValuationMode() == AssetValuationMode.AUTOMATIC) {
+            valuations.update(asset, request, beforeAssetSnapshot);
+        } else if (request.getCurrentPrice() != null
                 && request.getCurrentPrice().compareTo(oldPrice) != 0) {
             asset.setLastUpdated(LocalDateTime.now());
-            if (!propertyWrite && asset.isPhysical()) {
-                asset.setValuationRecordedAt(LocalDateTime.now());
-            }
             log.debug(
                     "Asset price updated: id={}, oldPrice={}, newPrice={}",
                     assetId,
@@ -575,7 +628,7 @@ public class AssetService {
                         : newPurchaseDate;
         if (historicalInputsChanged(beforeAssetSnapshot, updatedAsset)) {
             invalidateSnapshotsFrom(userId, cutoff);
-        } else {
+        } else if (!updatedAsset.isPhysical()) {
             netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
                     userId, ReportingClock.today(), ReportingClock.today());
         }
@@ -645,7 +698,10 @@ public class AssetService {
             throw new InvalidTransactionException("An improvement cannot precede acquisition");
         }
         if (amount.signum() == 0) return;
-        if (improvementAffectsValue(asset, movementDate, recordedAt)) {
+        if (asset.usesAutomaticValuation()) {
+            if (!valuations.alreadyIncluded(asset, movementDate, recordedAt))
+                asset.setAutomaticIncrease(asset.getAutomaticIncrease().add(amount));
+        } else if (improvementAffectsValue(asset, movementDate, recordedAt)) {
             asset.updateTotalValue(asset.getTotalValue().add(amount));
         }
         BigDecimal updated = asset.getCurrentPrice();
@@ -705,7 +761,11 @@ public class AssetService {
         if (asset.getValuationRecordedAt() == null) {
             throw InvalidAssetStateException.valuationBoundaryMissing(assetId);
         }
-        if (improvementAffectsValue(asset, movementDate, recordedAt)) {
+        if (asset.usesAutomaticValuation()) {
+            if (!valuations.alreadyIncluded(asset, movementDate, recordedAt))
+                asset.setAutomaticIncrease(
+                        asset.getAutomaticIncrease().subtract(amount).max(BigDecimal.ZERO));
+        } else if (improvementAffectsValue(asset, movementDate, recordedAt)) {
             asset.updateTotalValue(asset.getTotalValue().subtract(amount).max(BigDecimal.ZERO));
         }
         BigDecimal updated = asset.getCurrentPrice();
@@ -719,16 +779,16 @@ public class AssetService {
                 updated);
     }
 
-    /**
-     * Loads an asset by ID and user, rejecting non-physical assets (spec §3.3: improvements track
-     * the cost basis of physical assets only).
-     */
     private boolean improvementAffectsValue(Asset asset, LocalDate date, LocalDateTime recordedAt) {
         LocalDateTime anchor = asset.getValuationRecordedAt();
+        if (anchor == null) return true;
+        LocalDate effective = asset.getValuationEffectiveDate();
+        if (effective == null) effective = ReportingClock.dateOf(anchor);
         return org.openfinance.util.ValuationContributions.applies(
-                date, recordedAt, anchor == null ? null : ReportingClock.dateOf(anchor), anchor);
+                date, recordedAt, effective, anchor);
     }
 
+    /** Loads the owner's physical item for an improvement. */
     private Asset findPhysicalAsset(Long assetId, Long userId) {
         Asset asset =
                 assetRepository
@@ -1466,8 +1526,21 @@ public class AssetService {
     }
 
     private AssetResponse toResponseWithDecryption(Asset asset) {
+        BigDecimal increase = BigDecimal.ZERO;
         if (canReadSensitiveFields()) {
-            asset.setCapitalizedCost(capitalizedCost(asset));
+            if (asset.isPhysical()) {
+                List<Transaction> movements =
+                        transactionRepository.findByAssetIdAndUserId(
+                                asset.getId(), asset.getUserId());
+                asset.setCapitalizedCost(org.openfinance.util.CapitalizedCosts.total(movements));
+                increase =
+                        asset.usesAutomaticValuation() && asset.getAutomaticIncrease() != null
+                                ? asset.getAutomaticIncrease()
+                                : PhysicalAssetTimeline.totalIncrease(
+                                        movements, ReportingClock.today());
+            } else {
+                asset.setCapitalizedCost(capitalizedCost(asset));
+            }
             if (asset.getImportOpeningQuantity() != null
                     && asset.getType() != AssetType.REAL_ESTATE) {
                 asset.setRemainingReceivedValue(
@@ -1481,6 +1554,22 @@ public class AssetService {
         }
         // Map to response first (mapper will populate calculated fields automatically)
         AssetResponse response = assetMapper.toResponse(asset);
+        if (asset.isPhysical()) {
+            response.setAutomaticIncrease(increase);
+            response.setDepreciationRate(asset.depreciation().annualRate());
+            response.setResidualPercent(asset.depreciation().residualPercent());
+            BigDecimal basis = asset.automaticBasis();
+            if (basis != null
+                    && (basis.signum() > 0 || asset.usesAutomaticValuation())
+                    && response.getConditionAdjustedValue() != null) {
+                response.setDepreciationBasis(basis);
+                if (asset.usesAutomaticValuation())
+                    response.setAutomaticValue(response.getConditionAdjustedValue().add(increase));
+            }
+            if (asset.getValuationEffectiveDate() == null && asset.getValuationRecordedAt() != null)
+                response.setValuationEffectiveDate(
+                        ReportingClock.dateOf(asset.getValuationRecordedAt()));
+        }
         if (canReadSensitiveFields()
                 && asset.getImportOpeningQuantity() != null
                 && asset.getType() != AssetType.REAL_ESTATE) {
@@ -1622,13 +1711,14 @@ public class AssetService {
     }
 
     private boolean historicalInputsChanged(AssetResponse before, Asset after) {
-        return after.isPhysical()
-                || after.getType() == AssetType.REAL_ESTATE
+        return after.getType() == AssetType.REAL_ESTATE
+                || !after.sameReceivedValue(before.getReceivedValue())
                 || before.getType() != after.getType()
                 || before.getAcquisitionType() != after.getAcquisitionType()
                 || !java.util.Objects.equals(before.getAccountId(), after.getAccountId())
                 || !java.util.Objects.equals(before.getCurrency(), after.getCurrency())
-                || !java.util.Objects.equals(before.getSymbol(), after.getSymbol())
+                || (!after.isPhysical()
+                        && !java.util.Objects.equals(before.getSymbol(), after.getSymbol()))
                 || !java.util.Objects.equals(before.getPurchaseDate(), after.getPurchaseDate())
                 || before.getQuantity().compareTo(after.getQuantity()) != 0
                 || before.getPurchasePrice().compareTo(after.getPurchasePrice()) != 0;

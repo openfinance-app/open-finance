@@ -22,6 +22,41 @@ export type AssetType =
 
 export type AssetCondition = 'NEW' | 'EXCELLENT' | 'GOOD' | 'FAIR' | 'POOR';
 
+export type AssetValuationMode = 'MANUAL' | 'AUTOMATIC';
+
+export interface AssetValuation {
+  id: number | null;
+  effectiveDate: string;
+  valuationMode: AssetValuationMode;
+  value: number;
+  /** Improvements already reflected in this manual total. */
+  includedIncrease?: number | null;
+  depreciationRate?: number | null;
+  residualPercent?: number | null;
+  depreciationBasis?: number | null;
+  condition?: AssetCondition | null;
+  exactValues?: Record<string, string>;
+}
+
+export interface AssetValuationPoint {
+  date: string;
+  automaticIncrease?: number | null;
+  valuationMode: AssetValuationMode;
+  value: number;
+  exactValues?: Record<string, string>;
+}
+
+export interface AssetValuationHistory {
+  currency: string;
+  asOf: string;
+  entries: AssetValuation[];
+  points: AssetValuationPoint[];
+}
+
+export type AssetValuationRequest =
+  | { effectiveDate: string; valuationMode: 'MANUAL'; value: string }
+  | { effectiveDate: string; valuationMode: 'AUTOMATIC' };
+
 export type AssetOwnershipStatus = 'OWNED' | 'PLANNED' | 'CLOSED';
 
 /**
@@ -79,7 +114,7 @@ export interface Asset {
   lastUpdated: string;
   createdAt: string;
   updatedAt: string;
-  totalValue: number; // Calculated: quantity * currentPrice
+  totalValue: number; // Total used in net worth, including automatic depreciation when selected
   totalCost: number; // Calculated: quantity * purchasePrice
   unrealizedGain: number | null; // Calculated: totalValue - totalCost
   gainPercentage: number | null; // Calculated: (unrealizedGain / totalCost) * 100
@@ -92,9 +127,16 @@ export interface Asset {
   condition?: AssetCondition | null;
   warrantyExpiration?: string | null; // ISO date string
   usefulLifeYears?: number | null;
+  valuationMode?: AssetValuationMode;
   photoPath?: string;
-  depreciatedValue?: number; // Calculated: depreciated value for physical assets
-  conditionAdjustedValue?: number; // Calculated: condition-adjusted value
+  valuationEffectiveDate?: string | null;
+  automaticIncrease?: number | null;
+  automaticValue?: number | null;
+  depreciationRate?: number | null;
+  residualPercent?: number | null;
+  depreciationBasis?: number | null;
+  depreciatedValue?: number | null; // Calculated: depreciated value for physical assets
+  conditionAdjustedValue?: number | null; // Calculated: condition-adjusted value
   isPhysical?: boolean; // Calculated: true if type is physical asset
   isWarrantyValid?: boolean; // Calculated: true if warranty is still valid
 
@@ -131,6 +173,7 @@ export interface AssetRequest {
   condition?: AssetCondition | null;
   warrantyExpiration?: string | null; // ISO date string (YYYY-MM-DD)
   usefulLifeYears?: number | null;
+  valuationMode?: AssetValuationMode;
   photoPath?: string;
 }
 
