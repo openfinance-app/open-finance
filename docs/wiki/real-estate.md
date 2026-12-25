@@ -24,6 +24,14 @@ Use the property's edit action to update its details. Open the property to recor
 
 ---
 
+## Correcting ownership
+
+- **Delete** removes a mistaken property, its linked asset and its valuations. Net worth is recalculated from acquisition, including previous years. A separately entered mortgage stays on record. Linked payments, financing draws, imported holdings or a sale can prevent deletion.
+- **Archive** ends the property's contribution to net worth on the effective date. It keeps earlier ownership, valuations, payments and debt. If you received sale proceeds, record the sale. **Restore** includes the property again from today.
+- **Undo purchase** reverses an eligible purchase together with its payment and financing. Review the effects in the property details before confirming. See [Operation History](history.md#undo-a-purchase).
+
+To find a property hidden by an earlier version of Delete, choose **Filters → Status → Archived or sold**. Open the archived property and choose **Delete** to correct the entire history or **Restore** to resume ownership. Sold properties keep their sale record.
+
 ## Property Types
 
 | Type        | Description                                     |

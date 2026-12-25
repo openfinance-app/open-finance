@@ -42,7 +42,7 @@
     "propertyType": "Property Type",
     "status": "Status",
     "active": "Active",
-    "inactive": "Closed / inactive",
+    "inactive": "Archived or sold",
     "allStatuses": "All statuses",
     "sortBy": "Sort By",
     "minValue": "Min Value",
@@ -113,7 +113,6 @@
     "longitude": "Longitude (Optional)",
     "notes": "Notes (Optional)",
     "notesPlaceholder": "Additional information about the property...",
-    "propertyIsActive": "Property is active",
     "createProperty": "Create Property",
     "updateProperty": "Update Property",
     "cancel": "Cancel",
@@ -147,7 +146,7 @@
     "simpleIntro": "Enter the property and its value. Saving this record does not create a purchase payment.",
     "financingAndRent": "Mortgage & rental income (optional)",
     "financingAndRentHint": "Link an existing mortgage or enter the monthly rent. You can also manage loans after saving.",
-    "moreDetails": "Location, notes & status (optional)",
+    "moreDetails": "Location and notes (optional)",
     "moreDetailsHint": "Map coordinates and additional information.",
     "targetPrice": "Target price",
     "targetDate": "Target date",
@@ -161,9 +160,9 @@
     "appreciation": "Appreciation",
     "equity": "Equity",
     "monthlyRent": "Expected monthly rent",
-    "inactive": "Inactive",
+    "inactive": "Archived",
     "deleteTitle": "Delete Property",
-    "deleteConfirm": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
+    "deleteConfirm": "Delete “{{name}}” and its valuations and attachments? Net worth will be recalculated from {{date}}."
   },
   "market": {
     "legacy": "This value had no appraisal date. We used the last property update on {{date}}.",

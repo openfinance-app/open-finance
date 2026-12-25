@@ -156,7 +156,8 @@ describe('LiabilityList', () => {
       expect(checkbox).toBeChecked();
       await userEvent.click(screen.getByRole('link'));
       const menu = await openRecordActions();
-      expect(menu.getAllByRole('menuitem')).toHaveLength(2);
+      expect(menu.getAllByRole('menuitem')).toHaveLength(3);
+      expect(menu.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
       expect(menu.queryByRole('menuitem', { name: /view liability details/i })).toBeNull();
       await chooseRecordAction(/edit liability/i);
       expect(mockOnEdit).toHaveBeenCalledOnce();
@@ -244,9 +245,7 @@ describe('LiabilityList', () => {
       expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
       expect(screen.getByText('Delete Liability')).toBeInTheDocument();
       expect(
-        screen.getByText(
-          `Are you sure you want to delete "Home Mortgage"? This action cannot be undone.`
-        )
+        screen.getByText(/Home Mortgage.*Net worth will be recalculated/i)
       ).toBeInTheDocument();
     });
   });

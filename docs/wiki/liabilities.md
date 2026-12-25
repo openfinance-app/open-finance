@@ -16,9 +16,15 @@ The Liability module tracks money you owe — mortgages, personal loans, student
 
 Start with the loan name, original amount, current balance, currency and start date. Expand **Repayment terms & fees** for interest, insurance, monthly payments and dates, or **Lender & notes** for additional details.
 
-After saving, the loan’s detail view opens. To reopen it, click the liability card or focus the loan name and press Enter or Space. The three-dot menu contains **Edit** and **Delete**.
+After saving, the loan’s detail view opens. To reopen it, click the liability card or focus the loan name and press Enter or Space.
 
 **Linked assets** shows what the loan finances and lets you manage its allocation. The same links can be edited from an asset or property under **Linked debt**. Linking an item does not create a payment or change the loan balance. Payments, the repayment schedule and drawdowns remain in their own sections.
+
+### Removing a loan
+
+**Archive** hides the loan from the active list. Outstanding debt still counts toward net worth, and all repayments stay on record. Select **Filters → Status → Archived** and choose **Restore** to show the loan again.
+
+**Delete** corrects a mistaken liability and recalculates net worth from its start date. Resolve payments and draws first. For a converted account, undo the conversion. For a loan created with a purchase, review [Undo purchase](history.md#undo-a-purchase) on the property or asset.
 
 ### Converting a paid-off Skrooge loan
 

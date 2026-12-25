@@ -25,8 +25,10 @@ import org.openfinance.entity.TransactionType;
 import org.openfinance.exception.AccountHasTransactionsException;
 import org.openfinance.exception.AccountNotFoundException;
 import org.openfinance.exception.InstitutionNotFoundException;
+import org.openfinance.exception.InvalidTransactionException;
 import org.openfinance.mapper.AccountMapper;
 import org.openfinance.repository.AccountRepository;
+import org.openfinance.repository.AttachmentRepository;
 import org.openfinance.repository.InstitutionRepository;
 import org.openfinance.repository.InterestRateVariationRepository;
 import org.openfinance.repository.TransactionRepository;
@@ -96,6 +98,7 @@ public class AccountService {
     private final org.openfinance.repository.AssetRepository assetRepository;
     private final OperationHistoryService operationHistoryService;
     private final SearchTokenService searchTokenService;
+    private final AttachmentRepository attachmentRepository;
     private final DefaultCurrencyProvider defaultCurrencyProvider;
     private final EncryptionProperties encryptionProperties;
     private final org.openfinance.config.BusinessRulesProperties businessRules;
@@ -474,10 +477,8 @@ public class AccountService {
     }
 
     /**
-     * Soft-deletes an account by setting isActive = false.
-     *
-     * <p>Soft deletion preserves historical data while removing the account from active views. Only
-     * the account owner can delete the account.
+     * Removes an erroneous account from reports back to its opening date. Retain the tombstone for
+     * undo and any soft-deleted ledger references. Close keeps its financial history.
      *
      * <p><strong>Business Rule:</strong> Accounts with active transactions cannot be deleted. This
      * prevents orphaned transactions and maintains data integrity. Users must delete or reassign
@@ -539,12 +540,7 @@ public class AccountService {
                 accountRepository
                         .findByIdAndUserId(accountId, userId)
                         .orElseThrow(() -> AccountNotFoundException.byIdAndUser(accountId, userId));
-        account.requireEditableLedger();
-
-        if (accountRepository.isLiabilityBalanceSource(accountId, userId)) {
-            throw new org.openfinance.exception.InvalidTransactionException(
-                    "Remove the linked credit-card liability before closing this account; the account retains its balance");
-        }
+        requireDeletable(account);
         // Check for active transactions (Requirement 2.5: Data integrity)
         Long transactionCount = transactionRepository.countByAccountId(accountId);
         if (transactionCount > 0) {
@@ -570,18 +566,13 @@ public class AccountService {
             }
         }
 
-        // Soft deletion is distinct from closing an account with a remaining position.
         account.setIsActive(false);
-        account.setDeletedDate(ReportingClock.today());
+        account.setDeletedDate(account.getOpeningDate());
         accountRepository.save(account);
-        recordAccountStatus(account, false);
-        // Only deletion removes the position. Closing and reopening retain its full value.
-        invalidateSnapshotsFrom(userId, account.getDeletedDate());
-        try {
-            searchTokenService.removeEntity("ACCOUNT", accountId);
-        } catch (Exception e) {
-            log.warn("Failed to remove account {} search tokens: {}", accountId, e.getMessage());
-        }
+        invalidateSnapshotsFrom(userId, account.getOpeningDate());
+        searchTokenService.removeEntity("ACCOUNT", accountId);
+        attachmentRepository.deleteByUserIdAndEntityTypeAndEntityId(
+                userId, EntityType.ACCOUNT, accountId);
 
         log.info("Account soft-deleted successfully: id={}, userId={}", accountId, userId);
 
@@ -764,6 +755,22 @@ public class AccountService {
                         .build());
     }
 
+    private void requireDeletable(Account account) {
+        account.requireEditableLedger();
+        if (accountRepository.isLiabilityBalanceSource(account.getId(), account.getUserId())
+                || !assetRepository
+                        .findByUserIdAndAccountId(account.getUserId(), account.getId())
+                        .isEmpty()) {
+            throw linkedAccount();
+        }
+    }
+
+    private InvalidTransactionException linkedAccount() {
+        return InvalidTransactionException.removal(
+                "accountLinks",
+                "Resolve linked holdings, payments or debt before deleting this account.");
+    }
+
     private void invalidateSnapshotsFrom(Long userId, java.time.LocalDate date) {
         netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
                 userId,
@@ -830,15 +837,29 @@ public class AccountService {
                 accountRepository
                         .findByIdAndUserId(accountId, userId)
                         .orElseThrow(() -> AccountNotFoundException.byIdAndUser(accountId, userId));
-        account.requireEditableLedger();
+        requireDeletable(account);
+        List<Transaction> movements =
+                transactionRepository.findActiveForAccountDeletion(accountId, userId);
+        if (movements.stream()
+                .anyMatch(
+                        t ->
+                                t.getRealEstateId() != null
+                                        || t.getAssetId() != null
+                                        || t.getLiabilityId() != null
+                                        || t.getTrancheId() != null)) {
+            throw linkedAccount();
+        }
 
         java.util.Set<String> reversedTransfers = new java.util.HashSet<>();
-        for (org.openfinance.entity.Transaction transaction :
-                transactionRepository.findActiveForAccountDeletion(accountId, userId)) {
+        for (Transaction transaction : movements) {
             if (transaction.getTransferId() != null
                     && !reversedTransfers.add(transaction.getTransferId())) continue;
             transactionService.getObject().deleteTransaction(transaction.getId(), userId);
         }
+        attachmentRepository.deleteForAccountTransactions(userId, accountId);
+        attachmentRepository.deleteByUserIdAndEntityTypeAndEntityId(
+                userId, EntityType.ACCOUNT, accountId);
+        searchTokenService.removeEntity("ACCOUNT", accountId);
 
         // Hard-delete every transaction referencing this account, including soft-deleted rows.
         // The transactions FK is ON DELETE RESTRICT, so any lingering soft-deleted transaction
@@ -852,8 +873,9 @@ public class AccountService {
                     accountId);
         }
 
-        // Delete the account itself (hard delete)
         accountRepository.delete(account);
+        // The opening balance can affect net worth long before the first transaction, if any.
+        invalidateSnapshotsFrom(userId, account.getOpeningDate());
 
         log.warn(
                 "Account permanently deleted successfully: id={}, userId={}, transactionsDeleted={}",

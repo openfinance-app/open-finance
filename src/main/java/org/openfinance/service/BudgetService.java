@@ -290,8 +290,7 @@ public class BudgetService {
     /**
      * Deletes a budget.
      *
-     * <p>Hard delete - budget is permanently removed from database. Only the budget owner can
-     * delete the budget.
+     * <p>Only the owner can delete the budget. Operation History can restore eligible deletions.
      *
      * <p>Requirement REQ-2.9.1.1: Delete budget
      *

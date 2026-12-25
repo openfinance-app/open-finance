@@ -20,6 +20,7 @@ class HistoryChangeSetTest {
         current.put("depreciation_basis", null);
         current.put("depreciation_rate", null);
         current.put("residual_percent", null);
+        current.put("archived_on", null);
         HistoryChangeSet action =
                 new HistoryChangeSet(
                         HistoryChangeSet.FORMAT,
@@ -33,6 +34,24 @@ class HistoryChangeSetTest {
         assertThat(decoded.getLast().after()).isEqualTo(oldRow);
         current.put("valuation_mode", "AUTOMATIC");
         assertThat(HistoryChangeSet.equal(decoded.getFirst().after(), current, false)).isFalse();
+    }
+
+    @Test
+    void missingArchiveDatesDefaultToNullWhileRecordedArchivesStillConflict() {
+        HistoryPayloadCodec codec = new HistoryPayloadCodec();
+        Map<String, String> original = Map.of("id", "1");
+        Map<String, String> archived = Map.of("id", "1", "archived_on", "2026-03-05");
+        for (String table : List.of("assets", "liabilities")) {
+            HistoryChangeSet action =
+                    new HistoryChangeSet(
+                            HistoryChangeSet.FORMAT,
+                            List.of(new HistoryChangeSet.Change(table, 1, original, archived)),
+                            List.of());
+            HistoryChangeSet.Change record = codec.read(codec.write(action)).changes().getFirst();
+            assertThat(record.before()).containsEntry("archived_on", null);
+            assertThat(record.after()).isEqualTo(archived);
+            assertThat(HistoryChangeSet.equal(record.before(), record.after(), false)).isFalse();
+        }
     }
 
     @Test

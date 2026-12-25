@@ -141,12 +141,12 @@ export function PropertyMovementsSection({ property }: { property: RealEstatePro
   } = useLiabilityTransactions(property.mortgageId ?? null);
 
   const relatedLoans = useQuery<Transaction[]>({
-    queryKey: ['realEstate', property.id, 'loan-movements'],
+    queryKey: ['realEstate', 'detail', property.id, 'loan-movements'],
     queryFn: async () =>
       (await apiClient.get<Transaction[]>(`/real-estate/${property.id}/loan-movements`)).data,
   });
   const funding = useQuery<LiabilityTranche[]>({
-    queryKey: ['realEstate', property.id, 'drawdowns'],
+    queryKey: ['realEstate', 'detail', property.id, 'drawdowns'],
     queryFn: async () =>
       (await apiClient.get<LiabilityTranche[]>(`/real-estate/${property.id}/drawdowns`)).data,
   });

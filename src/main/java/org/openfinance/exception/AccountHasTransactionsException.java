@@ -53,6 +53,13 @@ public class AccountHasTransactionsException extends RuntimeException
         this.messageArgs = null;
     }
 
+    private AccountHasTransactionsException(String message, String name, long count) {
+        super(message);
+        this.messageKey =
+                count == 1 ? "error.account.has.transaction" : "error.account.has.transactions";
+        this.messageArgs = new Object[] {name, count};
+    }
+
     /**
      * Creates an exception for an account with active transactions.
      *
@@ -69,7 +76,9 @@ public class AccountHasTransactionsException extends RuntimeException
                         accountName,
                         transactionCount,
                         transactionCount == 1 ? "" : "s",
-                        transactionCount == 1 ? "" : "s"));
+                        transactionCount == 1 ? "" : "s"),
+                accountName,
+                transactionCount);
     }
 
     @Override

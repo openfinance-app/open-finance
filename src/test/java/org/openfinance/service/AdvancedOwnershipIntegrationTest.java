@@ -373,6 +373,155 @@ class AdvancedOwnershipIntegrationTest extends AuditApiTestSupport {
         money(json("GET", "/accounts/" + account, null, owner, 200), "ownBalance", "900");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"DIRECT", "ACCOUNT", "CASH"})
+    void onlyUndoPurchaseReversesPaymentAndNewFinancing(String route) throws Exception {
+        long cash = account(owner);
+        for (boolean home : new boolean[] {false, true}) {
+            String resource = home ? "/real-estate" : "/assets";
+            Map<String, Object> request = financedPurchase(cash, route, home);
+            JsonNode result = json("POST", resource + "/purchase", request, owner, 201);
+            String path = resource + "/" + result.path(home ? "propertyId" : "assetId").asLong();
+            JsonNode review = json("GET", path + "/removal", null, owner, 200);
+            assertThat(review.path("canDelete").asBoolean()).isFalse();
+            JsonNode undo = review.path("purchase");
+            assertThat(undo.path("canUndo").asBoolean()).as(review.toString()).isTrue();
+            assertThat(undo.path("financing").asText())
+                    .isEqualTo(route.equals("CASH") ? "NONE" : "NEW_LOAN");
+            assertThat(undo.path("payment").asText()).isEqualTo("CREATED");
+            json("DELETE", path, null, owner, 400);
+            money(
+                    json("GET", "/accounts/" + cash, null, owner, 200),
+                    "ownBalance",
+                    route.equals("CASH") ? "850" : "950");
+            json("POST", "/history/" + undo.path("historyId").asLong() + "/undo", null, owner, 200);
+            json("GET", path, null, owner, 404);
+            money(json("GET", "/accounts/" + cash, null, owner, 200), "ownBalance", "1000");
+            assertThat(json("GET", "/liabilities", null, owner, 200)).isEmpty();
+            money(history(START.plusDays(4), START.plusDays(4)).get(0), "netWorth", "1000");
+        }
+    }
+
+    private Map<String, Object> financedPurchase(long cash, String route, boolean home) {
+        Map<String, Object> request = purchase(cash, route);
+        if (home) {
+            request.remove("asset");
+            request.put(
+                    "property",
+                    data(
+                            "name",
+                            "Test home",
+                            "address",
+                            "Synthetic address",
+                            "propertyType",
+                            "RESIDENTIAL",
+                            "purchasePrice",
+                            150,
+                            "currency",
+                            "EUR",
+                            "purchaseDate",
+                            START.plusDays(3)));
+            request.remove("newLoan");
+            request.put(
+                    "newMortgage",
+                    data(
+                            "name",
+                            "Mortgage",
+                            "type",
+                            "MORTGAGE",
+                            "principal",
+                            100,
+                            "currentBalance",
+                            0,
+                            "currency",
+                            "EUR",
+                            "startDate",
+                            START.plusDays(3),
+                            "interestRate",
+                            0));
+            request.put("downPayment", 50);
+            request.put("paymentDescription", "Test home");
+        }
+        if (route.equals("CASH")) {
+            request.remove(home ? "newMortgage" : "newLoan");
+            request.put("route", "DIRECT");
+            request.put("loanAmount", 0);
+            if (home) request.put("downPayment", 150);
+        }
+        return request;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DIRECT", "ACCOUNT"})
+    void undoingPurchaseDrawOnAnExistingLoanRetainsTheLoan(String route) throws Exception {
+        long cash = account(owner);
+        Map<String, Object> input = financedPurchase(cash, route, true);
+        long mortgage =
+                json("POST", "/liabilities", input.remove("newMortgage"), owner, 201)
+                        .path("id")
+                        .asLong();
+        input.put("existingMortgageId", mortgage);
+        long id =
+                json("POST", "/real-estate/purchase", input, owner, 201)
+                        .path("propertyId")
+                        .asLong();
+        JsonNode undo =
+                json("GET", "/real-estate/" + id + "/removal", null, owner, 200).path("purchase");
+        assertThat(undo.path("financing").asText()).isEqualTo("EXISTING_LOAN_DRAW");
+        json("POST", "/history/" + undo.path("historyId").asLong() + "/undo", null, owner, 200);
+        money(json("GET", "/liabilities/" + mortgage, null, owner, 200), "currentBalance", "0");
+        money(json("GET", "/accounts/" + cash, null, owner, 200), "ownBalance", "1000");
+        json("GET", "/real-estate/" + id, null, owner, 404);
+    }
+
+    @Test
+    void fullyFinancedDirectPaymentCanBeReversedWithoutABankDebit() throws Exception {
+        long cash = account(owner);
+        Map<String, Object> input = financedPurchase(cash, "DIRECT", false);
+        input.put(
+                "asset",
+                data(
+                        "name",
+                        "Example vehicle",
+                        "type",
+                        "VEHICLE",
+                        "quantity",
+                        "1",
+                        "purchasePrice",
+                        100,
+                        "currency",
+                        "EUR",
+                        "purchaseDate",
+                        START.plusDays(3)));
+        long id = json("POST", "/assets/purchase", input, owner, 201).path("assetId").asLong();
+        JsonNode undo =
+                json("GET", "/assets/" + id + "/removal", null, owner, 200).path("purchase");
+        assertThat(undo.path("payment").asText()).isEqualTo("NONE");
+        assertThat(undo.path("canUndo").asBoolean()).isTrue();
+        json("DELETE", "/assets/" + id, null, owner, 400);
+        json("POST", "/history/" + undo.path("historyId").asLong() + "/undo", null, owner, 200);
+        assertThat(json("GET", "/liabilities", null, owner, 200)).isEmpty();
+        money(json("GET", "/accounts/" + cash, null, owner, 200), "ownBalance", "1000");
+    }
+
+    @Test
+    void laterChangesAndForeignOwnersCannotUndoAPurchase() throws Exception {
+        long cash = account(owner);
+        JsonNode result = json("POST", "/assets/purchase", purchase(cash, "DIRECT"), owner, 201);
+        String path = "/assets/" + result.path("assetId").asLong();
+        JsonNode purchase = json("GET", path + "/removal", null, owner, 200).path("purchase");
+        String undo = "/history/" + purchase.path("historyId").asLong() + "/undo";
+        Auth other = register();
+        json("GET", path + "/removal", null, other, 404);
+        json("POST", undo, null, other, 404);
+        json("PATCH", path + "/metadata", data("brand", "Edited"), owner, 200);
+        JsonNode review = json("GET", path + "/removal", null, owner, 200);
+        assertThat(review.path("purchase").path("canUndo").asBoolean()).isFalse();
+        assertThat(review.path("purchase").path("unavailableReason").asText()).isEqualTo("changed");
+        json("POST", undo, null, owner, 409);
+        money(json("GET", "/accounts/" + cash, null, owner, 200), "ownBalance", "950");
+    }
+
     @Test
     void purchaseReusesActualLoanReceiptWithoutDuplicatingCashOrDebt() throws Exception {
         long account = account(owner);
@@ -394,7 +543,7 @@ class AdvancedOwnershipIntegrationTest extends AuditApiTestSupport {
                         loan);
         request.put("existingLoanId", loan);
         request.put("existingLoanReceiptId", receipt);
-        json("POST", "/assets/purchase", request, owner, 201);
+        long id = json("POST", "/assets/purchase", request, owner, 201).path("assetId").asLong();
         money(json("GET", "/accounts/" + account, null, owner, 200), "ownBalance", "950");
         money(json("GET", "/liabilities/" + loan, null, owner, 200), "currentBalance", "100");
         assertThat(
@@ -403,6 +552,13 @@ class AdvancedOwnershipIntegrationTest extends AuditApiTestSupport {
                                 Integer.class,
                                 loan))
                 .isEqualTo(1);
+        JsonNode undo =
+                json("GET", "/assets/" + id + "/removal", null, owner, 200).path("purchase");
+        assertThat(undo.path("financing").asText()).isEqualTo("LINKED");
+        json("POST", "/history/" + undo.path("historyId").asLong() + "/undo", null, owner, 200);
+        money(json("GET", "/accounts/" + account, null, owner, 200), "ownBalance", "1100");
+        money(json("GET", "/liabilities/" + loan, null, owner, 200), "currentBalance", "100");
+        json("GET", "/transactions/" + receipt, null, owner, 200);
     }
 
     @Test

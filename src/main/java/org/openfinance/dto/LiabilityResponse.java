@@ -31,6 +31,8 @@ public class LiabilityResponse {
     /** Unique identifier of the liability. */
     private Long id;
 
+    private LocalDate archivedOn;
+
     /** ID of the user who owns this liability. */
     private Long userId;
 

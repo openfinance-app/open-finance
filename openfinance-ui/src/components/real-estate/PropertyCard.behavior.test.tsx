@@ -133,7 +133,8 @@ describe('property card decisions', () => {
     const edit = vi.fn();
     card({}, view, edit);
     const menu = await openRecordActions();
-    expect(menu.getAllByRole('menuitem')).toHaveLength(2);
+    expect(menu.getAllByRole('menuitem')).toHaveLength(3);
+    expect(menu.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
     await chooseRecordAction(/edit property/i);
     expect(edit).toHaveBeenCalledWith(property);
     expect(view).not.toHaveBeenCalled();
@@ -156,9 +157,12 @@ describe('property card decisions', () => {
       if (!success) state.remove.mockRejectedValue(new Error('In use'));
       card();
       await chooseRecordAction(/delete property/i);
-      await userEvent.click(
-        within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete', exact: true })
-      );
+      const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Delete',
+        exact: true,
+      });
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await userEvent.click(confirm);
       await waitFor(() => expect(state.remove).toHaveBeenCalledExactlyOnceWith(7));
       if (success)
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

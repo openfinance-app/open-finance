@@ -120,6 +120,7 @@ public class LiabilityService {
     private final org.openfinance.repository.InstitutionRepository institutionRepository;
     private final NetWorthRepository netWorthRepository;
     private final OperationHistoryService operationHistoryService;
+    private final AttachmentService attachmentService;
     private final SearchTokenService searchTokenService;
     private final DefaultCurrencyProvider defaultCurrencyProvider;
     private final CurrencyConversionHelper currencyConversionHelper;
@@ -657,11 +658,14 @@ public class LiabilityService {
         }
         realEstateRepository.flush();
 
-        // Delete liability
+        attachmentService.deleteEntityAttachments(EntityType.LIABILITY, liabilityId, userId);
         liabilityRepository.delete(liability);
         searchTokenService.removeEntity("LIABILITY", liabilityId);
         log.info("Liability deleted successfully: id={}, userId={}", liabilityId, userId);
-        invalidateSnapshotsFrom(userId, liabilityStartDate);
+        if (liabilityStartDate != null) {
+            netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
+                    userId, liabilityStartDate, ReportingClock.today());
+        }
 
         // Record in operation history
         operationHistoryService.record(
@@ -672,6 +676,23 @@ public class LiabilityService {
                 OperationType.DELETE,
                 snapshot,
                 null);
+    }
+
+    @ReversibleOperation(
+            entity = EntityType.LIABILITY,
+            operation = OperationType.UPDATE,
+            userArgument = 1,
+            idArgument = 0)
+    public void setArchived(Long liabilityId, Long userId, boolean archived) {
+        Liability liability =
+                liabilityRepository
+                        .findByIdAndUserId(liabilityId, userId)
+                        .orElseThrow(
+                                () -> LiabilityNotFoundException.byIdAndUser(liabilityId, userId));
+        if (archived != (liability.getArchivedOn() != null)) {
+            liability.setArchivedOn(archived ? ReportingClock.today() : null);
+            liabilityRepository.save(liability);
+        }
     }
 
     /**
@@ -848,7 +869,14 @@ public class LiabilityService {
                                     .toList();
 
             List<LiabilityResponse> responses =
-                    all.stream().map(l -> toResponseWithDecryption(l)).collect(Collectors.toList());
+                    all.stream()
+                            .filter(
+                                    l ->
+                                            criteria.getArchived() == null
+                                                    || criteria.getArchived()
+                                                            == (l.getArchivedOn() != null))
+                            .map(this::toResponseWithDecryption)
+                            .collect(Collectors.toList());
 
             // Apply search filter on decrypted name and notes.
             if (hasSearch) {
@@ -913,7 +941,8 @@ public class LiabilityService {
 
         // Fast path: push type filter and sort to the database
         Page<Liability> liabilitiesPage =
-                liabilityRepository.findByUserIdWithFilters(userId, type, pageable);
+                liabilityRepository.findByUserIdWithFilters(
+                        userId, type, criteria.getArchived(), pageable);
 
         log.debug(
                 "Found {} liabilities (page {} of {}) for user {}",
@@ -2733,6 +2762,7 @@ public class LiabilityService {
         LiabilityResponse response =
                 LiabilityResponse.builder()
                         .id(liability.getId())
+                        .archivedOn(liability.getArchivedOn())
                         .userId(liability.getUserId())
                         .name(decryptedName)
                         .type(liability.getType())
@@ -2859,24 +2889,9 @@ public class LiabilityService {
      * liability write so the dashboard chart rebuilds affected months.
      */
     private void invalidateSnapshotsFrom(Long userId, LocalDate fromDate) {
-        if (fromDate == null) return;
-        try {
-            int deleted =
-                    netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
-                            userId, fromDate.withDayOfMonth(1), ReportingClock.today());
-            if (deleted > 0) {
-                log.debug(
-                        "Invalidated {} net worth snapshots for user {} (liability change from {})",
-                        deleted,
-                        userId,
-                        fromDate);
-            }
-        } catch (Exception e) {
-            log.warn(
-                    "Could not invalidate net worth snapshots for user {} after liability change from {}: {}",
-                    userId,
-                    fromDate,
-                    e.getMessage());
+        if (fromDate != null) {
+            netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
+                    userId, fromDate.withDayOfMonth(1), ReportingClock.today());
         }
     }
 

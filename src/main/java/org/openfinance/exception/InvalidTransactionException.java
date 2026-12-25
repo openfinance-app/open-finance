@@ -29,6 +29,10 @@ public class InvalidTransactionException extends RuntimeException implements Loc
     private final String messageKey;
     private final Object[] messageArgs;
 
+    public static InvalidTransactionException removal(String reason, String message) {
+        return new InvalidTransactionException(message, "error.removal." + reason);
+    }
+
     public static InvalidTransactionException invalidPropertyCapitalization() {
         return new InvalidTransactionException(
                 "Adding property cost requires a direct property payment; a value increase requires adding its cost",

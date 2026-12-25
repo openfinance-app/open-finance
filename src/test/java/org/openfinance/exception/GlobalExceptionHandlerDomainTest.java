@@ -111,6 +111,20 @@ class GlobalExceptionHandlerDomainTest {
     }
 
     @Test
+    void accountRemovalExplainsHowToKeepPaymentsInFrench() {
+        LocaleContextHolder.setLocale(Locale.FRENCH);
+        for (int count : new int[] {1, 3}) {
+            AccountHasTransactionsException ex =
+                    AccountHasTransactionsException.forAccount("Courant", count);
+            assertThat(handler.handleAccountHasTransactions(ex, request).getBody().getMessage())
+                    .contains(
+                            "Courant",
+                            count == 1 ? "1 transaction active." : "3 transactions actives.",
+                            "Clôturez le compte");
+        }
+    }
+
+    @Test
     @DisplayName(
             "File storage failures map to a generic localized 500 without leaking paths or causes")
     void fileStorageMapsToGeneric500() {

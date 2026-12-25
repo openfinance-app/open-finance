@@ -133,9 +133,19 @@ describe('Asset column labels', () => {
       .mockResolvedValue(undefined);
     renderWithProviders(<AssetList assets={[bitcoin]} onEdit={vi.fn()} onDelete={remove} />);
     await chooseRecordAction(/delete asset/i, 0);
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })
+      ).toBeEnabled()
+    );
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Reverse linked movements');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })
+      ).toBeEnabled()
+    );
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(remove).toHaveBeenNthCalledWith(2, bitcoin.id);
@@ -333,6 +343,11 @@ describe('Asset column labels', () => {
         <AssetList assets={[bitcoin]} onEdit={vi.fn()} onDelete={remove} onView={view} />
       );
       await chooseRecordAction(/delete asset/i, 1);
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })
+        ).toBeEnabled()
+      );
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         i18n.t('deleteError', { ns: 'assets' })
@@ -356,8 +371,9 @@ describe('Asset column labels', () => {
     renderWithProviders(<AssetList assets={[bitcoin]} onEdit={vi.fn()} onDelete={remove} />);
     await chooseRecordAction(/delete asset/i, 0);
     const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' });
+    await waitFor(() => expect(confirm).toBeEnabled());
     fireEvent.click(confirm);
-    expect(confirm).toBeDisabled();
+    await waitFor(() => expect(confirm).toBeDisabled());
     fireEvent.click(confirm);
     expect(remove).toHaveBeenCalledExactlyOnceWith(bitcoin.id);
     finish();

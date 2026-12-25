@@ -2969,23 +2969,11 @@ public class TransactionService {
         }
     }
 
-    /**
-     * Deletes all monthly net worth snapshots whose {@code snapshotDate < transactionDate}.
-     *
-     * <p>Why those snapshots? The backfill algorithm computes a historical balance at targetDate T
-     * by taking the current account balance and reversing every transaction whose {@code date > T}.
-     * So any transaction at date D is part of the reversal set for every snapshot where {@code
-     * snapshotDate < D}. When D changes (create, update, delete), those snapshots are stale and
-     * must be recomputed.
-     *
-     * <p>After deletion the existing auto-backfill logic in {@code
-     * DashboardController.getNetWorthHistory()} rebuilds the missing snapshots on the next chart
-     * request — completely transparent to the user.
-     */
+    /** The posting changes balances on its own date and later. Preserve earlier observations. */
     private void invalidateSnapshotsFor(Long userId, LocalDate transactionDate) {
         if (transactionDate == null || transactionDate.isAfter(ReportingClock.today())) return;
         netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
-                userId, transactionDate.withDayOfMonth(1), ReportingClock.today());
+                userId, transactionDate, ReportingClock.today());
     }
 
     // ========== Linked liability / property balance sync (Task 3) ==========

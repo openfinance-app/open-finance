@@ -55,7 +55,7 @@
     "createTitle": "Créer un compte",
     "close": {
       "title": "Clôturer le compte",
-      "description": "Êtes-vous sûr(e) de vouloir clôturer le compte « {{name}} » ? Les comptes clôturés n'apparaîtront plus dans les filtres actifs, mais leur historique de transactions sera conservé.",
+      "description": "Clôturer « {{name}} » ? Ses transactions, son solde et sa contribution à la valeur nette sont conservés. Vous pourrez le rouvrir ultérieurement.",
       "confirmText": "Clôturer le compte"
     },
     "reopen": {
@@ -64,11 +64,16 @@
       "confirmText": "Réouvrir le compte"
     },
     "delete": {
-      "title": "Supprimer définitivement le compte",
-      "description": "Êtes-vous sûr(e) de vouloir supprimer définitivement le compte « {{name}} » ? Toutes les transactions associées seront également supprimées. Cette action est irréversible.",
-      "confirmText": "Supprimer définitivement"
+      "title": "Supprimer le compte",
+      "description": "Supprimer « {{name}} » et recalculer la valeur nette depuis son ouverture ? Le compte ne doit contenir aucune transaction. Pour conserver son solde et son historique, clôturez-le.",
+      "confirmText": "Supprimer"
     },
-    "actionFailed": "Échec de l'opération"
+    "actionFailed": "Échec de l'opération",
+    "permanentDelete": {
+      "title": "Supprimer définitivement le compte",
+      "description": "Supprimer définitivement « {{name}} » et ses transactions ? Les virements affectent les deux comptes et la valeur nette sera recalculée depuis l’ouverture. L’historique des opérations ne permet pas d’annuler cette action. Clôturez le compte pour conserver son solde et son historique.",
+      "confirmText": "Supprimer définitivement"
+    }
   },
   "form": {
     "institution": "Établissement (Facultatif)",
@@ -229,6 +234,7 @@
   "actionFailed": {
     "close": "Impossible de clôturer ce compte. Réessayez.",
     "reopen": "Impossible de rouvrir ce compte. Réessayez.",
-    "permanent-delete": "Impossible de supprimer ce compte. Réessayez."
+    "permanent-delete": "Impossible de supprimer ce compte. Réessayez.",
+    "delete": "Impossible de supprimer ce compte. Réessayez."
   }
 }

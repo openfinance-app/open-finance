@@ -507,6 +507,7 @@ export default function BudgetsPage() {
         onOpenChange={open => !open && setDeletingBudgetId(null)}
         onConfirm={handleConfirmDelete}
         title={t('dialogs.delete.title')}
+        reversible
         description={t('dialogs.delete.description', { name: deletingBudgetName })}
         confirmText={t('dialogs.delete.confirmText')}
         variant="danger"

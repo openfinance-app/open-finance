@@ -253,7 +253,9 @@ export default function TransactionsPage() {
     }
   };
 
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const handleDelete = (transaction: Transaction) => {
+    setDeleteError(null);
     setDeletingTransaction(transaction);
   };
 
@@ -303,8 +305,27 @@ export default function TransactionsPage() {
     }
   };
 
+  const describeDeletion = (transaction: Transaction | null): string => {
+    if (
+      transaction?.splitParentId != null ||
+      transaction?.splits?.some(part => part.toAccountId != null)
+    )
+      return t('splitDetail.deletePayment', { date: formatDate(transaction.date) });
+    if (transaction?.transferId || transaction?.type === 'TRANSFER')
+      return t('dialogs.delete.transfer');
+    if (
+      transaction?.type === 'EXPENSE' &&
+      (transaction.realEstateId || transaction.assetId) &&
+      !transaction.movementType &&
+      transaction.investmentQuantity == null
+    )
+      return t('dialogs.delete.linked');
+    return t('dialogs.delete.description');
+  };
+
   const handleConfirmDelete = async () => {
-    if (!deletingTransaction) return;
+    if (!deletingTransaction || deleteTransaction.isPending) return;
+    setDeleteError(null);
 
     try {
       await deleteTransaction.mutateAsync(
@@ -312,7 +333,7 @@ export default function TransactionsPage() {
       );
       setDeletingTransaction(null);
     } catch (error) {
-      console.error('Failed to delete transaction:', error);
+      setDeleteError(apiErrorMessage(error, t('common:errors.deleteFailed')));
     }
   };
 
@@ -525,20 +546,20 @@ export default function TransactionsPage() {
         open={!!deletingTransaction}
         onOpenChange={open => !open && setDeletingTransaction(null)}
         onConfirm={handleConfirmDelete}
+        reversible
         title={t('dialogs.delete.title')}
-        description={
-          deletingTransaction?.splitParentId != null ||
-          deletingTransaction?.splits?.some(part => part.toAccountId != null)
-            ? t('splitDetail.deletePayment', {
-                date: formatDate(deletingTransaction.date),
-              })
-            : t('dialogs.delete.description')
-        }
+        description={describeDeletion(deletingTransaction)}
         confirmText={t('dialogs.delete.confirmText')}
         cancelText={t('form.cancel')}
         variant="danger"
         loading={deleteTransaction.isPending}
-      />
+      >
+        {deleteError && (
+          <p role="alert" className="text-sm text-error">
+            {deleteError}
+          </p>
+        )}
+      </ConfirmationDialog>
 
       {/* Transaction Detail Modal */}
       {detailTransaction && (

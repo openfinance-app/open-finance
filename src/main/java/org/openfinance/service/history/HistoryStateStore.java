@@ -470,8 +470,7 @@ public class HistoryStateStore {
             else update(change, target, current.rows().get(change.key()), redo, userId);
         }
         entityManager.clear();
-        // Only reconstructed points can be rebuilt. Preserve observed valuations across reversals.
-        jdbc.update("DELETE FROM net_worth WHERE user_id = ? AND reconstructed = TRUE", userId);
+        invalidateNetWorth(userId, changeSet);
         encryption.refreshSearchTokens(
                 userId,
                 EncryptionContext.getKey(),
@@ -483,6 +482,82 @@ public class HistoryStateStore {
                                         Collectors.mapping(
                                                 change -> Long.valueOf(change.id()),
                                                 Collectors.toSet()))));
+    }
+
+    /**
+     * Replaying financial changes must also remove observations that included different positions,
+     * booked cash or dated valuations. Keep earlier observations and unrelated metadata edits.
+     */
+    private void invalidateNetWorth(Long userId, HistoryChangeSet changes) {
+        String start =
+                changes.changes().stream()
+                        .map(this::firstAffectedDate)
+                        .filter(Objects::nonNull)
+                        .min(String::compareTo)
+                        .orElse(null);
+        if (start == null) {
+            jdbc.update("DELETE FROM net_worth WHERE user_id = ? AND reconstructed = TRUE", userId);
+        } else {
+            jdbc.update(
+                    "DELETE FROM net_worth WHERE user_id = ? AND (reconstructed = TRUE OR snapshot_date >= ?)",
+                    userId,
+                    start);
+        }
+    }
+
+    private String firstAffectedDate(Change change) {
+        String date =
+                switch (change.table()) {
+                    case "accounts" -> "opening_date";
+                    case "assets", "real_estate_properties" -> "purchase_date";
+                    case "liabilities" -> "start_date";
+                    case "transactions" -> "transaction_date";
+                    case "property_status_history",
+                            "physical_asset_valuations",
+                            "real_estate_value_history" -> "effective_date";
+                    default -> null;
+                };
+        if (date == null) return null;
+        Map<String, String> before = change.before();
+        Map<String, String> after = change.after();
+        if (before == null) return after.get(date);
+        if (after == null) return before.get(date);
+        if ("effective_date".equals(date)
+                || ("transaction_date".equals(date) && changedPosting(before, after))) {
+            return earlierDate(before.get(date), after.get(date));
+        }
+        if (!Objects.equals(before.get("deleted_date"), after.get("deleted_date"))) {
+            return earlierDate(before.get("deleted_date"), after.get("deleted_date"));
+        }
+        if (!Objects.equals(before.get("acquisition_type"), after.get("acquisition_type"))) {
+            return "PLANNED".equals(before.get("acquisition_type"))
+                    ? after.get(date)
+                    : before.get(date);
+        }
+        if (!Objects.equals(before.get(date), after.get(date)))
+            return earlierDate(before.get(date), after.get(date));
+        if (!Objects.equals(before.get("sold_date"), after.get("sold_date"))) {
+            return earlierDate(before.get("sold_date"), after.get("sold_date"));
+        }
+        return null;
+    }
+
+    private boolean changedPosting(Map<String, String> before, Map<String, String> after) {
+        return List.of(
+                        "is_deleted",
+                        "account_id",
+                        "transaction_type",
+                        "amount",
+                        "currency",
+                        "account_amount",
+                        "account_currency")
+                .stream()
+                .anyMatch(field -> !Objects.equals(before.get(field), after.get(field)));
+    }
+
+    private String earlierDate(String first, String second) {
+        if (first == null) return second;
+        return second == null || first.compareTo(second) < 0 ? first : second;
     }
 
     private void assertNoForeignReferences(HistoryChangeSet set, Long userId) {

@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.*;
  *   <li>GET /api/v1/real-estate - List all user properties (with optional filters)
  *   <li>GET /api/v1/real-estate/{id} - Get property by ID
  *   <li>PUT /api/v1/real-estate/{id} - Update property
- *   <li>DELETE /api/v1/real-estate/{id} - Delete property (soft delete)
+ *   <li>DELETE /api/v1/real-estate/{id} - Delete a mistaken property and its mirror
  *   <li>GET /api/v1/real-estate/{id}/equity - Calculate property equity
  *   <li>GET /api/v1/real-estate/{id}/roi - Calculate property ROI
  *   <li>PUT /api/v1/real-estate/{id}/value - Update property value estimate
@@ -185,7 +185,7 @@ public class RealEstateController {
      *
      * <ul>
      *   <li>propertyType (optional) - Filter by property type (RESIDENTIAL, COMMERCIAL, LAND, etc.)
-     *   <li>includeInactive (optional, default: false) - Include soft-deleted properties
+     *   <li>includeInactive (optional, default: false) - Include archived properties
      * </ul>
      *
      * <p><strong>Examples:</strong>
@@ -467,39 +467,29 @@ public class RealEstateController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Deletes a property (soft delete by setting isActive = false).
-     *
-     * <p>The property is not physically removed from the database but marked as inactive for
-     * historical tracking purposes. It will no longer appear in default listings or net worth
-     * calculations.
-     *
-     * <p><strong>Request Headers:</strong>
-     *
-     * <ul>
-     *   <li>Authorization: Bearer {jwt_token}
-     * </ul>
-     *
-     * <p><strong>Success Response:</strong>
-     *
-     * <ul>
-     *   <li>HTTP 204 No Content - Property successfully deleted
-     * </ul>
-     *
-     * <p><strong>Error Responses:</strong>
-     *
-     * <ul>
-     *   <li>HTTP 404 Not Found - Property not found or doesn't belong to user
-     * </ul>
-     *
-     * <p>Requirement REQ-2.16.1: Delete property (soft delete)
-     *
-     * <p>Requirement REQ-3.2: Authorization - verify ownership
-     *
-     * @param propertyId the property ID
-     * @param authentication Spring Security authentication object
-     * @return HTTP 204 No Content
-     */
+    public record ArchiveRequest(LocalDate date) {}
+
+    @PostMapping("/{id}/archive")
+    public ResponseEntity<Void> archive(
+            @PathVariable Long id,
+            @RequestBody(required = false) ArchiveRequest request,
+            Authentication authentication) {
+        realEstateService.setArchived(
+                id,
+                ControllerUtil.extractUserId(authentication),
+                true,
+                request == null ? null : request.date());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<Void> restore(@PathVariable Long id, Authentication authentication) {
+        realEstateService.setArchived(
+                id, ControllerUtil.extractUserId(authentication), false, null);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Remove an erroneous record and its history. Linked ledger movements block removal. */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProperty(
             @PathVariable("id") Long propertyId, Authentication authentication) {

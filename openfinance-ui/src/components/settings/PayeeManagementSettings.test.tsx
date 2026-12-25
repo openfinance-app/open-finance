@@ -258,7 +258,10 @@ describe('PayeeManagementSettings', () => {
   it('opens delete dialog', async () => {
     renderWithProviders(<PayeeManagementSettings />);
     await chooseRecordAction('Delete', 0, /actions for amazon/i);
-    await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
+    const dialog = await screen.findByRole('dialog', { name: /delete payee/i });
+    expect(dialog).toHaveTextContent(/Amazon.*Existing transactions will be kept/i);
+    expect(dialog).toHaveTextContent(/undo eligible deletions in Operation History/i);
+    expect(dialog).not.toHaveTextContent(/cannot be undone/i);
   });
 
   it('confirms delete and calls mutation', async () => {
@@ -266,7 +269,7 @@ describe('PayeeManagementSettings', () => {
     mockDeleteMutateAsync.mockResolvedValue({});
     renderWithProviders(<PayeeManagementSettings />);
     await chooseRecordAction('Delete', 0, /actions for amazon/i);
-    await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
+    expect(await screen.findByRole('dialog', { name: /delete payee/i })).toBeVisible();
     const confirmBtn = screen.getByRole('button', { name: /^delete$/i });
     await user.click(confirmBtn);
     await waitFor(() => expect(mockDeleteMutateAsync).toHaveBeenCalledWith(1));

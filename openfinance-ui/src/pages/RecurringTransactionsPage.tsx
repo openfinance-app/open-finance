@@ -521,6 +521,7 @@ export default function RecurringTransactionsPage() {
         open={!!deletingTransaction}
         onOpenChange={open => !open && setDeletingTransaction(null)}
         title={t('dialogs.delete.title')}
+        reversible
         description={t('dialogs.delete.description', {
           description: deletingTransaction?.description,
         })}

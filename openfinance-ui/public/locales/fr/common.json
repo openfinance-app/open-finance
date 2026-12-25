@@ -136,9 +136,10 @@
   },
   "confirmDialog": {
     "title": "Êtes-vous sûr ?",
-    "description": "Cette action est irréversible.",
+    "description": "Vérifiez les modifications avant de confirmer.",
     "confirm": "Confirmer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "undoHint": "Vous pouvez annuler les suppressions éligibles dans l’historique des opérations pendant 30 jours maximum."
   },
   "pagination": {
     "showing": "Affichage de",
@@ -248,7 +249,7 @@
   "aria": {
     "editAccount": "Modifier le compte",
     "closeAccount": "Fermer le compte",
-    "deleteAccount": "Supprimer le compte définitivement",
+    "deleteAccount": "Supprimer le compte",
     "editAsset": "Modifier l'actif",
     "deleteAsset": "Supprimer l'actif",
     "editBudget": "Modifier le budget",
@@ -336,16 +337,17 @@
       "isReconciled": "Rapproché"
     },
     "deleteDescription": {
-      "assets": "Supprimer les actifs sélectionnés. Les mouvements enregistrés sur ces actifs doivent parfois être supprimés au préalable.",
-      "accounts": "Supprimer définitivement les comptes sélectionnés et leurs transactions. Les virements liés affectent également le compte opposé. Les comptes avec des liens protégés ne peuvent pas être supprimés.",
-      "real-estate": "Supprimer les biens sélectionnés. Les liens avec des mouvements financiers doivent être résolus au préalable.",
-      "liabilities": "Supprimer les dettes sélectionnées. Les liens avec des paiements ou des financements doivent parfois être résolus au préalable.",
+      "assets": "Supprimer ces actifs et recalculer la valeur nette depuis leur acquisition. Les actifs avec des mouvements liés seront ignorés. Ouvrez chaque achat pour l’annuler individuellement.",
+      "accounts": "Supprimer les comptes sans transaction et recalculer la valeur nette depuis leur ouverture. Les comptes avec des transactions seront conservés.",
+      "real-estate": "Supprimer ces biens et leurs évaluations de l’historique de la valeur nette. Les biens avec des mouvements liés seront ignorés. Ouvrez chaque achat pour l’annuler individuellement.",
+      "liabilities": "Supprimer ces passifs et recalculer la valeur nette depuis leurs dates de début. Les dettes avec des paiements ou des déblocages liés seront ignorées.",
       "transactions": "Supprimer les transactions sélectionnées et annuler leur effet sur les soldes. Supprimer un côté d’un virement supprime les deux côtés, même si un seul est sélectionné.",
       "recurring-transactions": "Supprimer les échéanciers récurrents sélectionnés. Les transactions déjà générées sont conservées.",
       "payees": "Supprimer les tiers personnalisés sélectionnés. Les transactions existantes sont conservées.",
       "categories": "Supprimer les catégories sélectionnées. Les sous-catégories sélectionnées sont supprimées en premier. Les catégories encore utilisées par des transactions ou d’autres éléments ne peuvent pas être supprimées.",
       "transaction-rules": "Supprimer les règles sélectionnées. Elles ne seront plus appliquées aux prochaines transactions.",
-      "budgets": "Supprimer les budgets sélectionnés. Leurs transactions et catégories sont conservées."
+      "budgets": "Supprimer les budgets sélectionnés. Leurs transactions et catégories sont conservées.",
+      "permanentAccounts": "Supprimer définitivement ces comptes et leurs transactions. Les virements affectent les deux comptes. La valeur nette sera recalculée depuis l’ouverture. L’historique des opérations ne permet pas d’annuler cette action."
     },
     "editTitle_one": "Modifier {{count}} élément sélectionné",
     "editTitle_other": "Modifier les {{count}} éléments sélectionnés",
@@ -355,7 +357,8 @@
     "apply_other": "Appliquer à {{count}} éléments",
     "editShort": "Modifier",
     "deleteShort": "Supprimer ({{count}})",
-    "replaceTags": "Les étiquettes existantes seront remplacées."
+    "replaceTags": "Les étiquettes existantes seront remplacées.",
+    "deletePermanently": "Supprimer définitivement ({{count}})"
   },
   "amountFilter": {
     "compareIn": "Comparer les montants en",
@@ -455,5 +458,64 @@
     "source": "Source : {{source}}",
     "loadingShort": "Chargement du taux…",
     "unavailable": "Taux indisponible"
+  },
+  "ownership": {
+    "archive": "Archiver",
+    "restore": "Restaurer",
+    "sold": "Vendu",
+    "archiveTitle": {
+      "real-estate": "Archiver le bien",
+      "assets": "Archiver l’actif",
+      "liabilities": "Archiver le passif"
+    },
+    "restoreTitle": {
+      "real-estate": "Restaurer le bien",
+      "assets": "Restaurer l’actif",
+      "liabilities": "Restaurer le passif"
+    },
+    "archiveDescription": {
+      "real-estate": "Exclure « {{name}} » de la valeur nette à partir de la date choisie. Les valeurs antérieures, les paiements et les emprunts sont conservés. Aucune vente ne sera enregistrée.",
+      "assets": "Masquer « {{name}} » dans la liste des actifs détenus. Vous en restez propriétaire et sa valeur reste incluse dans la valeur nette.",
+      "liabilities": "Masquer « {{name}} » dans la liste des passifs actifs. Les paiements sont conservés et le capital restant dû reste inclus dans vos dettes.",
+      "plan": "Archiver le projet d’achat « {{name}} ». Vos soldes restent inchangés."
+    },
+    "restoreDescription": {
+      "real-estate": "Réintégrer « {{name}} » dans la valeur nette à partir d’aujourd’hui. Les dates antérieures restent inchangées.",
+      "assets": "Afficher à nouveau « {{name}} » dans la liste des actifs détenus. Sa valeur et son historique restent inchangés.",
+      "liabilities": "Afficher à nouveau « {{name}} » dans la liste des passifs actifs. Son solde et ses paiements restent inchangés.",
+      "plan": "Restaurer le projet d’achat « {{name}} ». Vos soldes restent inchangés."
+    },
+    "effectiveDate": "Date d’effet",
+    "undoPurchase": "Annuler l’achat",
+    "reviewPurchase": "Examiner l’achat",
+    "undoUnavailable": "L’annulation de l’achat est indisponible.",
+    "checking": "Vérification des paiements et du financement de « {{name}} »…",
+    "reviewFailed": "Impossible de vérifier les éléments liés. Réessayez.",
+    "retry": "Réessayer",
+    "cannotDelete": "Suppression bloquée",
+    "cannotUndo": "Vous ne pouvez plus annuler l’achat de « {{name}} » en une seule opération. Consultez l’historique des opérations.",
+    "blocked": {
+      "IMPORTED": "« {{name}} » provient d’un registre importé. Archivez-le pour conserver les écritures d’origine.",
+      "SOLD": "Une vente est enregistrée pour « {{name}} ». Annulez d’abord la vente pour corriger aussi l’encaissement.",
+      "PAYMENTS": "Des transactions sont liées à « {{name}} ». Traitez ces transactions avant la suppression.",
+      "FINANCING": "« {{name}} » est lié à un déblocage de fonds. Annulez le financement avant la suppression.",
+      "UNKNOWN": "Impossible de vérifier si « {{name}} » peut être supprimé. Réessayez."
+    },
+    "keepDebt": "L’emprunt reste dans vos dettes. Seul le lien avec cette fiche est supprimé.",
+    "removePlan": "Supprimer le projet d’achat « {{name}} » ? Vos soldes restent inchangés.",
+    "returnPlan": "Annuler l’achat de « {{name}} » et rétablir le projet initial ?",
+    "removePurchase": "Annuler l’achat de « {{name}} » et supprimer la fiche créée lors de l’achat ?",
+    "payment": {
+      "CREATED": "Supprimer le paiement et recréditer le compte débité.",
+      "LINKED": "Conserver la transaction bancaire d’origine et la dissocier de l’achat."
+    },
+    "financing": {
+      "NEW_LOAN": "Supprimer l’emprunt créé pour cet achat et annuler le déblocage des fonds.",
+      "EXISTING_LOAN_DRAW": "Annuler le déblocage de fonds sur l’emprunt existant. L’emprunt est conservé.",
+      "LINKED": "Conserver l’emprunt existant et le dissocier de l’achat."
+    },
+    "recalculate": "Recalculer les soldes et la valeur nette depuis la date d’achat.",
+    "keepPurchase": "Conserver l’achat",
+    "includeTransactions": "Supprimer aussi toutes les transactions définitivement"
   }
 }

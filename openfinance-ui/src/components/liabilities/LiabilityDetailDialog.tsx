@@ -1,5 +1,7 @@
+import { useArchiveAction } from '@/components/ownership/use-archive-action';
+import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { useState } from 'react';
-import { DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { DetailFooter, DetailAction, detailBodyClass } from '@/components/ui/DetailPanel';
 import { LiabilityDeleteDialog } from '@/components/liabilities/LiabilityDeleteDialog';
 import { SectionTab } from '@/components/ui/SectionTab';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -585,6 +587,7 @@ export function LiabilityDetailDialog({
   const { t } = useTranslation('liabilities');
   const { date: formatDate } = useDateFormatter();
   const { t: tc } = useTranslation('common');
+  const archive = useArchiveAction('liabilities', onClosed);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const detailScrollRef = useViewScroll(`liability:${liability?.id}:scroll`);
   const [activeTab, setActiveTab] = useViewState<DetailTab>(
@@ -782,7 +785,9 @@ export function LiabilityDetailDialog({
           }
           onDelete={onDelete ? () => setConfirmDelete(true) : undefined}
           deleteDisabled={liability.convertedFromAccountId != null}
+          ownershipActions={onDelete && <DetailAction action={archive.action(liability)} />}
         />
+        {archive.dialog && <ArchiveDialog {...archive.dialog} />}
         {confirmDelete && onDelete && (
           <LiabilityDeleteDialog
             liability={liability}

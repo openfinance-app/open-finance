@@ -50,6 +50,7 @@ import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.security.EncryptionContext;
 import org.openfinance.security.EncryptionService;
+import org.openfinance.util.ReportingClock;
 import org.springframework.data.domain.PageRequest;
 
 /** Unit tests for AccountService. */
@@ -92,6 +93,7 @@ class AccountServiceTest {
     @Mock private OperationHistoryService operationHistoryService;
 
     @Mock private SearchTokenService searchTokenService;
+    @Mock private org.openfinance.repository.AttachmentRepository attachmentRepository;
 
     @Mock private EncryptionProperties encryptionProperties;
 
@@ -428,7 +430,13 @@ class AccountServiceTest {
     @DisplayName("Should soft-delete account successfully when no transactions")
     void shouldSoftDeleteAccount() {
         Account existing =
-                Account.builder().id(7L).userId(3L).name("My Account").isActive(true).build();
+                Account.builder()
+                        .id(7L)
+                        .userId(3L)
+                        .name("My Account")
+                        .isActive(true)
+                        .openingDate(LocalDate.of(2024, 1, 1))
+                        .build();
         when(accountRepository.findByIdAndUserId(7L, 3L)).thenReturn(Optional.of(existing));
         when(transactionRepository.countByAccountId(7L)).thenReturn(0L);
         when(accountRepository.save(any(Account.class))).thenAnswer(i -> i.getArgument(0));
@@ -436,7 +444,10 @@ class AccountServiceTest {
         accountService.deleteAccount(7L, 3L);
 
         assertThat(existing.getIsActive()).isFalse();
-        assertThat(existing.getDeletedDate()).isEqualTo(java.time.LocalDate.now());
+        assertThat(existing.getDeletedDate()).isEqualTo(existing.getOpeningDate());
+        verify(netWorthRepository)
+                .deleteByUserIdAndSnapshotDateBetween(
+                        3L, existing.getOpeningDate(), ReportingClock.today());
         verify(accountRepository).save(existing);
         verify(transactionRepository).countByAccountId(7L);
     }
@@ -970,11 +981,42 @@ class AccountServiceTest {
     }
 
     @Test
+    @DisplayName("Deletion must not strand a holding or reverse part of a purchase")
+    void accountRemovalRequiresResolvingLinks() {
+        Account account = Account.builder().id(5L).userId(2L).build();
+        when(accountRepository.findByIdAndUserId(5L, 2L)).thenReturn(Optional.of(account));
+        when(assetRepository.findByUserIdAndAccountId(2L, 5L))
+                .thenReturn(List.of(org.openfinance.entity.Asset.builder().build()));
+        assertThatThrownBy(() -> accountService.deleteAccount(5L, 2L))
+                .isInstanceOf(org.openfinance.exception.InvalidTransactionException.class);
+        assertThatThrownBy(() -> accountService.permanentDeleteAccount(5L, 2L))
+                .isInstanceOf(org.openfinance.exception.InvalidTransactionException.class);
+        when(assetRepository.findByUserIdAndAccountId(2L, 5L)).thenReturn(List.of());
+        when(transactionRepository.findActiveForAccountDeletion(5L, 2L))
+                .thenReturn(
+                        List.of(
+                                org.openfinance.entity.Transaction.builder()
+                                        .realEstateId(3L)
+                                        .build()));
+        assertThatThrownBy(() -> accountService.permanentDeleteAccount(5L, 2L))
+                .isInstanceOf(org.openfinance.exception.InvalidTransactionException.class);
+        verify(accountRepository, org.mockito.Mockito.never()).delete(account);
+    }
+
+    @Test
     @DisplayName("Should handle permanent deletion of account with no transactions")
     void shouldHandlePermanentDeletionWithNoTransactions() {
         // Arrange
+        LocalDate opening = LocalDate.of(2024, 5, 1);
         Account accountToDelete =
-                Account.builder().id(15L).userId(1L).name("Test Account").isActive(true).build();
+                Account.builder()
+                        .id(15L)
+                        .userId(1L)
+                        .name("Test Account")
+                        .isActive(true)
+                        .openingDate(opening)
+                        .openingBalance(new BigDecimal("150"))
+                        .build();
 
         when(accountRepository.findByIdAndUserId(15L, 1L)).thenReturn(Optional.of(accountToDelete));
         when(transactionRepository.deleteAllByAccountIdIncludingDeleted(15L)).thenReturn(0);
@@ -986,6 +1028,8 @@ class AccountServiceTest {
         verify(accountRepository).findByIdAndUserId(15L, 1L);
         verify(transactionRepository).deleteAllByAccountIdIncludingDeleted(15L);
         verify(accountRepository).delete(accountToDelete);
+        verify(netWorthRepository)
+                .deleteByUserIdAndSnapshotDateBetween(1L, opening, ReportingClock.today());
     }
 
     @Test

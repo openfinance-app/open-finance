@@ -59,7 +59,7 @@ export type AssetValuationRequest =
   | { effectiveDate: string; valuationMode: 'MANUAL'; value: string }
   | { effectiveDate: string; valuationMode: 'AUTOMATIC' };
 
-export type AssetOwnershipStatus = 'OWNED' | 'PLANNED' | 'CLOSED';
+export type AssetOwnershipStatus = 'OWNED' | 'PLANNED' | 'CLOSED' | 'ARCHIVED';
 
 /**
  * Asset filters for search
@@ -91,6 +91,7 @@ export interface Asset {
   exactValues?: Record<string, string>;
   ownershipStatus?: AssetOwnershipStatus;
   soldDate?: string;
+  archivedOn?: string | null;
   saleTransactionId?: number;
   saleProceeds?: number;
   realizedGain?: number | null;

@@ -4,6 +4,7 @@
  *
  * Reusable confirmation dialog for destructive actions
  */
+import { useId, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,8 @@ interface ConfirmationDialogProps extends Pick<
   variant?: 'danger' | 'warning' | 'info';
   loading?: boolean;
   confirmDisabled?: boolean;
+  hideConfirm?: boolean;
+  reversible?: boolean;
   children?: import('react').ReactNode;
 }
 
@@ -44,10 +47,15 @@ export function ConfirmationDialog({
   variant = 'danger',
   loading = false,
   confirmDisabled = false,
+  hideConfirm = false,
+  reversible = false,
   onCloseAutoFocus,
   children,
 }: ConfirmationDialogProps) {
   const { t } = useTranslation('common');
+  const descriptionId = useId();
+  const undoId = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
   const resolvedCancelText = cancelText ?? t('cancel');
   const handleConfirm = () => {
     onConfirm();
@@ -61,35 +69,64 @@ export function ConfirmationDialog({
         if (!loading) onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="sm:max-w-[425px]" onCloseAutoFocus={onCloseAutoFocus}>
-        <DialogHeader>
-          <div className="flex items-center gap-3">
+      <DialogContent
+        className="sm:max-w-[425px]"
+        aria-describedby={reversible ? `${descriptionId} ${undoId}` : descriptionId}
+        onOpenAutoFocus={event => {
+          // A space or Enter after opening must not enable an optional permanent purge.
+          if (reversible && cancel.current && !cancel.current.disabled) {
+            event.preventDefault();
+            cancel.current.focus();
+          }
+        }}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogHeader className="px-0 text-start">
+          <div className="flex items-center gap-3 pe-6 [overflow-wrap:anywhere]">
             {variant === 'danger' && (
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/10">
                 <AlertTriangle className="h-5 w-5 text-red-500" />
               </div>
             )}
             {variant === 'warning' && (
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-yellow-500/10">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-500/10">
                 <AlertTriangle className="h-5 w-5 text-yellow-500" />
               </div>
             )}
             <DialogTitle>{title}</DialogTitle>
           </div>
-          <DialogDescription className="pt-2">{description}</DialogDescription>
+          <DialogDescription
+            id={descriptionId}
+            aria-live="polite"
+            className="pt-2 [overflow-wrap:anywhere]"
+          >
+            {description}
+          </DialogDescription>
         </DialogHeader>
         {children}
-        <DialogFooter className="mt-4">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={loading}>
+        {reversible && (
+          <p id={undoId} className="text-sm text-text-secondary">
+            {t('confirmDialog.undoHint')}
+          </p>
+        )}
+        <DialogFooter className="mt-2 flex-wrap [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal">
+          <Button
+            ref={cancel}
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            disabled={loading}
+          >
             {resolvedCancelText}
           </Button>
-          <Button
-            variant={variant === 'danger' ? 'danger' : 'primary'}
-            onClick={handleConfirm}
-            disabled={loading || confirmDisabled}
-          >
-            {loading ? t('loading') : confirmText}
-          </Button>
+          {!hideConfirm && (
+            <Button
+              variant={variant === 'danger' ? 'danger' : 'primary'}
+              onClick={handleConfirm}
+              disabled={loading || confirmDisabled}
+            >
+              {loading ? t('loading') : confirmText}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

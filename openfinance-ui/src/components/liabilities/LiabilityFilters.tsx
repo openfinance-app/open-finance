@@ -85,7 +85,7 @@ export function LiabilityFilters({ filters, onFiltersChange }: LiabilityFiltersP
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {' '}
           {/* Search keyword */}
           <div>
@@ -126,6 +126,26 @@ export function LiabilityFilters({ filters, onFiltersChange }: LiabilityFiltersP
               {liabilityTypes.map(type => (
                 <option key={type.value} value={type.value}>
                   {t(`types.${type.value}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="liability-status"
+              className="block text-sm font-medium text-text-primary mb-1.5"
+            >
+              {t('filterOptions.status')}
+            </label>
+            <select
+              id="liability-status"
+              value={filters.archiveStatus ?? 'active'}
+              onChange={e => handleChange('archiveStatus', e.target.value)}
+              className="w-full h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {(['active', 'archived', 'all'] as const).map(key => (
+                <option key={key} value={key}>
+                  {t(`filterOptions.${key}`)}
                 </option>
               ))}
             </select>

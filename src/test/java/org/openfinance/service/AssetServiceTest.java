@@ -85,6 +85,8 @@ class AssetServiceTest {
     @Mock private AssetPriceHistoryWriter priceHistory;
     @Mock private AssetValuationService valuations;
 
+    @Mock private OwnershipRemovalPolicy removalPolicy;
+
     @InjectMocks private AssetService assetService;
 
     private LocalDate purchaseDate;
@@ -535,10 +537,12 @@ class AssetServiceTest {
     @DisplayName("Should delete asset successfully")
     void shouldDeleteAssetSuccessfully() {
         // Arrange
+        LocalDate purchase = LocalDate.of(2024, 12, 25);
         Asset asset =
                 Asset.builder()
                         .id(1L)
                         .userId(1L)
+                        .purchaseDate(purchase)
                         .name("Apple Inc.")
                         .type(AssetType.STOCK)
                         .symbol("AAPL")
@@ -553,6 +557,8 @@ class AssetServiceTest {
         // Assert
         verify(assetRepository).findByIdAndUserId(1L, 1L);
         verify(assetRepository).delete(asset);
+        verify(netWorthRepository)
+                .deleteByUserIdAndSnapshotDateBetween(1L, purchase, LocalDate.now());
     }
 
     @Test

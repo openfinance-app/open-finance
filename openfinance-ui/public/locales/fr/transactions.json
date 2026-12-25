@@ -76,8 +76,10 @@
     "createTitle": "Créer une transaction",
     "delete": {
       "title": "Supprimer la transaction",
-      "description": "Cette action est irréversible. La transaction sera définitivement supprimée.",
-      "confirmText": "Supprimer"
+      "description": "Supprimer cette transaction et annuler son effet sur les soldes ?",
+      "confirmText": "Supprimer",
+      "transfer": "Supprimer les deux écritures de ce virement et mettre à jour le solde des deux comptes ?",
+      "linked": "Supprimer ce paiement et mettre à jour le solde du compte ? Le bien et son financement seront conservés. Pour annuler tout l’achat, ouvrez la fiche du bien et sélectionnez « Annuler l’achat » si cette option est disponible."
     }
   },
   "form": {

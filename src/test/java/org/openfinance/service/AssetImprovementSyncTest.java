@@ -122,6 +122,7 @@ class AssetImprovementSyncTest {
                         operationHistoryService,
                         searchTokenService,
                         org.mockito.Mockito.mock(AttachmentService.class),
+                        org.mockito.Mockito.mock(OwnershipRemovalPolicy.class),
                         defaultCurrencyProvider,
                         encryptionProperties,
                         helper);

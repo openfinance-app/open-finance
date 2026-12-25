@@ -14,6 +14,7 @@ export type LiabilityType =
   | 'OTHER';
 
 export interface Liability {
+  archivedOn?: string | null;
   exactValues?: Record<string, string>;
   id: number;
   name: string;
@@ -138,6 +139,7 @@ export interface LiabilityTotals {
 
 // UI Filter state
 export interface LiabilityFilters {
+  archiveStatus?: 'active' | 'archived' | 'all';
   recordId?: number;
   balanceMin?: number | string;
   balanceMax?: number | string;

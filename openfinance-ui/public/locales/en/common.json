@@ -136,9 +136,10 @@
   },
   "confirmDialog": {
     "title": "Are you sure?",
-    "description": "This action cannot be undone.",
+    "description": "Review the changes before confirming.",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "undoHint": "You can undo eligible deletions in Operation History for up to 30 days."
   },
   "pagination": {
     "showing": "Showing",
@@ -248,7 +249,7 @@
   "aria": {
     "editAccount": "Edit account",
     "closeAccount": "Close account",
-    "deleteAccount": "Delete account permanently",
+    "deleteAccount": "Delete account",
     "editAsset": "Edit asset",
     "deleteAsset": "Delete asset",
     "editBudget": "Edit budget",
@@ -336,16 +337,17 @@
       "isReconciled": "Reconciled"
     },
     "deleteDescription": {
-      "assets": "Delete the selected assets. Assets with recorded movements may need those movements removed first.",
-      "accounts": "Permanently delete the selected accounts and their transactions. Linked transfers also affect the other account. Accounts with protected links cannot be deleted.",
-      "real-estate": "Delete the selected properties. Properties with linked financial movements cannot be deleted until those links are resolved.",
-      "liabilities": "Delete the selected liabilities. Liabilities with linked payments or funding may need those links resolved first.",
+      "assets": "Delete these assets and recalculate net worth from acquisition. Assets with linked movements will be skipped. Review each purchase separately to undo it.",
+      "accounts": "Delete accounts without transactions and recalculate net worth from their opening dates. Accounts with transactions will be kept.",
+      "real-estate": "Delete these properties and their valuations from net worth history. Properties with linked movements will be skipped. Review each purchase separately to undo it.",
+      "liabilities": "Delete these liabilities and recalculate net worth from their start dates. Debts with linked payments or funding will be skipped.",
       "transactions": "Delete the selected transactions and reverse their balance effects. Deleting either side of a transfer deletes both sides, even if only one side is selected.",
       "recurring-transactions": "Delete the selected recurring schedules. Previously generated transactions are kept.",
       "payees": "Delete the selected custom payees. Existing transactions are kept.",
       "categories": "Delete the selected categories. Selected children are deleted first. Categories still used by transactions or other records cannot be deleted.",
       "transaction-rules": "Delete the selected rules. They will no longer be applied to future transactions.",
-      "budgets": "Delete the selected budgets. Their transactions and categories are kept."
+      "budgets": "Delete the selected budgets. Their transactions and categories are kept.",
+      "permanentAccounts": "Permanently delete these accounts and their transactions. Transfers affect both accounts. Net worth will be recalculated from opening. Operation History cannot undo this action."
     },
     "editTitle_one": "Edit {{count}} selected record",
     "editTitle_other": "Edit {{count}} selected records",
@@ -355,7 +357,8 @@
     "apply_other": "Apply to {{count}} records",
     "editShort": "Edit",
     "deleteShort": "Delete ({{count}})",
-    "replaceTags": "This replaces the existing tags."
+    "replaceTags": "This replaces the existing tags.",
+    "deletePermanently": "Delete permanently ({{count}})"
   },
   "amountFilter": {
     "compareIn": "Compare amounts in",
@@ -455,5 +458,64 @@
     "source": "Source: {{source}}",
     "loadingShort": "Loading rate...",
     "unavailable": "Rate unavailable"
+  },
+  "ownership": {
+    "archive": "Archive",
+    "restore": "Restore",
+    "sold": "Sold",
+    "archiveTitle": {
+      "real-estate": "Archive property",
+      "assets": "Archive asset",
+      "liabilities": "Archive liability"
+    },
+    "restoreTitle": {
+      "real-estate": "Restore property",
+      "assets": "Restore asset",
+      "liabilities": "Restore liability"
+    },
+    "archiveDescription": {
+      "real-estate": "Exclude “{{name}}” from net worth starting on the selected date. Earlier values, payments and loans stay on record. No sale is recorded.",
+      "assets": "Hide “{{name}}” from the active list. You still own this asset and its value stays in net worth.",
+      "liabilities": "Hide “{{name}}” from the active list. Its payments stay on record and the outstanding balance still counts toward your debt.",
+      "plan": "Move the purchase plan for “{{name}}” to the archive. Your balances stay the same."
+    },
+    "restoreDescription": {
+      "real-estate": "Include “{{name}}” in net worth again from today. Earlier dates stay unchanged.",
+      "assets": "Show “{{name}}” in the active list again. Its value and history stay the same.",
+      "liabilities": "Show “{{name}}” in the active list again. Its balance and payments stay the same.",
+      "plan": "Restore the purchase plan for “{{name}}”. Your balances stay the same."
+    },
+    "effectiveDate": "Effective date",
+    "undoPurchase": "Undo purchase",
+    "reviewPurchase": "Review purchase",
+    "undoUnavailable": "Purchase undo is unavailable.",
+    "checking": "Checking payments and financing for “{{name}}”…",
+    "reviewFailed": "Couldn’t check linked records. Try again.",
+    "retry": "Retry",
+    "cannotDelete": "Deletion blocked",
+    "cannotUndo": "“{{name}}” can no longer be reversed as a single purchase. Check Operation History for more details.",
+    "blocked": {
+      "IMPORTED": "“{{name}}” comes from an imported ledger. Archive it to preserve the original entries.",
+      "SOLD": "“{{name}}” has a recorded sale. Reverse the sale first to keep its proceeds in sync.",
+      "PAYMENTS": "“{{name}}” has linked transactions. Resolve those transactions before deleting it.",
+      "FINANCING": "“{{name}}” has a loan draw. Reverse the financing before deleting it.",
+      "UNKNOWN": "Couldn’t verify that “{{name}}” can be deleted. Try again."
+    },
+    "keepDebt": "The linked loan stays in your debts. Only its link to this record is removed.",
+    "removePlan": "Delete the purchase plan for “{{name}}”? Your balances stay the same.",
+    "returnPlan": "Undo the purchase of “{{name}}” and restore the original plan?",
+    "removePurchase": "Undo the purchase of “{{name}}” and remove the record it created?",
+    "payment": {
+      "CREATED": "Remove the purchase payment and restore the money to the paying account.",
+      "LINKED": "Keep the original bank transaction and remove its link to the purchase."
+    },
+    "financing": {
+      "NEW_LOAN": "Remove the loan created for this purchase and reverse its disbursement.",
+      "EXISTING_LOAN_DRAW": "Reverse the draw on the existing loan. The loan stays on record.",
+      "LINKED": "Keep the existing loan and remove its link to the purchase."
+    },
+    "recalculate": "Recalculate balances and net worth from the purchase date.",
+    "keepPurchase": "Keep purchase",
+    "includeTransactions": "Also delete all transactions permanently"
   }
 }

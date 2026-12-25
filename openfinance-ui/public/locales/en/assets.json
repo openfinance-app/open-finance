@@ -115,7 +115,7 @@
     "addSymbolForHistory": "Add a symbol to view price history",
     "deleteConfirm": {
       "title": "Delete Asset",
-      "message": "Are you sure you want to delete '{{name}}'? This action cannot be undone.",
+      "message": "Delete “{{name}}” and its valuations and attachments? Net worth will be recalculated from {{date}}.",
       "confirm": "Delete"
     }
   },
@@ -411,7 +411,8 @@
     "OWNED": "Owned",
     "PLANNED": "Planned",
     "CLOSED": "Sold / no holdings",
-    "ALL": "All statuses"
+    "ALL": "All statuses",
+    "ARCHIVED": "Archived"
   },
   "physicalDescription": "Manage your belongings, their value, costs and any linked loans.",
   "deleteError": "The asset could not be deleted. Try again.",

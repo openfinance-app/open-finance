@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -197,7 +197,12 @@ describe('Liability page state transitions', () => {
     expect(state.filters).toMatchObject({ page: 0, size: 50 });
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     filters({ balanceExact: '0' });
-    expect(state.filters).toEqual({ page: 0, size: 50, balanceExact: '0' });
+    expect(state.filters).toEqual({
+      page: 0,
+      size: 50,
+      balanceExact: '0',
+      archiveStatus: 'active',
+    });
     expect(JSON.parse(screen.getByLabelText('Summary inputs').textContent!)).toEqual({
       all: [1],
       matching: [],
@@ -219,6 +224,7 @@ describe('Liability page state transitions', () => {
       expect(state.filters).toEqual({
         page: 0,
         size: 20,
+        archiveStatus: 'active',
         sort: preserveSort ? 'name,asc' : 'createdAt,desc',
       });
     }

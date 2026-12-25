@@ -1,3 +1,5 @@
+import { useArchiveAction } from '@/components/ownership/use-archive-action';
+import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
@@ -46,6 +48,7 @@ export function LiabilityList({
   highlightedId,
 }: LiabilityListProps) {
   const today = useToday();
+  const archive = useArchiveAction('liabilities');
   const [deletingLiability, setDeletingLiability] = useState<Liability | null>(null);
   const { t: tc } = useTranslation('common');
   const { t } = useTranslation('liabilities');
@@ -132,7 +135,7 @@ export function LiabilityList({
                     />
                   )}
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary">
                         {onViewDetails ? (
                           <RecordTitleButton
@@ -153,6 +156,11 @@ export function LiabilityList({
                       <Badge variant={getLiabilityTypeBadgeVariant(liability.type)} size="sm">
                         {getLiabilityTypeName(liability.type)}
                       </Badge>
+                      {liability.archivedOn && (
+                        <Badge variant="default" size="sm">
+                          {t('archived')}
+                        </Badge>
+                      )}
                     </div>
                     {(liability.notes || liability.institution) && (
                       <p className="text-sm text-text-tertiary line-clamp-1">
@@ -174,6 +182,7 @@ export function LiabilityList({
                         icon: Pencil,
                         onSelect: () => onEdit(liability),
                       },
+                      archive.action(liability),
                       {
                         label: tc('aria.deleteLiability'),
                         icon: Trash2,
@@ -360,6 +369,7 @@ export function LiabilityList({
         })}
       </div>
 
+      {archive.dialog && <ArchiveDialog {...archive.dialog} />}
       {deletingLiability && (
         <LiabilityDeleteDialog
           liability={deletingLiability}

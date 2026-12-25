@@ -15,7 +15,7 @@
     "editTitle": "Modifier le passif",
     "createTitle": "Créer un passif",
     "deleteTitle": "Supprimer le passif",
-    "deleteDescription": "Êtes-vous sûr de vouloir supprimer « {{name}} » ? Cette action est irréversible.",
+    "deleteDescription": "Supprimer « {{name}} » et ses pièces jointes ? La valeur nette sera recalculée à partir du {{date}}. Traitez d’abord les paiements ou déblocages de fonds liés.",
     "deleteConfirm": "Supprimer"
   },
   "form": {
@@ -158,7 +158,11 @@
       "balanceLowHigh": "Solde (faible à élevé)",
       "interestHighLow": "Taux d'intérêt (élevé à faible)",
       "interestLowHigh": "Taux d'intérêt (faible à élevé)"
-    }
+    },
+    "status": "Statut",
+    "active": "Actifs",
+    "archived": "Archivés",
+    "all": "Tous les statuts"
   },
   "amortization": {
     "noSchedule": "L’estimation du remboursement est indisponible. Renseignez ou vérifiez les modalités de remboursement.",
@@ -467,5 +471,6 @@
   "wizard": {
     "next": "Suivant"
   },
-  "selectedLiability": "Passif sélectionné"
+  "selectedLiability": "Passif sélectionné",
+  "archived": "Archivé"
 }

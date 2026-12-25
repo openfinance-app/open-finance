@@ -37,7 +37,13 @@ export function PropertyAssetCard({
           </h4>
           {(asset.ownershipStatus === 'CLOSED' || asset.isActive === false) && (
             <Badge variant="default" size="sm">
-              {t(asset.ownershipStatus === 'CLOSED' ? 'ownership.sold' : 'inactive')}
+              {t(
+                asset.ownershipStatus === 'CLOSED'
+                  ? 'ownership.sold'
+                  : asset.ownershipStatus === 'ARCHIVED'
+                    ? 'statuses.ARCHIVED'
+                    : 'inactive'
+              )}
             </Badge>
           )}
           {planned && (

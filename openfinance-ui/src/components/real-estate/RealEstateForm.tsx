@@ -92,7 +92,6 @@ const propertySchema = (tv: (key: string) => string, today: string) =>
         .min(-180, tv('form.validation.longitudeRange'))
         .max(180, tv('form.validation.longitudeRange'))
         .optional(),
-      isActive: z.boolean().optional(),
     })
     .refine(data => data.acquisitionType !== 'PURCHASE' || Number(data.purchasePrice) > 0, {
       message: tv('form.validation.priceTooSmall'),
@@ -158,7 +157,6 @@ export function RealEstateForm({
           notes: property.notes || '',
           latitude: property.latitude ?? undefined,
           longitude: property.longitude ?? undefined,
-          isActive: property.isActive,
         }
       : {
           name: '',
@@ -174,7 +172,6 @@ export function RealEstateForm({
           notes: '',
           latitude: undefined,
           longitude: undefined,
-          isActive: true,
         },
   });
 
@@ -201,7 +198,7 @@ export function RealEstateForm({
       documents: property?.documents ?? null,
       latitude: data.latitude ?? null,
       longitude: data.longitude ?? null,
-      isActive: data.isActive !== undefined ? data.isActive : true,
+      isActive: property?.isActive ?? true,
     };
 
     try {
@@ -573,14 +570,6 @@ export function RealEstateForm({
           <FormFieldLinks control={control} name="notes" />
           {errors.notes && <p className="mt-1 text-sm text-error">{errors.notes.message}</p>}
         </div>
-
-        {/* Is Active Checkbox */}
-        {isEditing && (
-          <label className="flex items-center gap-2 text-sm text-text-primary">
-            <input id="isActive" type="checkbox" {...register('isActive')} />
-            {t('form.propertyIsActive')}
-          </label>
-        )}
       </OptionalDetails>
     </FinanceForm>
   );

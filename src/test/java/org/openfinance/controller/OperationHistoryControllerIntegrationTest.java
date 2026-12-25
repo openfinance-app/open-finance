@@ -634,7 +634,7 @@ class OperationHistoryControllerIntegrationTest {
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT deleted_date FROM accounts WHERE id = ?", String.class, id))
-                .isEqualTo(java.time.LocalDate.now().toString());
+                .isEqualTo(account.path("openingDate").asText());
         mockMvc.perform(
                         post("/api/v1/accounts/" + id + "/reopen")
                                 .header("Authorization", "Bearer " + authToken)

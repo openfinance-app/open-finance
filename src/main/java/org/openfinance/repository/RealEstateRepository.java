@@ -40,15 +40,21 @@ public interface RealEstateRepository
     @EntityGraph(attributePaths = {"mortgage"})
     List<RealEstateProperty> findByUserId(Long userId);
 
+    /** Older archives can retain ownership history after losing their linked asset. */
+    @Query(
+            "SELECT p.purchaseDate FROM RealEstateProperty p WHERE p.userId = :userId "
+                    + "AND p.assetId IS NULL AND p.acquisitionType <> org.openfinance.entity.AcquisitionType.PLANNED")
+    List<LocalDate> findUnlinkedOwnershipDates(@Param("userId") Long userId);
+
     /**
-     * Finds all active properties belonging to a specific user. Excludes soft-deleted properties.
+     * Finds all active properties belonging to a specific user. Excludes archived properties.
      *
      * <p>Used for displaying current property portfolio without historical records.
      *
      * <p>Requirement REQ-2.16.1: Users can view their active properties
      *
      * @param userId ID of the user
-     * @param isActive Whether the property is active (true) or soft-deleted (false)
+     * @param isActive Whether the property is active (true) or archived (false)
      * @return List of active properties owned by the user (may be empty)
      */
     @EntityGraph(attributePaths = {"mortgage"})
@@ -69,7 +75,7 @@ public interface RealEstateRepository
     List<RealEstateProperty> findByUserIdAndPropertyType(Long userId, PropertyType propertyType);
 
     /**
-     * Finds all active properties of a specific type for a user. Excludes soft-deleted properties.
+     * Finds all active properties of a specific type for a user. Excludes archived properties.
      *
      * <p>Useful for filtering portfolio by property type with active status.
      *
@@ -77,7 +83,7 @@ public interface RealEstateRepository
      *
      * @param userId ID of the user
      * @param propertyType Property type to filter by
-     * @param isActive Whether the property is active (true) or soft-deleted (false)
+     * @param isActive Whether the property is active (true) or archived (false)
      * @return List of active properties matching the type (may be empty)
      */
     @EntityGraph(attributePaths = {"mortgage"})
@@ -180,7 +186,7 @@ public interface RealEstateRepository
     long countByUserId(Long userId);
 
     /**
-     * Counts active properties for a user. Excludes soft-deleted properties.
+     * Counts active properties for a user. Excludes archived properties.
      *
      * @param userId User ID
      * @param isActive Whether to count active (true) or inactive (false) properties
@@ -265,8 +271,7 @@ public interface RealEstateRepository
     /**
      * Deletes a property by ID and user ID.
      *
-     * <p>This is a hard delete. For soft deletes, use the service layer method that sets {@code
-     * isActive} to false.
+     * <p>Use the service layer for user actions so ledger links and reports are handled together.
      *
      * <p>Authorization check: Only deletes if the property belongs to the user.
      *

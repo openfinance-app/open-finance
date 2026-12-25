@@ -8,6 +8,7 @@ import { getToday } from '@/utils/date';
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/services/apiClient';
+import { refreshAfterDeletion } from '@/hooks/useOwnershipRemoval';
 import i18next from 'i18next';
 import { buildEncryptionHeaders } from '@/utils/encryption';
 import { formatCurrency as sharedFormatCurrency } from '@/utils/currency';
@@ -61,6 +62,8 @@ export function useLiabilitiesPaged(
     queryFn: async () => {
       const params = new URLSearchParams();
       if (filters?.recordId) params.set('recordId', String(filters.recordId));
+      if (filters.archiveStatus && filters.archiveStatus !== 'all')
+        params.set('archived', String(filters.archiveStatus === 'archived'));
       params.append('page', String(fetchAll ? 0 : page));
       params.append('size', String(size));
       params.append('sort', sort);
@@ -226,15 +229,7 @@ export function useDeleteLiability() {
         headers: buildEncryptionHeaders(),
       });
     },
-    onSuccess: () => {
-      // Invalidate liabilities and dashboard queries
-      queryClient.invalidateQueries({ queryKey: ['liabilities'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['networth'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['assets'] });
-      queryClient.invalidateQueries({ queryKey: ['assetFinancing'] });
-    },
+    onSuccess: (_, id) => refreshAfterDeletion(queryClient, 'liabilities', id),
   });
 }
 

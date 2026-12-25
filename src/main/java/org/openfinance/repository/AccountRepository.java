@@ -53,8 +53,10 @@ public interface AccountRepository
             "SELECT a FROM Account a LEFT JOIN FETCH a.institution WHERE a.userId = :userId AND a.deletedDate IS NULL")
     List<Account> findByUserIdWithInstitution(@Param("userId") Long userId);
 
-    /** Dated reports also need deleted accounts and their institutions before deletion. */
-    @Query("SELECT a FROM Account a LEFT JOIN FETCH a.institution WHERE a.userId = :userId")
+    /** Legacy deletions may have a dated lifetime. Corrections effective from opening have none. */
+    @Query(
+            "SELECT a FROM Account a LEFT JOIN FETCH a.institution WHERE a.userId = :userId "
+                    + "AND (a.deletedDate IS NULL OR a.openingDate < a.deletedDate)")
     List<Account> findAllForHistoryWithInstitution(@Param("userId") Long userId);
 
     /**

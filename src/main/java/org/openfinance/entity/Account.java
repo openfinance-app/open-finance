@@ -204,7 +204,10 @@ public class Account {
     @Builder.Default
     private Boolean isActive = true;
 
-    /** Business date of soft deletion; null for both open and closed accounts. */
+    /**
+     * Date from which to omit this account. Corrections take effect on opening, closures leave it
+     * null.
+     */
     @Column(name = "deleted_date")
     private java.time.LocalDate deletedDate;
 

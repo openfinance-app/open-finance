@@ -473,7 +473,7 @@ class RealEstateControllerIntegrationTest {
     // === DELETE Tests ===
 
     @Test
-    @DisplayName("DELETE /api/v1/real-estate/{id} - delete property successfully (soft delete)")
+    @DisplayName("DELETE /api/v1/real-estate/{id} - remove the property from all lists")
     void shouldDeletePropertySuccessfully() throws Exception {
         Long propertyId =
                 createProperty("To Delete", PropertyType.RESIDENTIAL, "500000", "600000", true);
@@ -484,7 +484,7 @@ class RealEstateControllerIntegrationTest {
                                 .header("X-Encryption-Session", encKey))
                 .andExpect(status().isNoContent());
 
-        // Verify property is soft deleted (not in active list)
+        // The property should be absent even when archived entries are included.
         mockMvc.perform(
                         get("/api/v1/real-estate")
                                 .header("Authorization", "Bearer " + token)
@@ -492,15 +492,13 @@ class RealEstateControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
-        // But still exists with includeInactive=true
         mockMvc.perform(
                         get("/api/v1/real-estate")
                                 .header("Authorization", "Bearer " + token)
                                 .header("X-Encryption-Session", encKey)
                                 .param("includeInactive", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].isActive").value(false));
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
@@ -734,7 +732,7 @@ class RealEstateControllerIntegrationTest {
 
         if (!isActive) {
             mockMvc.perform(
-                            delete("/api/v1/real-estate/" + propertyId)
+                            post("/api/v1/real-estate/" + propertyId + "/archive")
                                     .header("Authorization", "Bearer " + token)
                                     .header("X-Encryption-Session", encKey))
                     .andExpect(status().isNoContent());

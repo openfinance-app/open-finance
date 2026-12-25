@@ -203,7 +203,7 @@ export function AssetFilters({ filters, onFiltersChange }: AssetFiltersProps) {
               onChange={event => handleChange('ownershipStatus', event.target.value)}
               className="w-full h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background transition-colors duration-150"
             >
-              {(['OWNED', 'PLANNED', 'CLOSED', ''] as const).map(status => (
+              {(['OWNED', 'PLANNED', 'CLOSED', 'ARCHIVED', ''] as const).map(status => (
                 <option key={status} value={status}>
                   {t(`statuses.${status || 'ALL'}`)}
                 </option>

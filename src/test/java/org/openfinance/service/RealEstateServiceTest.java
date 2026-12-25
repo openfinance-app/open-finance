@@ -88,6 +88,8 @@ class RealEstateServiceTest {
     private NetWorthRepository netWorthRepository;
 
     @Mock private OperationHistoryService operationHistoryService;
+    @Mock private OwnershipRemovalPolicy removalPolicy;
+    @Mock private AttachmentService attachmentService;
 
     @Mock private CurrencyRepository currencyRepository;
 
@@ -433,11 +435,12 @@ class RealEstateServiceTest {
         verify(realEstateRepository, never()).save(any());
     }
 
-    // ========== DELETE PROPERTY TESTS (SOFT DELETE) ==========
+    // ========== DELETE PROPERTY TESTS ==========
 
     @Test
-    @DisplayName("Should soft delete property successfully")
-    void shouldSoftDeletePropertySuccessfully() {
+    @DisplayName(
+            "Deleting an erroneous property removes its record and invalidates history from purchase")
+    void shouldDeletePropertyFromPurchase() {
         RealEstateProperty existing =
                 RealEstateProperty.builder()
                         .id(propertyId)
@@ -446,25 +449,20 @@ class RealEstateServiceTest {
                         .purchasePrice("500000")
                         .currentValue("600000")
                         .isActive(true)
+                        .purchaseDate(purchaseDate)
+                        .assetId(44L)
                         .build();
-
-        RealEstatePropertyResponse mappedResponse =
-                RealEstatePropertyResponse.builder()
-                        .id(propertyId)
-                        .userId(userId)
-                        .name("Property Name")
-                        .isActive(true)
-                        .build();
-
         when(realEstateRepository.findByIdAndUserId(propertyId, userId))
                 .thenReturn(Optional.of(existing));
-        when(realEstateMapper.toResponse(existing)).thenReturn(mappedResponse);
-
         realEstateService.deleteProperty(propertyId, userId);
-
-        assertThat(existing.isActive()).isFalse();
-        verify(realEstateRepository).findByIdAndUserId(propertyId, userId);
-        verify(realEstateRepository).save(existing);
+        verify(realEstateRepository).delete(existing);
+        verify(attachmentService)
+                .deleteEntityAttachments(
+                        org.openfinance.entity.EntityType.REAL_ESTATE, propertyId, userId);
+        verify(assetService).deletePropertyAsset(44L, userId);
+        verify(netWorthRepository)
+                .deleteByUserIdAndSnapshotDateBetween(
+                        userId, purchaseDate, org.openfinance.util.ReportingClock.today());
     }
 
     @Test

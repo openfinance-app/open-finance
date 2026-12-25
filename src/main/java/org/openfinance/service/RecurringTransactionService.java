@@ -284,8 +284,8 @@ public class RecurringTransactionService {
     /**
      * Deletes a recurring transaction.
      *
-     * <p>Hard delete (not soft delete). This removes the recurring transaction template
-     * permanently. Transactions already created from this template are not affected.
+     * <p>Deleting a template keeps the transactions it already generated. Operation History can
+     * restore eligible deletions.
      *
      * <p>Only the owner of the recurring transaction can delete it.
      *

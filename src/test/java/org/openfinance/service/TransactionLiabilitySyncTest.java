@@ -148,6 +148,8 @@ class TransactionLiabilitySyncTest {
                         realEstateMapper,
                         encryptionService,
                         assetService,
+                        org.mockito.Mockito.mock(OwnershipRemovalPolicy.class),
+                        org.mockito.Mockito.mock(AttachmentService.class),
                         org.mockito.Mockito.mock(AssetFinancingService.class),
                         transactionRepository,
                         userRepository,

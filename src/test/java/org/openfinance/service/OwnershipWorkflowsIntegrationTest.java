@@ -95,6 +95,10 @@ class OwnershipWorkflowsIntegrationTest extends AuditApiTestSupport {
         Map<String, Object> request = purchase(account, item("PURCHASE", "150"));
         request.put("plannedAssetId", plan.path("id").asLong());
         request.put("existingPaymentId", payment.path("id").asLong());
+        String path = "/assets/" + plan.path("id").asLong();
+        json("POST", path + "/archive", null, owner, 204);
+        json("POST", "/assets/purchase", request, owner, 400);
+        json("POST", path + "/restore", null, owner, 204);
         JsonNode result = json("POST", "/assets/purchase", request, owner, 201);
         assertThat(result.path("assetId").asLong()).isEqualTo(plan.path("id").asLong());
         money(json("GET", "/accounts/" + account, null, owner, 200), "balance", "850");
@@ -106,6 +110,23 @@ class OwnershipWorkflowsIntegrationTest extends AuditApiTestSupport {
                                 .path("acquisitionType")
                                 .asText())
                 .isEqualTo("PURCHASE");
+        JsonNode undo = json("GET", path + "/removal", null, owner, 200).path("purchase");
+        assertThat(undo.path("payment").asText()).isEqualTo("LINKED");
+        assertThat(undo.path("restoresPlan").asBoolean()).isTrue();
+        json("POST", "/history/" + undo.path("historyId").asLong() + "/undo", null, owner, 200);
+        assertThat(json("GET", path, null, owner, 200).path("acquisitionType").asText())
+                .isEqualTo("PLANNED");
+        assertThat(
+                        json(
+                                        "GET",
+                                        "/transactions/" + payment.path("id").asLong(),
+                                        null,
+                                        owner,
+                                        200)
+                                .path("assetId")
+                                .asLong())
+                .isZero();
+        money(json("GET", "/accounts/" + account, null, owner, 200), "balance", "850");
     }
 
     @Test

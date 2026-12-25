@@ -494,7 +494,8 @@ class PropertyConversionIntegrationTest extends AuditApiTestSupport {
         json("PUT", "/transactions/" + fixture.transaction(), tx, owner, 400);
         json("DELETE", "/transactions/" + fixture.transaction(), null, owner, 400);
         money(json("GET", "/assets/" + fixture.asset(), null, owner, 200), "totalValue", "1900");
-        json("DELETE", "/real-estate/" + property, null, owner, 204);
+        json("DELETE", "/real-estate/" + property, null, owner, 400);
+        json("POST", "/real-estate/" + property + "/archive", null, owner, 204);
         assertThat(count("assets")).isEqualTo(1);
         money(history(START.plusDays(25), START.plusDays(25)).get(0), "netWorth", "1650");
         money(history(LocalDate.now(), LocalDate.now()).get(0), "netWorth", "0");

@@ -33,6 +33,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
+import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { CategorySelect } from '@/components/ui/CategorySelect';
@@ -618,25 +619,17 @@ export function PayeeManagementSettings() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deletingPayee} onOpenChange={open => !open && setDeletingPayee(null)}>
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle>{t('deleteDialog.title')}</DialogTitle>
-          </DialogHeader>
-          <p className="text-text-secondary">
-            {t('deleteDialog.description', { name: deletingPayee?.name })}
-          </p>
-          <div className="flex justify-end gap-3 pt-4">
-            <Button variant="ghost" onClick={() => setDeletingPayee(null)}>
-              {t('deleteDialog.cancel')}
-            </Button>
-            <Button variant="destructive" onClick={handleDelete} isLoading={deletePayee.isPending}>
-              {t('deleteDialog.confirm')}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConfirmationDialog
+        open={!!deletingPayee}
+        onOpenChange={open => !open && setDeletingPayee(null)}
+        title={t('deleteDialog.title')}
+        description={t('deleteDialog.description', { name: deletingPayee?.name })}
+        confirmText={t('deleteDialog.confirm')}
+        cancelText={t('deleteDialog.cancel')}
+        onConfirm={handleDelete}
+        loading={deletePayee.isPending}
+        reversible
+      />
     </BulkSelection>
   );
 }

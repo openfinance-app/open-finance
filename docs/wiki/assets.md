@@ -28,6 +28,12 @@ Properties shown in the asset list open their property record for management.
 
 ---
 
+## Removing an item
+
+- **Delete** removes a mistaken asset and its valuations. Net worth is recalculated from the acquisition date. Resolve linked trades, payments or financing first. Use **Archive** to keep an imported holding and its ledger.
+- **Archive** hides the item from the active list. It keeps its value in net worth while you own it. To show it again, select **Filters → Status → Archived** and choose **Restore**. Restore an archived purchase plan before completing it. Record a sale when you sell an item.
+- **Undo purchase** reverses an eligible purchase, including its payment and financing. The confirmation explains what will be removed and what will stay. See [Operation History](history.md#undo-a-purchase).
+
 ## Asset Types
 
 | Type        | Examples                            |

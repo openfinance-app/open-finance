@@ -45,9 +45,14 @@ public interface LiabilityRepository extends JpaRepository<Liability, Long> {
      */
     @Query(
             "SELECT l FROM Liability l WHERE l.userId = :userId "
-                    + "AND (:type IS NULL OR l.type = :type)")
+                    + "AND (:type IS NULL OR l.type = :type) "
+                    + "AND (:archived IS NULL OR (:archived = true AND l.archivedOn IS NOT NULL) "
+                    + "OR (:archived = false AND l.archivedOn IS NULL))")
     Page<Liability> findByUserIdWithFilters(
-            @Param("userId") Long userId, @Param("type") LiabilityType type, Pageable pageable);
+            @Param("userId") Long userId,
+            @Param("type") LiabilityType type,
+            @Param("archived") Boolean archived,
+            Pageable pageable);
 
     /**
      * Fetch all liabilities for a user filtered only by type, without pagination. Used by the

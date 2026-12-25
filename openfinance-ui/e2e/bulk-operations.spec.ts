@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loginAs, registerWithRetry } from './helpers/auth';
+import en from '../public/locales/en/common.json' with { type: 'json' };
 
 test.setTimeout(180_000);
 
@@ -101,6 +102,7 @@ async function apply(page: Page, changes: Change[], succeeded: number, failed = 
 async function removeSelected(page: Page, count: number): Promise<void> {
   const name = `Delete selected (${count})`;
   await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText(en.confirmDialog.undoHint);
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(`${count} selected`, { exact: true })).toBeVisible();
@@ -479,9 +481,7 @@ test('bulk delete works in the remaining nine views and preserves dependencies',
     await select(page, pair.names);
     await removeSelected(page, 2);
     for (const record of pair.records) {
-      if (pair.resource === 'real-estate') {
-        expect((await api('GET', `/real-estate/${record.id}`)).isActive).toBe(false);
-      } else await api('GET', `/${pair.resource}/${record.id}`, undefined, 404);
+      await api('GET', `/${pair.resource}/${record.id}`, undefined, 404);
     }
   }
   const parent = await api('POST', '/categories', { name: 'Delete parent' });

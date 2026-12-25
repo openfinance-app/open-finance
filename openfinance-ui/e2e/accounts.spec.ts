@@ -196,7 +196,7 @@ test.describe('Account Management', () => {
 
     // Closing a dialog launched from a menu must release the page for the next action.
     await actions.click();
-    await page.getByRole('menuitem', { name: 'Delete account permanently', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Delete account', exact: true }).click();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(actions).toBeFocused();
     await page.getByRole('button', { name: accountName, exact: true }).click();

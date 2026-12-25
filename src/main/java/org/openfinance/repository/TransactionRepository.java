@@ -398,6 +398,10 @@ public interface TransactionRepository
     List<Transaction> findByAssetIdAndUserId(
             @Param("assetId") Long assetId, @Param("userId") Long userId);
 
+    boolean existsByAssetIdAndUserIdAndIsDeletedFalse(Long assetId, Long userId);
+
+    boolean existsByRealEstateIdAndUserIdAndIsDeletedFalse(Long realEstateId, Long userId);
+
     @Query(
             "SELECT t FROM Transaction t WHERE t.investmentImportAccountId = :accountId AND t.userId = :userId AND t.isDeleted = false")
     List<Transaction> findInvestmentCorrections(

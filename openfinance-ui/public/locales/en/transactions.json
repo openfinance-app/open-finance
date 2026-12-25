@@ -76,8 +76,10 @@
     "createTitle": "Create Transaction",
     "delete": {
       "title": "Delete Transaction",
-      "description": "This action is irreversible. The transaction will be permanently deleted.",
-      "confirmText": "Delete"
+      "description": "Delete this transaction and reverse its effect on balances?",
+      "confirmText": "Delete",
+      "transfer": "Delete both sides of this transfer and update both account balances?",
+      "linked": "Delete this payment and update the account balance? The linked asset and its financing stay on record. To reverse the entire purchase, open its details and choose Undo purchase if available."
     }
   },
   "form": {

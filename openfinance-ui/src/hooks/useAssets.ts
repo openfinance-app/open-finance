@@ -6,6 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/services/apiClient';
+import { refreshAfterDeletion } from '@/hooks/useOwnershipRemoval';
 import { DEFAULT_CURRENCY, formatCurrency } from '@/utils/currency';
 import i18next from 'i18next';
 import type { Asset, AssetRequest, AssetFilters } from '@/types/asset';
@@ -178,14 +179,7 @@ export function useDeleteAsset() {
         headers: buildEncryptionHeaders(),
       });
     },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['assets'] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-      ]);
-    },
+    onSuccess: (_, id) => refreshAfterDeletion(queryClient, 'assets', id),
   });
 }
 

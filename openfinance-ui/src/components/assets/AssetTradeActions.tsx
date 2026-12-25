@@ -25,7 +25,9 @@ export function AssetTradeActions({
   const property = asset.type === 'REAL_ESTATE';
   const financial = !physical && !property;
   const planned = asset.acquisitionType === 'PLANNED';
-  const canBuy = planned ? Boolean(onCompletePurchase) : financial && Boolean(asset.accountId);
+  const canBuy = planned
+    ? asset.ownershipStatus !== 'ARCHIVED' && Boolean(onCompletePurchase)
+    : financial && Boolean(asset.accountId);
   const canSell =
     !planned &&
     asset.ownershipStatus !== 'CLOSED' &&

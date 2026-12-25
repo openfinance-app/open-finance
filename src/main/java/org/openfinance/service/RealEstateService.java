@@ -65,7 +65,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>Creating new properties with encrypted sensitive fields
  *   <li>Updating existing properties
- *   <li>Deleting properties (soft delete via isActive flag)
+ *   <li>Correcting mistaken records and recording dated changes in ownership
  *   <li>Retrieving properties with decrypted data and calculated fields
  *   <li>Property equity calculations (value - mortgage balance)
  *   <li>Return on Investment (ROI) calculations
@@ -107,6 +107,8 @@ public class RealEstateService {
     private final RealEstateMapper realEstateMapper;
     private final EncryptionService encryptionService;
     private final AssetService assetService;
+    private final OwnershipRemovalPolicy removalPolicy;
+    private final AttachmentService attachmentService;
     private final AssetFinancingService assetFinancingService;
     private final org.openfinance.repository.TransactionRepository transactionRepository;
     private final UserRepository userRepository;
@@ -205,7 +207,7 @@ public class RealEstateService {
 
         // Save to database
         RealEstateProperty savedProperty = realEstateRepository.save(property);
-        if (!savedProperty.isActive()) recordOwnershipStatus(savedProperty);
+        if (!savedProperty.isActive()) recordOwnershipStatus(savedProperty, ReportingClock.today());
 
         // Sync with Assets module (Requirement: Real Estate appearing in Net Worth)
         try {
@@ -447,8 +449,9 @@ public class RealEstateService {
         }
         // Update entity fields (MapStruct will skip null values)
         realEstateMapper.updateEntityFromRequest(request, property);
-        property.setActive(request.isActive());
-        if (wasActive != property.isActive()) recordOwnershipStatus(property);
+        property.setActive(request.activeOrDefault(wasActive));
+        if (wasActive != property.isActive())
+            recordOwnershipStatus(property, ReportingClock.today());
         if (request.isMortgageIdPresent() || request.getMortgageId() != null) {
             property.setMortgageId(request.getMortgageId());
             property.setMortgage(null);
@@ -523,21 +526,7 @@ public class RealEstateService {
         return propUpdateResponse;
     }
 
-    /**
-     * Deletes a property (soft delete by setting isActive = false).
-     *
-     * <p>Only the property owner can delete the property. The property is not physically removed
-     * from the database but marked as inactive for historical tracking.
-     *
-     * <p>Requirement REQ-2.16.1: Delete (deactivate) property
-     *
-     * <p>Requirement REQ-3.2: Authorization check - verify property ownership
-     *
-     * @param propertyId the ID of the property to delete
-     * @param userId the ID of the user deleting the property (for authorization)
-     * @throws RealEstatePropertyNotFoundException if property not found or doesn't belong to user
-     * @throws IllegalArgumentException if propertyId or userId is null
-     */
+    /** Delete a mistaken entry across its full lifetime, including its owned mirror. */
     @Caching(
             evict = {
                 @CacheEvict(
@@ -563,56 +552,100 @@ public class RealEstateService {
             throw new IllegalArgumentException("User ID cannot be null");
         }
 
-        log.debug("Deleting property {}: userId={}", propertyId, userId);
+        RealEstateProperty property = requireProperty(propertyId, userId);
+        OwnershipRemovalPolicy.Block block = removalPolicy.propertyBlock(property);
+        if (block != null) block.reject();
 
-        // Fetch property and verify ownership
-        RealEstateProperty property =
-                realEstateRepository
-                        .findByIdAndUserId(propertyId, userId)
-                        .orElseThrow(
-                                () ->
-                                        RealEstatePropertyNotFoundException.byIdAndUser(
-                                                propertyId, userId));
-
-        RealEstatePropertyResponse snapshot = toResponseWithDecryption(property);
-        String label = snapshot.getName();
-
-        // Soft delete - set isActive to false
-        if (property.isActive()) {
-            property.setActive(false);
-            recordOwnershipStatus(property);
-        }
-        realEstateRepository.save(property);
+        Long assetId = property.getAssetId();
+        LocalDate start = property.getPurchaseDate();
+        attachmentService.deleteEntityAttachments(EntityType.REAL_ESTATE, propertyId, userId);
         searchTokenService.removeEntity("REAL_ESTATE", propertyId);
-
-        // Imported ledgers keep their linked asset and source identity when a property is archived.
-        boolean imported =
-                property.getAsset() != null && property.getAsset().getImportSource() != null;
-        if (property.getAssetId() != null && !imported) {
-            try {
-                assetService.deletePropertyAsset(property.getAssetId(), userId);
-                property.setAssetId(null); // Clear the link
-                realEstateRepository.save(property);
-            } catch (Exception e) {
-                log.error(
-                        "Failed to delete linked asset for real estate property {}: {}",
-                        propertyId,
-                        e.getMessage());
-            }
-        }
-
-        log.info("Property soft-deleted successfully: id={}, userId={}", propertyId, userId);
-        invalidateSnapshotsFrom(userId, ReportingClock.today());
-
-        // Record in operation history
+        realEstateRepository.delete(property);
+        // Release the mirror FK before removing the asset. A failure rolls back both deletions.
+        realEstateRepository.flush();
+        if (assetId != null) assetService.deletePropertyAsset(assetId, userId);
+        invalidateSnapshotsFrom(userId, start);
         operationHistoryService.record(
                 userId,
                 EntityType.REAL_ESTATE,
                 propertyId,
-                label,
+                property.getName(),
                 OperationType.DELETE,
-                snapshot,
+                (Object) null,
                 null);
+    }
+
+    private RealEstateProperty requireProperty(Long propertyId, Long userId) {
+        return realEstateRepository
+                .findByIdAndUserId(propertyId, userId)
+                .orElseThrow(
+                        () -> RealEstatePropertyNotFoundException.byIdAndUser(propertyId, userId));
+    }
+
+    @CacheEvict(
+            value = {
+                "dashboardSummary",
+                "netWorthSummary",
+                "networthAllocation",
+                "assetAllocation",
+                "portfolioPerformance"
+            },
+            allEntries = true)
+    @ReversibleOperation(
+            entity = EntityType.REAL_ESTATE,
+            operation = OperationType.UPDATE,
+            userArgument = 1,
+            idArgument = 0)
+    public void setArchived(Long propertyId, Long userId, boolean archived, LocalDate requested) {
+        RealEstateProperty property = requireProperty(propertyId, userId);
+        if (property.getSoldDate() != null)
+            throw InvalidTransactionException.removal(
+                    "SOLD", "A sold property cannot be archived or restored");
+        if (property.isActive() != archived) return;
+        LocalDate today = ReportingClock.today();
+        LocalDate date = requested == null ? today : requested;
+        LocalDate last =
+                propertyStatusHistoryRepository
+                        .findFirstByPropertyIdAndUserIdOrderByEffectiveDateDescIdDesc(
+                                propertyId, userId)
+                        .map(org.openfinance.entity.PropertyStatusHistory::getEffectiveDate)
+                        .orElse(null);
+        if (date.isAfter(today)
+                || (last != null && date.isBefore(last))
+                || (property.getAcquisitionType() != AcquisitionType.PLANNED
+                        && date.isBefore(property.getPurchaseDate()))) {
+            throw InvalidTransactionException.removal(
+                    "date",
+                    "Choose a date between the last ownership change or purchase and today");
+        }
+        if (!archived) restoreMirror(property, userId);
+        property.setActive(!archived);
+        recordOwnershipStatus(property, date);
+        realEstateRepository.save(property);
+        invalidateSnapshotsFrom(userId, date);
+    }
+
+    private void restoreMirror(RealEstateProperty property, Long userId) {
+        if (property.getMortgageId() != null
+                && realEstateRepository.findByMortgageId(property.getMortgageId()).stream()
+                        .anyMatch(
+                                other ->
+                                        other.isActive()
+                                                && !other.getId().equals(property.getId()))) {
+            throw InvalidTransactionException.removal(
+                    "mortgage", "This mortgage already has another active property");
+        }
+        // Older versions removed the mirror when the property was made inactive.
+        if (property.getAssetId() == null) {
+            RealEstatePropertyRequest request = new RealEstatePropertyRequest();
+            request.setName(property.getName());
+            request.setAddress(property.getAddress());
+            request.setPurchasePrice(new BigDecimal(property.getPurchasePrice()));
+            request.setCurrency(property.getCurrency());
+            request.setPurchaseDate(property.getPurchaseDate());
+            createLinkedAsset(userId, property, request);
+        }
+        indexPropertySearchTokens(property, property.getName(), property.getAddress());
     }
 
     /**
@@ -1685,10 +1718,12 @@ public class RealEstateService {
         response.setOwnershipStatus(
                 property.getSoldDate() != null
                         ? "CLOSED"
-                        : property.getAcquisitionType()
-                                        == org.openfinance.entity.AcquisitionType.PLANNED
-                                ? "PLANNED"
-                                : "OWNED");
+                        : !property.isActive()
+                                ? "ARCHIVED"
+                                : property.getAcquisitionType()
+                                                == org.openfinance.entity.AcquisitionType.PLANNED
+                                        ? "PLANNED"
+                                        : "OWNED");
 
         // Get fields (decrypted by JPA converter)
         response.setName(property.getName());
@@ -1891,36 +1926,21 @@ public class RealEstateService {
         return defaultCurrencyProvider.resolveForUser(userId);
     }
 
-    private void recordOwnershipStatus(RealEstateProperty property) {
+    private void recordOwnershipStatus(RealEstateProperty property, LocalDate date) {
         propertyStatusHistoryRepository.save(
                 org.openfinance.entity.PropertyStatusHistory.builder()
                         .propertyId(property.getId())
                         .userId(property.getUserId())
-                        .effectiveDate(ReportingClock.today())
+                        .effectiveDate(date)
                         .active(property.isActive())
                         .build());
     }
 
     /** Invalidates derived chart snapshots after a property write. */
     private void invalidateSnapshotsFrom(Long userId, LocalDate fromDate) {
-        if (fromDate == null) return;
-        try {
-            int deleted =
-                    netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
-                            userId, fromDate.withDayOfMonth(1), ReportingClock.today());
-            if (deleted > 0) {
-                log.debug(
-                        "Invalidated {} net worth snapshots for user {} (real estate change from {})",
-                        deleted,
-                        userId,
-                        fromDate);
-            }
-        } catch (Exception e) {
-            log.warn(
-                    "Could not invalidate net worth snapshots for user {} after real estate change from {}: {}",
-                    userId,
-                    fromDate,
-                    e.getMessage());
+        if (fromDate != null) {
+            netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
+                    userId, fromDate, ReportingClock.today());
         }
     }
 

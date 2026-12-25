@@ -161,13 +161,15 @@ Open-Finance automatically calculates your account balance based on the opening 
 
 ---
 
-## Closing & Reopening Accounts
+## Closing or deleting an account
 
-You can close an account without losing its history:
+Use the three-dot menu on the account.
 
-- **Close:** Open the account → **Edit** → set status to **Closed**. The account is hidden from active views, but all transactions are preserved.
-- **Reopen:** Edit the account again and set the status back to **Active**.
-- **Permanent delete:** Use **Delete Account** in the account menu. This removes the account and all its transactions permanently and cannot be undone.
+- **Close account** hides it from active views. Its balance still counts toward net worth, and all transactions stay on record. Filter by **Closed** and choose **Reopen account** to show it again.
+- **Delete account** corrects a mistake when the account has no transactions. It removes the opening balance from net worth from the opening date. Eligible deletions can be undone in [Operation History](history.md).
+- **Also delete all transactions permanently** opts into a separate purge. It removes the account and its transactions, affects both sides of transfers, and recalculates net worth. Operation History cannot reverse a purge. The same choice applies when deleting several accounts.
+
+Resolve linked holdings, payments and financing before removing their account.
 
 ---
 

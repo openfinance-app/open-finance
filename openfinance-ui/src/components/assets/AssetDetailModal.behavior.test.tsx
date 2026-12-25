@@ -187,6 +187,14 @@ describe('Asset details ownership and history boundaries', () => {
     );
   });
 
+  it('requires restoring an archived plan before completing the purchase', () => {
+    mount(
+      { acquisitionType: 'PLANNED', ownershipStatus: 'ARCHIVED' },
+      { onCompletePurchase: vi.fn() }
+    );
+    expect(screen.queryByRole('button', { name: 'Complete plan' })).not.toBeInTheDocument();
+  });
+
   it.each([undefined, 0, 100])(
     'gift performance distinguishes missing received value from %s',
     receivedValue => {
@@ -323,11 +331,12 @@ describe('Asset details ownership and history boundaries', () => {
     const confirmation = screen.getByRole('dialog', {
       name: i18n.t('assets:detail.deleteConfirm.title'),
     });
-    fireEvent.click(
-      within(confirmation).getByRole('button', {
-        name: i18n.t('assets:detail.deleteConfirm.confirm'),
-      })
-    );
+    const confirm = within(confirmation).getByRole('button', {
+      name: i18n.t('assets:detail.deleteConfirm.confirm'),
+    });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce());
     fireEvent.keyDown(confirmation, { key: 'Escape' });
     expect(confirmation).toBeInTheDocument();
     expect(close).not.toHaveBeenCalled();

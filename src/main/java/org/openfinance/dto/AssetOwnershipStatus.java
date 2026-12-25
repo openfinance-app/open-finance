@@ -4,5 +4,6 @@ package org.openfinance.dto;
 public enum AssetOwnershipStatus {
     OWNED,
     PLANNED,
-    CLOSED
+    CLOSED,
+    ARCHIVED
 }

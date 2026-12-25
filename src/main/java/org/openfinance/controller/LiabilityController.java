@@ -473,6 +473,22 @@ public class LiabilityController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/archive")
+    public ResponseEntity<Void> archiveLiability(
+            @PathVariable("id") Long id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        liabilityService.setArchived(id, user.getId(), true);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<Void> restoreLiability(
+            @PathVariable("id") Long id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        liabilityService.setArchived(id, user.getId(), false);
+        return ResponseEntity.noContent().build();
+    }
+
     /**
      * Calculates and returns the amortization schedule for a liability.
      *

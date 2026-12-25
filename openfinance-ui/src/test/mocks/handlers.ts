@@ -459,6 +459,9 @@ export const dashboardHandlers = [
   // These cards also mount in dashboard integration tests. Keep their requests
   // isolated from any running development server (which rejects the mock JWT).
   http.get(`${API_BASE_URL}/rss/finance`, () => HttpResponse.json([])),
+  http.get(`${API_BASE_URL}/real-estate/:id/removal`, () =>
+    HttpResponse.json({ canDelete: true, linkedDebt: false })
+  ),
   http.get(`${API_BASE_URL}/real-estate`, () => HttpResponse.json([])),
   http.get(`${API_BASE_URL}/dashboard/yearly-balance`, () =>
     HttpResponse.json({ years: [], netWorth: [], accounts: [], institutions: [], currency: 'USD' })
@@ -733,6 +736,9 @@ export const dashboardHandlers = [
 export const assetHandlers = [
   http.get(`${API_BASE_URL}/assets/:id/logo`, () => HttpResponse.json({ logo: null })),
   // Get all assets
+  http.get(`${API_BASE_URL}/assets/:id/removal`, () =>
+    HttpResponse.json({ canDelete: true, linkedDebt: false })
+  ),
   http.get(`${API_BASE_URL}/assets`, () => {
     return HttpResponse.json(mockAssets);
   }),

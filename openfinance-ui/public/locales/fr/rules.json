@@ -30,7 +30,7 @@
   "dialogs": {
     "delete": {
       "title": "Supprimer la règle",
-      "description": "Êtes-vous sûr(e) de vouloir supprimer la règle « {{name}} » ? Cette action est irréversible.",
+      "description": "Supprimer la règle « {{name}} » ? Elle ne s’appliquera plus aux futures transactions.",
       "confirmText": "Supprimer"
     }
   },

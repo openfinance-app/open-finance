@@ -410,9 +410,8 @@ public class AccountController {
     }
 
     /**
-     * Soft-deletes an account (sets isActive = false).
-     *
-     * <p>Soft deletion preserves historical data while hiding the account from active views.
+     * Removes an erroneous account from the opening date. Use close for an account whose balance
+     * and history should be retained.
      *
      * <p><strong>Request Headers:</strong>
      *

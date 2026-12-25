@@ -21,9 +21,9 @@ Operation History records supported financial changes across sessions. New actio
 | Transactions           | Create, Update, Delete, Split, Transfer edits |
 | Accounts               | Create, Update, Delete, Close, Reopen |
 | Budgets                | Create, Update, Delete         |
-| Assets                 | Create, Update, Delete         |
-| Liabilities            | Create, Update, Delete, Draws, Tranches, Financing links |
-| Real Estate            | Create, Update, Delete         |
+| Assets                 | Create, Update, Delete, Archive, Restore, Purchase |
+| Liabilities            | Create, Update, Delete, Archive, Restore, Draws, Tranches, Financing links |
+| Real Estate            | Create, Update, Delete, Archive, Restore, Purchase |
 | Categories             | Create, Update, Delete         |
 | Payees                 | Create, Update, Delete         |
 | Recurring Transactions | Create, Update, Delete, Pause, Resume, Post occurrence |
@@ -58,6 +58,18 @@ To undo a recent action, find it in the history list and click **Undo**. This re
 - Older entries without complete restoration data are read-only.
 
 ---
+
+## Undo a purchase
+
+Open the property or asset and choose **Undo purchase**. If **Delete** is blocked by a payment or financing, **Review purchase** opens the same confirmation when the purchase is eligible. Reviewing it changes nothing.
+
+The confirmation lists the effects of reversing the original operation.
+
+- A new item is removed. An item purchased from a plan returns to that plan.
+- Payments created with the purchase are reversed. A bank transaction that already existed is kept and unlinked.
+- A loan created with the purchase is removed. A new draw on an existing loan is reversed. If the purchase used money already received, the original loan and receipt stay on record.
+
+Balances and net worth are recalculated. The same 30-day limit and checks for later changes apply. To put the purchase back, use **Redo** on the original entry.
 
 ## Redo
 

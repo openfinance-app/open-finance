@@ -12,6 +12,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { refreshPropertyValues } from '@/hooks/use-property-market';
 import { resolveEncryptionEnabled, useSecurityConfig } from '@/hooks/useSecurityConfig';
 import apiClient from '@/services/apiClient';
+import { refreshAfterDeletion } from '@/hooks/useOwnershipRemoval';
 import type {
   RealEstateProperty,
   RealEstatePropertyRequest,
@@ -208,7 +209,7 @@ async function updateProperty(
 }
 
 /**
- * Delete a property (soft delete - sets isActive = false)
+ * Remove a mistaken property and recalculate net worth from acquisition.
  */
 async function deleteProperty(id: number, encryptionEnabled: boolean): Promise<void> {
   await apiClient.delete(`${API_BASE_URL}/${id}`, {
@@ -413,7 +414,7 @@ export function useDeleteProperty() {
 
   return useMutation({
     mutationFn: (id: number) => deleteProperty(id, encryptionEnabled),
-    onSuccess: () => refreshPropertyValues(queryClient),
+    onSuccess: (_, id) => refreshAfterDeletion(queryClient, 'real-estate', id),
   });
 }
 

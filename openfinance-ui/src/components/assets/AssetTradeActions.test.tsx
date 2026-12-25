@@ -60,6 +60,20 @@ describe('asset actions', () => {
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+  it('keeps the completion action off archived plans', () => {
+    renderWithProviders(
+      <AssetTradeActions
+        asset={{
+          ...holding,
+          type: 'VEHICLE',
+          acquisitionType: 'PLANNED',
+          ownershipStatus: 'ARCHIVED',
+        }}
+        onCompletePurchase={vi.fn()}
+      />
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
   it('routes a planned purchase through the existing completion flow', async () => {
     const complete = vi.fn();
     const plan = { ...holding, type: 'VEHICLE', acquisitionType: 'PLANNED' } as Asset;

@@ -1,5 +1,8 @@
+import { useArchiveAction } from '@/components/ownership/use-archive-action';
+import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
+import { UndoPurchaseButton } from '@/components/ownership/OwnershipRemovalDialog';
 import { useState } from 'react';
-import { DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { DetailFooter, DetailAction, detailBodyClass } from '@/components/ui/DetailPanel';
 import { PropertyDeleteDialog } from '@/components/real-estate/PropertyDeleteDialog';
 import { SectionTab } from '@/components/ui/SectionTab';
 import { LinkedText } from '@/components/ui/LinkedText';
@@ -95,7 +98,8 @@ export function PropertyDetailView({
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const { t } = useTranslation('realEstate');
   const { t: tc } = useTranslation('common');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const archive = useArchiveAction('real-estate', onClosed);
+  const [removal, setRemoval] = useState<'delete' | 'undo' | null>(null);
   const { date: formatDate } = useDateFormatter();
   const detailScrollRef = useViewScroll(`property:${propertyId}:scroll`);
   const [selectedTab, setActiveTab] = useViewState<TabType>(
@@ -175,7 +179,7 @@ export function PropertyDetailView({
                       </div>
                       {!property.isActive && (
                         <div className="inline-flex items-center px-2 py-1 rounded-md bg-surface-elevated text-text-muted text-xs font-medium border border-border">
-                          {t('card.inactive')}
+                          {property.soldDate ? tc('ownership.sold') : t('card.inactive')}
                         </div>
                       )}
                     </div>
@@ -925,12 +929,24 @@ export function PropertyDetailView({
               <DetailFooter
                 onClose={onClose}
                 onEdit={onEdit ? () => onEdit(property) : undefined}
-                onDelete={() => setConfirmDelete(true)}
+                onDelete={() => setRemoval('delete')}
+                ownershipActions={
+                  <>
+                    <DetailAction action={archive.action(property)} />
+                    <UndoPurchaseButton
+                      resource="real-estate"
+                      item={property}
+                      onSelect={() => setRemoval('undo')}
+                    />
+                  </>
+                }
               />
-              {confirmDelete && (
+              {archive.dialog && <ArchiveDialog {...archive.dialog} />}
+              {removal && (
                 <PropertyDeleteDialog
                   property={property}
-                  onCancel={() => setConfirmDelete(false)}
+                  undoPurchase={removal === 'undo'}
+                  onCancel={() => setRemoval(null)}
                   onDeleted={onClosed}
                 />
               )}

@@ -15,7 +15,7 @@
     "editTitle": "Edit Liability",
     "createTitle": "Create Liability",
     "deleteTitle": "Delete Liability",
-    "deleteDescription": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
+    "deleteDescription": "Delete “{{name}}” and its attachments? Net worth will be recalculated from {{date}}. Linked payments or loan draws must be resolved first.",
     "deleteConfirm": "Delete"
   },
   "form": {
@@ -158,7 +158,11 @@
       "balanceLowHigh": "Balance (Low to High)",
       "interestHighLow": "Interest Rate (High to Low)",
       "interestLowHigh": "Interest Rate (Low to High)"
-    }
+    },
+    "status": "Status",
+    "active": "Active",
+    "archived": "Archived",
+    "all": "All statuses"
   },
   "amortization": {
     "noSchedule": "A payoff estimate is unavailable. Add or review the repayment terms.",
@@ -467,5 +471,6 @@
   "wizard": {
     "next": "Next"
   },
-  "selectedLiability": "Selected liability"
+  "selectedLiability": "Selected liability",
+  "archived": "Archived"
 }

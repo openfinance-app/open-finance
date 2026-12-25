@@ -294,9 +294,9 @@ public class BudgetController {
     }
 
     /**
-     * Deletes a budget (hard delete).
+     * Deletes a budget and keeps its transactions and categories.
      *
-     * <p>The budget is permanently removed from the database.
+     * <p>Operation History can undo eligible deletions.
      *
      * <p><strong>Request Headers:</strong>
      *

@@ -1,3 +1,5 @@
+import { useArchiveAction } from '@/components/ownership/use-archive-action';
+import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { decimalValue } from '@/utils/exact-decimal';
@@ -44,6 +46,7 @@ function getPropertyTypeIcon(type: string): React.ReactNode {
 }
 
 export function PropertyCard({ property, onEdit, onView, isHighlighted }: PropertyCardProps) {
+  const archive = useArchiveAction('real-estate');
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const {
     convert: convertNumber,
@@ -124,6 +127,7 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
               name={property.name}
               actions={[
                 { label: tc('aria.editProperty'), icon: Edit2, onSelect: () => onEdit(property) },
+                archive.action(property),
                 {
                   label: tc('aria.deleteProperty'),
                   icon: Trash2,
@@ -282,11 +286,12 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
         {/* Inactive Badge */}
         {!property.isActive && (
           <div className="mt-3 inline-flex items-center px-2 py-1 rounded-md bg-surface-elevated text-text-muted text-xs font-medium">
-            {t('card.inactive')}
+            {property.soldDate ? tc('ownership.sold') : t('card.inactive')}
           </div>
         )}
       </Card>
 
+      {archive.dialog && <ArchiveDialog {...archive.dialog} />}
       {showDeleteDialog && (
         <PropertyDeleteDialog
           property={property}

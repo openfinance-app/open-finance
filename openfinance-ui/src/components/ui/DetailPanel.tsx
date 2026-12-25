@@ -1,3 +1,4 @@
+import type { RecordAction } from '@/components/ui/RecordActionsMenu';
 import type { AnimationEventHandler, ReactNode } from 'react';
 import { Edit, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -70,6 +71,7 @@ interface DetailFooterProps {
   onClose: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  ownershipActions?: ReactNode;
   deleteDisabled?: boolean;
   editDisabled?: boolean;
   editHint?: string;
@@ -80,41 +82,82 @@ export function DetailFooter({
   onClose,
   onEdit,
   onDelete,
+  ownershipActions,
   deleteDisabled,
   editDisabled,
   editHint,
 }: DetailFooterProps) {
   const { t } = useTranslation('common');
+  const compact = !!ownershipActions && 'max-[410px]:size-11 max-[410px]:p-0';
   return (
-    <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3 sm:gap-3 sm:px-6 [@media(max-height:480px)]:py-1">
-      {onDelete && (
-        <Button
-          type="button"
-          variant="danger-ghost"
-          className="mr-auto gap-2 max-sm:size-11 max-sm:p-0"
-          disabled={deleteDisabled}
-          onClick={onDelete}
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">{t('delete')}</span>
-        </Button>
+    <footer className="flex flex-wrap shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3 sm:gap-3 sm:px-6 [@media(max-height:480px)]:py-1">
+      {(onDelete || ownershipActions) && (
+        <div className="mr-auto flex flex-wrap items-center gap-1">
+          {onDelete && (
+            <Button
+              type="button"
+              variant="danger-ghost"
+              className="gap-2 max-sm:size-11 max-sm:p-0"
+              aria-haspopup="dialog"
+              title={t('delete')}
+              disabled={deleteDisabled}
+              onClick={onDelete}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">{t('delete')}</span>
+            </Button>
+          )}
+          {ownershipActions}
+        </div>
       )}
-      <Button type="button" variant="secondary" className="shrink-0 max-sm:px-3" onClick={onClose}>
-        {t('close')}
+      <Button
+        type="button"
+        variant="secondary"
+        className={cn('shrink-0 max-sm:px-3', compact)}
+        onClick={onClose}
+        title={t('close')}
+      >
+        {ownershipActions && <X className="size-4 min-[410px]:hidden" aria-hidden="true" />}
+        <span className={ownershipActions ? 'max-[410px]:sr-only' : undefined}>{t('close')}</span>
       </Button>
       {onEdit && (
         <Button
           type="button"
           variant="primary"
-          className="min-w-0 max-sm:px-3"
+          className={cn('min-w-0 max-sm:px-3', compact)}
+          title={t('edit')}
           onClick={onEdit}
           disabled={editDisabled}
         >
-          <Edit className="mr-2 size-4 max-sm:hidden" aria-hidden="true" />
-          {t('edit')}
+          <Edit
+            className={cn(
+              'size-4 sm:mr-2',
+              ownershipActions ? 'min-[410px]:max-sm:hidden' : 'max-sm:hidden'
+            )}
+            aria-hidden="true"
+          />
+          <span className={ownershipActions ? 'max-[410px]:sr-only' : undefined}>{t('edit')}</span>
         </Button>
       )}
       {editHint && <HelpTooltip text={editHint} />}
     </footer>
+  );
+}
+
+export function DetailAction({ action }: { action?: RecordAction }) {
+  if (!action) return null;
+  const { icon: Icon, label, onSelect } = action;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-haspopup="dialog"
+      className="gap-2 max-md:size-11 max-md:p-0"
+      title={label}
+      onClick={onSelect}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+      <span className="max-md:sr-only">{label}</span>
+    </Button>
   );
 }

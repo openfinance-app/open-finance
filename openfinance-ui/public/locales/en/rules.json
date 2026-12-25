@@ -30,7 +30,7 @@
   "dialogs": {
     "delete": {
       "title": "Delete Rule",
-      "description": "Are you sure you want to delete the rule \"{{name}}\"? This action cannot be undone.",
+      "description": "Delete the rule “{{name}}”? It will stop applying to future transactions.",
       "confirmText": "Delete"
     }
   },

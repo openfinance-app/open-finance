@@ -16,6 +16,7 @@ import { FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
 const close = vi.fn();
 const reopen = vi.fn();
 const remove = vi.fn();
+const purge = vi.fn();
 const create = vi.fn();
 const update = vi.fn();
 let accounts: Account[];
@@ -33,7 +34,8 @@ vi.mock('@/hooks/useAccounts', () => ({
   useUpdateAccount: () => ({ mutateAsync: update, isPending: false }),
   useCloseAccount: () => ({ mutateAsync: close, isPending: closePending }),
   useReopenAccount: () => ({ mutateAsync: reopen, isPending: false }),
-  usePermanentDeleteAccount: () => ({ mutateAsync: remove, isPending: false }),
+  useDeleteAccount: () => ({ mutateAsync: remove, isPending: false }),
+  usePermanentDeleteAccount: () => ({ mutateAsync: purge, isPending: false }),
 }));
 vi.mock('@/components/accounts/AccountCard', () => ({
   AccountCard: ({
@@ -105,14 +107,19 @@ vi.mock('@/components/ConfirmationDialog', () => ({
     description,
     onConfirm,
     onOpenChange,
+    children,
+    hideConfirm,
     loading,
   }: ComponentProps<typeof ConfirmationDialog>) =>
     open ? (
       <section aria-label={title}>
         <p>{description}</p>
-        <button disabled={loading} onClick={onConfirm}>
-          Confirm action
-        </button>
+        {children}
+        {!hideConfirm && (
+          <button disabled={loading} onClick={onConfirm}>
+            Confirm action
+          </button>
+        )}
         <button onClick={() => onOpenChange(false)}>Cancel action</button>
       </section>
     ) : null,
@@ -343,7 +350,8 @@ describe('account page decisions', () => {
       );
       await user.click(screen.getByRole('button', { name: 'Confirm action' }));
       await screen.findByText(new RegExp(`Failed to ${action} account`));
-      await user.click(screen.getByRole('button', { name: 'Confirm action' }));
+      expect(screen.queryByRole('button', { name: 'Confirm action' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Cancel action' }));
       expect(mutation).toHaveBeenCalledExactlyOnceWith(1);
       expect(screen.queryByRole('region', { name: 'Action Failed' })).not.toBeInTheDocument();
     }
@@ -367,6 +375,24 @@ describe('account page decisions', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm action' }));
     expect(await screen.findByText(new RegExp(String(message)))).toBeInTheDocument();
     expect(screen.queryByText(/status code 502|Network failure/)).not.toBeInTheDocument();
+  });
+
+  it('only purges an account and transactions after explicit opt-in', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AccountsPage />);
+    const open = screen.getByRole('button', { name: 'Delete Account 1' });
+    await user.click(open);
+    const option = () => screen.getByRole('checkbox', { name: /all transactions permanently/i });
+    expect(option()).not.toBeChecked();
+    await user.click(option());
+    expect(screen.getByText(/Operation History cannot undo/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Cancel action' }));
+    await user.click(open);
+    expect(option()).not.toBeChecked();
+    await user.click(option());
+    await user.click(screen.getByRole('button', { name: 'Confirm action' }));
+    expect(purge).toHaveBeenCalledExactlyOnceWith(1);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('cancels a destructive action without sending a request', async () => {

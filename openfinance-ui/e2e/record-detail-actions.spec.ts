@@ -126,6 +126,7 @@ for (const language of ['en', 'fr'] as const) {
 
         await open();
         await button(labels.delete).click();
+        await expect(page.getByText(labels.confirmDialog.undoHint, { exact: true })).toBeVisible();
         const cancel = page.getByRole('button', { name: labels.cancel, exact: true }).last();
         await expect(cancel).toBeVisible();
         await cancel.click();

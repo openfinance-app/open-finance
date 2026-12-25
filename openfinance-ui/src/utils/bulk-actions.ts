@@ -3,13 +3,14 @@ import apiClient from '@/services/apiClient';
 import { buildEncryptionHeaders } from '@/utils/encryption';
 import type { BulkItem, BulkResource, BulkResult, MetadataPatch } from '@/types/bulk';
 
-/** Each request is its own transaction/undo entry. Serial writes also avoid SQLite contention. */
+/** Each request is its own transaction. Only supported actions create undo entries. */
 export async function runBulkAction(
   resource: BulkResource,
   items: BulkItem[],
   patch: MetadataPatch | undefined,
   onProgress: (completed: number) => void,
-  fallbackError: string
+  fallbackError: string,
+  purgeAccounts = false
 ): Promise<BulkResult> {
   const result: BulkResult = { succeeded: [], failed: [] };
   // Children must be removed before their selected parents. Other domain guards stay on the server.
@@ -36,7 +37,10 @@ export async function runBulkAction(
       if (patch) {
         await apiClient.patch(`${path}/metadata`, patch, config);
       } else {
-        await apiClient.delete(resource === 'accounts' ? `${path}/permanent` : path, config);
+        await apiClient.delete(
+          purgeAccounts && resource === 'accounts' ? `${path}/permanent` : path,
+          config
+        );
       }
       result.succeeded.push(...group.map(value => value.id));
     } catch (error) {

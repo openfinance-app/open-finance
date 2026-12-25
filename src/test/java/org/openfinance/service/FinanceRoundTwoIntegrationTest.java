@@ -11,11 +11,14 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.openfinance.entity.ExchangeRate;
 import org.openfinance.entity.ImportSession;
 import org.openfinance.repository.ExchangeRateRepository;
 import org.openfinance.security.EncryptionContext;
 import org.openfinance.security.EncryptionKeyCache;
+import org.openfinance.util.ReportingClock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
 import org.springframework.mock.web.MockMultipartFile;
@@ -331,16 +334,42 @@ class FinanceRoundTwoIntegrationTest extends AuditApiTestSupport {
         money(closed.path("netWorth").get(1), "amount", "2090");
         json("DELETE", "/accounts/" + euro, null, owner, 204);
         JsonNode deleted = json("GET", "/dashboard/yearly-balance", null, owner, 200);
-        money(deleted.path("netWorth").get(0), "amount", "1100");
-        money(deleted.path("netWorth").get(1), "amount", "990");
-        for (JsonNode account : deleted.path("accounts")) {
-            if (account.path("id").asLong() == euro) {
-                money(account.path("data").get(0), "amount", "1100");
-                money(account.path("data").get(1), "amount", "0");
-            }
+        assertThat(deleted.path("accounts")).hasSize(1);
+        assertThat(deleted.path("accounts").get(0).path("id").asLong()).isEqualTo(dollar);
+        assertThat(deleted.path("netWorth")).hasSize(1);
+        money(deleted.path("netWorth").get(0), "amount", "990");
+        money(deleted.path("institutions").get(0).path("data").get(0), "amount", "990");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void permanentDeletionRebuildsYearlyNetWorthFromOpening(boolean laterExpense) throws Exception {
+        int year = ReportingClock.today().getYear();
+        cash("EUR", "1000", LocalDate.of(year - 3, 1, 1));
+        long removed = cash("EUR", "150", LocalDate.of(year - 2, 12, 31));
+        if (laterExpense) {
+            json(
+                    "POST",
+                    "/transactions",
+                    movement(removed, 25, LocalDate.of(year - 1, 5, 1)),
+                    owner,
+                    201);
         }
-        money(deleted.path("institutions").get(0).path("data").get(0), "amount", "1100");
-        money(deleted.path("institutions").get(0).path("data").get(1), "amount", "990");
+
+        JsonNode before =
+                json("GET", "/dashboard/yearly-balance", null, owner, 200).path("netWorth");
+        assertThat(before).hasSize(4);
+        money(before.get(0), "amount", "1000");
+        money(before.get(1), "amount", "1150");
+        money(before.get(2), "amount", laterExpense ? "1125" : "1150");
+        money(before.get(3), "amount", laterExpense ? "1125" : "1150");
+
+        json("DELETE", "/accounts/" + removed + "/permanent", null, owner, 204);
+
+        JsonNode after =
+                json("GET", "/dashboard/yearly-balance", null, owner, 200).path("netWorth");
+        assertThat(after).hasSize(4);
+        for (JsonNode entry : after) money(entry, "amount", "1000");
     }
 
     @Test

@@ -31,6 +31,7 @@ import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.LiabilityRepository;
+import org.openfinance.repository.RealEstateRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.security.EncryptionService;
@@ -50,6 +51,7 @@ class DashboardServiceBatchLoadTest {
     @Mock private NetWorthService netWorthService;
     @Mock private AccountRepository accountRepository;
     @Mock private AssetRepository assetRepository;
+    @Mock private RealEstateRepository realEstateRepository;
     @Mock private LiabilityRepository liabilityRepository;
     @Mock private TransactionRepository transactionRepository;
     @Mock private CategoryRepository categoryRepository;
@@ -119,6 +121,7 @@ class DashboardServiceBatchLoadTest {
                         netWorthService,
                         accountRepository,
                         assetRepository,
+                        realEstateRepository,
                         org.mockito.Mockito.mock(AssetService.class),
                         liabilityRepository,
                         org.mockito.Mockito.mock(LiabilityService.class),

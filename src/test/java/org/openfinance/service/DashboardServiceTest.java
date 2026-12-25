@@ -48,6 +48,7 @@ import org.openfinance.mapper.TransactionMapper;
 import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.CategoryRepository;
+import org.openfinance.repository.RealEstateRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.security.EncryptionService;
@@ -107,6 +108,7 @@ class DashboardServiceTest {
     @Mock private EncryptionService encryptionService;
 
     @Mock private AssetRepository assetRepository;
+    @Mock private RealEstateRepository realEstateRepository;
     @Mock private AssetService assetService;
     @Mock private LiabilityService liabilityService;
 

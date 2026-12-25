@@ -224,8 +224,8 @@ function nameText(page: Page, target: EntityTarget, name: string) {
 
 const ACCOUNT_TARGET: EntityTarget = {
   filterSelector: '#keyword',
-  deleteAria: /^delete account permanently$/i,
-  confirm: /^delete permanently$/i,
+  deleteAria: /^delete account$/i,
+  confirm: /^delete$/i,
   noMatch: /no accounts match/i,
 };
 const ASSET_TARGET: EntityTarget = {

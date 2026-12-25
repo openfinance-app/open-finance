@@ -198,7 +198,7 @@ describe('AccountCard', () => {
     it.each([
       ['Edit account', mockOnEdit],
       ['Close account', mockOnClose],
-      ['Delete account permanently', mockOnDelete],
+      ['Delete account', mockOnDelete],
     ] as const)('runs %s for the chosen account without opening details', async (name, action) => {
       const trigger = renderCard();
       const user = userEvent.setup();
@@ -230,7 +230,7 @@ describe('AccountCard', () => {
         'aria-disabled',
         'true'
       );
-      expect(screen.getByRole('menuitem', { name: 'Delete account permanently' })).toHaveAttribute(
+      expect(screen.getByRole('menuitem', { name: 'Delete account' })).toHaveAttribute(
         'aria-disabled',
         'true'
       );

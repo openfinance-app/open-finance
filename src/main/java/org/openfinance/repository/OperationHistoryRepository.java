@@ -17,6 +17,10 @@ public interface OperationHistoryRepository
             findByUserIdAndIdGreaterThanAndActionStateJsonIsNotNullOrderByIdAsc(
                     Long userId, Long id);
 
+    java.util.List<OperationHistory>
+            findByUserIdAndEntityTypeAndEntityIdAndActionStateJsonIsNotNullOrderByIdDesc(
+                    Long userId, EntityType entityType, Long entityId);
+
     // neither filter (existing — used by internal callers such as undo)
     Page<OperationHistory> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 

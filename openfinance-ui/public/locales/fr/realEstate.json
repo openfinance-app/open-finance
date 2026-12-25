@@ -42,7 +42,7 @@
     "propertyType": "Type de bien",
     "status": "Statut",
     "active": "Actifs",
-    "inactive": "Vendus / inactifs",
+    "inactive": "Archivés ou vendus",
     "allStatuses": "Tous les statuts",
     "sortBy": "Trier par",
     "minValue": "Valeur min.",
@@ -113,7 +113,6 @@
     "longitude": "Longitude (Facultatif)",
     "notes": "Notes (Facultatif)",
     "notesPlaceholder": "Informations complémentaires sur le bien...",
-    "propertyIsActive": "Le bien est actif",
     "createProperty": "Créer le bien",
     "updateProperty": "Mettre à jour le bien",
     "cancel": "Annuler",
@@ -147,7 +146,7 @@
     "simpleIntro": "Renseignez le bien et sa valeur. Cette fiche ne crée pas de paiement d’achat.",
     "financingAndRent": "Emprunt et loyer (facultatif)",
     "financingAndRentHint": "Liez un emprunt existant ou indiquez le loyer mensuel. Les emprunts peuvent aussi être gérés après l’enregistrement.",
-    "moreDetails": "Localisation, notes et statut (facultatif)",
+    "moreDetails": "Localisation et notes (facultatif)",
     "moreDetailsHint": "Coordonnées sur la carte et informations complémentaires.",
     "targetPrice": "Prix visé",
     "targetDate": "Date prévue",
@@ -161,9 +160,9 @@
     "appreciation": "Plus-value",
     "equity": "Capitaux propres",
     "monthlyRent": "Loyer mensuel attendu",
-    "inactive": "Inactif",
+    "inactive": "Archivé",
     "deleteTitle": "Supprimer le bien",
-    "deleteConfirm": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible."
+    "deleteConfirm": "Supprimer « {{name}} », ses évaluations et ses pièces jointes ? La valeur nette sera recalculée à partir du {{date}}."
   },
   "market": {
     "legacy": "Cette estimation était sans date. La dernière modification du bien, le {{date}}, sert de repère.",

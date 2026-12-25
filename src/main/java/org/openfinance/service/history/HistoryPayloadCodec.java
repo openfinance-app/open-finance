@@ -22,8 +22,8 @@ public class HistoryPayloadCodec {
         try {
             HistoryChangeSet state = mapper.readValue(json, HistoryChangeSet.class);
             for (HistoryChangeSet.Change change : state.changes()) {
-                applyValuationDefaults(change.table(), change.before());
-                applyValuationDefaults(change.table(), change.after());
+                applyMigrationDefaults(change.table(), change.before());
+                applyMigrationDefaults(change.table(), change.after());
             }
             return state;
         } catch (JsonProcessingException exception) {
@@ -32,8 +32,10 @@ public class HistoryPayloadCodec {
     }
 
     /** Mirror nullable migration additions without relaxing exact undo checks on later changes. */
-    private void applyValuationDefaults(String table, Map<String, String> row) {
+    private void applyMigrationDefaults(String table, Map<String, String> row) {
         if (row == null) return;
+        if (table.equals("assets") || table.equals("liabilities"))
+            row.putIfAbsent("archived_on", null);
         if ("real_estate_value_history".equals(table)) {
             row.putIfAbsent("market_index", null);
             return;

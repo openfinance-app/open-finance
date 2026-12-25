@@ -490,9 +490,10 @@ public class AssetController {
     }
 
     /**
-     * Deletes an asset (hard delete).
+     * Removes a mistaken asset from the portfolio and recalculates net worth from acquisition.
      *
-     * <p>Permanently removes the asset from the database. This operation cannot be undone.
+     * <p>Operation History can undo eligible deletions. Use Archive to keep the holding or Undo
+     * purchase to reverse its payment and financing together.
      *
      * <p><strong>Request Headers:</strong>
      *
@@ -524,6 +525,22 @@ public class AssetController {
 
         log.info("Asset deleted successfully: id={}", assetId);
 
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/archive")
+    public ResponseEntity<Void> archiveAsset(
+            @PathVariable("id") Long id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        assetService.setArchived(id, user.getId(), true);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<Void> restoreAsset(
+            @PathVariable("id") Long id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        assetService.setArchived(id, user.getId(), false);
         return ResponseEntity.noContent().build();
     }
 }

@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 public class LiabilitySearchCriteria {
 
     private Long recordId;
+    private Boolean archived;
     private BigDecimal balanceMin;
     private BigDecimal balanceMax;
     private BigDecimal balanceExact;

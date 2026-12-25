@@ -194,6 +194,7 @@ export default function TransactionRulesPage() {
         open={!!deletingRule}
         onOpenChange={open => !open && setDeletingRule(null)}
         title={t('dialogs.delete.title')}
+        reversible
         description={t('dialogs.delete.description', { name: deletingRule?.name })}
         confirmText={t('dialogs.delete.confirmText')}
         onConfirm={handleDeleteConfirm}

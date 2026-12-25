@@ -55,7 +55,7 @@
     "createTitle": "Create Account",
     "close": {
       "title": "Close Account",
-      "description": "Are you sure you want to close the account \"{{name}}\"? Closed accounts will no longer appear in active filters but their transaction history will be preserved.",
+      "description": "Close “{{name}}”? Its transactions, balance and contribution to net worth are preserved. You can reopen it later.",
       "confirmText": "Close Account"
     },
     "reopen": {
@@ -64,11 +64,16 @@
       "confirmText": "Reopen Account"
     },
     "delete": {
-      "title": "Delete Account Permanently",
-      "description": "Are you sure you want to permanently delete the account \"{{name}}\"? All associated transactions will also be deleted. This action cannot be undone.",
-      "confirmText": "Delete Permanently"
+      "title": "Delete account",
+      "description": "Delete “{{name}}” and recalculate net worth from the opening date? This requires an account with no transactions. To keep the balance and history, close the account.",
+      "confirmText": "Delete"
     },
-    "actionFailed": "Action Failed"
+    "actionFailed": "Action Failed",
+    "permanentDelete": {
+      "title": "Delete Account Permanently",
+      "description": "Permanently delete “{{name}}” and its transactions? Transfers affect both accounts and net worth will be recalculated from opening. Operation History cannot undo this action. Close the account to keep its balance and history.",
+      "confirmText": "Delete Permanently"
+    }
   },
   "form": {
     "institution": "Institution (Optional)",
@@ -229,6 +234,7 @@
   "actionFailed": {
     "close": "Failed to close account. Please try again.",
     "reopen": "Failed to reopen account. Please try again.",
-    "permanent-delete": "Failed to delete account. Please try again."
+    "permanent-delete": "Failed to delete account. Please try again.",
+    "delete": "Failed to delete account. Please try again."
   }
 }

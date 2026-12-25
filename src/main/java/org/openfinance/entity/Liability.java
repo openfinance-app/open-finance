@@ -51,6 +51,10 @@ public class Liability {
     @EqualsAndHashCode.Include
     private Long id;
 
+    /** Hide this entry from the active list without changing ownership or debt. */
+    @Column(name = "archived_on")
+    private LocalDate archivedOn;
+
     @NotNull(message = "{liability.userId.notnull}")
     @Column(name = "user_id", nullable = false)
     @ToString.Include

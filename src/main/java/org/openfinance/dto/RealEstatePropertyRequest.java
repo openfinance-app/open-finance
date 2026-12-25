@@ -168,17 +168,25 @@ public class RealEstatePropertyRequest {
     @Digits(integer = 3, fraction = 8, message = "{realestate.lon.digits}")
     private BigDecimal longitude;
 
-    /**
-     * Whether the property is currently active/owned or sold/inactive.
-     *
-     * <p>Default: true (active)
-     *
-     * <p>Requirement REQ-2.16.1: Soft delete support for historical tracking
-     */
+    /** A missing status defaults to active on creation and preserves ownership on edit. */
+    @lombok.Getter(lombok.AccessLevel.NONE)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    private Boolean isActive;
+
+    @com.fasterxml.jackson.annotation.JsonProperty("isActive")
+    public boolean isActive() {
+        return activeOrDefault(true);
+    }
+
     @com.fasterxml.jackson.annotation.JsonProperty("isActive")
     @com.fasterxml.jackson.annotation.JsonAlias("active")
-    @Builder.Default
-    private boolean isActive = true;
+    public void setActive(Boolean active) {
+        this.isActive = active;
+    }
+
+    public boolean activeOrDefault(boolean fallback) {
+        return isActive != null ? isActive : fallback;
+    }
 
     /**
      * Optional notes about the property (e.g., renovation plans, property features, tenant info).

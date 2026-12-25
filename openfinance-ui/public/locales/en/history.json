@@ -215,7 +215,8 @@
     "represented_by_account_id": "Linked debt account",
     "mortgage_id": "Mortgage",
     "tranche_id": "Loan tranche",
-    "source_tranche_id": "Source tranche"
+    "source_tranche_id": "Source tranche",
+    "archived_on": "Archived on"
   },
   "record": "Record",
   "loadingDetails": "Loading change details…",

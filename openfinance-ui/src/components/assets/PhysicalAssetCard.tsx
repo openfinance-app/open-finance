@@ -104,6 +104,12 @@ export function PhysicalAssetCard({
         </h3>
       </div>
 
+      {asset.ownershipStatus === 'ARCHIVED' && (
+        <Badge variant="default" size="sm">
+          {t('statuses.ARCHIVED')}
+        </Badge>
+      )}
+
       {isClosed && (
         <div className="flex items-center gap-2 text-sm text-text-secondary">
           <Badge variant="default" size="sm">

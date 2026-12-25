@@ -53,6 +53,10 @@ public class Asset {
     @EqualsAndHashCode.Include
     private Long id;
 
+    /** Hide this entry from the active list without changing ownership or debt. */
+    @Column(name = "archived_on")
+    private LocalDate archivedOn;
+
     /** The user who owns this asset. Requirement REQ-2.6.1: Each asset belongs to a single user */
     @NotNull(message = "{asset.userId.notnull}")
     @Column(name = "user_id", nullable = false)

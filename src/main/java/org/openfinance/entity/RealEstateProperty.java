@@ -258,8 +258,7 @@ public class RealEstateProperty {
     private BigDecimal longitude;
 
     /**
-     * Indicates whether this property record is active. Soft delete: inactive properties are
-     * excluded from net worth calculations.
+     * Current ownership flag. Archived properties keep their past ownership periods for reports.
      */
     @Column(name = "is_active", nullable = false)
     @Builder.Default

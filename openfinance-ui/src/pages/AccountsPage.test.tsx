@@ -77,7 +77,8 @@ vi.mock('@/hooks/useAccounts', () => ({
   useUpdateAccount: () => ({ mutateAsync: mockUpdateMutateAsync, isPending: false }),
   useCloseAccount: () => ({ mutateAsync: mockCloseMutateAsync, isPending: false }),
   useReopenAccount: () => ({ mutateAsync: mockReopenMutateAsync, isPending: false }),
-  usePermanentDeleteAccount: () => ({ mutateAsync: mockDeleteMutateAsync, isPending: false }),
+  useDeleteAccount: () => ({ mutateAsync: mockDeleteMutateAsync, isPending: false }),
+  usePermanentDeleteAccount: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock('@/components/accounts/AccountCard', () => ({

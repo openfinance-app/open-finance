@@ -105,6 +105,12 @@ export function getLiabilityFilterCounts(filters: LiabilityFilters) {
   ]);
   const activeCount =
     additionalCount +
-    countActiveFilters([filters.recordId, filters.search, filters.searchRegex, filters.type]);
+    countActiveFilters([
+      filters.recordId,
+      filters.search,
+      filters.searchRegex,
+      filters.type,
+      Boolean(filters.archiveStatus && filters.archiveStatus !== 'active'),
+    ]);
   return { additionalCount, activeCount };
 }

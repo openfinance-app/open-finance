@@ -115,7 +115,7 @@
     "addSymbolForHistory": "Ajoutez un symbole pour voir l'historique des prix",
     "deleteConfirm": {
       "title": "Supprimer l'actif",
-      "message": "Êtes-vous sûr de vouloir supprimer « {{name}} » ? Cette action est irréversible.",
+      "message": "Supprimer « {{name}} », ses évaluations et ses pièces jointes ? La valeur nette sera recalculée à partir du {{date}}.",
       "confirm": "Supprimer"
     }
   },
@@ -411,7 +411,8 @@
     "OWNED": "Détenus",
     "PLANNED": "Prévus",
     "CLOSED": "Vendus / solde nul",
-    "ALL": "Tous les statuts"
+    "ALL": "Tous les statuts",
+    "ARCHIVED": "Archivés"
   },
   "physicalDescription": "Gérez vos biens, leur valeur, leurs frais et les emprunts associés.",
   "deleteError": "L’actif n’a pas pu être supprimé. Réessayez.",

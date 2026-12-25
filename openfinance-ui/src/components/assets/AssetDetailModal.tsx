@@ -9,7 +9,12 @@ import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { useViewScroll } from '@/hooks/useViewScroll';
 import { useViewState } from '@/hooks/useViewState';
 import { OwnershipActions } from '@/components/assets/OwnershipActions';
-import { apiErrorMessage } from '@/utils/api-error';
+import { useArchiveAction } from '@/components/ownership/use-archive-action';
+import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
+import {
+  UndoPurchaseButton,
+  OwnershipRemovalDialog,
+} from '@/components/ownership/OwnershipRemovalDialog';
 import { AssetReturn } from '@/components/assets/AssetReturn';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { formatExactNumber } from '@/utils/format';
@@ -39,7 +44,12 @@ import { canRefreshAssetPrice } from '@/utils/asset-symbol';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { LastUpdatedIndicator } from './LastUpdatedIndicator';
-import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import {
+  DetailPanel,
+  DetailFooter,
+  DetailAction,
+  detailBodyClass,
+} from '@/components/ui/DetailPanel';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
@@ -50,7 +60,6 @@ import { AssetValuationHistory } from '@/components/assets/AssetValuationHistory
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
 import { getAssetTypeName } from '@/hooks/useAssets';
-import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 
 interface AssetDetailModalProps {
   asset: Asset;
@@ -110,9 +119,9 @@ export function AssetDetailModal({
   const [selectedTab, setActiveTab] = useViewState<
     'overview' | 'valuations' | 'costs' | 'financing' | 'gallery' | 'attachments'
   >(`asset:${asset.id}:tab`, 'overview');
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const archive = useArchiveAction('assets', onClosed);
+  const [removal, setRemoval] = useState<'delete' | 'undo' | null>(null);
+  const confirming = archive.open || removal != null;
 
   // Calculate date range based on selection
   const getDateRange = () => {
@@ -179,35 +188,15 @@ export function AssetDetailModal({
   // Close modal on Escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !showDeleteConfirm) onClose();
+      if (e.key === 'Escape' && !e.defaultPrevented && !confirming) onClose();
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [onClose, showDeleteConfirm]);
+  }, [onClose, confirming]);
 
   const handleEdit = () => {
     onEdit?.(asset);
     onClose();
-  };
-
-  const handleDelete = () => {
-    setDeleteError(null);
-    setShowDeleteConfirm(true);
-  };
-
-  const handleConfirmDelete = async () => {
-    if (deleting) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await onDelete?.(asset.id);
-      setShowDeleteConfirm(false);
-      onClose();
-    } catch (error) {
-      setDeleteError(apiErrorMessage(error, t('deleteError')));
-    } finally {
-      setDeleting(false);
-    }
   };
 
   // The API converts the quote currency using the exchange rate for each historical date.
@@ -289,7 +278,11 @@ export function AssetDetailModal({
               soldDate={asset.soldDate}
               saleProceeds={asset.saleProceeds}
               realizedGain={asset.realizedGain}
-              onComplete={onCompletePurchase ? () => onCompletePurchase(asset) : undefined}
+              onComplete={
+                onCompletePurchase && asset.ownershipStatus !== 'ARCHIVED'
+                  ? () => onCompletePurchase(asset)
+                  : undefined
+              }
             />
           )}
           {activeTab === 'overview' && asset.ownershipStatus !== 'CLOSED' && (
@@ -613,7 +606,22 @@ export function AssetDetailModal({
 
         <DetailFooter
           onClose={onClose}
-          onDelete={onDelete && asset.type !== 'REAL_ESTATE' ? handleDelete : undefined}
+          onDelete={
+            onDelete && asset.type !== 'REAL_ESTATE' ? () => setRemoval('delete') : undefined
+          }
+          ownershipActions={
+            onDelete &&
+            asset.type !== 'REAL_ESTATE' && (
+              <>
+                <DetailAction action={archive.action(asset)} />
+                <UndoPurchaseButton
+                  resource="assets"
+                  item={asset}
+                  onSelect={() => setRemoval('undo')}
+                />
+              </>
+            )
+          }
           onEdit={onEdit && asset.ownershipStatus !== 'CLOSED' ? handleEdit : undefined}
           editDisabled={asset.type === 'REAL_ESTATE'}
           editHint={
@@ -623,22 +631,17 @@ export function AssetDetailModal({
           }
         />
       </DetailPanel>
-      <ConfirmationDialog
-        open={showDeleteConfirm}
-        onOpenChange={open => !deleting && setShowDeleteConfirm(open)}
-        onConfirm={handleConfirmDelete}
-        title={t('detail.deleteConfirm.title')}
-        description={t('detail.deleteConfirm.message', { name: asset.name })}
-        confirmText={t('detail.deleteConfirm.confirm')}
-        variant="danger"
-        loading={deleting}
-      >
-        {deleteError && (
-          <p role="alert" className="text-sm text-error">
-            {deleteError}
-          </p>
-        )}
-      </ConfirmationDialog>
+      {archive.dialog && <ArchiveDialog {...archive.dialog} />}
+      {removal && onDelete && (
+        <OwnershipRemovalDialog
+          resource="assets"
+          item={asset}
+          onCancel={() => setRemoval(null)}
+          onComplete={onClosed}
+          onDelete={onDelete}
+          undoPurchase={removal === 'undo'}
+        />
+      )}
     </>
   );
 }

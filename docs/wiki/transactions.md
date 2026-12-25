@@ -74,6 +74,10 @@ When importing Skrooge JSON, expand a split in the preview to see which account 
 
 ---
 
+## Removing a payment
+
+**Delete** reverses the selected payment's effect on balances. A purchase payment can be linked to an asset or property. To reverse the whole purchase and its financing, open that item and review [Undo purchase](history.md#undo-a-purchase). For an eligible deletion, use [Operation History](history.md) to restore the payment.
+
 ## Bulk Edit
 
 Select multiple transactions in the list view and apply a shared category, tag, payee, or date adjustment to all of them at once. This saves time when categorising a batch of imported transactions.

@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.HistoryRecordChange;
 import org.openfinance.dto.OperationHistoryResponse;
+import org.openfinance.dto.PurchaseUndo;
 import org.openfinance.entity.EntityType;
 import org.openfinance.entity.OperationHistory;
 import org.openfinance.entity.OperationType;
@@ -23,6 +24,7 @@ import org.openfinance.service.history.HistoryChangeSet;
 import org.openfinance.service.history.HistoryDomainRegistry;
 import org.openfinance.service.history.HistoryPayloadCodec;
 import org.openfinance.service.history.HistoryStateStore;
+import org.openfinance.service.history.PurchaseAction;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -278,6 +280,31 @@ public class OperationHistoryService {
         return requireOwned(historyId, userId);
     }
 
+    /** Only offer undo for a complete purchase. A creation, edit or sale alone is insufficient. */
+    @Transactional(readOnly = true)
+    public PurchaseUndo purchaseUndo(Long userId, EntityType type, Long itemId) {
+        for (OperationHistory entry :
+                historyRepository
+                        .findByUserIdAndEntityTypeAndEntityIdAndActionStateJsonIsNotNullOrderByIdDesc(
+                                userId, type, itemId)) {
+            if (entry.isUndone()) continue;
+            HistoryChangeSet state = payloads.read(entry.getActionStateJson());
+            PurchaseAction purchase = PurchaseAction.identify(type, itemId, state);
+            if (purchase == null) continue;
+            String reason = unavailable(entry, state);
+            if (reason == null) reason = laterConflict(entry, state);
+            if (reason == null)
+                reason =
+                        states.unavailable(
+                                state,
+                                states.snapshot(userId, attachmentIds(state)),
+                                false,
+                                userId);
+            return purchase.review(entry.getId(), reason);
+        }
+        return null;
+    }
+
     // -------------------------------------------------------------------------
     // Internal helpers
     // -------------------------------------------------------------------------
@@ -468,6 +495,7 @@ public class OperationHistoryService {
                         "property_type",
                         "transaction_date",
                         "is_active",
+                        "archived_on",
                         "active",
                         "is_enabled",
                         "is_reconciled",

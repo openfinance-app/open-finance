@@ -76,6 +76,7 @@ public interface RealEstateMapper {
     @Mapping(target = "mortgage", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "active", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromRequest(
             RealEstatePropertyRequest request, @MappingTarget RealEstateProperty property);

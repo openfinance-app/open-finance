@@ -60,7 +60,7 @@
   },
   "deleteDialog": {
     "title": "Delete Payee",
-    "description": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
+    "description": "Delete “{{name}}”? Existing transactions will be kept.",
     "cancel": "Cancel",
     "confirm": "Delete",
     "error": "Cannot delete this payee"

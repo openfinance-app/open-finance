@@ -32,12 +32,9 @@ describe('bulk requests', () => {
       vi.fn(),
       'Failed'
     );
-    expect(apiClient.delete).toHaveBeenCalledWith(
-      `/${resource}/7${resource === 'accounts' ? '/permanent' : ''}`,
-      {
-        headers: { 'X-Encryption-Session': expect.any(String) },
-      }
-    );
+    expect(apiClient.delete).toHaveBeenCalledWith(`/${resource}/7`, {
+      headers: { 'X-Encryption-Session': expect.any(String) },
+    });
   });
 
   it('serializes requests and keeps going after a per-record failure', async () => {

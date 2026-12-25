@@ -109,6 +109,7 @@ public class AssetService {
     private final OperationHistoryService operationHistoryService;
     private final SearchTokenService searchTokenService;
     private final AttachmentService attachmentService;
+    private final OwnershipRemovalPolicy removalPolicy;
     private final DefaultCurrencyProvider defaultCurrencyProvider;
     private final EncryptionProperties encryptionProperties;
     private final CurrencyConversionHelper currencyConversionHelper;
@@ -468,6 +469,10 @@ public class AssetService {
                 assetRepository
                         .findByIdAndUserId(assetId, userId)
                         .orElseThrow(() -> AssetNotFoundException.byIdAndUser(assetId, userId));
+        if (completingPlan && asset.getArchivedOn() != null) {
+            throw InvalidTransactionException.removal(
+                    "archivedPlan", "Restore the purchase plan before completing it.");
+        }
         if (!completingPlan
                 && asset.getAcquisitionType() == AcquisitionType.PLANNED
                 && request.getAcquisitionType() != null
@@ -804,8 +809,8 @@ public class AssetService {
     /**
      * Deletes an asset.
      *
-     * <p>This is a hard delete, removing the asset from the database entirely. Only the asset owner
-     * can delete the asset.
+     * <p>Only the owner can delete the asset. Operation History keeps the state needed to restore
+     * eligible deletions.
      *
      * <p>Requirement REQ-2.6.2: Delete asset
      *
@@ -813,7 +818,6 @@ public class AssetService {
      *
      * @param assetId the ID of the asset to delete
      * @param userId the ID of the user deleting the asset (for authorization)
-     * @param encryptionKey the user's encryption key (for history snapshot)
      * @throws AssetNotFoundException if asset not found or doesn't belong to user
      * @throws IllegalArgumentException if any parameter is null
      */
@@ -836,6 +840,25 @@ public class AssetService {
             idArgument = 0)
     public void deleteAsset(Long assetId, Long userId) {
         deleteAssetInternal(assetId, userId, false);
+    }
+
+    @ReversibleOperation(
+            entity = EntityType.ASSET,
+            operation = OperationType.UPDATE,
+            userArgument = 1,
+            idArgument = 0)
+    public void setArchived(Long assetId, Long userId, boolean archived) {
+        Asset asset =
+                assetRepository
+                        .findByIdAndUserId(assetId, userId)
+                        .orElseThrow(() -> AssetNotFoundException.byIdAndUser(assetId, userId));
+        if (asset.getType() == AssetType.REAL_ESTATE)
+            throw new InvalidTransactionException("Manage real estate through its property record");
+        if (archived && asset.getSoldDate() != null) OwnershipRemovalPolicy.Block.SOLD.reject();
+        if (archived != (asset.getArchivedOn() != null)) {
+            asset.setArchivedOn(archived ? ReportingClock.today() : null);
+            assetRepository.save(asset);
+        }
     }
 
     public void deletePropertyAsset(Long assetId, Long userId) {
@@ -861,23 +884,13 @@ public class AssetService {
                 assetRepository
                         .findByIdAndUserId(assetId, userId)
                         .orElseThrow(() -> AssetNotFoundException.byIdAndUser(assetId, userId));
-        if (!propertyWrite && (asset.getType() == AssetType.REAL_ESTATE)) {
+        if (propertyWrite != (asset.getType() == AssetType.REAL_ESTATE)) {
             throw new org.openfinance.exception.InvalidTransactionException(
                     "Manage real estate through its property record");
         }
 
-        if ((asset.getImportSource() != null || asset.getImportOpeningQuantity() != null)
-                && ((asset.getImportSource() != null
-                                && asset.getImportOpeningQuantity().signum() != 0)
-                        || transactionRepository.findByAssetIdAndUserId(assetId, userId).stream()
-                                .anyMatch(
-                                        tx ->
-                                                tx.getInvestmentQuantity() != null
-                                                        && !Boolean.TRUE.equals(
-                                                                tx.getIsDeleted())))) {
-            throw new InvalidTransactionException(
-                    "Remove the investment movements before deleting their holding");
-        }
+        OwnershipRemovalPolicy.Block block = removalPolicy.assetBlock(asset);
+        if (block != null) block.reject();
 
         // Capture snapshot before delete for history (only if key provided)
         AssetResponse beforeDeleteSnapshot = null;
@@ -896,7 +909,11 @@ public class AssetService {
         attachmentService.deleteEntityAttachments(EntityType.ASSET, assetId, userId);
         assetRepository.delete(asset);
         searchTokenService.removeEntity("ASSET", assetId);
-        invalidateSnapshotsFrom(userId, assetPurchaseDate);
+        // The property service invalidates the combined operation from the property's own date.
+        if (!propertyWrite && assetPurchaseDate != null) {
+            netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
+                    userId, assetPurchaseDate, ReportingClock.today());
+        }
 
         log.info("Asset deleted successfully: id={}, userId={}", assetId, userId);
 
@@ -1591,6 +1608,7 @@ public class AssetService {
                                 && asset.getType() != AssetType.REAL_ESTATE
                                 && response.isInvestmentTracked()
                                 && asset.getQuantity().signum() == 0);
+        response.setArchivedOn(asset.getArchivedOn());
         response.setIsActive(!closed);
         response.setOwnershipStatus(
                 closed
@@ -1599,6 +1617,7 @@ public class AssetService {
                                         == org.openfinance.entity.AcquisitionType.PLANNED
                                 ? "PLANNED"
                                 : "OWNED");
+        if (!closed && asset.getArchivedOn() != null) response.setOwnershipStatus("ARCHIVED");
         if (asset.getSaleTransactionId() != null) {
             transactionRepository
                     .findByIdAndUserId(asset.getSaleTransactionId(), asset.getUserId())
@@ -1620,6 +1639,8 @@ public class AssetService {
                                 response.setIsActive(
                                         property.isActive() && property.getSoldDate() == null);
                                 response.setRealEstateId(property.getId());
+                                if (!property.isActive() && property.getSoldDate() == null)
+                                    response.setOwnershipStatus("ARCHIVED");
                             });
         }
 
@@ -1729,24 +1750,9 @@ public class AssetService {
      * asset write so the dashboard chart rebuilds affected months.
      */
     private void invalidateSnapshotsFrom(Long userId, LocalDate fromDate) {
-        if (fromDate == null) return;
-        try {
-            int deleted =
-                    netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
-                            userId, fromDate.withDayOfMonth(1), ReportingClock.today());
-            if (deleted > 0) {
-                log.debug(
-                        "Invalidated {} net worth snapshots for user {} (asset change from {})",
-                        deleted,
-                        userId,
-                        fromDate);
-            }
-        } catch (Exception e) {
-            log.warn(
-                    "Could not invalidate net worth snapshots for user {} after asset change from {}: {}",
-                    userId,
-                    fromDate,
-                    e.getMessage());
+        if (fromDate != null) {
+            netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
+                    userId, fromDate.withDayOfMonth(1), ReportingClock.today());
         }
     }
 

@@ -104,6 +104,7 @@ public class HistoryChangePresenter {
                     "purchase_date",
                     "sold_date",
                     "deleted_date",
+                    "archived_on",
                     "start_date",
                     "end_date",
                     "valid_from",

@@ -51,6 +51,7 @@ export function CategoryDeleteDialog({ category, onClose }: CategoryDeleteDialog
         }
       }}
       title={t('dialogs.delete.title')}
+      reversible={impact?.deletable}
       description={t('dialogs.delete.description', { name: category?.name })}
       confirmText={t('dialogs.delete.confirmText')}
       onConfirm={handleConfirm}

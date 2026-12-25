@@ -76,7 +76,12 @@ export default function LiabilitiesPage() {
     Boolean(recordId)
   );
 
-  const { data: liabilitiesPage, isLoading, error } = useLiabilitiesPaged(filters);
+  // The unfiltered totals below include outstanding debt even when its card is archived.
+  const listFilters: Filters = {
+    ...filters,
+    archiveStatus: filters.archiveStatus ?? (filters.recordId ? 'all' : 'active'),
+  };
+  const { data: liabilitiesPage, isLoading, error } = useLiabilitiesPaged(listFilters);
   const createLiability = useCreateLiability();
   const updateLiability = useUpdateLiability();
   const deleteLiability = useDeleteLiability();
@@ -87,6 +92,7 @@ export default function LiabilitiesPage() {
     true
   );
   const hasActiveFilters =
+    listFilters.archiveStatus !== 'active' ||
     !!filters.recordId ||
     !!filters.type ||
     !!filters.search ||
@@ -94,7 +100,7 @@ export default function LiabilitiesPage() {
     filters.balanceMax !== undefined ||
     filters.balanceExact !== undefined;
   const { data: matchingLiabilities } = useLiabilitiesPaged(
-    { ...filters, page: 0, size: FETCH_ALL_PAGE_SIZE },
+    { ...listFilters, page: 0, size: FETCH_ALL_PAGE_SIZE },
     true,
     hasActiveFilters
   );
@@ -244,7 +250,7 @@ export default function LiabilitiesPage() {
       {/* Filters */}
       {showFilters && (
         <div id="liability-filters" className="mb-6">
-          <LiabilityFilters filters={filters} onFiltersChange={handleFiltersChange} />
+          <LiabilityFilters filters={listFilters} onFiltersChange={handleFiltersChange} />
         </div>
       )}
 

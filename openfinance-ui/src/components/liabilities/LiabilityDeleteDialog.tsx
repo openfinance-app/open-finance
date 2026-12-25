@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useTranslation } from 'react-i18next';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import type { Liability } from '@/types/liability';
@@ -18,6 +19,7 @@ export function LiabilityDeleteDialog({
   onDeleted,
 }: LiabilityDeleteDialogProps) {
   const { t } = useTranslation('liabilities');
+  const { date } = useDateFormatter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const confirm = async () => {
@@ -39,7 +41,11 @@ export function LiabilityDeleteDialog({
       onOpenChange={open => !open && onCancel()}
       onConfirm={confirm}
       title={t('dialogs.deleteTitle')}
-      description={t('dialogs.deleteDescription', { name: liability.name })}
+      reversible
+      description={t('dialogs.deleteDescription', {
+        name: liability.name,
+        date: date(liability.startDate),
+      })}
       confirmText={t('dialogs.deleteConfirm')}
       loading={pending}
       variant="danger"

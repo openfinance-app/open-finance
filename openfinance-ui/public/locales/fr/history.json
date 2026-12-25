@@ -215,7 +215,8 @@
     "represented_by_account_id": "Compte de dette lié",
     "mortgage_id": "Prêt immobilier",
     "tranche_id": "Tranche de prêt",
-    "source_tranche_id": "Tranche d’origine"
+    "source_tranche_id": "Tranche d’origine",
+    "archived_on": "Date d’archivage"
   },
   "record": "Enregistrement",
   "loadingDetails": "Chargement du détail des modifications…",

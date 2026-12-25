@@ -31,7 +31,7 @@ export type PropertyType = (typeof PropertyType)[keyof typeof PropertyType];
 export interface RealEstateProperty {
   convertedFromHolding?: boolean;
   exactValues?: Record<string, string>;
-  ownershipStatus?: 'OWNED' | 'PLANNED' | 'CLOSED';
+  ownershipStatus?: 'OWNED' | 'PLANNED' | 'CLOSED' | 'ARCHIVED';
   soldDate?: string;
   saleTransactionId?: number;
   saleProceeds?: number;

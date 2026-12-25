@@ -22,6 +22,7 @@ const ACCOUNT_RELATED_QUERIES = [
   'liabilities',
   'assetFinancing',
   'notifications',
+  'networth',
 ];
 
 interface PaginatedResponse<T> {
@@ -218,7 +219,7 @@ export function useUpdateAccount() {
 }
 
 /**
- * Delete an account (soft delete)
+ * Remove a mistaken account that has no transactions, with Operation History support.
  */
 export function useDeleteAccount() {
   const queryClient = useQueryClient();
@@ -242,7 +243,7 @@ export function useDeleteAccount() {
 }
 
 /**
- * Close an account (soft delete - sets isActive = false)
+ * Hide a closed account from active views while retaining its balance.
  * This preserves all historical data including transactions
  */
 export function useCloseAccount() {
@@ -301,13 +302,8 @@ export function usePermanentDeleteAccount() {
       });
     },
     onSuccess: () => {
-      // Invalidate accounts query to refetch the list
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      // Invalidate dashboard queries that depend on account data
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      for (const key of ACCOUNT_RELATED_QUERIES) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
+      // Purging transactions can also affect the other side of a transfer, reports and budgets.
+      void queryClient.invalidateQueries();
     },
   });
 }

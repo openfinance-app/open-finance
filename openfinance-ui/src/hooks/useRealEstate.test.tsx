@@ -245,6 +245,12 @@ describe('useRealEstate hooks', () => {
   describe('useDeleteProperty', () => {
     it('should delete a property', async () => {
       mockedApiClient.delete.mockResolvedValue({});
+      const property = ['realEstate', 'detail', 1, true];
+      const movements = ['realEstate', 'detail', 1, 'drawdowns'];
+      const links = ['assetFinancing', 'asset', 17];
+      const unrelated = ['assetFinancing', 'asset', 1];
+      queryClient.setQueryData(property, { id: 1, propertyType: 'RESIDENTIAL', assetId: 17 });
+      for (const key of [movements, links, unrelated]) queryClient.setQueryData(key, []);
 
       const { result } = renderHook(() => useDeleteProperty(), { wrapper });
 
@@ -256,6 +262,9 @@ describe('useRealEstate hooks', () => {
       expect(mockedApiClient.delete).toHaveBeenCalledWith('/real-estate/1', {
         headers: { 'X-Encryption-Session': 'test-encryption-key' },
       });
+      for (const key of [property, movements, links])
+        expect(queryClient.getQueryData(key)).toBeUndefined();
+      expect(queryClient.getQueryData(unrelated)).toEqual([]);
     });
   });
 

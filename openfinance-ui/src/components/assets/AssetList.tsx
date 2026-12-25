@@ -4,7 +4,8 @@ import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { Link } from 'react-router';
 import { AssetTradeActions } from '@/components/assets/AssetTradeActions';
 import { useViewState } from '@/hooks/useViewState';
-import { apiErrorMessage } from '@/utils/api-error';
+import { useArchiveAction } from '@/components/ownership/use-archive-action';
+import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { PropertyAssetCard } from '@/components/assets/PropertyAssetCard';
 import { getGainLossColor } from '@/utils/portfolio';
 import { AssetReturn } from '@/components/assets/AssetReturn';
@@ -24,7 +25,7 @@ import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import { Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { OwnershipRemovalDialog } from '@/components/ownership/OwnershipRemovalDialog';
 import { PhysicalAssetCard } from './PhysicalAssetCard';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { cn } from '@/lib/utils';
@@ -67,8 +68,7 @@ export function AssetList({
   const { t } = useTranslation('assets');
   const { t: tc } = useTranslation('common');
   const [deletingAsset, setDeletingAsset] = useState<Asset | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const archive = useArchiveAction('assets');
   const [sortConfig, setSortConfig] = useViewState<SortConfig | null>(`assetSort`, null);
 
   useEffect(() => {
@@ -82,29 +82,6 @@ export function AssetList({
       return () => clearTimeout(timer);
     }
   }, [highlightedId, assets]);
-
-  const handleDeleteClick = (asset: Asset) => {
-    if (isRealEstateAsset(asset.type)) {
-      onView?.(asset);
-      return;
-    }
-    setDeleteError(null);
-    setDeletingAsset(asset);
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!deletingAsset || deleting) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await onDelete(deletingAsset.id);
-      setDeletingAsset(null);
-    } catch (error) {
-      setDeleteError(apiErrorMessage(error, t('deleteError')));
-    } finally {
-      setDeleting(false);
-    }
-  };
 
   const handleSort = (key: SortKey) => {
     setSortConfig(prev => {
@@ -157,15 +134,19 @@ export function AssetList({
     });
   }
 
-  const assetActions = (asset: Asset) => [
-    { label: tc('aria.editAsset'), icon: Pencil, onSelect: () => onEdit(asset) },
-    {
-      label: tc('aria.deleteAsset'),
-      icon: Trash2,
-      onSelect: () => handleDeleteClick(asset),
-      destructive: true,
-    },
-  ];
+  const assetActions = (asset: Asset) => {
+    const archiveAction = archive.action(asset);
+    return [
+      { label: tc('aria.editAsset'), icon: Pencil, onSelect: () => onEdit(asset) },
+      ...(archiveAction ? [archiveAction] : []),
+      {
+        label: tc('aria.deleteAsset'),
+        icon: Trash2,
+        onSelect: () => setDeletingAsset(asset),
+        destructive: true,
+      },
+    ];
+  };
 
   const sortColumn = (key: SortKey, label: string, align: 'left' | 'right' = 'left') => (
     <SortableColumn
@@ -285,9 +266,14 @@ export function AssetList({
                         <Badge variant={getAssetTypeBadgeVariant(asset.type)} size="sm">
                           {getAssetTypeName(asset.type)}
                         </Badge>
-                        {asset.isActive === false && asset.ownershipStatus !== 'CLOSED' && (
+                        {(asset.ownershipStatus === 'ARCHIVED' ||
+                          (asset.isActive === false && asset.ownershipStatus !== 'CLOSED')) && (
                           <Badge variant="default" size="sm">
-                            {t('inactive')}
+                            {t(
+                              asset.ownershipStatus === 'ARCHIVED'
+                                ? 'statuses.ARCHIVED'
+                                : 'inactive'
+                            )}
                           </Badge>
                         )}
                         {asset.acquisitionType === 'PLANNED' && (
@@ -422,9 +408,10 @@ export function AssetList({
                     <Badge variant={getAssetTypeBadgeVariant(asset.type)} size="sm">
                       {getAssetTypeName(asset.type)}
                     </Badge>
-                    {asset.isActive === false && asset.ownershipStatus !== 'CLOSED' && (
+                    {(asset.ownershipStatus === 'ARCHIVED' ||
+                      (asset.isActive === false && asset.ownershipStatus !== 'CLOSED')) && (
                       <Badge variant="default" size="sm">
-                        {t('inactive')}
+                        {t(asset.ownershipStatus === 'ARCHIVED' ? 'statuses.ARCHIVED' : 'inactive')}
                       </Badge>
                     )}
                     {asset.acquisitionType === 'PLANNED' && (
@@ -520,23 +507,16 @@ export function AssetList({
         </>
       )}
 
-      {/* Delete Confirmation Dialog */}
-      <ConfirmationDialog
-        open={!!deletingAsset}
-        onOpenChange={open => !open && !deleting && setDeletingAsset(null)}
-        onConfirm={handleConfirmDelete}
-        title={t('detail.deleteConfirm.title')}
-        description={t('detail.deleteConfirm.message', { name: deletingAsset?.name ?? '' })}
-        confirmText={t('detail.deleteConfirm.confirm')}
-        variant="danger"
-        loading={deleting}
-      >
-        {deleteError && (
-          <p role="alert" className="text-sm text-error">
-            {deleteError}
-          </p>
-        )}
-      </ConfirmationDialog>
+      {archive.dialog && <ArchiveDialog {...archive.dialog} />}
+      {deletingAsset && (
+        <OwnershipRemovalDialog
+          resource="assets"
+          item={deletingAsset}
+          onCancel={() => setDeletingAsset(null)}
+          onComplete={() => setDeletingAsset(null)}
+          onDelete={onDelete}
+        />
+      )}
     </>
   );
 }

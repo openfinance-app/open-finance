@@ -82,6 +82,33 @@ describe('bulk selection and edits', () => {
     expect(screen.queryByRole('checkbox', { name: 'Select visible' })).not.toBeInTheDocument();
   });
 
+  it.each([false, true])('makes account purging explicit (permanent %s)', async permanent => {
+    const user = userEvent.setup();
+    renderWithProviders(<Fixture resource="accounts" />);
+    await user.click(screen.getByRole('checkbox', { name: 'Select One' }));
+    await user.click(screen.getByRole('button', { name: 'Delete selected (1)' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/undo eligible deletions/)).toBeVisible();
+    const purge = dialog.getByRole('checkbox', { name: /all transactions permanently/i });
+    expect(purge).not.toBeChecked();
+    if (permanent) {
+      await user.click(purge);
+      expect(dialog.queryByText(/undo eligible deletions/)).toBeNull();
+      expect(dialog.getByText(/Operation History cannot undo/)).toBeVisible();
+    }
+    await user.click(
+      dialog.getByRole('button', {
+        name: permanent ? 'Delete permanently (1)' : 'Delete selected (1)',
+      })
+    );
+    await waitFor(() =>
+      expect(apiClient.delete).toHaveBeenCalledExactlyOnceWith(
+        permanent ? '/accounts/1/permanent' : '/accounts/1',
+        expect.anything()
+      )
+    );
+  });
+
   it('requires delete confirmation and keeps only failures selected', async () => {
     const user = userEvent.setup();
     const queryClient = createTestQueryClient();

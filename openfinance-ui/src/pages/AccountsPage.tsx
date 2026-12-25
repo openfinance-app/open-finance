@@ -28,6 +28,7 @@ import { useBankConnections } from '@/hooks/useBankConnections';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { DEFAULT_PAGE_SIZE, FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
+import { AccountPurgeOption } from '@/components/accounts/AccountPurgeOption';
 import { AccountCard } from '@/components/accounts/AccountCard';
 import { AccountForm } from '@/components/accounts/AccountForm';
 import { AccountFilters } from '@/components/accounts/AccountFilters';
@@ -44,6 +45,7 @@ import {
   useUpdateAccount,
   useCloseAccount,
   useReopenAccount,
+  useDeleteAccount,
   usePermanentDeleteAccount,
 } from '@/hooks/useAccounts';
 import type { Account, AccountRequest, AccountFilters as Filters } from '@/types/account';
@@ -137,9 +139,9 @@ export default function AccountsPage() {
 
   // Dialog state for close/reopen/delete actions
   const [actionAccount, setActionAccount] = useState<Account | null>(null);
-  const [actionType, setActionType] = useState<'close' | 'reopen' | 'permanent-delete' | null>(
-    null
-  );
+  const [actionType, setActionType] = useState<
+    'close' | 'reopen' | 'delete' | 'permanent-delete' | null
+  >(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data: accountsPage, isLoading: isSearchLoading, error } = useAccountsSearch(filters);
@@ -165,6 +167,7 @@ export default function AccountsPage() {
   const updateAccount = useUpdateAccount();
   const closeAccount = useCloseAccount();
   const reopenAccount = useReopenAccount();
+  const deleteAccount = useDeleteAccount();
   const permanentDeleteAccount = usePermanentDeleteAccount();
 
   // A bulk deletion can remove the last page entirely. Return to the nearest valid page.
@@ -254,6 +257,9 @@ export default function AccountsPage() {
           break;
         case 'reopen':
           await reopenAccount.mutateAsync(actionAccount.id);
+          break;
+        case 'delete':
+          await deleteAccount.mutateAsync(actionAccount.id);
           break;
         case 'permanent-delete':
           await permanentDeleteAccount.mutateAsync(actionAccount.id);
@@ -420,7 +426,10 @@ export default function AccountsPage() {
     if (!actionAccount || !actionType) return null;
 
     const isLoading =
-      closeAccount.isPending || reopenAccount.isPending || permanentDeleteAccount.isPending;
+      closeAccount.isPending ||
+      reopenAccount.isPending ||
+      deleteAccount.isPending ||
+      permanentDeleteAccount.isPending;
 
     switch (actionType) {
       case 'close':
@@ -439,14 +448,17 @@ export default function AccountsPage() {
           variant: 'info' as const,
           loading: isLoading,
         };
-      case 'permanent-delete':
+      case 'delete':
+      case 'permanent-delete': {
+        const scope = actionType === 'delete' ? 'dialogs.delete' : 'dialogs.permanentDelete';
         return {
-          title: t('dialogs.delete.title'),
-          description: t('dialogs.delete.description', { name: actionAccount.name }),
-          confirmText: t('dialogs.delete.confirmText'),
+          title: t(`${scope}.title`),
+          description: t(`${scope}.description`, { name: actionAccount.name }),
+          confirmText: t(`${scope}.confirmText`),
           variant: 'danger' as const,
           loading: isLoading,
         };
+      }
       default:
         return null;
     }
@@ -626,7 +638,7 @@ export default function AccountsPage() {
                 account={account}
                 bankStatus={linked.get(account.id)?.status}
                 onEdit={handleEdit}
-                onDelete={a => confirmAccountAction(a, 'permanent-delete')}
+                onDelete={a => confirmAccountAction(a, 'delete')}
                 onClose={a => confirmAccountAction(a, 'close')}
                 onReopen={a => confirmAccountAction(a, 'reopen')}
                 onViewDetail={a => setDetailAccountId(a.id)}
@@ -684,22 +696,28 @@ export default function AccountsPage() {
           }}
           onConfirm={actionError ? handleCloseActionDialog : handleConfirmAction}
           title={actionError ? t('dialogs.actionFailed') : dialogContent.title}
-          description={
-            actionError
-              ? `${dialogContent.description}\n\nError: ${actionError}`
-              : dialogContent.description
-          }
-          confirmText={actionError ? t('dialogs.actionFailed') : dialogContent.confirmText}
+          description={actionError || dialogContent.description}
+          reversible={!actionError && actionType === 'delete'}
+          hideConfirm={Boolean(actionError)}
+          confirmText={dialogContent.confirmText}
           variant={actionError ? 'warning' : dialogContent.variant}
           loading={dialogContent.loading}
-        />
+        >
+          {!actionError && (actionType === 'delete' || actionType === 'permanent-delete') && (
+            <AccountPurgeOption
+              checked={actionType === 'permanent-delete'}
+              disabled={dialogContent.loading}
+              onChange={permanent => setActionType(permanent ? 'permanent-delete' : 'delete')}
+            />
+          )}
+        </ConfirmationDialog>
       )}
 
       {/* Account Detail Modal */}
       {detailAccountId !== null && (
         <AccountDetailModal
           accountId={detailAccountId}
-          onDelete={account => confirmAccountAction(account, 'permanent-delete')}
+          onDelete={account => confirmAccountAction(account, 'delete')}
           bankStatus={linked.get(detailAccountId)?.status}
           onClose={() => {
             setDetailAccountId(null);

@@ -37,6 +37,8 @@ public class AssetResponse {
     /** Unique identifier of the asset. */
     private Long id;
 
+    private LocalDate archivedOn;
+
     /** ID of the user who owns this asset. */
     private Long userId;
 

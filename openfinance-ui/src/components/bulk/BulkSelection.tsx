@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pencil, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { AccountPurgeOption } from '@/components/accounts/AccountPurgeOption';
 import { BulkEditDialog } from '@/components/bulk/BulkEditDialog';
 import { BulkContext } from '@/components/bulk/bulk-context';
 import {
@@ -36,7 +37,8 @@ export function BulkSelection({
     scope: scopeKey,
     ids: new Set(),
   });
-  const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'delete' | 'permanent-delete' | null>(null);
+  const permanent = resource === 'accounts' && dialog === 'permanent-delete';
   const [result, setResult] = useState<BulkResult | null>(null);
   const [progress, setProgress] = useState(0);
   const inFlight = useRef(false);
@@ -63,7 +65,14 @@ export function BulkSelection({
   const selectedItems = items.filter(item => selected.has(item.id));
   const mutation = useMutation({
     mutationFn: (patch: MetadataPatch | undefined) =>
-      runBulkAction(resource, selectedItems, patch, setProgress, t('bulk.requestFailed')),
+      runBulkAction(
+        resource,
+        selectedItems,
+        patch,
+        setProgress,
+        t('bulk.requestFailed'),
+        permanent
+      ),
     onSuccess: async value => {
       setResult(value);
       setSelection({ scope: scopeKey, ids: new Set(value.failed.map(failure => failure.item.id)) });
@@ -121,7 +130,7 @@ export function BulkSelection({
     >
       <div className={className}>{children}</div>
       <ConfirmationDialog
-        open={dialog === 'delete'}
+        open={dialog === 'delete' || permanent}
         onOpenChange={open => {
           if (!open && !mutation.isPending) setDialog(null);
         }}
@@ -129,8 +138,11 @@ export function BulkSelection({
           void execute();
         }}
         title={t('bulk.deleteTitle', { count: selected.size })}
-        description={t(`bulk.deleteDescription.${resource}`)}
-        confirmText={t('bulk.delete', { count: selected.size })}
+        reversible={!permanent}
+        description={t(`bulk.deleteDescription.${permanent ? 'permanentAccounts' : resource}`)}
+        confirmText={t(permanent ? 'bulk.deletePermanently' : 'bulk.delete', {
+          count: selected.size,
+        })}
         confirmDisabled={selected.size === 0}
         loading={mutation.isPending}
       >
@@ -141,6 +153,13 @@ export function BulkSelection({
             </li>
           ))}
         </ul>
+        {resource === 'accounts' && (
+          <AccountPurgeOption
+            checked={permanent}
+            disabled={mutation.isPending}
+            onChange={purge => setDialog(purge ? 'permanent-delete' : 'delete')}
+          />
+        )}
         {mutation.isPending && (
           <p role="status">
             {t('bulk.progress', { completed: progress, count: selectedItems.length })}

@@ -216,7 +216,7 @@ class LiabilityReadBoundaryTest {
     @ValueSource(strings = {"", "  "})
     void blankSearchDelegatesPaginationToTheDatabase(String search) {
         PageRequest request = PageRequest.of(0, 10);
-        when(liabilityRepository.findByUserIdWithFilters(1L, LiabilityType.MORTGAGE, request))
+        when(liabilityRepository.findByUserIdWithFilters(1L, LiabilityType.MORTGAGE, null, request))
                 .thenReturn(
                         new org.springframework.data.domain.PageImpl<>(
                                 List.of(loan(2)), request, 1));

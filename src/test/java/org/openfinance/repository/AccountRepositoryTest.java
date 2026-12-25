@@ -3,6 +3,7 @@ package org.openfinance.repository;
 import static org.assertj.core.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,10 +72,11 @@ class AccountRepositoryTest {
 
     @Test
     void deletedAccountsAreHiddenFromListsAndOwnershipLookupsButAvailableForHistory() {
+        testAccount.setOpeningDate(LocalDate.now().minusYears(1));
         testAccount.setIsActive(false);
         Account closed = accountRepository.saveAndFlush(testAccount);
         assertThat(accountRepository.findByUserIdAndIsActive(testUser.getId(), false)).hasSize(1);
-        closed.setDeletedDate(java.time.LocalDate.now());
+        closed.setDeletedDate(LocalDate.now());
         accountRepository.saveAndFlush(closed);
         assertThat(accountRepository.findByUserIdAndIsActive(testUser.getId(), false)).isEmpty();
         assertThat(accountRepository.findByUserIdAndDeletedDateIsNull(testUser.getId())).isEmpty();
@@ -82,6 +84,17 @@ class AccountRepositoryTest {
         assertThat(accountRepository.findByUserId(testUser.getId())).hasSize(1);
         assertThat(accountRepository.findByUserIdWithInstitution(testUser.getId())).isEmpty();
         assertThat(accountRepository.findAllForHistoryWithInstitution(testUser.getId())).hasSize(1);
+    }
+
+    @Test
+    void correctionFromOpeningDoesNotAddEmptyYearsToTheDashboard() {
+        LocalDate start = LocalDate.now().minusYears(2);
+        testAccount.setOpeningDate(start);
+        testAccount.setIsActive(false);
+        testAccount.setDeletedDate(start);
+        accountRepository.saveAndFlush(testAccount);
+        assertThat(accountRepository.findByUserId(testUser.getId())).hasSize(1);
+        assertThat(accountRepository.findAllForHistoryWithInstitution(testUser.getId())).isEmpty();
     }
 
     @Test

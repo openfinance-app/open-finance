@@ -90,6 +90,8 @@ class LiabilityServiceTest {
     @Mock private InstitutionRepository institutionRepository;
     @Mock private AssetFinancingService assetFinancingService;
 
+    @Mock private AttachmentService attachmentService;
+
     @InjectMocks private LiabilityService liabilityService;
 
     private Long testUserId;
@@ -881,6 +883,7 @@ class LiabilityServiceTest {
         // Given
         Long liabilityId = 100L;
         Liability liability = createLiabilityEntity(liabilityId, testUserId);
+        liability.setStartDate(LocalDate.of(2024, 12, 25));
         when(liabilityRepository.findByIdAndUserId(liabilityId, testUserId))
                 .thenReturn(Optional.of(liability));
 
@@ -890,6 +893,9 @@ class LiabilityServiceTest {
         // Then
         verify(liabilityRepository).findByIdAndUserId(liabilityId, testUserId);
         verify(liabilityRepository).delete(liability);
+        verify(netWorthRepository)
+                .deleteByUserIdAndSnapshotDateBetween(
+                        testUserId, liability.getStartDate(), LocalDate.now());
     }
 
     @Test

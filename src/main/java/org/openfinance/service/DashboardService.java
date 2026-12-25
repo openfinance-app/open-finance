@@ -50,6 +50,7 @@ import org.openfinance.repository.AccountRepository;
 import org.openfinance.repository.AssetRepository;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.LiabilityRepository;
+import org.openfinance.repository.RealEstateRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.repository.UserSettingsRepository;
@@ -96,6 +97,7 @@ public class DashboardService {
     private final NetWorthService netWorthService;
     private final AccountRepository accountRepository;
     private final AssetRepository assetRepository;
+    private final RealEstateRepository realEstateRepository;
     private final AssetService assetService;
     private final LiabilityRepository liabilityRepository;
     private final LiabilityService liabilityService;
@@ -1881,12 +1883,10 @@ public class DashboardService {
     }
 
     /**
-     * Computes yearly balance variations for the user's accounts, institutions, and total net
-     * worth. Year range is determined from the user's earliest transaction date to the latest
-     * transaction date (or current year).
+     * Computes yearly balance variations for the user's accounts, institutions, and total net worth
+     * from the user's first position or transaction through the current year.
      *
      * @param userId the user ID
-     * @param encryptionKey the AES-256 encryption key for decrypting account names
      * @return response containing yearly balance data for net worth, accounts, and institutions
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -1905,6 +1905,7 @@ public class DashboardService {
                                 a.getAcquisitionType()
                                         != org.openfinance.entity.AcquisitionType.PLANNED)
                 .forEach(a -> dates.add(a.getPurchaseDate()));
+        dates.addAll(realEstateRepository.findUnlinkedOwnershipDates(userId));
         liabilityRepository
                 .findByUserIdOrderByCreatedAtDesc(userId)
                 .forEach(l -> dates.add(l.getStartDate()));
