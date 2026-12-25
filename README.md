@@ -21,7 +21,7 @@
 </a>
 
 <p align="center">
-  <sub>Sample data · <a href="docs/wiki/demo/demo-tour.mp4">Video tour</a> · <a href="docs/wiki/HOME.md">User guide</a></sub>
+  <sub><a href="docs/wiki/demo/demo-tour.mp4">Video tour</a> · <a href="docs/wiki/HOME.md">User guide</a></sub>
 </p>
 
 ## Features and screenshots
