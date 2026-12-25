@@ -8,6 +8,7 @@ import {
   useMarkAllAlertsAsRead,
 } from '@/hooks/useAlerts';
 import { Button } from '@/components/ui/Button';
+import { ROUTES } from '@/constants/routes';
 import {
   useNotifications,
   useNotificationCount,
@@ -30,8 +31,7 @@ import { useNavigate } from 'react-router';
  * - Budget alerts        → /budget?alertKeyword=<budgetName>
  * - Stale asset quotes   → /assets
  * - Stale exchange rates → inline "Update Now" action (POST /notifications/actions/update-exchange-rates)
- * - Uncategorized txns   → /transactions?noCategory=1
- * - Transactions w/o payee → /transactions?noPayee=1
+ * - Missing category or payee → review existing transactions
  * - Low account balances → /accounts?lowBalance=1
  */
 
@@ -46,9 +46,9 @@ function resolveActionUrl(type: NotificationType, fallbackUrl: string): string {
     case 'STALE_QUOTES':
       return '/assets';
     case 'UNCATEGORIZED_TRANSACTIONS':
-      return '/transactions?noCategory=1';
+      return `${ROUTES.TRANSACTION_REVIEW}/uncategorized`;
     case 'UNLINKED_PAYEE':
-      return '/transactions?noPayee=1';
+      return `${ROUTES.TRANSACTION_REVIEW}/missing-payee`;
     case 'LOW_BALANCE':
       return '/accounts?lowBalance=1';
     default:

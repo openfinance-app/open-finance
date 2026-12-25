@@ -14,6 +14,7 @@ export const ROUTES = {
   ACCOUNTS: '/accounts',
   BANK_CONNECTIONS: '/bank-connections',
   TRANSACTIONS: '/transactions',
+  TRANSACTION_REVIEW: '/transactions/review',
   RECURRING_TRANSACTIONS: '/recurring-transactions',
   SEARCH: '/search',
   IMPORT: '/import',
@@ -48,6 +49,7 @@ export const ROUTES = {
  */
 export const ROUTE_PATTERNS = {
   ACCOUNT_DETAIL: '/accounts/:id',
+  TRANSACTION_REVIEW: `${ROUTES.TRANSACTION_REVIEW}/:reason`,
   BUDGET_DETAIL: '/budget/:id',
   REAL_ESTATE_TOOLS_WILDCARD: '/real-estate/tools/*',
   /** Catch-all fallback. */

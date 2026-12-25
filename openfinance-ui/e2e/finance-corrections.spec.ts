@@ -240,10 +240,7 @@ test('dedicated drawdown form preserves a small BTC amount', async ({ page }, in
   await account(page, 'Bitcoin account', '0', 'BTC');
   await liability(page, 'Bitcoin loan', '1', '0', 'BTC');
   await createLiability(page, 'Bitcoin loan');
-  await loanCard(page, 'Bitcoin loan')
-    .getByRole('button', { name: /^Actions for / })
-    .click();
-  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
+  await loanCard(page, 'Bitcoin loan').click();
   await page.getByRole('button', { name: 'Staged funding', exact: true }).click();
   await page.getByRole('button', { name: 'Add tranche', exact: true }).click();
   await page.getByLabel('Planned amount *', { exact: true }).fill('0.001000000000000001');
@@ -301,10 +298,7 @@ test('payoff removes future insurance and the monthly payment from the loan card
   await page.getByLabel('End Date (Optional)', { exact: true }).fill(`30/09/${year}`);
   await createLiability(page, 'Payoff loan');
   await expect(loanCard(page, 'Payoff loan')).toContainText('10,010.00');
-  await loanCard(page, 'Payoff loan')
-    .getByRole('button', { name: /^Actions for / })
-    .click();
-  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
+  await loanCard(page, 'Payoff loan').click();
   await expect(page.getByRole('dialog')).toContainText('10,010.00');
   await evidence(page, info, 'one-payment-insurance-projection');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -332,8 +326,7 @@ test('payoff removes future insurance and the monthly payment from the loan card
   await expect(card.getByText('Monthly Payment', { exact: true }).locator('..')).toContainText(
     '€0.00'
   );
-  await card.getByRole('button', { name: /^Actions for / }).click();
-  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
+  await card.getByRole('button', { name: 'Payoff loan', exact: true }).press('Enter');
   await expect(page.getByRole('dialog')).toContainText('10,010.00');
   await expect(page.getByRole('dialog')).not.toContainText('10,130.00');
   await evidence(page, info, 'paid-loan-no-future-costs');
@@ -402,10 +395,7 @@ test('interest-only payment card includes current interest without scheduled pri
     .getByLabel('Minimum Monthly Payment (excluding insurance)', { exact: true })
     .fill('2000');
   await createLiability(page, 'Interest-only mortgage');
-  await loanCard(page, 'Interest-only mortgage')
-    .getByRole('button', { name: /^Actions for / })
-    .click();
-  await page.getByRole('menuitem', { name: 'View liability details', exact: true }).click();
+  await loanCard(page, 'Interest-only mortgage').click();
   await page.getByRole('button', { name: 'Staged funding', exact: true }).click();
   await page.getByRole('button', { name: 'Add tranche', exact: true }).click();
   await page.getByLabel('Planned amount *', { exact: true }).fill('300000');

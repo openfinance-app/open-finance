@@ -75,6 +75,12 @@ export interface ImportReviewProps {
   postedReview?: {
     showAccount: boolean;
     renderActions: (indices: number[], selected: boolean) => React.ReactNode;
+    /** Existing assignments and booked values stay read-only during notification review. */
+    assignments?: {
+      title: string;
+      ready: boolean[];
+      edit: (indices: number[]) => void;
+    };
   };
   onEditingChange?: (editing: boolean) => void;
   transactions: ImportTransactionDTO[];
@@ -147,6 +153,7 @@ export function ImportReview({
   const today = useToday();
   const editFormId = useId();
   const posted = !!postedReview;
+  const assignments = postedReview?.assignments;
   const showSource =
     postedReview?.showAccount ?? transactions.some(transaction => transaction.sourceUploadId);
   const sourceLabel = posted ? t('bank:postedReview.account') : t('review.table.source');
@@ -298,6 +305,8 @@ export function ImportReview({
   // Keep categoryMappings in sync: when a category name matches an existing category, auto-wire the ID.
   // Also auto-detect unknown categories (no DB match, no existing mapping) → add to newCategoryNames.
   useEffect(() => {
+    // Notification reviews resolve choices against the categories captured with their preview.
+    if (assignments) return;
     const newMappings = { ...categoryMappings };
     const newToCreate: string[] = [];
     let mappingChanged = false;
@@ -318,6 +327,7 @@ export function ImportReview({
       onNewCategoryNamesChange(newToCreate);
     }
   }, [
+    assignments,
     uniqueCategories,
     categories,
     categoryMappings,
@@ -365,13 +375,24 @@ export function ImportReview({
           t.validationErrors.some(e => !INFO_PREFIXES.some(p => e.startsWith(p)))
         );
       case 'uncategorized':
-        return transactionsWithIndex.filter(t => !isCategorized(t));
+        return transactionsWithIndex.filter(t =>
+          assignments ? !assignments.ready[t.originalIndex] : !isCategorized(t)
+        );
       case 'auto_assigned':
         return transactionsWithIndex.filter(t => autoAssignedIndices.has(t.originalIndex));
       default:
         return transactionsWithIndex;
     }
-  }, [transactionsWithIndex, filter, autoAssignedIndices, isCategorized]);
+  }, [transactionsWithIndex, filter, autoAssignedIndices, isCategorized, assignments]);
+
+  // Keep the user's checked rows visible when they finish editing filtered results.
+  if (
+    assignments &&
+    filter !== 'all' &&
+    (!filteredTransactions.length ||
+      [...selectedRows].some(index => !filteredTransactions.some(t => t.originalIndex === index)))
+  )
+    setFilter('all');
 
   const stats = useMemo(() => {
     const errorCount = transactions.filter(t =>
@@ -382,9 +403,11 @@ export function ImportReview({
       total: transactions.length,
       duplicates: transactions.filter(t => t.potentialDuplicate).length,
       errors: errorCount,
-      categorized: transactions.filter(isCategorized).length,
+      categorized: assignments
+        ? assignments.ready.filter(Boolean).length
+        : transactions.filter(isCategorized).length,
     };
-  }, [transactions, isCategorized]);
+  }, [transactions, isCategorized, assignments]);
 
   const allSelected =
     filteredTransactions.length > 0 &&
@@ -415,6 +438,10 @@ export function ImportReview({
   // Handlers — inline editing
   // -------------------------------------------------------------------------
   const startEditing = (originalIndex: number, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (assignments) {
+      assignments.edit([originalIndex]);
+      return;
+    }
     keyboardEdit.current = event.detail === 0 ? originalIndex : null;
     const t = transactions[originalIndex];
     setEditState({
@@ -545,7 +572,7 @@ export function ImportReview({
                 {stats.categorized}
               </span>
               <span className="text-text-tertiary">/{stats.total}</span>{' '}
-              {t('review.stats.categorized')}
+              {assignments ? t('transactions:review.ready') : t('review.stats.categorized')}
             </span>
           </span>
           {stats.duplicates > 0 && (
@@ -566,7 +593,7 @@ export function ImportReview({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 empty:hidden">
           {(['all', 'duplicates', 'errors', 'uncategorized'] as FilterType[]).map(f => {
             const count =
               f === 'duplicates'
@@ -577,6 +604,8 @@ export function ImportReview({
                     ? stats.total - stats.categorized
                     : null;
             if (f !== 'all' && count === 0) return null;
+            if (assignments && f === 'all' && stats.categorized === stats.total && !stats.errors)
+              return null;
             return (
               <FilterChoice
                 key={f}
@@ -592,9 +621,14 @@ export function ImportReview({
                     ? t('review.filters.duplicates', { count: stats.duplicates })
                     : f === 'errors'
                       ? t('review.filters.errors', { count: stats.errors })
-                      : t('review.filters.uncategorized', {
-                          count: stats.total - stats.categorized,
-                        })}
+                      : t(
+                          assignments
+                            ? 'transactions:review.needsInput'
+                            : 'review.filters.uncategorized',
+                          {
+                            count: stats.total - stats.categorized,
+                          }
+                        )}
               </FilterChoice>
             );
           })}
@@ -740,7 +774,32 @@ export function ImportReview({
       )}
 
       {/* ── Bulk-edit toolbar ─────────────────────────────────────────────── */}
-      {selectedRows.size > 0 && (
+      {selectedRows.size > 0 && assignments && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-surface-elevated p-3 max-sm:sticky max-sm:-top-4 max-sm:z-20">
+          <span className="mr-auto text-sm font-medium">
+            {t('review.bulkAction.selected', { count: selectedRows.size })}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            aria-haspopup="dialog"
+            onClick={() => assignments.edit([...selectedRows])}
+          >
+            {t('transactions:review.editSelected')}
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('review.actions.clearSelection')}
+            onClick={() => setSelectedRows(new Set())}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+      {selectedRows.size > 0 && !assignments && (
         <ImportReviewBulkEdit
           key={bulkRevision}
           postedCategories={posted ? categories : undefined}
@@ -776,13 +835,16 @@ export function ImportReview({
       {/* ── Transactions table ────────────────────────────────────────────── */}
       <div
         className="review-ledger border border-border rounded-lg"
-        data-posted={posted || undefined}
+        data-posted={posted ? (assignments ? 'assignments' : 'bank') : undefined}
       >
         <div className="review-scroll">
           <table
             role="table"
             className="w-full table-fixed"
-            aria-label={posted ? t('bank:postedReview.title') : t('wizard.review.title')}
+            aria-label={
+              assignments?.title ??
+              (posted ? t('bank:postedReview.title') : t('wizard.review.title'))
+            }
           >
             <colgroup>
               <col className="review-select" />
@@ -969,6 +1031,15 @@ export function ImportReview({
                               name={transaction.payee}
                               logo={payeeLogos.get(transaction.payee.trim().toLowerCase())}
                             />
+                          ) : assignments ? (
+                            <button
+                              type="button"
+                              className="text-link min-h-6 text-xs"
+                              aria-haspopup="dialog"
+                              onClick={event => startEditing(idx, event)}
+                            >
+                              {t('transactions:review.addPayee')}
+                            </button>
                           ) : (
                             <span className="text-text-tertiary italic">—</span>
                           )}
@@ -1059,6 +1130,17 @@ export function ImportReview({
                                 {categoryDisplayName(transaction.category)}
                               </span>
                             </span>
+                          ) : assignments && transaction.transfer ? (
+                            <span>—</span>
+                          ) : assignments && hasSplits ? (
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() => toggleRowExpansion(idx)}
+                              className="text-link min-h-6 text-sm"
+                            >
+                              {t('review.table.splitLines')}
+                            </button>
                           ) : hasSplits && !transaction.openingBalance ? (
                             <button
                               type="button"
@@ -1071,6 +1153,7 @@ export function ImportReview({
                           ) : (
                             <button
                               type="button"
+                              aria-haspopup={assignments ? 'dialog' : undefined}
                               onClick={event => startEditing(idx, event)}
                               className="text-link min-h-6 text-xs"
                             >
@@ -1166,7 +1249,27 @@ export function ImportReview({
                         {/* Status badges */}
                         <td role="cell" className="review-status">
                           <div className="flex flex-wrap items-center gap-1">
-                            {posted && !hasErrors && (
+                            {assignments && !hasErrors && (
+                              <Badge
+                                variant={assignments.ready[idx] ? 'success' : 'warning'}
+                                size="sm"
+                              >
+                                {t(
+                                  assignments.ready[idx]
+                                    ? 'transactions:review.readyStatus'
+                                    : 'transactions:review.missingStatus'
+                                )}
+                              </Badge>
+                            )}
+                            {assignments &&
+                              transaction.validationErrors.some(error =>
+                                error.startsWith('AUTO-MATCH:')
+                              ) && (
+                                <Badge variant="info" size="sm">
+                                  {t('transactions:review.history')}
+                                </Badge>
+                              )}
+                            {posted && !assignments && !hasErrors && (
                               <Badge variant="info" size="sm">
                                 {t('bank:postedReview.status')}
                               </Badge>
@@ -1280,13 +1383,14 @@ export function ImportReview({
                                   size="icon-sm"
                                   className="review-action text-text-secondary hover:text-primary"
                                   aria-label={t('review.actions.edit')}
+                                  aria-haspopup={assignments ? 'dialog' : undefined}
                                   title={t('review.actions.edit')}
                                   onClick={event => startEditing(idx, event)}
                                 >
                                   <Edit2 className="size-4" aria-hidden="true" />
                                   <span className="review-action-label">{t('common:edit')}</span>
                                 </Button>
-                                {!transaction.openingBalance && (
+                                {!transaction.openingBalance && !assignments && (
                                   <Button
                                     type="button"
                                     variant="ghost"
@@ -1303,7 +1407,7 @@ export function ImportReview({
                                     </span>
                                   </Button>
                                 )}
-                                {hasSplits && (
+                                {hasSplits && !assignments && (
                                   <Button
                                     type="button"
                                     variant="ghost"
@@ -1456,7 +1560,7 @@ export function ImportReview({
   );
 
   // Match the import wizard's review padding and its default card fallback.
-  if (!bankSync) return review;
+  if (!bankSync && !postedReview) return review;
   return (
     <>
       <Card className="has-[.import-review]:p-3 sm:has-[.import-review]:p-5">{review}</Card>

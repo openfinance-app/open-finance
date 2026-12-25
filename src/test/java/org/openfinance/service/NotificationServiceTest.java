@@ -76,17 +76,16 @@ class NotificationServiceTest {
         when(accounts.findByUserIdAndIsActive(USER_ID, true))
                 .thenReturn(List.of(balance("1000"), balance("1000.001"), balance(null)));
         assertThat(service.getNotifications(USER_ID)).isEmpty();
-        verify(transactions).countByUserIdAndCategoryIdIsNullAndIsDeletedFalse(USER_ID);
-        verify(transactions).countByUserIdAndPayeeIsNullAndIsDeletedFalse(USER_ID);
+        verify(transactions).countForReview(USER_ID, true);
+        verify(transactions).countForReview(USER_ID, false);
     }
 
     @ParameterizedTest
     @CsvSource({"29, false", "30, true", "31, true"})
     void transactionWarningsStartAtThirtyAndUseTheActualCounts(long count, boolean expected) {
         freshRates();
-        when(transactions.countByUserIdAndCategoryIdIsNullAndIsDeletedFalse(USER_ID))
-                .thenReturn(count);
-        when(transactions.countByUserIdAndPayeeIsNullAndIsDeletedFalse(USER_ID)).thenReturn(count);
+        when(transactions.countForReview(USER_ID, true)).thenReturn(count);
+        when(transactions.countForReview(USER_ID, false)).thenReturn(count);
 
         List<NotificationResponse> result = service.getNotifications(USER_ID);
         if (!expected) {
@@ -103,7 +102,14 @@ class NotificationServiceTest {
                         notification -> {
                             assertThat(notification.getCount()).isEqualTo((int) count);
                             assertThat(notification.getMessage()).contains(Long.toString(count));
-                            assertThat(notification.getActionUrl()).isEqualTo("/transactions");
+                            assertThat(notification.getActionUrl())
+                                    .isEqualTo(
+                                            notification.getType()
+                                                            == NotificationType
+                                                                    .UNCATEGORIZED_TRANSACTIONS
+                                                    ? "/transactions/review/uncategorized"
+                                                    : "/transactions/review/missing-payee");
+                            assertThat(notification.getActionLabel()).startsWith("Review");
                             assertThat(notification.getSeverity())
                                     .isEqualTo(NotificationSeverity.INFO);
                         });

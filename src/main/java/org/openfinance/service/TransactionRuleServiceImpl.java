@@ -369,6 +369,9 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
      * the text historically used for import rule matching.
      */
     private String buildDescription(ImportedTransaction tx) {
+        if (tx.getLedgerDescription() != null && !tx.getLedgerDescription().isBlank()) {
+            return tx.getLedgerDescription().trim();
+        }
         StringBuilder sb = new StringBuilder();
         if (tx.getPayee() != null && !tx.getPayee().isBlank()) {
             sb.append(tx.getPayee().trim());

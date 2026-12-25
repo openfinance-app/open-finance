@@ -122,8 +122,7 @@ public class NotificationService {
 
     /** Checks for uncategorized transactions (30+ transactions). */
     private List<NotificationResponse> checkUncategorizedTransactions(Long userId) {
-        Long count =
-                transactionRepository.countByUserIdAndCategoryIdIsNullAndIsDeletedFalse(userId);
+        long count = transactionRepository.countForReview(userId, true);
 
         if (count < UNCATEGORIZED_THRESHOLD) {
             return List.of();
@@ -142,8 +141,8 @@ public class NotificationService {
                                         "notification.uncategorized.message",
                                         new Object[] {count},
                                         LocaleContextHolder.getLocale()))
-                        .count(count.intValue())
-                        .actionUrl("/transactions")
+                        .count(Math.toIntExact(count))
+                        .actionUrl("/transactions/review/uncategorized")
                         .actionLabel(
                                 messageSource.getMessage(
                                         "notification.uncategorized.action",
@@ -155,7 +154,7 @@ public class NotificationService {
 
     /** Checks for transactions without payees (30+ transactions). */
     private List<NotificationResponse> checkUnlinkedPayees(Long userId) {
-        Long count = transactionRepository.countByUserIdAndPayeeIsNullAndIsDeletedFalse(userId);
+        long count = transactionRepository.countForReview(userId, false);
 
         if (count < UNLINKED_PAYEE_THRESHOLD) {
             return List.of();
@@ -174,8 +173,8 @@ public class NotificationService {
                                         "notification.unlinked.payee.message",
                                         new Object[] {count},
                                         LocaleContextHolder.getLocale()))
-                        .count(count.intValue())
-                        .actionUrl("/transactions")
+                        .count(Math.toIntExact(count))
+                        .actionUrl("/transactions/review/missing-payee")
                         .actionLabel(
                                 messageSource.getMessage(
                                         "notification.unlinked.payee.action",

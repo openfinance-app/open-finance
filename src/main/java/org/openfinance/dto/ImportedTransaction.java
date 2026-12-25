@@ -45,6 +45,9 @@ public class ImportedTransaction {
     /** Separate description supplied by formats such as CSV. */
     private String description;
 
+    /** Posted rows have a real description field, independent of their payee and notes. */
+    @JsonIgnore private String ledgerDescription;
+
     /** Only present when older parsers supplied different text to rule conditions. */
     private RuleText legacyRuleText;
 

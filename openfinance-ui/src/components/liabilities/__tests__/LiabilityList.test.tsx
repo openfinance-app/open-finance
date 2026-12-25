@@ -3,12 +3,13 @@ import { openRecordActions, recordAction, chooseRecordAction } from '@/test/reco
  * Unit tests for LiabilityList component
  * Task: Test liability list display with progress bars and responsive cards
  *
- * Requirement 2.1: Test "View Details" button opens unified dialog
+ * Requirement 2.1: Test card activation opens the unified dialog
  */
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import React from 'react';
-import { renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
+import { BulkSelection } from '@/components/bulk/BulkSelection';
 import { LiabilityList } from '../LiabilityList';
 import * as useLiabilitiesModule from '@/hooks/useLiabilities';
 import type { Liability } from '@/types/liability';
@@ -27,7 +28,6 @@ vi.mock('lucide-react', async importOriginal => ({
   Pencil: () => <div data-testid="pencil-icon" />,
   Trash2: () => <div data-testid="trash2-icon" />,
   CreditCard: () => <div data-testid="credit-card-icon" />,
-  BarChart2: () => <div data-testid="bar-chart-icon" />,
 }));
 
 // Mock VisibilityContext
@@ -101,10 +101,27 @@ describe('LiabilityList', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthentication();
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
-  describe('View Details Button', () => {
-    it('renders "View Details" button when onViewDetails prop is provided', async () => {
+  describe('Opening details from a card', () => {
+    it('opens the clicked card, including clicks on the balance area', async () => {
+      const second = { ...mockLiability, id: 2, name: 'Car loan' };
+      renderWithProviders(
+        <LiabilityList
+          liabilities={[mockLiability, second]}
+          onEdit={mockOnEdit}
+          onDelete={mockOnDelete}
+          onViewDetails={mockOnViewDetails}
+        />
+      );
+
+      await userEvent.click(screen.getAllByText('Current Balance')[1]);
+      expect(mockOnViewDetails).toHaveBeenCalledExactlyOnceWith(second);
+    });
+
+    it.each(['click', '{Enter}', ' '])('activates the title once with %j', async key => {
       renderWithProviders(
         <LiabilityList
           liabilities={[mockLiability]}
@@ -114,36 +131,45 @@ describe('LiabilityList', () => {
         />
       );
 
-      const viewDetailsButton = await recordAction(/view liability details/i);
-      expect(viewDetailsButton).toBeInTheDocument();
-      expect(screen.getByTestId('bar-chart-icon')).toBeInTheDocument();
+      const title = screen.getByRole('button', { name: mockLiability.name });
+      if (key === 'click') await userEvent.click(title);
+      else {
+        title.focus();
+        await userEvent.keyboard(key);
+      }
+      expect(mockOnViewDetails).toHaveBeenCalledExactlyOnceWith(mockLiability);
     });
 
-    it('calls onViewDetails with the correct liability when "View Details" button is clicked', async () => {
+    it('keeps selection, web links and the edit/delete menu independent of details', async () => {
       renderWithProviders(
-        <LiabilityList
-          liabilities={[mockLiability]}
-          onEdit={mockOnEdit}
-          onDelete={mockOnDelete}
-          onViewDetails={mockOnViewDetails}
-        />
+        <BulkSelection resource="liabilities" items={[{ id: 1, label: mockLiability.name }]}>
+          <LiabilityList
+            liabilities={[{ ...mockLiability, notes: 'https://example.com' }]}
+            onEdit={mockOnEdit}
+            onDelete={mockOnDelete}
+            onViewDetails={mockOnViewDetails}
+          />
+        </BulkSelection>
       );
-
-      await chooseRecordAction(/view liability details/i);
-
-      expect(mockOnViewDetails).toHaveBeenCalledTimes(1);
-      expect(mockOnViewDetails).toHaveBeenCalledWith(mockLiability);
+      const checkbox = screen.getByRole('checkbox', { name: /Home Mortgage/ });
+      await userEvent.click(checkbox);
+      expect(checkbox).toBeChecked();
+      await userEvent.click(screen.getByRole('link'));
+      const menu = await openRecordActions();
+      expect(menu.getAllByRole('menuitem')).toHaveLength(2);
+      expect(menu.queryByRole('menuitem', { name: /view liability details/i })).toBeNull();
+      await chooseRecordAction(/edit liability/i);
+      expect(mockOnEdit).toHaveBeenCalledOnce();
+      expect(mockOnViewDetails).not.toHaveBeenCalled();
     });
 
-    it('does NOT render "View Details" button when onViewDetails is undefined', async () => {
+    it('keeps the name as plain text without a details callback', () => {
       renderWithProviders(
         <LiabilityList liabilities={[mockLiability]} onEdit={mockOnEdit} onDelete={mockOnDelete} />
       );
 
-      expect(
-        (await openRecordActions()).queryByRole('menuitem', { name: /view liability details/i })
-      ).not.toBeInTheDocument();
-      expect(screen.queryByTestId('bar-chart-icon')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: mockLiability.name })).toBeNull();
+      expect(screen.getByText(mockLiability.name)).toBeVisible();
     });
   });
 
@@ -214,6 +240,7 @@ describe('LiabilityList', () => {
 
       await chooseRecordAction(/delete liability/i);
 
+      expect(mockOnViewDetails).not.toHaveBeenCalled();
       expect(screen.getByTestId('confirmation-dialog')).toBeInTheDocument();
       expect(screen.getByText('Delete Liability')).toBeInTheDocument();
       expect(

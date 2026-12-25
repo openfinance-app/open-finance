@@ -12,11 +12,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openfinance.security.EncryptionContext;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
@@ -37,6 +40,11 @@ abstract class AuditApiTestSupport {
     @Autowired protected MockMvc mvc;
     @Autowired protected ObjectMapper mapper;
     @Autowired protected JdbcTemplate jdbc;
+
+    @Autowired
+    @Qualifier("quoteCacheExecutor")
+    private ExecutorService quoteCache;
+
     protected Auth owner;
     protected static final String MASTER = "AuditMaster123!";
     protected static final LocalDate START = LocalDate.now().minusMonths(6).withDayOfMonth(1);
@@ -65,9 +73,12 @@ abstract class AuditApiTestSupport {
     }
 
     @AfterEach
-    void clearContexts() {
+    void clearContexts() throws Exception {
         SecurityContextHolder.clearContext();
         EncryptionContext.clear();
+        // Drain the single-threaded cache so a previous request's post-commit write cannot
+        // invalidate the next test's SQLite snapshot during registration.
+        quoteCache.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     protected Auth register() throws Exception {

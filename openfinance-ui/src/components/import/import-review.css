@@ -99,8 +99,11 @@
 .review-ledger[data-posted] col.review-notes {
   width: 14%;
 }
-.review-ledger[data-posted] col.review-status {
+.review-ledger[data-posted='bank'] col.review-status {
   width: 5.5rem;
+}
+.review-ledger[data-posted='assignments'] {
+  --review-action-count: 1;
 }
 /* Keep Edit and Tags aligned when a split row needs a third control. */
 .review-ledger:has(.review-actions [aria-expanded]) {

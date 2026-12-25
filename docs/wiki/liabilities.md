@@ -16,7 +16,9 @@ The Liability module tracks money you owe — mortgages, personal loans, student
 
 Start with the loan name, original amount, current balance, currency and start date. Expand **Repayment terms & fees** for interest, insurance, monthly payments and dates, or **Lender & notes** for additional details.
 
-After saving, the loan’s detail view opens. **Linked assets** shows what the loan finances and lets you manage its allocation. The same links can be edited from an asset or property under **Linked debt**. Linking an item does not create a payment or change the loan balance. Payments, the repayment schedule and drawdowns remain in their own sections.
+After saving, the loan’s detail view opens. To reopen it, click the liability card or focus the loan name and press Enter or Space. The three-dot menu contains **Edit** and **Delete**.
+
+**Linked assets** shows what the loan finances and lets you manage its allocation. The same links can be edited from an asset or property under **Linked debt**. Linking an item does not create a payment or change the loan balance. Payments, the repayment schedule and drawdowns remain in their own sections.
 
 ### Converting a paid-off Skrooge loan
 

@@ -13,7 +13,7 @@ import { BulkSelection, BulkToolbar } from '@/components/bulk/BulkSelection';
  *
  * Main page for managing user liabilities (loans, mortgages, credit cards, etc.)
  * Requirement 2.1: Opens a unified LiabilityDetailDialog (Overview / Amortization / Linked Payments)
- * when the user clicks "View Details" on any liability card.
+ * when the user opens a liability card.
  */
 import { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';

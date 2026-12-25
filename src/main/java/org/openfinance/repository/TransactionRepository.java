@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -456,25 +458,41 @@ public interface TransactionRepository
     List<Transaction> findByTrancheIdInAndUserId(
             @Param("trancheIds") List<Long> trancheIds, @Param("userId") Long userId);
 
-    /**
-     * Counts active transactions without a category for a user.
-     *
-     * <p>Used for uncategorized transaction notifications.
-     *
-     * @param userId the user ID
-     * @return count of uncategorized transactions
-     */
-    Long countByUserIdAndCategoryIdIsNullAndIsDeletedFalse(Long userId);
+    // The notification, preview and confirmation must agree on which rows still need work.
+    // A transfer has no category by design. On a split payment only the allocations count.
+    String REVIEW_ROWS =
+            """
+            FROM Transaction t WHERE t.userId = :owner AND t.isDeleted = false AND (
+              (:category = false AND t.payee IS NULL) OR
+              (:category = true AND t.transferId IS NULL
+                AND t.type <> org.openfinance.entity.TransactionType.TRANSFER AND (
+                  (t.categoryId IS NULL AND NOT EXISTS
+                     (SELECT s.id FROM TransactionSplit s WHERE s.transactionId = t.id))
+                  OR EXISTS (SELECT s.id FROM TransactionSplit s WHERE s.transactionId = t.id
+                      AND s.transferTransactionId IS NULL AND s.categoryId IS NULL)
+              )))
+            """;
 
-    /**
-     * Counts active transactions without a payee for a user.
-     *
-     * <p>Used for unlinked payee notifications.
-     *
-     * @param userId the user ID
-     * @return count of transactions without payee
-     */
-    Long countByUserIdAndPayeeIsNullAndIsDeletedFalse(Long userId);
+    @Query("SELECT count(t) " + REVIEW_ROWS)
+    long countForReview(@Param("owner") Long owner, @Param("category") boolean category);
+
+    @Query("SELECT t " + REVIEW_ROWS + " ORDER BY t.date DESC, t.id DESC")
+    Page<Transaction> findForReview(
+            @Param("owner") Long owner, @Param("category") boolean category, Pageable page);
+
+    @Query("SELECT t " + REVIEW_ROWS + " AND t.id IN :ids")
+    List<Transaction> findForReview(
+            @Param("owner") Long owner,
+            @Param("category") boolean category,
+            @Param("ids") List<Long> ids);
+
+    @Query(
+            """
+            SELECT t FROM Transaction t WHERE t.userId = :owner AND t.isDeleted = false
+              AND t.categoryId IS NOT NULL AND t.payee IS NOT NULL
+            ORDER BY t.date DESC, t.id DESC
+            """)
+    List<Transaction> findCategorizationHistory(@Param("owner") Long owner, Pageable page);
 
     /**
      * Checks whether a non-deleted transaction with the given external reference already exists for

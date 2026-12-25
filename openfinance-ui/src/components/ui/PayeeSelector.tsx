@@ -392,6 +392,8 @@ export function PayeeSelector({
 export interface PayeeComboboxProps {
   value: string;
   onValueChange: (value: string) => void;
+  /** Opt in to live validation without committing each keystroke to a review table. */
+  onInputChange?: (text: string) => void;
   placeholder?: string;
   disabled?: boolean;
   className?: string;
@@ -402,6 +404,7 @@ export interface PayeeComboboxProps {
 export function PayeeCombobox({
   value,
   onValueChange,
+  onInputChange,
   placeholder = 'Type payee...',
   disabled = false,
   className,
@@ -446,9 +449,8 @@ export function PayeeCombobox({
         value={inputValue}
         aria-label={ariaLabel ?? placeholder}
         onChange={e => {
-          // Update local state only — don't call onValueChange on every keystroke
-          // to avoid expensive re-renders in parent tables.
           setInputValue(e.target.value);
+          onInputChange?.(e.target.value);
           setIsOpen(true);
         }}
         onBlur={() => {

@@ -70,7 +70,7 @@ function makeNotification(overrides: Partial<INotification> = {}): INotification
     title: 'Uncategorized Transactions',
     message: '5 transactions need categorization',
     isRead: false,
-    actionUrl: '/transactions?noCategory=1',
+    actionUrl: '/transactions',
     createdAt: '2026-01-01T00:00:00Z',
     ...overrides,
   } as INotification;
@@ -287,7 +287,7 @@ describe('NotificationBadge', () => {
       });
 
       await userEvent.click(screen.getByRole('button', { name: 'Uncategorized Transactions' }));
-      expect(mockNavigate).toHaveBeenCalledWith('/transactions?noCategory=1');
+      expect(mockNavigate).toHaveBeenCalledWith('/transactions/review/uncategorized');
     });
 
     it('should show stale exchange rates with Update Now button', async () => {
@@ -407,10 +407,10 @@ describe('NotificationBadge', () => {
   it.each([
     ['BUDGET_ALERT', '/budget'],
     ['STALE_QUOTES', '/assets'],
-    ['UNLINKED_PAYEE', '/transactions?noPayee=1'],
+    ['UNLINKED_PAYEE', '/transactions/review/missing-payee'],
     ['LOW_BALANCE', '/accounts?lowBalance=1'],
-    ['UNCATEGORIZED_TRANSACTIONS', '/transactions?noCategory=1'],
-  ] as const)('routes %s notifications to the supported filtered view', (type, path) => {
+    ['UNCATEGORIZED_TRANSACTIONS', '/transactions/review/uncategorized'],
+  ] as const)('routes %s notifications to the supported action', (type, path) => {
     const notification = makeNotification({
       type,
       title: 'Review items',
@@ -435,7 +435,7 @@ describe('NotificationBadge', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     row.focus();
     await userEvent.keyboard(key === 'Enter' ? '{Enter}' : ' ');
-    expect(mockNavigate).toHaveBeenCalledWith('/transactions?noCategory=1');
+    expect(mockNavigate).toHaveBeenCalledWith('/transactions/review/uncategorized');
   });
 
   it.each(['Enter', ' '])(

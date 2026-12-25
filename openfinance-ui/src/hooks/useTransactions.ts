@@ -40,7 +40,7 @@ const normalizeTransactionTags = (tags: TransactionTags): string[] | undefined =
   return undefined;
 };
 
-const normalizeTransaction = (transaction: Transaction): Transaction => ({
+export const normalizeTransaction = (transaction: Transaction): Transaction => ({
   ...transaction,
   tags: normalizeTransactionTags(transaction.tags),
 });

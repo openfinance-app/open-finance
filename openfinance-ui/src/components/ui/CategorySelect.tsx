@@ -437,6 +437,8 @@ export function CategorySelect({
 export interface CategoryComboboxProps {
   value: string;
   onValueChange: (value: string, categoryId?: number) => void;
+  /** Opt in to live validation without committing each keystroke to a review table. */
+  onInputChange?: (text: string) => void;
   placeholder?: string;
   disabled?: boolean;
   className?: string;
@@ -445,6 +447,7 @@ export interface CategoryComboboxProps {
 export function CategoryCombobox({
   value,
   onValueChange,
+  onInputChange,
   placeholder = 'Type category...',
   disabled = false,
   className,
@@ -490,9 +493,8 @@ export function CategoryCombobox({
         type="text"
         value={inputValue}
         onChange={e => {
-          // Update local state only — don't call onValueChange on every keystroke
-          // to avoid expensive re-renders in parent tables.
           setInputValue(e.target.value);
+          onInputChange?.(e.target.value);
           setIsOpen(true);
         }}
         onBlur={() => {

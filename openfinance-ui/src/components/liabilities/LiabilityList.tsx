@@ -1,3 +1,4 @@
+import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -10,14 +11,13 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
  * Task 6.2.1: Create LiabilityList component
  *
  * Displays liabilities with progress bars and responsive cards.
- * Requirement 2.1: Each card has a single "View Details" button that opens the
- * unified LiabilityDetailDialog (Overview / Amortization / Linked Payments tabs).
+ * Each card opens the unified LiabilityDetailDialog.
  */
 import { useState, useEffect } from 'react';
 import { isAxiosError } from 'axios';
 import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Trash2, CreditCard, BarChart2 } from 'lucide-react';
+import { Pencil, Trash2, CreditCard } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -131,8 +131,18 @@ export function LiabilityList({
             <div
               key={liability.id}
               id={`liability-${liability.id}`}
+              onClick={event => {
+                const target = event.target as Element;
+                if (
+                  !event.currentTarget.contains(target) ||
+                  target.closest('button, a, label, input')
+                )
+                  return;
+                onViewDetails?.(liability);
+              }}
               className={cn(
                 'selection-item p-5 bg-surface border border-border rounded-lg hover:border-primary/50 transition-all duration-300 relative',
+                onViewDetails && 'cursor-pointer',
                 highlightedId === liability.id &&
                   'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/5 shadow-lg scale-[1.01] z-30'
               )}
@@ -150,7 +160,16 @@ export function LiabilityList({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary">
-                        {liability.name}{' '}
+                        {onViewDetails ? (
+                          <RecordTitleButton
+                            onActivate={() => onViewDetails(liability)}
+                            className="rounded-sm focus-visible:outline-2 focus-visible:outline-primary"
+                          >
+                            {liability.name}
+                          </RecordTitleButton>
+                        ) : (
+                          liability.name
+                        )}{' '}
                         {liability.fundingStatus && (
                           <span className="text-xs text-text-secondary">
                             {t(`fundingStatus.${liability.fundingStatus}`)}
@@ -176,11 +195,6 @@ export function LiabilityList({
                   <RecordActionsMenu
                     name={liability.name}
                     actions={[
-                      onViewDetails && {
-                        label: tc('aria.viewLiabilityDetails'),
-                        icon: BarChart2,
-                        onSelect: () => onViewDetails(liability),
-                      },
                       {
                         label: tc('aria.editLiability'),
                         icon: Pencil,

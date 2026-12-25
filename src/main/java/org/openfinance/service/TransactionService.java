@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
@@ -23,6 +24,7 @@ import org.openfinance.entity.Liability;
 import org.openfinance.entity.LiabilityTranche;
 import org.openfinance.entity.MovementType;
 import org.openfinance.entity.OperationType;
+import org.openfinance.entity.Payee;
 import org.openfinance.entity.TrancheStatus;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
@@ -223,22 +225,8 @@ public class TransactionService {
                 && (request.getSplits() == null || request.getSplits().isEmpty())
                 && request.getPayee() != null
                 && !request.getPayee().isBlank()) {
-            // Name is encrypted — fetch all payees and match in Java
-            var payee =
-                    payeeRepository.findAllByUser(userId).stream()
-                            .filter(
-                                    p ->
-                                            p.getName() != null
-                                                    && p.getName()
-                                                            .equalsIgnoreCase(
-                                                                    request.getPayee().trim()))
-                            .findFirst()
-                            .orElse(null);
+            Payee payee = findPayee(userId, request.getPayee().trim()).orElse(null);
             if (payee != null && payee.getDefaultCategory() != null) {
-                log.info(
-                        "Auto-filling category {} from payee {}",
-                        payee.getDefaultCategory().getId(),
-                        payee.getName());
                 request.setCategoryId(payee.getDefaultCategory().getId());
                 validateTransactionRequest(userId, request);
             }
@@ -1813,6 +1801,18 @@ public class TransactionService {
         return toResponsesWithDecryption(transactions, userId);
     }
 
+    /** Finish reading the ledger snapshot before potentially slow categorization starts. */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<TransactionResponse> forReview(
+            Long userId, boolean category, org.springframework.data.domain.Pageable page) {
+        org.springframework.data.domain.Page<Transaction> result =
+                transactionRepository.findForReview(userId, category, page);
+        return new org.springframework.data.domain.PageImpl<>(
+                toResponsesWithDecryption(result.getContent(), userId),
+                page,
+                result.getTotalElements());
+    }
+
     /**
      * Searches transactions using advanced criteria with pagination support.
      *
@@ -2440,29 +2440,27 @@ public class TransactionService {
     private void resolveAndLinkPayee(Transaction transaction, Long userId) {
         String payeeName = transaction.getPayee();
         if (payeeName == null || payeeName.isBlank()) {
+            // Missing payees must remain queryable after field encryption.
+            transaction.setPayee(null);
             transaction.setPayeeId(null);
             return;
         }
         String trimmed = payeeName.trim();
-        // Name is encrypted — SQL equality on ciphertext won't match.
-        // Fetch all payees visible to user and match in Java.
-        org.openfinance.entity.Payee existing =
-                payeeRepository.findAllByUser(userId).stream()
-                        .filter(p -> p.getName() != null && p.getName().equalsIgnoreCase(trimmed))
-                        .findFirst()
-                        .orElse(null);
+        Payee existing = findPayee(userId, trimmed).orElse(null);
         if (existing != null) {
             transaction.setPayeeId(existing.getId());
             return;
         }
-        org.openfinance.entity.Payee newPayee =
-                org.openfinance.entity.Payee.builder()
-                        .name(trimmed)
-                        .userId(userId)
-                        .isSystem(false)
-                        .isActive(true)
-                        .build();
+        Payee newPayee =
+                Payee.builder().name(trimmed).userId(userId).isSystem(false).isActive(true).build();
         transaction.setPayeeId(payeeRepository.save(newPayee).getId());
+    }
+
+    /** Encrypted names need to be matched after loading the user's visible payees. */
+    private Optional<Payee> findPayee(Long userId, String name) {
+        return payeeRepository.findAllByUser(userId).stream()
+                .filter(payee -> name.equalsIgnoreCase(payee.getName()))
+                .findFirst();
     }
 
     /**

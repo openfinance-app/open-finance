@@ -7,12 +7,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.ImportedTransaction;
-import org.openfinance.entity.Category;
 import org.openfinance.entity.Transaction;
 import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.TransactionRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AutoCategorizationService {
 
     private final TransactionRepository transactionRepository;
@@ -47,73 +45,85 @@ public class AutoCategorizationService {
     @Transactional(readOnly = true)
     public Optional<Prediction> predictCategoryAndPayee(
             ImportedTransaction importedTx, Long userId) {
-        // Compare the same fields before and after posting.
-        String analysisString =
-                buildAnalysisString(
-                        importedTx.getPayee(),
-                        importedTx.statementDescription(),
-                        importedTx.getMemo());
-        if (analysisString.trim().isEmpty()) {
-            return Optional.empty();
+        Set<String> tokens = tokens(importedTx);
+        if (tokens.isEmpty()) return Optional.empty();
+        List<Candidate> history = candidates(transactionRepository.findByUserId(userId));
+        return match(tokens, history)
+                .flatMap(
+                        result ->
+                                categoryRepository
+                                        .findById(result.categoryId())
+                                        .map(
+                                                category ->
+                                                        new Prediction(
+                                                                category.getName(),
+                                                                result.payee(),
+                                                                result.score())));
+    }
+
+    private record Candidate(Long categoryId, String payee, Set<String> tokens) {}
+
+    private record Match(Long categoryId, String payee, double score) {}
+
+    /** Read and tokenize the user's recent history once for the whole review page. */
+    @Transactional(readOnly = true)
+    public void suggestMissingAssignments(List<ImportedTransaction> rows, Long userId) {
+        if (rows.isEmpty()) return;
+        List<Candidate> history =
+                candidates(
+                        transactionRepository.findCategorizationHistory(
+                                userId, PageRequest.of(0, 2000)));
+        for (ImportedTransaction row : rows) {
+            match(tokens(row), history)
+                    .ifPresent(
+                            result -> {
+                                if (row.getSourceCategoryId() == null)
+                                    row.setSourceCategoryId(result.categoryId());
+                                if (row.getPayee() == null || row.getPayee().isBlank())
+                                    row.setPayee(result.payee());
+                                row.setCategorizationConfidence(result.score());
+                                row.addValidationError("AUTO-MATCH: Transaction history");
+                            });
         }
+    }
 
-        Set<String> importTokens = tokenize(analysisString);
-        if (importTokens.isEmpty()) {
-            return Optional.empty();
-        }
+    private List<Candidate> candidates(List<Transaction> transactions) {
+        return transactions.stream()
+                .filter(
+                        row ->
+                                row.getCategoryId() != null
+                                        && row.getPayee() != null
+                                        && !row.getPayee().isBlank())
+                .limit(2000)
+                .map(
+                        row ->
+                                new Candidate(
+                                        row.getCategoryId(),
+                                        row.getPayee(),
+                                        tokenize(
+                                                buildAnalysisString(
+                                                        row.getPayee(),
+                                                        row.getDescription(),
+                                                        row.getNotes()))))
+                .toList();
+    }
 
-        // Fetch user's active transactions (we can limit this in the future if the
-        // history gets too large)
-        // By default findByUserId returns ordered by date DESC, so we get the most
-        // recent ones which are most relevant
-        List<Transaction> historicalTransactions =
-                transactionRepository.findByUserId(userId).stream()
-                        .filter(
-                                tx ->
-                                        tx.getCategoryId() != null
-                                                && tx.getPayee() != null
-                                                && !tx.getPayee().trim().isEmpty())
-                        .limit(2000) // Limit to the last 2000 categorized transactions for
-                        // performance
-                        .collect(Collectors.toList());
+    private Set<String> tokens(ImportedTransaction row) {
+        return tokenize(
+                buildAnalysisString(row.getPayee(), row.statementDescription(), row.getMemo()));
+    }
 
-        if (historicalTransactions.isEmpty()) {
-            return Optional.empty();
-        }
-
-        double bestScore = 0.0;
-        Transaction bestMatch = null;
-
-        for (Transaction historicalTx : historicalTransactions) {
-            String historicalAnalysisString =
-                    buildAnalysisString(
-                            historicalTx.getPayee(),
-                            historicalTx.getDescription(),
-                            historicalTx.getNotes());
-            Set<String> historicalTokens = tokenize(historicalAnalysisString);
-
-            double score = calculateJaccardSimilarity(importTokens, historicalTokens);
-            if (score > bestScore) {
-                bestScore = score;
-                bestMatch = historicalTx;
+    private Optional<Match> match(Set<String> tokens, List<Candidate> history) {
+        if (tokens.isEmpty()) return Optional.empty();
+        Match best = null;
+        for (Candidate candidate : history) {
+            double score = calculateJaccardSimilarity(tokens, candidate.tokens());
+            if (score >= SIMILARITY_THRESHOLD && (best == null || score > best.score())) {
+                best = new Match(candidate.categoryId(), candidate.payee(), score);
+                if (score == 1) break;
             }
         }
-
-        if (bestMatch != null && bestScore >= SIMILARITY_THRESHOLD) {
-            Category category = categoryRepository.findById(bestMatch.getCategoryId()).orElse(null);
-            if (category != null) {
-                log.debug(
-                        "Found historical match for '{}' -> Score: {}, Category: {}, Payee: {}",
-                        analysisString,
-                        bestScore,
-                        category.getName(),
-                        bestMatch.getPayee());
-                return Optional.of(
-                        new Prediction(category.getName(), bestMatch.getPayee(), bestScore));
-            }
-        }
-
-        return Optional.empty();
+        return Optional.ofNullable(best);
     }
 
     private String buildAnalysisString(String payee, String description, String notes) {
@@ -147,12 +157,10 @@ public class AutoCategorizationService {
         if (set1.isEmpty() && set2.isEmpty()) return 1.0;
         if (set1.isEmpty() || set2.isEmpty()) return 0.0;
 
-        Set<String> intersection = new HashSet<>(set1);
-        intersection.retainAll(set2);
-
-        Set<String> union = new HashSet<>(set1);
-        union.addAll(set2);
-
-        return (double) intersection.size() / union.size();
+        int common = 0;
+        for (String token : set1) {
+            if (set2.contains(token)) common++;
+        }
+        return (double) common / (set1.size() + set2.size() - common);
     }
 }
