@@ -57,6 +57,7 @@ class NativeImageConfiguration {
             hints.resources().registerPattern("db/scripts/*.sql");
             hints.resources().registerPattern("borrowing-rates.json");
             hints.resources().registerPattern("currency-pegs.json");
+            hints.resources().registerPattern("insee-housing.csv");
             hints.resources().registerPattern("i18n/messages*.properties");
             hints.resources().registerPattern("ValidationMessages*.properties");
             hints.resources().registerResourceBundle("i18n.messages");
