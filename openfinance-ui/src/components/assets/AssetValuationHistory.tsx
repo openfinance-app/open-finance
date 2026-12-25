@@ -13,6 +13,8 @@ import {
 } from 'recharts';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { AssetValuationForm } from '@/components/assets/AssetValuationForm';
+import { PropertyEstimate } from '@/components/real-estate/PropertyEstimate';
+import type { RealEstateProperty } from '@/types/realEstate';
 import { Button } from '@/components/ui/Button';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useVisibility } from '@/context/VisibilityContext';
@@ -29,7 +31,7 @@ import { apiErrorMessage } from '@/utils/api-error';
 import { DepreciationEstimate } from '@/components/assets/DepreciationEstimate';
 import { decimalField } from '@/utils/exact-decimal';
 
-function ValuationChart({ history }: { history: History }) {
+function ValuationChart({ history, quarterly }: { history: History; quarterly: boolean }) {
   const { t } = useTranslation('assets');
   const { date } = useDateFormatter();
   const { format, formatCompact } = useFormatCurrency();
@@ -88,7 +90,7 @@ function ValuationChart({ history }: { history: History }) {
               ]}
             />
             <Line
-              type="linear"
+              type={quarterly ? 'stepAfter' : 'linear'}
               dataKey="value"
               stroke="var(--color-primary)"
               strokeWidth={2}
@@ -105,16 +107,18 @@ function ValuationChart({ history }: { history: History }) {
 
 type Editor = { action: 'add' } | { action: 'edit' | 'delete'; entry: AssetValuation };
 
-export function AssetValuationHistory({ asset }: { asset: Asset }) {
+export function AssetValuationHistory({ asset }: { asset: Asset | RealEstateProperty }) {
   const { t } = useTranslation('assets');
+  const isProperty = 'propertyType' in asset;
+  const { t: tr } = useTranslation('realEstate');
   const { date } = useDateFormatter();
   const [editor, setEditor] = useState<Editor>();
   const [message, setMessage] = useState<string>();
   const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const change = useChangeAssetValuation(asset.id);
-  const { data: history, isLoading, refetch } = useAssetValuations(asset.id);
+  const change = useChangeAssetValuation(asset);
+  const { data: history, isLoading, refetch } = useAssetValuations(asset);
 
   useEffect(() => {
     if (editor) {
@@ -203,21 +207,31 @@ export function AssetValuationHistory({ asset }: { asset: Asset }) {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
             <h3 className="text-sm text-text-secondary">
-              {t(closed ? 'valuation.closedValue' : 'valuation.netWorth')}
+              {closed
+                ? t('valuation.closedValue')
+                : isProperty && !asset.isActive
+                  ? tr('market.inactive')
+                  : t('valuation.netWorth')}
             </h3>
             <div className="my-1 font-mono text-2xl font-semibold tabular-nums text-text-primary">
               <ConvertedAmount
                 amount={
-                  current ? decimalField(current, 'value') : decimalField(asset, 'totalValue')
+                  current
+                    ? decimalField(current, 'value')
+                    : isProperty
+                      ? decimalField(asset, 'currentValue')
+                      : decimalField(asset, 'totalValue')
                 }
                 currency={history.currency}
                 conversionDate={history.asOf}
               />
             </div>
             <p className="text-balance text-sm text-text-secondary">
-              {latest
-                ? t('valuation.activeSince', { method, date: date(latest.effectiveDate) })
-                : t('valuation.acquisitionFallback')}
+              {!latest
+                ? t('valuation.acquisitionFallback')
+                : isProperty && latest.id == null
+                  ? tr('market.legacy', { date: date(latest.effectiveDate) })
+                  : t('valuation.activeSince', { method, date: date(latest.effectiveDate) })}
             </p>
           </div>
           {!closed && (
@@ -231,12 +245,17 @@ export function AssetValuationHistory({ asset }: { asset: Asset }) {
             </Button>
           )}
         </div>
-        {!closed && automatic && asset.automaticValue != null && (
+        {!closed && automatic && !isProperty && asset.automaticValue != null && (
           <DepreciationEstimate asset={asset} history={history} />
+        )}
+        {automatic && isProperty && !editor && (
+          <div className="mt-2 sm:mt-0">
+            <PropertyEstimate estimate={history.estimate} />
+          </div>
         )}
       </div>
       {editor?.action === 'add' && !closed && form()}
-      <ValuationChart history={history} />
+      <ValuationChart history={history} quarterly={isProperty} />
       <div>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-semibold" ref={heading} tabIndex={-1}>
@@ -279,7 +298,7 @@ export function AssetValuationHistory({ asset }: { asset: Asset }) {
                     </div>
                     <ConvertedAmount
                       amount={decimalField(entry, 'value')}
-                      currency={history.currency}
+                      currency={entry.currency ?? history.currency}
                       conversionDate={entry.effectiveDate}
                       className="min-w-0 text-right font-mono font-medium tabular-nums [overflow-wrap:anywhere]"
                     />

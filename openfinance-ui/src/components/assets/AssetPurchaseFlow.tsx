@@ -216,7 +216,6 @@ export function AssetPurchaseFlow({
           propertyType: '',
           purchasePrice: price.toFixed(),
           purchaseDate: draft.purchaseDate,
-          currentValue: price.toFixed(),
           currency: draft.currency,
         }}
         funding={funding}

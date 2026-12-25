@@ -146,9 +146,9 @@ describe('Asset purchase funding and retry boundaries', () => {
     mount();
     review();
     expect(currentFunding().downPaymentAmount).toBe('30000');
-    expect(JSON.parse(screen.getByLabelText('Purchase review').textContent!)).toMatchObject({
-      property: { purchasePrice: '30000', currentValue: '30000' },
-    });
+    const reviewed = JSON.parse(screen.getByLabelText('Purchase review').textContent!);
+    expect(reviewed.property.purchasePrice).toBe('30000');
+    expect(reviewed.property).not.toHaveProperty('currentValue');
   });
 
   it('preserves precise quantity and price when returning from review to edit', () => {

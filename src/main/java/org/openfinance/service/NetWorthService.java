@@ -33,6 +33,7 @@ import org.openfinance.repository.RealEstateValueHistoryRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.util.AccountValuation;
 import org.openfinance.util.PhysicalAssetTimeline;
+import org.openfinance.util.PropertyValuationHistory;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -920,6 +921,12 @@ public class NetWorthService {
         Map<Long, List<RealEstateValueHistory>> valueHistoryByProperty =
                 realEstateValueHistoryRepository.findByUserId(userId).stream()
                         .collect(Collectors.groupingBy(RealEstateValueHistory::getPropertyId));
+        for (RealEstateProperty property : realEstateProps) {
+            if (valueHistoryByProperty.containsKey(property.getId())) continue;
+            RealEstateValueHistory legacy =
+                    PropertyValuationHistory.unrecorded(property, List.of());
+            if (legacy != null) valueHistoryByProperty.put(property.getId(), List.of(legacy));
+        }
 
         // Pre-group liability-linked movement transactions by liability ID. REPAYMENT movements
         // reverse their stored principal; DISBURSEMENT movements increase debt by their full
@@ -1029,8 +1036,8 @@ public class NetWorthService {
                                     valueHistoryByProperty.getOrDefault(
                                             property.getId(), List.of());
                             // Find the most recent entry on or before targetDate
-                            org.openfinance.util.PropertyValuationHistory.Valuation valuation =
-                                    org.openfinance.util.PropertyValuationHistory.atDate(
+                            PropertyValuationHistory.Valuation valuation =
+                                    PropertyValuationHistory.atDate(
                                             property,
                                             history.stream()
                                                     .filter(h -> valuationAppliesAt(h, targetDate))

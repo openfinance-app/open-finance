@@ -166,16 +166,16 @@ test('dated improvements entered through the form preserve wealth in either date
   await expect(page.getByText('2,000.00', { exact: false }).first()).toBeVisible();
 });
 
-test('property editing refreshes a warmed dashboard and the backing asset', async ({ page }) => {
+test('a property valuation refreshes the dashboard and linked asset', async ({ page }) => {
   const { property } = await fixtures(page);
   await api(page, '/dashboard/summary');
-  await page.goto('/real-estate');
-  await page.getByRole('button', { name: 'Actions for Audit property', exact: true }).click();
-  await page.getByRole('menuitem', { name: /edit property/i }).click();
+  await page.goto('/real-estate?highlight=' + property.id);
   const dialog = page.getByRole('dialog');
-  await dialog.locator('#currentValue').fill('1500');
-  await dialog.getByRole('button', { name: /update|save/i }).click();
-  await expect(dialog).not.toBeVisible();
+  await dialog.getByRole('button', { name: 'Value history' }).click();
+  await dialog.getByRole('button', { name: /Edit valuation for/ }).click();
+  await dialog.getByLabel('Total value (EUR)').fill('1500');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByText(/Valuation saved for/)).toBeVisible();
   expect((await api(page, `/assets/${property.assetId}`)).currentPrice).toBe(1500);
   expect((await api(page, '/dashboard/summary')).netWorth.netWorth).toBe(2500);
   await page.goto('/dashboard');

@@ -31,9 +31,13 @@ public class HistoryPayloadCodec {
         }
     }
 
-    /** Mirror V134's nullable additions without relaxing exact undo checks on later changes. */
+    /** Mirror nullable migration additions without relaxing exact undo checks on later changes. */
     private void applyValuationDefaults(String table, Map<String, String> row) {
         if (row == null) return;
+        if ("real_estate_value_history".equals(table)) {
+            row.putIfAbsent("market_index", null);
+            return;
+        }
         if ("assets".equals(table)) {
             applyLegacyValuationDefaults(row);
             if (!row.containsKey("valuation_mode")) return;

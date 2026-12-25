@@ -150,20 +150,15 @@ describe('Property form ownership and optional-data decisions', () => {
       change('purchasePrice', '100.001');
       if (acquisitionType === 'GIFT') {
         change('receivedValue', '500.001');
-        change('currentValue', '600.001');
       }
+      expect(document.getElementById('currentValue')).toBeNull();
       await saved();
+      expect(submit.mock.calls[0][0]).not.toHaveProperty('currentValue');
       expect(submit).toHaveBeenCalledWith(
         expect.objectContaining({
           acquisitionType,
           purchasePrice: '100.001',
           receivedValue: acquisitionType === 'GIFT' ? '500.001' : null,
-          currentValue:
-            acquisitionType === 'PLANNED'
-              ? '0'
-              : acquisitionType === 'GIFT'
-                ? '600.001'
-                : '100.001',
           mortgageId: null,
           rentalIncome: null,
           notes: null,
@@ -176,46 +171,37 @@ describe('Property form ownership and optional-data decisions', () => {
     }
   );
 
-  it('updates the initial valuation from purchase cost until the user chooses a different value', async () => {
+  it('submits only acquisition details when the purchase price changes', async () => {
     renderForm({ property: undefined });
     change('name', 'Home');
     change('address', 'Street');
     change('purchaseDate', '2024-01-01');
     change('purchasePrice', '200');
-    expect(input('currentValue')).toHaveValue('200');
-    change('currentValue', '250');
     change('purchasePrice', '300');
-    expect(input('currentValue')).toHaveValue('250');
     await saved();
-    expect(submit).toHaveBeenCalledWith(
-      expect.objectContaining({ purchasePrice: '300', currentValue: '250' })
-    );
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ purchasePrice: '300' }));
+    expect(submit.mock.calls[0][0]).not.toHaveProperty('currentValue');
   });
 
-  it('does not overwrite an existing valuation when editing acquisition cost', async () => {
+  it('does not resubmit an existing appraisal when editing acquisition cost', async () => {
     renderForm();
+    expect(document.getElementById('currentValue')).toBeNull();
     change('purchasePrice', '200');
     await saved();
-    expect(submit).toHaveBeenCalledWith(
-      expect.objectContaining({ purchasePrice: '200', currentValue: '150' })
-    );
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ purchasePrice: '200' }));
+    expect(submit.mock.calls[0][0]).not.toHaveProperty('currentValue');
   });
 
-  it('clears current value on switching to planned ownership and accepts a future target date', async () => {
+  it('accepts a future target date without providing a valuation for a plan', async () => {
     renderForm();
     change('acquisitionType', 'PLANNED');
     change('purchaseDate', '2099-12-31');
-    expect(input('currentValue')).toBeDisabled();
-    expect(input('currentValue')).toHaveValue('0');
     expect(input('purchaseDate')).not.toHaveAttribute('max');
     await saved();
     expect(submit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        currentValue: '0',
-        acquisitionType: 'PLANNED',
-        purchaseDate: '2099-12-31',
-      })
+      expect.objectContaining({ acquisitionType: 'PLANNED', purchaseDate: '2099-12-31' })
     );
+    expect(submit.mock.calls[0][0]).not.toHaveProperty('currentValue');
   });
 
   it('keeps an existing plan in planned status so ownership must go through purchase review', () => {
@@ -318,7 +304,6 @@ describe('Property form ownership and optional-data decisions', () => {
     ['address', '', 'validation.addressRequired'],
     ['address', 'x'.repeat(1001), 'validation.addressTooLong'],
     ['purchasePrice', '0', 'validation.priceTooSmall'],
-    ['currentValue', '-1', 'validation.valueTooSmall'],
     ['receivedValue', '-1', 'validation.priceInvalid'],
     ['rentalIncome', '-1', 'validation.rentalIncomeNonNegative'],
     ['notes', 'x'.repeat(2049), 'validation.notesTooLong'],
@@ -337,13 +322,9 @@ describe('Property form ownership and optional-data decisions', () => {
     change(field, value);
     save();
     const limit = field === 'latitude' ? 90 : field === 'longitude' ? 180 : 0;
-    const isBoundedNumber = [
-      'currentValue',
-      'receivedValue',
-      'rentalIncome',
-      'latitude',
-      'longitude',
-    ].includes(field);
+    const isBoundedNumber = ['receivedValue', 'rentalIncome', 'latitude', 'longitude'].includes(
+      field
+    );
     const message = isBoundedNumber
       ? i18n.t(Number(value) < 0 ? 'input.numberMin' : 'input.numberMax', {
           ns: 'common',

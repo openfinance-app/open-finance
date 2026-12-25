@@ -1,6 +1,6 @@
 import { getPropertyTypeName } from '@/types/realEstate';
 /**
- * Wizard step 1 (Task 9): property identity, type, valuation and currency.
+ * Wizard step 1 (Task 9): property identity, type, acquisition and currency.
  */
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/Input';
@@ -91,19 +91,6 @@ export function PropertyStep({ property, onChange, today }: PropertyStepProps) {
           value={property.purchaseDate}
           onChange={v => onChange({ purchaseDate: v ?? today })}
           max={today}
-        />
-      </div>
-      <div>
-        <label htmlFor="wizard-value" className="block text-sm font-medium mb-1.5">
-          {t('form.currentValue')} *
-        </label>
-        <NumberInput
-          calculable
-          id="wizard-value"
-          value={property.currentValue}
-          onChange={v => onChange({ currentValue: v })}
-          placeholder="0.00"
-          min="0"
         />
       </div>
     </div>

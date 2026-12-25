@@ -15,7 +15,6 @@ export interface PropertyStepState {
   propertyType: string;
   purchasePrice: string;
   purchaseDate: string;
-  currentValue: string;
   currency: string;
 }
 

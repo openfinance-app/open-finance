@@ -91,6 +91,7 @@
     "createTitle": "Add Property"
   },
   "form": {
+    "acquisitionDetails": "Acquisition details",
     "propertyName": "Property Name",
     "propertyType": "Property Type",
     "address": "Address",
@@ -143,7 +144,6 @@
       "PLANNED": "Planned acquisition"
     },
     "acquisitionHint": "Plans have zero owned value. Enter the actual price and acquisition date when completing the purchase; gifts may have zero cost.",
-    "plannedValue": "A planned acquisition must have zero owned value.",
     "simpleIntro": "Enter the property and its value. Saving this record does not create a purchase payment.",
     "financingAndRent": "Mortgage & rental income (optional)",
     "financingAndRentHint": "Link an existing mortgage or enter the monthly rent. You can also manage loans after saving.",
@@ -165,12 +165,44 @@
     "deleteTitle": "Delete Property",
     "deleteConfirm": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
   },
+  "market": {
+    "legacy": "This value had no appraisal date. We used the last property update on {{date}}.",
+    "inactive": "Estimated value · excluded from net worth",
+    "stopsAutomatic": "Your appraisal replaces the index estimate and stops automatic updates from this date.",
+    "explanation": "The estimate follows local prices for existing homes. We multiply the last appraisal or acquisition value by the ratio of the two indices, then add any separate improvements.",
+    "reference": "Reference value on {{date}}",
+    "change": "Index from {{from}} to {{to}}",
+    "quarter": "Q{{quarter}} {{year}}",
+    "improvements": "Added value from improvements",
+    "updated": "Published on {{date}}.",
+    "source": "View INSEE series",
+    "loading": "Checking the price index…",
+    "error": "Couldn’t load the estimate. Try again or enter a manual value.",
+    "unavailable": "Use Manual for this date. Automatic estimates need a home in France valued in euros, a positive starting value and a matching price index.",
+    "regions": {
+      "010567016": "Seine-et-Marne",
+      "010567022": "Yvelines",
+      "010567028": "Essonne",
+      "010567034": "Hauts-de-Seine",
+      "010567040": "Seine-Saint-Denis",
+      "010567046": "Val-de-Marne",
+      "010567052": "Val-d’Oise",
+      "010567058": "Metropolitan France",
+      "010567072": "Mainland France outside Île-de-France",
+      "010567078": "Île-de-France",
+      "010567112": "Provence-Alpes-Côte d’Azur",
+      "010567118": "France excluding Mayotte",
+      "010567124": "Hauts-de-France",
+      "010567130": "Auvergne-Rhône-Alpes"
+    }
+  },
   "propertyDetail": {
     "title": "Property Details",
     "loadError": "Failed to load property details. Please try again.",
     "close": "Close",
     "loading": "Loading property details",
     "tab": {
+      "valuations": "Value history",
       "overview": "Overview",
       "equity": "Equity",
       "roi": "ROI Analysis",
@@ -672,7 +704,7 @@
     "buyProperty": "Buy property",
     "confirm": "Confirm purchase",
     "disbursementRoute": "Disbursement route",
-    "valuationPolicy": "The draw increases mortgage debt. The Current Value entered for the property is kept separately.",
+    "valuationPolicy": "The loan increases debt. The purchase price sets the initial property value.",
     "downPaymentAccount": "Down payment account",
     "downPaymentAmount": "Own contribution",
     "downPaymentDescription": "Down payment for {{name}}",
@@ -713,8 +745,6 @@
     "debtAfter": "Loan balance after purchase",
     "loanCredit": "Loan credit to account",
     "netWorthChange": "Net worth change",
-    "valuationReview": "The initial value differs from the purchase price. The difference changes your net worth immediately; confirm that this valuation is intentional.",
-    "zeroValuationReview": "The initial value is zero. This purchase will reduce your net worth by the full purchase price.",
     "loanName": "Loan name",
     "existingLoan": "Existing loan",
     "chooseLoan": "Choose a loan",
@@ -810,7 +840,7 @@
   "createChoice": {
     "intro": "How would you like to add this property?",
     "owned": "Record a property I already own",
-    "ownedHint": "Add its value and an existing mortgage. No money moves between accounts.",
+    "ownedHint": "Record the purchase price and any existing mortgage. No money moves between accounts.",
     "buy": "Buy a property and record the payment",
     "buyHint": "Set up the property, mortgage and purchase payment together, then review before saving.",
     "planned": "Plan a future property",

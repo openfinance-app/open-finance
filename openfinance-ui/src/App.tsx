@@ -1,4 +1,5 @@
 import { ReportingCalendarRefresh } from '@/hooks/useReportingCalendar';
+import { PropertyMarketRefresh } from '@/hooks/use-property-market';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router';
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -113,6 +114,7 @@ function App() {
       <SelectionClickGuard />
       <AuthProvider>
         <ReportingCalendarRefresh />
+        <PropertyMarketRefresh />
         <VisibilityProvider>
           <CurrencyDisplayProvider>
             <ThemeProvider>

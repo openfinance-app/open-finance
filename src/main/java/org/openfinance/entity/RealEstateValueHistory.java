@@ -1,22 +1,29 @@
 package org.openfinance.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.openfinance.converter.EncryptedStringConverter;
+import org.openfinance.util.HousingPriceIndex;
 
-/**
- * Records a point-in-time snapshot of a real estate property's estimated value.
- *
- * <p>A row is inserted whenever {@code RealEstateProperty.currentValue} is changed (create or
- * update). The backfill algorithm uses these rows to reconstruct the property's value at any past
- * date: it picks the latest entry whose {@code effectiveDate} is on or before the target snapshot
- * date.
- *
- * <p>The {@code value} column stores the encrypted value in the same AES-256-GCM format used by
- * {@code RealEstateProperty.currentValue}.
- */
+/** An appraisal, the start of an indexed period, or a signed contribution from a cost movement. */
 @Entity
 @Table(
         name = "real_estate_value_history",
@@ -63,9 +70,30 @@ public class RealEstateValueHistory {
     private LocalDate effectiveDate;
 
     /** Encrypted property value (AES-256-GCM, same format as RealEstateProperty.currentValue). */
-    @Convert(converter = org.openfinance.converter.EncryptedStringConverter.class)
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "recorded_value", nullable = false, length = 500)
     private String recordedValue;
+
+    /** Includes the selected area, so protect it with the same key as the address. */
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "market_index", columnDefinition = "TEXT")
+    private String marketIndex;
+
+    // Reuse parsed observations across all dates in a historical net worth calculation.
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private transient HousingPriceIndex parsedIndex;
+
+    public HousingPriceIndex index() {
+        if (marketIndex == null) return null;
+        if (parsedIndex == null) parsedIndex = HousingPriceIndex.parse(marketIndex);
+        return parsedIndex;
+    }
+
+    public void setMarketIndex(String value) {
+        marketIndex = value;
+        parsedIndex = null;
+    }
 
     @Column(name = "currency", nullable = false, length = 10)
     private String currency;
@@ -79,7 +107,12 @@ public class RealEstateValueHistory {
     @JoinColumn(name = "currency_id", insertable = false, updatable = false)
     private Currency currencyEntity;
 
-    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @PrePersist
+    void timestamp() {
+        // An inline correction retains its original boundary relative to improvements.
+        if (createdAt == null) createdAt = LocalDateTime.now();
+    }
 }

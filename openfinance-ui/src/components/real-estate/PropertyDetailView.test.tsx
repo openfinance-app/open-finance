@@ -119,6 +119,7 @@ it('hides realized performance for a plan and passes the selected property to th
   );
   expect(screen.queryByRole('button', { name: tr('tab.roi') })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: tr('tab.equity') })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: tr('tab.valuations') })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Complete planned purchase' }));
   expect(complete).toHaveBeenCalledWith(plan);
 });
@@ -193,6 +194,7 @@ it('keeps a closed property out of current valuation and return views', () => {
   renderWithProviders(<PropertyDetailView propertyId={7} onClose={vi.fn()} />);
   expect(screen.queryByRole('button', { name: tr('tab.roi') })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: tr('tab.equity') })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: tr('tab.valuations') })).toBeVisible();
   expect(screen.queryByText(i18n.t('realEstate:form.currentValue'))).not.toBeInTheDocument();
 });
 

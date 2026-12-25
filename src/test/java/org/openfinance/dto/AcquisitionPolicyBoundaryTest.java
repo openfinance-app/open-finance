@@ -119,7 +119,7 @@ class AcquisitionPolicyBoundaryTest {
                 .isEqualTo(valid);
         if (value == null) {
             assertThat(VALIDATOR.validateProperty(asset, "priceOrValuationValid")).isNotEmpty();
-            assertThat(VALIDATOR.validateProperty(property, "currentValue")).isNotEmpty();
+            assertThat(VALIDATOR.validateProperty(property, "currentValue")).isEmpty();
         }
     }
 

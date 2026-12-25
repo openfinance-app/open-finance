@@ -420,12 +420,18 @@ async function createPropertyNetZero(page: Page) {
     .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
+  await dialog.getByRole('button', { name: 'Record a property I already own' }).click();
   await dialog.locator('input#name').fill(TOUR_PROPERTY);
   await dialog.locator('input#address').fill('1 Demo Street');
   await dialog.locator('input#purchasePrice').fill('75000');
-  await dialog.locator('input#currentValue').fill('82000');
   await page.waitForTimeout(1000);
   await dialog.getByRole('button', { name: /^create property$/i }).click();
+  await dialog.getByRole('button', { name: 'Value history' }).click();
+  await dialog.getByRole('button', { name: 'Add valuation' }).click();
+  await dialog.locator('#valuation-value').fill('82000');
+  await dialog.getByRole('button', { name: 'Save valuation' }).click();
+  await expect(dialog.getByText(/Valuation saved for/)).toBeVisible();
+  await dialog.locator('footer').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await page.waitForTimeout(1000);
 

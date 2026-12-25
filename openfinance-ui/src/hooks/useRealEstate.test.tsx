@@ -11,7 +11,6 @@ import {
   useDeleteProperty,
   usePropertyEquity,
   usePropertyROI,
-  useUpdatePropertyValue,
 } from './useRealEstate';
 import apiClient from '@/services/apiClient';
 import { useSecurityConfig } from '@/hooks/useSecurityConfig';
@@ -26,7 +25,7 @@ vi.mock('@/hooks/useSecurityConfig', async () => {
     useSecurityConfig: vi.fn(),
   };
 });
-const mockedApiClient = apiClient as any;
+const mockedApiClient = vi.mocked(apiClient, { deep: true });
 
 vi.mock('@/context/AuthContext', () => ({
   useAuthContext: vi.fn(() => ({
@@ -181,11 +180,10 @@ describe('useRealEstate hooks', () => {
           name: 'My House',
           address: '123 Main St',
           propertyType: 'RESIDENTIAL',
-          purchasePrice: 300000,
-          currentValue: 350000,
+          purchasePrice: '300000',
           purchaseDate: '2020-01-15',
           currency: 'USD',
-        } as any);
+        });
       });
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -199,7 +197,14 @@ describe('useRealEstate hooks', () => {
       const { result } = renderHook(() => useCreateProperty(), { wrapper });
 
       await act(async () => {
-        result.current.mutate({ name: 'Test' } as any);
+        result.current.mutate({
+          name: 'Test',
+          address: '123 Main St',
+          propertyType: 'RESIDENTIAL',
+          purchasePrice: '300000',
+          purchaseDate: '2020-01-15',
+          currency: 'USD',
+        });
       });
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -211,17 +216,28 @@ describe('useRealEstate hooks', () => {
   // ── useUpdateProperty ─────────────────────────────────────────────────
   describe('useUpdateProperty', () => {
     it('should update an existing property', async () => {
-      const updated = { ...mockProperty, currentValue: 375000 };
+      const updated = { ...mockProperty, name: 'Renamed' };
       mockedApiClient.put.mockResolvedValue({ data: updated });
 
       const { result } = renderHook(() => useUpdateProperty(), { wrapper });
 
       await act(async () => {
-        result.current.mutate({ id: 1, data: { currentValue: 375000 } as any });
+        result.current.mutate({
+          id: 1,
+          data: {
+            name: 'Renamed',
+            propertyType: 'RESIDENTIAL',
+            address: '123 Main St',
+            currency: 'USD',
+            purchasePrice: '300000',
+            purchaseDate: '2020-01-15',
+          },
+        });
       });
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(result.current.data?.currentValue).toBe(375000);
+      expect(result.current.data?.currentValue).toBe(350000);
+      expect(mockedApiClient.put.mock.calls[0][1]).not.toHaveProperty('currentValue');
     });
   });
 
@@ -284,42 +300,6 @@ describe('useRealEstate hooks', () => {
       expect(mockedApiClient.get).toHaveBeenCalledWith('/real-estate/1/roi', {
         headers: { 'X-Encryption-Session': 'test-encryption-key' },
       });
-    });
-  });
-
-  // ── useUpdatePropertyValue ─────────────────────────────────────────────────
-  describe('useUpdatePropertyValue', () => {
-    it('should update property value', async () => {
-      const updated = { ...mockProperty, currentValue: 380000 };
-      mockedApiClient.put.mockResolvedValue({ data: updated });
-
-      const { result } = renderHook(() => useUpdatePropertyValue(), { wrapper });
-
-      await act(async () => {
-        result.current.mutate({ id: 1, newValue: 380000 });
-      });
-
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(mockedApiClient.put).toHaveBeenCalledWith(
-        '/real-estate/1/value',
-        { currentValue: 380000 },
-        { headers: { 'X-Encryption-Session': 'test-encryption-key' } }
-      );
-    });
-
-    it('should invalidate related queries on success', async () => {
-      mockedApiClient.put.mockResolvedValue({ data: mockProperty });
-      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
-
-      const { result } = renderHook(() => useUpdatePropertyValue(), { wrapper });
-
-      await act(async () => {
-        result.current.mutate({ id: 1, newValue: 380000 });
-      });
-
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['assets'] });
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['dashboard'] });
     });
   });
 });

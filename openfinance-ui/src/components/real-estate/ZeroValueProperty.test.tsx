@@ -67,6 +67,7 @@ describe('Zero-value properties', () => {
           isLoading={false}
         />
       );
+      expect(screen.queryByLabelText(/current value|valuation method/i)).not.toBeInTheDocument();
       await user.type(screen.getByLabelText(/property name/i), ' renamed');
       await user.click(screen.getByRole('button', { name: /update property/i }));
       await waitFor(() =>
@@ -74,7 +75,6 @@ describe('Zero-value properties', () => {
           expect.objectContaining({
             name: 'Home renamed',
             purchasePrice: canonical,
-            currentValue: canonical,
             rentalIncome: canonical,
           })
         )
@@ -147,7 +147,6 @@ describe('Zero-value properties', () => {
         expect.objectContaining({
           acquisitionType: 'PLANNED',
           purchasePrice: '0',
-          currentValue: '0',
           purchaseDate: future,
         })
       )

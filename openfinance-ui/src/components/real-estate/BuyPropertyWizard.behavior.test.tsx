@@ -123,7 +123,7 @@ describe('Property purchase decisions', () => {
     async rent => {
       const view = mount({ ...plan, rentalIncome: rent });
       expect(currentProperty().purchasePrice).toBe('9007199254740993.01');
-      expect(currentProperty().currentValue).toBe('9007199254740993.01');
+      expect(currentProperty()).not.toHaveProperty('currentValue');
       next();
       funding({ source: 'none', downPaymentAccountId: 2 });
       next();
@@ -137,7 +137,7 @@ describe('Property purchase decisions', () => {
           property: expect.objectContaining({
             name: 'Planned home',
             address: 'Road',
-            currentValue: '9007199254740993.01',
+            purchasePrice: '9007199254740993.01',
             latitude: 0,
             longitude: 0,
             notes: 'Keep these notes',
@@ -149,13 +149,12 @@ describe('Property purchase decisions', () => {
     }
   );
 
-  it('uses the purchase price as the initial valuation until the user edits that valuation', () => {
+  it('keeps valuation out of the property step when correcting the price', () => {
     mount();
     property({ purchasePrice: '100.01' });
-    expect(currentProperty().currentValue).toBe('100.01');
-    property({ currentValue: '0' });
     property({ purchasePrice: '200.02' });
-    expect(currentProperty().currentValue).toBe('0');
+    expect(currentProperty().purchasePrice).toBe('200.02');
+    expect(currentProperty()).not.toHaveProperty('currentValue');
   });
 
   it('clears an invalid price without carrying an obsolete cash contribution forward', () => {
@@ -164,7 +163,7 @@ describe('Property purchase decisions', () => {
     funding({ source: 'none', downPaymentAccountId: 2 });
     back();
     property({ purchasePrice: '' });
-    expect(currentProperty().currentValue).toBe('0');
+    expect(currentProperty()).not.toHaveProperty('currentValue');
     expect(screen.getByRole('button', { name: i18n.t('realEstate:wizard.next') })).toBeDisabled();
     property({ purchasePrice: '200' });
     next();

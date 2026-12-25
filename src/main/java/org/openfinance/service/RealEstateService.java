@@ -10,9 +10,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.openfinance.dto.*;
 import org.openfinance.dto.AmountCurrencyMode;
 import org.openfinance.dto.AssetRequest;
+import org.openfinance.dto.AssetResponse;
+import org.openfinance.dto.PropertyEquityResponse;
+import org.openfinance.dto.PropertyROIResponse;
+import org.openfinance.dto.RealEstatePropertyRequest;
+import org.openfinance.dto.RealEstatePropertyResponse;
+import org.openfinance.dto.RealEstateSearchCriteria;
 import org.openfinance.entity.AcquisitionType;
 import org.openfinance.entity.AssetType;
 import org.openfinance.entity.EntityType;
@@ -38,7 +43,9 @@ import org.openfinance.security.EncryptionService;
 import org.openfinance.service.history.ReversibleOperation;
 import org.openfinance.specification.RealEstateSpecification;
 import org.openfinance.util.AmountComparison;
+import org.openfinance.util.FrenchPropertyMarket;
 import org.openfinance.util.MathConstants;
+import org.openfinance.util.PropertyValuationHistory;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
@@ -229,9 +236,10 @@ public class RealEstateService {
                 savedProperty.getPropertyType());
         indexPropertySearchTokens(savedProperty, request.getName(), request.getAddress());
 
-        // Record the initial value in the history table so backfill has a starting
-        // point
-        recordValueHistory(savedProperty, request.getCurrentValue());
+        // Acquisition is the implicit opening value. Only a supplied appraisal starts a period.
+        if (request.getCurrentValue() != null
+                && savedProperty.getAcquisitionType() != AcquisitionType.PLANNED)
+            recordValueHistory(savedProperty, request.getCurrentValue());
         invalidateSnapshotsFrom(userId, savedProperty.getPurchaseDate());
 
         // Reload with mortgage relationship if mortgageId is set (for response
@@ -419,6 +427,24 @@ public class RealEstateService {
             throw new InvalidTransactionException(
                     "Acquisition cannot follow an existing property cost movement");
         }
+        if (completingPlan) {
+            // Older versions wrote a zero placeholder on the day a plan was entered.
+            valueHistoryRepository.deleteAll(
+                    valueHistoryRepository
+                            .findByPropertyIdAndUserIdOrderByEffectiveDateAsc(propertyId, userId)
+                            .stream()
+                            .filter(
+                                    row ->
+                                            !row.isAdjustment()
+                                                    && row.getMarketIndex() == null
+                                                    && new BigDecimal(row.getRecordedValue())
+                                                                    .signum()
+                                                            == 0)
+                            .toList());
+        } else if (property.getAcquisitionType() != AcquisitionType.PLANNED
+                && property.getSoldDate() == null) {
+            prepareValuationsForEdit(property, request);
+        }
         // Update entity fields (MapStruct will skip null values)
         realEstateMapper.updateEntityFromRequest(request, property);
         property.setActive(request.isActive());
@@ -437,7 +463,8 @@ public class RealEstateService {
         indexPropertySearchTokens(updatedProperty, request.getName(), request.getAddress());
 
         // Record value history if currentValue changed
-        if (request.getCurrentValue() != null) {
+        if (request.getCurrentValue() != null
+                && updatedProperty.getAcquisitionType() != AcquisitionType.PLANNED) {
             try {
                 BigDecimal oldValue =
                         (oldEncryptedValue != null && !oldEncryptedValue.isBlank())
@@ -1207,11 +1234,15 @@ public class RealEstateService {
                                 () ->
                                         RealEstatePropertyNotFoundException.byIdAndUser(
                                                 propertyId, userId));
-        if (property.getAcquisitionType() == org.openfinance.entity.AcquisitionType.PLANNED
-                && newValue.signum() != 0) {
+        if (property.getSoldDate() != null)
+            throw InvalidTransactionException.assetValuation(
+                    "propertyOwned", "Valuations require an owned property");
+        if (property.getAcquisitionType() == AcquisitionType.PLANNED && newValue.signum() != 0) {
             throw new InvalidTransactionException(
                     "Complete acquisition before valuing a planned property");
         }
+        if (property.getAcquisitionType() != AcquisitionType.PLANNED)
+            preserveLegacyValuation(property);
         RealEstatePropertyResponse before = toResponseWithDecryption(property);
         property.setCurrentValue(newValue.toPlainString());
         RealEstateProperty saved = realEstateRepository.save(property);
@@ -1220,7 +1251,8 @@ public class RealEstateService {
             update.setCurrentPrice(newValue);
             assetService.updatePropertyAsset(saved.getAssetId(), userId, update);
         }
-        recordValueHistory(saved, newValue);
+        if (saved.getAcquisitionType() != AcquisitionType.PLANNED)
+            recordValueHistory(saved, newValue);
         invalidateSnapshotsFrom(userId, ReportingClock.today());
         RealEstatePropertyResponse response = toResponseWithDecryption(saved);
         operationHistoryService.record(
@@ -1328,6 +1360,7 @@ public class RealEstateService {
                     movementCurrency, property.getCurrency(), propertyId, "property");
         }
         if (amount.signum() == 0) return;
+        preserveLegacyValuation(property);
         recordValueHistory(property, amount, movementDate, true, recordedAt, sourceTrancheId);
         synchronizeValuation(property, userId);
         invalidateSnapshotsFrom(userId, movementDate);
@@ -1379,17 +1412,67 @@ public class RealEstateService {
                                         property.getId(), property.getUserId())));
     }
 
-    private void synchronizeValuation(RealEstateProperty property, Long userId) {
-        org.openfinance.util.PropertyValuationHistory.Valuation valuation =
-                org.openfinance.util.PropertyValuationHistory.current(
-                        property,
-                        valueHistoryRepository.findHistoryUpToDate(
-                                property.getId(), ReportingClock.today()));
-        BigDecimal updated =
-                valuation.currency().equalsIgnoreCase(property.getCurrency())
-                        ? valuation.amount()
-                        : exchangeRateService.convert(
-                                valuation.amount(), valuation.currency(), property.getCurrency());
+    private List<RealEstateValueHistory> preserveLegacyValuation(RealEstateProperty property) {
+        List<RealEstateValueHistory> rows =
+                valueHistoryRepository.findByPropertyIdAndUserIdOrderByEffectiveDateAsc(
+                        property.getId(), property.getUserId());
+        RealEstateValueHistory legacy = PropertyValuationHistory.unrecorded(property, rows);
+        if (legacy == null) return rows;
+        valueHistoryRepository.save(legacy);
+        return List.of(legacy);
+    }
+
+    private void prepareValuationsForEdit(
+            RealEstateProperty property, RealEstatePropertyRequest request) {
+        List<RealEstateValueHistory> rows = preserveLegacyValuation(property);
+        if (request.getPurchaseDate() != null
+                && rows.stream()
+                        .anyMatch(
+                                row ->
+                                        !row.isAdjustment()
+                                                && row.getEffectiveDate()
+                                                        .isBefore(request.getPurchaseDate())))
+            throw InvalidTransactionException.assetValuation(
+                    "propertyDate", "Acquisition cannot follow a valuation");
+    }
+
+    private BigDecimal currentValuation(RealEstateProperty property) {
+        LocalDate today = ReportingClock.today();
+        List<RealEstateValueHistory> rows =
+                valueHistoryRepository.findHistoryUpToDate(property.getId(), today);
+        RealEstateValueHistory active = PropertyValuationHistory.latest(rows, today);
+        if (active != null
+                && active.index() != null
+                && !active.index().code().equals(FrenchPropertyMarket.series(property))) {
+            throw InvalidTransactionException.assetValuation(
+                    "propertyMarket", "The automatic valuation does not match the property market");
+        }
+        validateAutomaticReferences(property, rows);
+        PropertyValuationHistory.Valuation valuation =
+                PropertyValuationHistory.atDate(property, rows, today);
+        return valuation.currency().equalsIgnoreCase(property.getCurrency())
+                ? valuation.amount()
+                : exchangeRateService.convert(
+                        valuation.amount(), valuation.currency(), property.getCurrency());
+    }
+
+    /** A later manual valuation can hide a broken earlier period from today's total. */
+    private void validateAutomaticReferences(
+            RealEstateProperty property, List<RealEstateValueHistory> rows) {
+        for (RealEstateValueHistory row : rows) {
+            if (row.getMarketIndex() == null) continue;
+            LocalDate start = row.getEffectiveDate();
+            if (PropertyValuationHistory.latest(rows, start) != row) continue;
+            if (PropertyValuationHistory.atDate(property, rows, start).estimate() == null) {
+                throw InvalidTransactionException.assetValuation(
+                        "propertyReference",
+                        "An automatic estimate requires a covered starting value");
+            }
+        }
+    }
+
+    void synchronizeValuation(RealEstateProperty property, Long userId) {
+        BigDecimal updated = currentValuation(property);
         property.setCurrentValue(updated.toPlainString());
         realEstateRepository.save(property);
         if (property.getAssetId() != null) {
@@ -1495,8 +1578,16 @@ public class RealEstateService {
         property.setName(request.getName());
         property.setAddress(request.getAddress());
         property.setPurchasePrice(request.getPurchasePrice().toString());
-        property.setCurrentValue(request.getCurrentValue().toString());
         property.setReceivedValue(request.getReceivedValue());
+        if (request.getCurrentValue() != null) {
+            property.setCurrentValue(request.getCurrentValue().toPlainString());
+        } else if (property.getId() == null
+                || property.getAcquisitionType() == AcquisitionType.PLANNED) {
+            property.setCurrentValue(
+                    PropertyValuationHistory.openingValue(property).toPlainString());
+        } else if (property.getSoldDate() == null) {
+            property.setCurrentValue(currentValuation(property).toPlainString());
+        }
 
         if (request.getRentalIncome() != null) {
             property.setRentalIncome(request.getRentalIncome().toString());
@@ -1519,7 +1610,7 @@ public class RealEstateService {
         assetRequest.setType(AssetType.REAL_ESTATE);
         assetRequest.setQuantity(BigDecimal.ONE);
         assetRequest.setPurchasePrice(request.getPurchasePrice());
-        assetRequest.setCurrentPrice(request.getCurrentValue());
+        assetRequest.setCurrentPrice(property.getCurrentValueDecimal());
         assetRequest.setCurrency(request.getCurrency());
         assetRequest.setPurchaseDate(request.getPurchaseDate());
         assetRequest.setCurrency(property.getCurrency());
@@ -1549,7 +1640,7 @@ public class RealEstateService {
         // But for now, let's map what we have.
         AssetRequest assetRequest = new AssetRequest();
         assetRequest.setName(request.getName());
-        assetRequest.setCurrentPrice(request.getCurrentValue());
+        assetRequest.setCurrentPrice(property.getCurrentValueDecimal());
         assetRequest.setPurchasePrice(request.getPurchasePrice()); // In case it was corrected
         assetRequest.setPurchaseDate(request.getPurchaseDate());
         assetRequest.setCurrency(property.getCurrency());
@@ -1583,7 +1674,7 @@ public class RealEstateService {
                 : exchangeRateService.convert(balance, mortgage.getCurrency(), currency);
     }
 
-    private RealEstatePropertyResponse toResponseWithDecryption(RealEstateProperty property) {
+    RealEstatePropertyResponse toResponseWithDecryption(RealEstateProperty property) {
         // Map basic fields using MapStruct
         RealEstatePropertyResponse response = realEstateMapper.toResponse(property);
         response.setConvertedFromHolding(

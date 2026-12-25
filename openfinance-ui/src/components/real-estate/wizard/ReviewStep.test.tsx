@@ -10,7 +10,6 @@ const property: PropertyStepState = {
   address: 'Example address',
   propertyType: 'RESIDENTIAL',
   purchasePrice: '100000',
-  currentValue: '100000',
   purchaseDate: '2026-01-01',
   currency: 'EUR',
 };
@@ -67,16 +66,11 @@ describe('Purchase effects review', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('explicitly reviews a deliberately zero valuation and its net-worth decrease', () => {
-    renderWithProviders(
-      <ReviewStep
-        property={{ ...property, currentValue: '0' }}
-        funding={funding}
-        account={account}
-      />
-    );
-    expect(screen.getByRole('status')).toHaveTextContent('initial value is zero');
-    expect(value('Net worth change')).toHaveTextContent('-€100,000.00');
+  it('uses the purchase price for the property without a second valuation field', () => {
+    renderWithProviders(<ReviewStep property={property} funding={funding} account={account} />);
+    expect(screen.queryByText(/current value|valuation method/i)).not.toBeInTheDocument();
+    expect(value('Purchase Price')).toHaveTextContent('€100,000.00');
+    expect(value('Net worth change')).toHaveTextContent('€0.00');
   });
 
   it.each(['direct', 'account'] as const)(

@@ -2,7 +2,6 @@ import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { FormSection } from '@/components/ui/FormSection';
-import { useEffect } from 'react';
 import { OptionalDetails } from '@/components/ui/OptionalDetails';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { decimalField } from '@/utils/exact-decimal';
@@ -13,7 +12,7 @@ import { CURRENCY_CODE_PATTERN } from '@/utils/currency-code';
  *
  * Form for creating and editing real estate properties with Zod validation
  */
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
@@ -74,11 +73,6 @@ const propertySchema = (tv: (key: string) => string, today: string) =>
         .string()
         .min(1, tv('form.validation.purchaseDateRequired'))
         .regex(/^\d{4}-\d{2}-\d{2}$/, tv('form.validation.invalidDateFormat')),
-      currentValue: z
-        .string()
-        .min(1, tv('form.validation.priceInvalid'))
-        .refine(isValidDecimalString, tv('form.validation.priceInvalid'))
-        .refine(v => Number(v) >= 0, tv('form.validation.valueTooSmall')),
       currency: z.string().regex(CURRENCY_CODE_PATTERN, tv('form.validation.currencyCode')),
       mortgageId: z.number().optional(),
       rentalIncome: z
@@ -103,10 +97,6 @@ const propertySchema = (tv: (key: string) => string, today: string) =>
     .refine(data => data.acquisitionType !== 'PURCHASE' || Number(data.purchasePrice) > 0, {
       message: tv('form.validation.priceTooSmall'),
       path: ['purchasePrice'],
-    })
-    .refine(data => data.acquisitionType !== 'PLANNED' || Number(data.currentValue) === 0, {
-      message: tv('form.plannedValue'),
-      path: ['currentValue'],
     })
     .refine(
       data => {
@@ -146,9 +136,6 @@ export function RealEstateForm({
     register,
     handleSubmit,
     control,
-    watch,
-    setValue,
-    getFieldState,
     formState: { errors },
   } = useForm<PropertyFormData>({
     resolver: zodResolver(propertySchema(t, today)),
@@ -162,7 +149,6 @@ export function RealEstateForm({
             property.receivedValue == null ? '' : decimalField(property, 'receivedValue'),
           acquisitionType: property.acquisitionType ?? 'PURCHASE',
           purchaseDate: property.purchaseDate,
-          currentValue: decimalField(property, 'currentValue'),
           currency: property.currency,
           mortgageId: property.mortgageId || undefined,
           rentalIncome:
@@ -182,7 +168,6 @@ export function RealEstateForm({
           receivedValue: '',
           acquisitionType: initialAcquisitionType,
           purchaseDate: today,
-          currentValue: '0',
           currency: baseCurrency || DEFAULT_CURRENCY,
           mortgageId: undefined,
           rentalIncome: '',
@@ -193,12 +178,10 @@ export function RealEstateForm({
         },
   });
 
-  const selectedCurrency = watch('currency');
-  const acquisitionType = watch('acquisitionType');
-  useEffect(() => {
-    if (acquisitionType === 'PLANNED') setValue('currentValue', '0');
-  }, [acquisitionType, setValue]);
-
+  const [selectedCurrency, acquisitionType] = useWatch({
+    control,
+    name: ['currency', 'acquisitionType'],
+  });
   const handleFormSubmit = handleSubmit(async (data: PropertyFormData) => {
     const request: RealEstatePropertyRequest = {
       name: data.name,
@@ -208,7 +191,6 @@ export function RealEstateForm({
       receivedValue: data.acquisitionType === 'GIFT' ? data.receivedValue.trim() || null : null,
       acquisitionType: data.acquisitionType,
       purchaseDate: data.purchaseDate,
-      currentValue: data.currentValue.trim(),
       currency: data.currency,
       mortgageId: data.mortgageId || null,
       rentalIncome:
@@ -319,9 +301,14 @@ export function RealEstateForm({
           {errors.address && <p className="mt-1 text-sm text-error">{errors.address.message}</p>}
         </div>
       </FormSection>
-      <FormSection title={t('common:formLayout.propertyValue')}>
-        {/* Purchase Price, Purchase Date, Current Value Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <FormSection title={t('form.acquisitionDetails')}>
+        <div
+          className={
+            acquisitionType === 'GIFT'
+              ? 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+              : 'grid grid-cols-1 gap-4 md:grid-cols-3'
+          }
+        >
           {/* Purchase Price */}
           <div>
             <label
@@ -345,15 +332,7 @@ export function RealEstateForm({
                   calculable
                   id="purchasePrice"
                   value={field.value}
-                  onChange={value => {
-                    field.onChange(value);
-                    if (
-                      !isEditing &&
-                      acquisitionType === 'PURCHASE' &&
-                      !getFieldState('currentValue').isDirty
-                    )
-                      setValue('currentValue', value);
-                  }}
+                  onChange={field.onChange}
                   onBlur={field.onBlur}
                   placeholder="0.00"
                   error={errors.purchasePrice?.message}
@@ -421,57 +400,35 @@ export function RealEstateForm({
             />
           </div>
 
-          {/* Current Value */}
+          {/* Currency */}
           <div>
             <label
-              htmlFor="currentValue"
+              htmlFor="currency"
               className="block text-sm font-medium text-text-primary mb-1.5"
             >
-              {t('form.currentValue')} *
+              {t('form.currency')} *
             </label>
             <Controller
-              name="currentValue"
+              name="currency"
               control={control}
               render={({ field }) => (
-                <NumberInput
-                  calculable
-                  id="currentValue"
-                  disabled={acquisitionType === 'PLANNED'}
+                <CurrencySelector
                   value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  placeholder="0.00"
-                  error={errors.currentValue?.message}
-                  min="0"
+                  onValueChange={field.onChange}
+                  placeholder={t('form.selectCurrency')}
+                  className="w-full"
                 />
               )}
             />
-          </div>
-        </div>
-
-        {/* Currency */}
-        <div>
-          <label htmlFor="currency" className="block text-sm font-medium text-text-primary mb-1.5">
-            {t('form.currency')} *
-          </label>
-          <Controller
-            name="currency"
-            control={control}
-            render={({ field }) => (
-              <CurrencySelector
-                value={field.value}
-                onValueChange={field.onChange}
-                placeholder={t('form.selectCurrency')}
-                className="w-full"
-              />
+            {errors.currency && (
+              <p className="mt-1 text-sm text-error">{errors.currency.message}</p>
             )}
-          />
-          {errors.currency && <p className="mt-1 text-sm text-error">{errors.currency.message}</p>}
-          {selectedCurrency && selectedCurrency !== baseCurrency && (
-            <div className="mt-2">
-              <ExchangeRateInline from={selectedCurrency} to={baseCurrency || DEFAULT_CURRENCY} />
-            </div>
-          )}
+            {selectedCurrency && selectedCurrency !== baseCurrency && (
+              <div className="mt-2">
+                <ExchangeRateInline from={selectedCurrency} to={baseCurrency || DEFAULT_CURRENCY} />
+              </div>
+            )}
+          </div>
         </div>
       </FormSection>
       <OptionalDetails

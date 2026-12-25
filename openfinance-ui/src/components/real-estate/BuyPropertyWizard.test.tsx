@@ -63,11 +63,17 @@ vi.mock('@/components/ui/AccountSelector', () => ({
 }));
 
 vi.mock('@/components/ui/LiabilitySelector', () => ({
-  LiabilitySelector: ({ value, onValueChange }: any) => (
+  LiabilitySelector: ({
+    value,
+    onValueChange,
+  }: {
+    value?: number;
+    onValueChange: (value: number | undefined) => void;
+  }) => (
     <select
       data-testid="wizard-mortgage"
       value={value ?? ''}
-      onChange={(e: any) => onValueChange(e.target.value ? Number(e.target.value) : undefined)}
+      onChange={e => onValueChange(e.target.value ? Number(e.target.value) : undefined)}
     >
       <option value="">-- none --</option>
       <option value="9">Existing Mortgage</option>
@@ -102,7 +108,7 @@ async function fillPropertyStep() {
   fireEvent.change(screen.getByLabelText(/property name/i), { target: { value: 'Villa' } });
   fireEvent.change(screen.getByLabelText(/address/i), { target: { value: '1 Sea Rd' } });
   fireEvent.change(screen.getByLabelText(/purchase price/i), { target: { value: '300000' } });
-  fireEvent.change(screen.getByLabelText(/current value/i), { target: { value: '0' } });
+  expect(screen.queryByLabelText(/current value|valuation method/i)).not.toBeInTheDocument();
   fireEvent.change(screen.getByTestId('wizard-currency'), { target: { value: 'USD' } });
   await act(async () => {
     screen.getByRole('button', { name: /next/i }).click();
@@ -158,9 +164,10 @@ describe('BuyPropertyWizard', () => {
       fireEvent.click(screen.getByRole('button', { name: /confirm/i }));
       await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
       const request = submit.mock.calls[0][0];
+      expect(request.property).not.toHaveProperty('currentValue');
       expect(request).toMatchObject({
         operationId: expect.any(String),
-        property: { name: 'Villa', currentValue: '0', purchasePrice: '300000' },
+        property: { name: 'Villa', purchasePrice: '300000' },
         loanAmount: source === 'none' ? '0' : '240000',
         downPayment: source === 'none' ? '300000' : '60000',
         route: expectedRoute,

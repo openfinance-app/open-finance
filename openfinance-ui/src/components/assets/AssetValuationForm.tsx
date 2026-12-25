@@ -3,6 +3,9 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { ValuationMethod } from '@/components/assets/ValuationMethod';
+import { PropertyEstimate } from '@/components/real-estate/PropertyEstimate';
+import { usePropertyEstimate } from '@/hooks/use-property-market';
+import type { RealEstateProperty } from '@/types/realEstate';
 import { Button } from '@/components/ui/Button';
 import { DateInput } from '@/components/ui/DateInput';
 import { NumberInput } from '@/components/ui/NumberInput';
@@ -23,7 +26,7 @@ import { isValidDecimalString } from '@/utils/money';
 import { automaticEstimate, referenceValuation } from '@/utils/physical-depreciation';
 
 interface AssetValuationFormProps {
-  asset: Asset;
+  asset: Asset | RealEstateProperty;
   history: AssetValuationHistory;
   onCancel: () => void;
   entry?: AssetValuation;
@@ -42,11 +45,13 @@ export function AssetValuationForm({
   error,
 }: AssetValuationFormProps) {
   const { t } = useTranslation('assets');
+  const { t: tr } = useTranslation('realEstate');
   const today = useToday();
   const { date } = useDateFormatter();
   const { entries } = history;
-  const source = entry?.valuationMode === 'AUTOMATIC' ? entry : asset;
-  const automaticAvailable = asset.depreciationBasis != null || entry?.depreciationBasis != null;
+  const isProperty = 'propertyType' in asset;
+  const hasBasis =
+    isProperty || asset.depreciationBasis != null || entry?.depreciationBasis != null;
   const otherDates = entries.filter(row => row.effectiveDate !== entry?.effectiveDate);
   const collision = (day: string): boolean => otherDates.some(row => row.effectiveDate === day);
   const schema = z
@@ -71,7 +76,7 @@ export function AssetValuationForm({
       ) {
         ctx.addIssue({ code: 'custom', path: ['value'], message: t('valuation.valueRequired') });
       }
-      if (valuationMode === 'AUTOMATIC' && !automaticAvailable) {
+      if (valuationMode === 'AUTOMATIC' && !hasBasis) {
         ctx.addIssue({
           code: 'custom',
           path: ['valuationMode'],
@@ -96,6 +101,16 @@ export function AssetValuationForm({
     name: ['effectiveDate', 'valuationMode'],
   });
   const automatic = mode === 'AUTOMATIC';
+  const market = usePropertyEstimate(
+    isProperty && automatic && selected >= asset.purchaseDate && selected <= today
+      ? asset.id
+      : null,
+    selected,
+    entry?.effectiveDate
+  );
+  const automaticAvailable = isProperty
+    ? !!market.data && !market.isFetching && !market.isError
+    : hasBasis;
   // The endpoint returns one effective change per day, newest first.
   const next = otherDates
     .slice()
@@ -104,8 +119,11 @@ export function AssetValuationForm({
   const replaces = !entry && collision(selected);
   const previewDate = next ? selected : today;
   const period = { start: selected, history, entry };
-  const estimate =
-    automatic && automaticAvailable
+  const estimate = isProperty
+    ? market.data
+      ? decimalField(market.data, 'value')
+      : null
+    : automatic && automaticAvailable
       ? automaticEstimate(
           {
             type: asset.type,
@@ -114,14 +132,14 @@ export function AssetValuationForm({
             purchasePrice: decimalField(asset, 'purchasePrice'),
             purchaseDate: asset.purchaseDate,
             receivedValue: decimalField(asset, 'receivedValue'),
-            condition: source.condition,
+            condition: entry?.valuationMode === 'AUTOMATIC' ? entry.condition : asset.condition,
           },
           previewDate,
           period
         )
       : null;
   const submit = handleSubmit(({ effectiveDate, valuationMode, value }) => {
-    if (saving) return;
+    if (saving || (valuationMode === 'AUTOMATIC' && !automaticAvailable)) return;
     onSave(
       valuationMode === 'MANUAL'
         ? { effectiveDate, valuationMode, value }
@@ -192,12 +210,20 @@ export function AssetValuationForm({
                   ) : (
                     <ConvertedAmount
                       amount={estimate}
-                      currency={asset.currency}
+                      currency={market.data?.currency ?? asset.currency}
                       conversionDate={previewDate}
                     />
                   )}
                 </div>
               </>
+            ) : isProperty ? (
+              <p role="status" className="text-text-secondary">
+                {market.isError
+                  ? tr('market.error')
+                  : market.isFetching
+                    ? tr('market.loading')
+                    : tr('market.unavailable')}
+              </p>
             ) : (
               <p className="text-error">{t('valuation.editSettings')}</p>
             )}
@@ -205,7 +231,7 @@ export function AssetValuationForm({
         ) : (
           <div className="min-w-0 sm:col-span-2 md:col-span-1">
             <label htmlFor="valuation-value" className="mb-1.5 block text-sm font-medium">
-              {t('valuation.value', { currency: asset.currency })}
+              {t('valuation.value', { currency: entry?.currency ?? asset.currency })}
             </label>
             <Controller
               name="value"
@@ -224,7 +250,7 @@ export function AssetValuationForm({
                 />
               )}
             />
-            {asset.quantity !== 1 && (
+            {!isProperty && asset.quantity !== 1 && (
               <p className="mt-1 text-sm text-text-secondary">
                 {t('valuation.allUnits', {
                   quantity: formatExactNumber(decimalField(asset, 'quantity')),
@@ -234,7 +260,10 @@ export function AssetValuationForm({
           </div>
         )}
         <div aria-live="polite" className="col-span-full space-y-1 text-sm text-text-secondary">
-          {automatic && automaticAvailable && (
+          {automatic && automaticAvailable && isProperty && (
+            <PropertyEstimate estimate={market.data} />
+          )}
+          {automatic && automaticAvailable && !isProperty && (
             <p>
               <EstimateHint
                 type={asset.type}
@@ -245,7 +274,7 @@ export function AssetValuationForm({
               />
             </p>
           )}
-          {selected && (
+          {selected && (!automatic || automaticAvailable) && (
             <p>
               {next
                 ? t(
@@ -254,11 +283,13 @@ export function AssetValuationForm({
                       : 'valuation.older',
                     { date: date(next.effectiveDate) }
                   )
-                : t(
-                    !automatic && asset.valuationMode === 'AUTOMATIC'
-                      ? 'valuation.stopsAutomatic'
-                      : 'valuation.changesToday'
-                  )}
+                : isProperty && !automatic && entries[0]?.valuationMode === 'AUTOMATIC'
+                  ? tr('market.stopsAutomatic')
+                  : t(
+                      !isProperty && !automatic && asset.valuationMode === 'AUTOMATIC'
+                        ? 'valuation.stopsAutomatic'
+                        : 'valuation.changesToday'
+                    )}
             </p>
           )}
           {next?.valuationMode === 'AUTOMATIC' &&

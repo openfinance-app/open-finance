@@ -1,6 +1,6 @@
 package org.openfinance.entity;
 
-/** How an owned physical item's value is determined on a reporting date. */
+/** How an owned physical item or property is valued on a reporting date. */
 public enum AssetValuationMode {
     MANUAL,
     AUTOMATIC

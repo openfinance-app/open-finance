@@ -26,6 +26,8 @@ export type AssetValuationMode = 'MANUAL' | 'AUTOMATIC';
 
 export interface AssetValuation {
   id: number | null;
+  /** A property may have appraisals in a prior currency. */
+  currency?: string;
   effectiveDate: string;
   valuationMode: AssetValuationMode;
   value: number;

@@ -1,6 +1,11 @@
 package org.openfinance.dto;
 
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
@@ -78,13 +83,14 @@ public class RealEstatePropertyRequest {
     private BigDecimal purchasePrice;
 
     /**
-     * Current estimated market value of the property.
+     * Optional explicit appraisal for imports and older clients. New forms leave it unset and
+     * record dated estimates separately in Value history.
      *
      * <p>This field will be encrypted before storing in the database.
      *
      * <p>Requirement REQ-2.16.1: Track current value for net worth calculation
      */
-    @NotNull(message = "{realestate.current.value.required}")
+    // Optional for compatibility with imports and clients that explicitly supply an appraisal.
     @DecimalMin(value = "0.00", message = "{realestate.current.value.min}")
     @Digits(integer = 26, fraction = 18, message = "{realestate.current.value.digits}")
     private BigDecimal currentValue;

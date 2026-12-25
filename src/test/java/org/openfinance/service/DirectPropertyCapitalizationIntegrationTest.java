@@ -3,6 +3,7 @@ package org.openfinance.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,70 @@ class DirectPropertyCapitalizationIntegrationTest extends AuditApiTestSupport {
         money(asset, "totalCost", cost);
         money(asset, "totalValue", value);
         money(asset, "unrealizedGain", gain);
+    }
+
+    @Test
+    void indexedHomeAddsTheDrawOnceAndReversesOnlyTheImprovement() throws Exception {
+        jdbc.update("UPDATE users SET base_currency = 'EUR' WHERE id = ?", owner.id());
+        JsonNode property =
+                json(
+                        "POST",
+                        "/real-estate",
+                        data(
+                                "name",
+                                "Lyon",
+                                "address",
+                                "69003 Lyon, France",
+                                "propertyType",
+                                "RESIDENTIAL",
+                                "purchaseDate",
+                                "2021-08-01",
+                                "purchasePrice",
+                                "125300",
+                                "currency",
+                                "EUR"),
+                        owner,
+                        201);
+        long id = property.path("id").asLong();
+        String path = "/real-estate/" + id;
+        String rows = path + "/valuations";
+        JsonNode indexed =
+                json(
+                        "POST",
+                        rows,
+                        data("effectiveDate", "2021-08-01", "valuationMode", "AUTOMATIC"),
+                        owner,
+                        201);
+        BigDecimal base = indexed.path("currentValue").decimalValue();
+        String gain = base.subtract(new BigDecimal("125300")).toPlainString();
+        long loan = mortgage(id);
+        LocalDate drawn = START.plusDays(2);
+        LocalDate reversed = drawn.plusDays(1);
+        long tranche = postDraw(loan, draw(id, "200", drawn, true));
+        assertProperty(property, "125500", base.add(new BigDecimal("200")).toPlainString(), gain);
+        money(json("GET", path + "/equity", null, owner, 200), "equity", base.toPlainString());
+        JsonNode timeline = json("GET", rows, null, owner, 200);
+        assertThat(timeline.path("entries")).hasSize(1);
+        money(timeline.path("estimate"), "improvements", "200");
+        reverse(tranche, reversed);
+        assertProperty(property, "125300", base.toPlainString(), gain);
+        JsonNode after = json("GET", rows, null, owner, 200);
+        money(after.path("estimate"), "improvements", "0");
+        assertThat(after.path("entries")).hasSize(1);
+        JsonNode beforeReversal = history(drawn, drawn).get(0);
+        money(beforeReversal, "totalLiabilities", "200");
+        money(
+                history(reversed, reversed).get(0),
+                "netWorth",
+                beforeReversal.path("netWorth").asText());
+        Map<String, String> values = new java.util.HashMap<>();
+        after.path("points")
+                .forEach(
+                        point ->
+                                values.put(
+                                        point.path("date").asText(), point.path("value").asText()));
+        money(beforeReversal, "totalAssets", values.get(drawn.toString()));
+        money(beforeReversal, "netWorth", values.get(reversed.toString()));
     }
 
     @Test

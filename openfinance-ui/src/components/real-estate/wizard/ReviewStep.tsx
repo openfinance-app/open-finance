@@ -24,7 +24,6 @@ export function ReviewStep({
   const { t } = useTranslation('realEstate');
   const { t: ta } = useTranslation('assets');
   const price = new ExactDecimal(property.purchasePrice || '0');
-  const value = new ExactDecimal(property.currentValue || '0');
   const loan = new ExactDecimal(funding.source === 'none' ? '0' : funding.loanAmount || '0');
   const accountPayment =
     funding.source !== 'none' && funding.route === 'direct' ? price.minus(loan) : price;
@@ -60,25 +59,11 @@ export function ReviewStep({
       {funding.loanAlreadyReceived && (
         <p className="text-sm text-text-secondary">{t('wizard.existingReceiptHint')}</p>
       )}
-      {kind === 'property' && !value.eq(price) && (
-        <p
-          role="status"
-          className="text-sm text-warning rounded-lg border border-warning/30 bg-warning/5 p-3"
-        >
-          {t(value.isZero() ? 'wizard.zeroValuationReview' : 'wizard.valuationReview')}
-        </p>
-      )}
       <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm border border-border rounded-lg p-4 bg-surface [&>dd]:text-right [&>dd]:break-words [&>dt]:text-text-secondary">
         <dt>{kind === 'physical' ? ta('form.assetName') : t('form.propertyName')}</dt>
         <dd>{property.name}</dd>
         <dt>{t('form.purchasePrice')}</dt>
         <dd>{amount(price)}</dd>
-        {kind === 'property' && (
-          <>
-            <dt>{t('form.currentValue')}</dt>
-            <dd>{amount(value)}</dd>
-          </>
-        )}
         <dt>{t('wizard.fundingSource')}</dt>
         <dd>
           {t(`wizard.funding.${funding.source}`)}
@@ -118,7 +103,7 @@ export function ReviewStep({
         )}
         <dt className="border-t border-border pt-2">{t('wizard.netWorthChange')}</dt>
         <dd className="border-t border-border pt-2 font-semibold">
-          {amount(value.plus(cashChange).minus(newDebt))}
+          {amount(price.plus(cashChange).minus(newDebt))}
         </dd>
       </dl>
     </div>

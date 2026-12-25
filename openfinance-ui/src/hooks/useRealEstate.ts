@@ -5,11 +5,11 @@
  * - CRUD operations (create, read, update, delete)
  * - Equity calculations
  * - ROI analysis
- * - Property value updates
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
+import { refreshPropertyValues } from '@/hooks/use-property-market';
 import { resolveEncryptionEnabled, useSecurityConfig } from '@/hooks/useSecurityConfig';
 import apiClient from '@/services/apiClient';
 import type {
@@ -244,23 +244,6 @@ async function fetchPropertyROI(
   return response.data;
 }
 
-/**
- * Update property value estimate
- */
-async function updatePropertyValue(
-  id: number,
-  newValue: number,
-  encryptionEnabled: boolean
-): Promise<RealEstateProperty> {
-  const response = await apiClient.put<RealEstateProperty>(
-    `${API_BASE_URL}/${id}/value`,
-    { currentValue: newValue },
-    { headers: buildEncryptionHeaders(encryptionEnabled) }
-  );
-
-  return response.data;
-}
-
 // ============================================================================
 // React Query Hooks
 // ============================================================================
@@ -373,7 +356,6 @@ export function useProperty(id: number): UseQueryResult<RealEstateProperty> {
  *   address: "123 Main St",
  *   propertyType: PropertyType.RESIDENTIAL,
  *   purchasePrice: 300000,
- *   currentValue: 350000,
  *   purchaseDate: "2020-01-15",
  *   currency: "USD"
  * });
@@ -385,15 +367,7 @@ export function useCreateProperty() {
 
   return useMutation({
     mutationFn: (request: RealEstatePropertyRequest) => createProperty(request, encryptionEnabled),
-    onSuccess: () => {
-      // Invalidate all property queries (list, search) to refresh data
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.search() });
-      // Refresh the Assets view: each property has a linked REAL_ESTATE asset line
-      queryClient.invalidateQueries({ queryKey: ['assets'] });
-      // Also invalidate dashboard to update net worth
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    onSuccess: () => refreshPropertyValues(queryClient),
   });
 }
 
@@ -407,7 +381,7 @@ export function useCreateProperty() {
  *
  * updateMutation.mutate({
  *   id: 123,
- *   data: { currentValue: 375000 }
+ *   data: propertyDetails
  * });
  */
 export function useUpdateProperty() {
@@ -418,19 +392,7 @@ export function useUpdateProperty() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: RealEstatePropertyRequest }) =>
       updateProperty(id, data, encryptionEnabled),
-    onSuccess: (_updatedProperty, variables) => {
-      // Invalidate the specific property and its sub-queries
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.detail(variables.id) });
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.equity(variables.id) });
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.roi(variables.id) });
-      // Invalidate property lists and search results
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.search() });
-      // Refresh the Assets view: the linked REAL_ESTATE asset line was updated too
-      queryClient.invalidateQueries({ queryKey: ['assets'] });
-      // Invalidate dashboard
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    onSuccess: () => refreshPropertyValues(queryClient),
   });
 }
 
@@ -451,15 +413,7 @@ export function useDeleteProperty() {
 
   return useMutation({
     mutationFn: (id: number) => deleteProperty(id, encryptionEnabled),
-    onSuccess: () => {
-      // Invalidate all property queries (list, search) to refresh data
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.search() });
-      // Refresh the Assets view: the linked REAL_ESTATE asset line was hard-deleted too
-      queryClient.invalidateQueries({ queryKey: ['assets'] });
-      // Invalidate dashboard
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    onSuccess: () => refreshPropertyValues(queryClient),
   });
 }
 
@@ -500,42 +454,5 @@ export function usePropertyROI(id: number): UseQueryResult<PropertyROIResponse> 
     queryFn: () => fetchPropertyROI(id, encryptionEnabled),
     enabled: !!id,
     staleTime: 5 * 60 * 1000,
-  });
-}
-
-/**
- * Hook to update property value estimate
- *
- * @returns Mutation for updating property value
- *
- * @example
- * const updateValueMutation = useUpdatePropertyValue();
- *
- * updateValueMutation.mutate({
- *   id: 123,
- *   newValue: 380000
- * });
- */
-export function useUpdatePropertyValue() {
-  const queryClient = useQueryClient();
-  const securityConfig = useSecurityConfig();
-  const encryptionEnabled = resolveEncryptionEnabled(securityConfig.data, securityConfig.isError);
-
-  return useMutation({
-    mutationFn: ({ id, newValue }: { id: number; newValue: number }) =>
-      updatePropertyValue(id, newValue, encryptionEnabled),
-    onSuccess: (_updatedProperty, variables) => {
-      // Invalidate the specific property
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.detail(variables.id) });
-      // Invalidate property lists
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.lists() });
-      // Invalidate ROI and equity calculations
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.equity(variables.id) });
-      queryClient.invalidateQueries({ queryKey: realEstateKeys.roi(variables.id) });
-      // Refresh the Assets view: the linked REAL_ESTATE asset value was updated too
-      queryClient.invalidateQueries({ queryKey: ['assets'] });
-      // Invalidate dashboard
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
   });
 }

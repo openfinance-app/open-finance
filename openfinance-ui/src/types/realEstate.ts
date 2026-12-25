@@ -96,8 +96,6 @@ export interface RealEstatePropertyRequest {
   receivedValue?: string | null;
   acquisitionType?: 'PURCHASE' | 'GIFT' | 'PLANNED';
   purchaseDate: string; // ISO date format (YYYY-MM-DD)
-  /** Exact decimal string as entered by the user — never a JS number. */
-  currentValue: string;
   currency: string; // ISO 4217 currency code (e.g., "USD")
   mortgageId?: number | null;
   rentalIncome?: string | null;
@@ -106,6 +104,21 @@ export interface RealEstatePropertyRequest {
   latitude?: number | null;
   longitude?: number | null;
   isActive?: boolean; // Optional, defaults to true on backend
+}
+
+export interface PropertyMarketEstimate {
+  series: string;
+  published: string;
+  referenceDate: string;
+  referenceValue: number;
+  baseQuarter: string;
+  baseIndex: number;
+  quarter: string;
+  index: number;
+  improvements: number;
+  value: number;
+  currency: string;
+  exactValues?: Record<string, string>;
 }
 
 /**

@@ -9,6 +9,7 @@ import { Link } from 'react-router';
 import { useViewScroll } from '@/hooks/useViewScroll';
 import { useViewState } from '@/hooks/useViewState';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
+import { AssetValuationHistory } from '@/components/assets/AssetValuationHistory';
 import { OwnershipActions } from '@/components/assets/OwnershipActions';
 import type { RealEstateProperty } from '@/types/realEstate';
 import { formatDecimal } from '@/utils/format';
@@ -74,7 +75,15 @@ function getPropertyTypeIcon(type: string): React.ReactNode {
   return icons[type] || <MapPin className="h-6 w-6" />;
 }
 
-type TabType = 'overview' | 'costs' | 'financing' | 'equity' | 'roi' | 'gallery' | 'attachments';
+type TabType =
+  | 'overview'
+  | 'valuations'
+  | 'costs'
+  | 'financing'
+  | 'equity'
+  | 'roi'
+  | 'gallery'
+  | 'attachments';
 
 export function PropertyDetailView({
   propertyId,
@@ -89,7 +98,10 @@ export function PropertyDetailView({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { date: formatDate } = useDateFormatter();
   const detailScrollRef = useViewScroll(`property:${propertyId}:scroll`);
-  const [activeTab, setActiveTab] = useViewState<TabType>(`property:${propertyId}:tab`, 'overview');
+  const [selectedTab, setActiveTab] = useViewState<TabType>(
+    `property:${propertyId}:tab`,
+    'overview'
+  );
 
   const {
     data: property,
@@ -101,6 +113,10 @@ export function PropertyDetailView({
 
   const isPlanned = property?.acquisitionType === 'PLANNED';
   const isGift = property?.acquisitionType === 'GIFT';
+  const visible = (tab: TabType) =>
+    !(isPlanned && tab === 'valuations') &&
+    !((isPlanned || property?.ownershipStatus === 'CLOSED') && (tab === 'roi' || tab === 'equity'));
+  const activeTab = visible(selectedTab) ? selectedTab : 'overview';
 
   if (propertyError) {
     return (
@@ -174,6 +190,7 @@ export function PropertyDetailView({
                 {(
                   [
                     'overview',
+                    'valuations',
                     'costs',
                     'financing',
                     'equity',
@@ -182,11 +199,7 @@ export function PropertyDetailView({
                     'attachments',
                   ] as const
                 )
-                  .filter(
-                    tab =>
-                      (!isPlanned || (tab !== 'equity' && tab !== 'roi')) &&
-                      (property.ownershipStatus !== 'CLOSED' || (tab !== 'roi' && tab !== 'equity'))
-                  )
+                  .filter(visible)
                   .map(tab => (
                     <SectionTab
                       key={tab}
@@ -214,6 +227,7 @@ export function PropertyDetailView({
                   'space-y-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary'
                 )}
               >
+                {activeTab === 'valuations' && <AssetValuationHistory asset={property} />}
                 {activeTab === 'costs' && <PropertyMovementsSection property={property} />}
                 {activeTab === 'financing' && property.assetId && (
                   <AssetFinancingSection assetId={property.assetId} />

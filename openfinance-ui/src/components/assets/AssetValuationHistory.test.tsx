@@ -9,6 +9,7 @@ import {
 } from '@/test/test-utils';
 import { AssetValuationHistory } from '@/components/assets/AssetValuationHistory';
 import type { Asset, AssetValuationHistory as History } from '@/types/asset';
+import type { RealEstateProperty } from '@/types/realEstate';
 
 const { get, post, put, remove } = vi.hoisted(() => ({
   get: vi.fn(),
@@ -80,6 +81,186 @@ const history: History = {
     { date: '2025-03-01', valuationMode: 'MANUAL', value: 1500 },
   ],
 };
+
+describe('Property valuation history', () => {
+  const property: RealEstateProperty = {
+    id: 8,
+    userId: 1,
+    name: 'Lyon',
+    address: '69003 Lyon, France',
+    propertyType: 'RESIDENTIAL',
+    purchasePrice: 125300,
+    currentValue: 125300,
+    currency: 'EUR',
+    purchaseDate: '2021-08-01',
+    isActive: true,
+    allocatedDebt: 0,
+    createdAt: '',
+    updatedAt: '',
+  };
+  const estimate = {
+    series: '010567130',
+    published: '2024-11-25',
+    referenceDate: '2021-08-01',
+    referenceValue: 125300,
+    baseIndex: 125.3,
+    baseQuarter: '2021-06-30',
+    quarter: '2024-09-30',
+    index: 132,
+    value: 132500,
+    improvements: 500,
+    currency: 'EUR',
+  };
+  const price = {
+    ...history,
+    entries: [],
+    points: [{ date: '2025-03-01', value: 125300, valuationMode: 'MANUAL' }],
+  };
+  beforeEach(() => {
+    mockAuthentication();
+    Element.prototype.scrollIntoView = vi.fn();
+    get.mockReset().mockImplementation(async (path: string) => ({
+      data: path.endsWith('preview') ? estimate : price,
+    }));
+    post.mockReset().mockResolvedValue({ data: property });
+    put.mockReset().mockResolvedValue({ data: property });
+  });
+
+  it('previews the regional calculation, saves only a dated method and refreshes the same portfolio', async () => {
+    const client = createTestQueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const user = userEvent.setup();
+    renderWithProviders(<AssetValuationHistory asset={property} />, { queryClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Add valuation' }));
+    expect(screen.getByLabelText('Total value (EUR)')).toHaveFocus();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    await user.click(await screen.findByText(/Notaires–INSEE · Auvergne-Rhône-Alpes/));
+    expect(screen.getByText('132 ÷ 125.3')).toBeVisible();
+    expect(screen.getByText('(5.35%)')).toBeVisible();
+    expect(screen.getByText('Added value from improvements')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'View INSEE series' })).toHaveAttribute(
+      'href',
+      'https://www.insee.fr/fr/statistiques/serie/010567130'
+    );
+    expect(screen.queryByText(/depreciation|condition|annual rate/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save valuation' }));
+    expect(await screen.findByText('Valuation saved for 2025-03-01.')).toBeVisible();
+    expect(post).toHaveBeenCalledWith(
+      '/real-estate/8/valuations',
+      { effectiveDate: '2025-03-01', valuationMode: 'AUTOMATIC' },
+      { headers: { 'X-Encryption-Session': 'mock-encryption-key-67890' } }
+    );
+    for (const key of ['realEstate', 'assets', 'dashboard', 'networth', 'propertyMarketRefresh']) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
+    }
+  });
+
+  it('prevents an invented estimate outside coverage and keeps manual entry available', async () => {
+    get.mockImplementation(async (path: string) => ({
+      data: path.endsWith('preview') ? '' : price,
+    }));
+    const user = userEvent.setup();
+    renderWithProviders(<AssetValuationHistory asset={{ ...property, propertyType: 'LAND' }} />);
+    await user.click(await screen.findByRole('button', { name: 'Add valuation' }));
+    await user.click(screen.getByRole('radio', { name: 'Automatic' }));
+    expect(await screen.findByText(/Automatic estimates need/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save valuation' })).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Manual' }));
+    fireEvent.change(screen.getByLabelText('Total value (EUR)'), {
+      target: { value: '993.000000000000000001' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Save valuation' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        '/real-estate/8/valuations',
+        { effectiveDate: '2025-03-01', valuationMode: 'MANUAL', value: '993.000000000000000001' },
+        expect.anything()
+      )
+    );
+  });
+
+  it('explains that adding a manual appraisal stops index updates', async () => {
+    get.mockResolvedValue({
+      data: {
+        ...price,
+        estimate,
+        entries: [
+          { id: 8, effectiveDate: '2024-10-01', valuationMode: 'AUTOMATIC', value: 132500 },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<AssetValuationHistory asset={property} />);
+    expect(await screen.findByText(/Notaires–INSEE · Auvergne-Rhône-Alpes/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Add valuation' }));
+    expect(screen.getByText(/stops automatic updates from this date/)).toBeVisible();
+    expect(screen.queryByText(/depreciation/i)).not.toBeInTheDocument();
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('open_finance_amounts_visible');
+  });
+
+  it('hides the property chart, reference and improvements in privacy mode', async () => {
+    localStorage.setItem('open_finance_amounts_visible', 'false');
+    get.mockResolvedValue({
+      data: {
+        ...history,
+        estimate,
+        entries: [
+          { id: 8, effectiveDate: '2024-10-01', valuationMode: 'AUTOMATIC', value: 132500 },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<AssetValuationHistory asset={property} />);
+    await user.click(await screen.findByText(/Notaires–INSEE · Auvergne-Rhône-Alpes/));
+    expect(screen.queryByText('Value chart')).not.toBeInTheDocument();
+    for (const amount of screen.getAllByText(/125,300|132,500|500\.00/)) {
+      expect(amount).toHaveAttribute('aria-hidden', 'true');
+      expect(amount).toHaveClass('blur-md');
+    }
+  });
+
+  it('identifies an inferred legacy date and lets the owner correct it', async () => {
+    get.mockResolvedValue({
+      data: {
+        ...price,
+        entries: [
+          { id: null, effectiveDate: '2024-10-01', valuationMode: 'MANUAL', value: 125300 },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<AssetValuationHistory asset={property} />);
+    expect(await screen.findByText(/last property update on 2024-10-01/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /Edit valuation.*2024-10-01/ }));
+    fireEvent.change(screen.getByLabelText('Effective date'), { target: { value: '2024-09-11' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        '/real-estate/8/valuations/2024-10-01?revision=0',
+        { effectiveDate: '2024-09-11', valuationMode: 'MANUAL', value: '125300' },
+        expect.anything()
+      )
+    );
+  });
+
+  it('limits sold property history to viewing the recorded rows', async () => {
+    get.mockResolvedValue({ data: history });
+    renderWithProviders(
+      <AssetValuationHistory
+        asset={{ ...property, soldDate: '2025-03-01', ownershipStatus: 'CLOSED' }}
+      />
+    );
+    expect(await screen.findByText('Last estimate before sale')).toBeVisible();
+    expect(screen.getByText('2024-08-01')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /add valuation|edit valuation|delete valuation/i })
+    ).not.toBeInTheDocument();
+  });
+});
 
 describe('Physical asset valuation history', () => {
   beforeEach(() => {

@@ -91,6 +91,7 @@
     "createTitle": "Ajouter un bien"
   },
   "form": {
+    "acquisitionDetails": "Détails de l’acquisition",
     "propertyName": "Nom du bien",
     "propertyType": "Type de bien",
     "address": "Adresse",
@@ -143,7 +144,6 @@
       "PLANNED": "Projet d’acquisition"
     },
     "acquisitionHint": "Un projet a une valeur détenue nulle. Renseignez le prix et la date réels lors de l’achat ; un don peut avoir un coût nul.",
-    "plannedValue": "Un projet doit avoir une valeur détenue nulle.",
     "simpleIntro": "Renseignez le bien et sa valeur. Cette fiche ne crée pas de paiement d’achat.",
     "financingAndRent": "Emprunt et loyer (facultatif)",
     "financingAndRentHint": "Liez un emprunt existant ou indiquez le loyer mensuel. Les emprunts peuvent aussi être gérés après l’enregistrement.",
@@ -165,12 +165,44 @@
     "deleteTitle": "Supprimer le bien",
     "deleteConfirm": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible."
   },
+  "market": {
+    "legacy": "Cette estimation était sans date. La dernière modification du bien, le {{date}}, sert de repère.",
+    "stopsAutomatic": "Votre estimation remplace celle de l’indice et arrête les mises à jour automatiques à compter de cette date.",
+    "inactive": "Valeur estimée · exclue du patrimoine net",
+    "explanation": "L’estimation suit les prix des logements anciens du secteur. La dernière estimation manuelle ou la valeur d’acquisition est multipliée par le rapport des indices. Les améliorations enregistrées séparément s’y ajoutent.",
+    "reference": "Valeur de référence au {{date}}",
+    "change": "Indice de {{from}} à {{to}}",
+    "quarter": "T{{quarter}} {{year}}",
+    "improvements": "Plus-value des travaux",
+    "updated": "Publié le {{date}}.",
+    "source": "Voir la série de l’Insee",
+    "loading": "Recherche de l’indice…",
+    "error": "Estimation indisponible. Réessayez ou saisissez une valeur manuelle.",
+    "unavailable": "Choisissez le mode manuel pour cette date. Le mode automatique nécessite un logement en France évalué en euros, une valeur initiale positive et un indice disponible.",
+    "regions": {
+      "010567016": "Seine-et-Marne",
+      "010567022": "Yvelines",
+      "010567028": "Essonne",
+      "010567034": "Hauts-de-Seine",
+      "010567040": "Seine-Saint-Denis",
+      "010567046": "Val-de-Marne",
+      "010567052": "Val-d’Oise",
+      "010567058": "France métropolitaine",
+      "010567072": "Province",
+      "010567078": "Île-de-France",
+      "010567112": "Provence-Alpes-Côte d’Azur",
+      "010567118": "France hors Mayotte",
+      "010567124": "Hauts-de-France",
+      "010567130": "Auvergne-Rhône-Alpes"
+    }
+  },
   "propertyDetail": {
     "title": "Détails du bien",
     "loadError": "Échec du chargement des détails du bien. Veuillez réessayer.",
     "close": "Fermer",
     "loading": "Chargement des détails du bien",
     "tab": {
+      "valuations": "Historique de la valeur",
       "overview": "Aperçu",
       "equity": "Capitaux propres",
       "roi": "Analyse du ROI",
@@ -672,7 +704,7 @@
     "buyProperty": "Acheter un bien",
     "confirm": "Confirmer l'achat",
     "disbursementRoute": "Mode de déblocage",
-    "valuationPolicy": "Le déblocage augmente la dette du prêt. La valeur actuelle saisie pour le bien reste indépendante.",
+    "valuationPolicy": "Le prêt augmente la dette. Le prix d’achat fixe la valeur initiale du bien.",
     "downPaymentAccount": "Compte de l'apport",
     "downPaymentAmount": "Montant de l'apport",
     "downPaymentDescription": "Apport pour {{name}}",
@@ -713,8 +745,6 @@
     "debtAfter": "Capital dû après achat",
     "loanCredit": "Fonds du prêt versés au compte",
     "netWorthChange": "Variation du patrimoine net",
-    "valuationReview": "La valeur initiale diffère du prix d’achat. L’écart modifie immédiatement votre patrimoine net ; vérifiez que cette valorisation est intentionnelle.",
-    "zeroValuationReview": "La valeur initiale est nulle. Cet achat réduira votre patrimoine net du prix d’achat total.",
     "loanName": "Nom du prêt",
     "existingLoan": "Prêt existant",
     "chooseLoan": "Choisir un prêt",
@@ -810,7 +840,7 @@
   "createChoice": {
     "intro": "Comment souhaitez-vous ajouter ce bien ?",
     "owned": "Enregistrer un bien que je possède",
-    "ownedHint": "Ajoutez sa valeur et un emprunt existant. Aucun mouvement sur vos comptes.",
+    "ownedHint": "Indiquez le prix d’achat et tout emprunt existant. Aucun mouvement sur vos comptes.",
     "buy": "Acheter un bien et enregistrer le paiement",
     "buyHint": "Renseignez le bien, l’emprunt et le paiement, puis vérifiez avant de valider.",
     "planned": "Préparer un futur achat",

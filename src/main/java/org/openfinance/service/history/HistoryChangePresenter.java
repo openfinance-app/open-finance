@@ -279,6 +279,14 @@ public class HistoryChangePresenter {
     /** Never present the unused unit-price column as an automatic valuation of zero. */
     public static Map<String, String> displayFields(String table, Map<String, String> stored) {
         if (stored == null) return Map.of();
+        if ("real_estate_value_history".equals(table)) {
+            Map<String, String> fields = new HashMap<>(stored);
+            if (fields.remove("market_index") != null) {
+                fields.put("valuation_mode", "AUTOMATIC");
+                fields.remove("recorded_value");
+            }
+            return fields;
+        }
         if (!"assets".equals(table) && !"physical_asset_valuations".equals(table)) return stored;
         Map<String, String> fields = new HashMap<>(stored);
         boolean automatic = "AUTOMATIC".equals(fields.get("valuation_mode"));

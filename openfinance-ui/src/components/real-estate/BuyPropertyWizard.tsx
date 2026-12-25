@@ -37,7 +37,6 @@ export function BuyPropertyWizard({
   const { t } = useTranslation('realEstate');
   const { baseCurrency } = useAuthContext();
   const [step, setStep] = useState(0);
-  const [valueEdited, setValueEdited] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +46,6 @@ export function BuyPropertyWizard({
     propertyType: plan?.propertyType ?? 'RESIDENTIAL',
     purchasePrice: plan ? decimalField(plan, 'purchasePrice') : '',
     purchaseDate: today,
-    currentValue: plan ? decimalField(plan, 'purchasePrice') : '0',
     currency: plan?.currency ?? baseCurrency ?? DEFAULT_CURRENCY,
   });
   const [funding, setFunding] = useState<FundingStepState>({
@@ -71,14 +69,7 @@ export function BuyPropertyWizard({
       ? ExactDecimal.max(new ExactDecimal(price).minus(loan || '0'), 0).toFixed()
       : '';
   const updateProperty = (patch: Partial<PropertyStepState>) => {
-    if (patch.currentValue !== undefined) setValueEdited(true);
-    setProperty(prev => ({
-      ...prev,
-      ...patch,
-      ...(!valueEdited && patch.purchasePrice !== undefined
-        ? { currentValue: patch.purchasePrice || '0' }
-        : {}),
-    }));
+    setProperty(prev => ({ ...prev, ...patch }));
     if (
       patch.purchasePrice !== undefined ||
       patch.currency !== undefined ||
@@ -162,8 +153,6 @@ export function BuyPropertyWizard({
       ? property.name.trim() !== '' &&
         property.address.trim() !== '' &&
         price > 0 &&
-        isValidDecimalString(property.currentValue) &&
-        Number(property.currentValue) >= 0 &&
         !!property.purchaseDate &&
         property.purchaseDate <= today
       : step === 1

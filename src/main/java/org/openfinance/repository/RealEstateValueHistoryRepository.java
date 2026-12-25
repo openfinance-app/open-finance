@@ -48,4 +48,20 @@ public interface RealEstateValueHistoryRepository
 
     List<RealEstateValueHistory> findByPropertyIdAndUserIdOrderByEffectiveDateAsc(
             Long propertyId, Long userId);
+
+    /** A later manual appraisal ends updates for the preceding automatic period. */
+    @Query(
+            """
+            select h.propertyId from RealEstateValueHistory h join h.property p
+            where h.userId = :user and p.userId = :user and p.isActive = true
+              and (p.acquisitionType is null or p.acquisitionType <> org.openfinance.entity.AcquisitionType.PLANNED)
+              and p.soldDate is null and h.marketIndex is not null and h.effectiveDate <= :today
+              and not exists (
+                  select later.id from RealEstateValueHistory later
+                  where later.propertyId = h.propertyId and later.userId = h.userId
+                    and later.adjustment = false and later.effectiveDate <= :today
+                    and (later.effectiveDate > h.effectiveDate
+                      or (later.effectiveDate = h.effectiveDate and later.id > h.id)))
+            """)
+    List<Long> findIndexedProperties(@Param("user") Long user, @Param("today") LocalDate today);
 }
