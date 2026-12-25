@@ -6,11 +6,10 @@ import fr from '../public/locales/fr/common.json' with { type: 'json' };
 for (const language of ['en', 'fr'] as const) {
   test(`record details keep their actions visible and confirm deletion (${language})`, async ({
     page,
-  }) => {
+  }, info) => {
     test.setTimeout(180_000);
-    await page.setViewportSize(
-      language === 'fr' ? { width: 320, height: 568 } : { width: 923, height: 798 }
-    );
+    const viewport = language === 'fr' ? { width: 320, height: 568 } : { width: 923, height: 798 };
+    await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const labels = language === 'fr' ? fr : en;
     const api = await createRecordSession(page, language, 'details');
@@ -61,7 +60,7 @@ for (const language of ['en', 'fr'] as const) {
       type: 'VEHICLE',
       quantity: '1',
       purchasePrice: '26000',
-      currentPrice: '15000',
+      currentPrice: '26000',
       currency,
       purchaseDate: '2018-01-20',
     });
@@ -81,6 +80,21 @@ for (const language of ['en', 'fr'] as const) {
     const dialog = page.getByRole('dialog').filter({ has: page.locator('footer') });
     const footer = dialog.locator('footer');
     const button = (name: string) => footer.getByRole('button', { name, exact: true });
+    const frame = () =>
+      dialog.evaluate(async el => {
+        await document.fonts.ready;
+        await Promise.all(el.getAnimations().map(animation => animation.finished.catch(() => {})));
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return {
+          x,
+          y,
+          width,
+          height,
+          tabs: el.querySelector(':scope > nav')?.getBoundingClientRect().top,
+          footer: el.querySelector('footer')!.getBoundingClientRect().top,
+        };
+      });
+    let detailHeight: number | undefined;
 
     for (const path of [
       '/assets?highlight=' + asset.id,
@@ -115,6 +129,44 @@ for (const language of ['en', 'fr'] as const) {
             })
           )
           .toBeLessThanOrEqual(1);
+        const initial = await frame();
+        detailHeight ??= initial.height;
+        expect.soft(initial.height).toBe(detailHeight);
+        expect.soft(initial.y).toBeGreaterThanOrEqual(16);
+        const record = path.split('?')[0].slice(1);
+        await page.screenshot({
+          path: info.outputPath(record + '-overview.png'),
+          animations: 'disabled',
+        });
+        if (record === 'assets' && language === 'en') {
+          const gap = await footer.evaluate(
+            el =>
+              el.getBoundingClientRect().top -
+              el.previousElementSibling!.lastElementChild!.getBoundingClientRect().bottom
+          );
+          expect.soft(gap).toBeGreaterThanOrEqual(12);
+          expect.soft(gap).toBeLessThanOrEqual(24);
+        }
+        const tabs = dialog.locator(':scope > nav button[aria-pressed]');
+        const count = await tabs.count();
+        if (record !== 'budget') expect(count).toBeGreaterThanOrEqual(2);
+        await footer.evaluate(el => {
+          const body = el.previousElementSibling!;
+          body.scrollTop = body.scrollHeight;
+        });
+        expect(await frame()).toEqual(initial);
+        for (let index = 1; index <= count; index++) {
+          const tab = tabs.nth(index % count);
+          await tab.click();
+          await expect(tab).toHaveAttribute('aria-pressed', 'true');
+          await expect(tab).toBeInViewport({ ratio: 1 });
+          expect.soft(await frame()).toEqual(initial);
+          if (record === 'real-estate' && language === 'en' && index === count - 1) {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await expect(tab).toBeInViewport({ ratio: 1 });
+            await page.setViewportSize(viewport);
+          }
+        }
         await button(labels.edit).click();
         const editor = page
           .getByRole('dialog')

@@ -1,33 +1,25 @@
-import { decimalValue } from '@/utils/exact-decimal';
-import { useViewState } from '@/hooks/useViewState';
-import { buildTransactionsLink } from '@/utils/navigation';
-import { RecordCostForm } from '@/components/assets/RecordCostForm';
-import { useDateFormatter } from '@/hooks/useDateFormatter';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, Banknote, Hammer, House, Landmark, Wrench } from 'lucide-react';
+import { RecordCostForm } from '@/components/assets/RecordCostForm';
+import { TransactionAmount } from '@/components/transactions/TransactionAmount';
+import { Button } from '@/components/ui/Button';
+import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
+import { MovementGroup, MovementItem } from '@/components/ui/MovementGroup';
+import { HelpTooltip } from '@/components/ui/HelpTooltip';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
+import { useLiabilityTransactions } from '@/hooks/useLiabilities';
+import { useMovementGroups } from '@/hooks/useMovementGroups';
+import { useTransactions } from '@/hooks/useTransactions';
+import { useViewState } from '@/hooks/useViewState';
 import apiClient from '@/services/apiClient';
 import type { LiabilityTranche } from '@/types/liability';
-import { useState } from 'react';
-import { Button } from '@/components/ui/Button';
-import { HelpTooltip } from '@/components/ui/HelpTooltip';
-import { Link } from 'react-router';
-/**
- * PropertyMovementsSection Component (Task 8)
- *
- * Renders property-linked movements inside the property detail Overview tab:
- *  - "Costs": transactions linked via realEstateId, split into Capitalized
- *    (capital improvements) and Maintenance lists
- *  - "Loan movements": repayments / disbursements of the property's mortgage
- *    liability
- */
-import { useTranslation } from 'react-i18next';
-import { Hammer, Wrench, Landmark, AlertCircle } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
-import { TransactionAmount } from '@/components/transactions/TransactionAmount';
-import { useTransactions } from '@/hooks/useTransactions';
-import { useLiabilityTransactions } from '@/hooks/useLiabilities';
 import type { RealEstateProperty } from '@/types/realEstate';
 import type { Transaction } from '@/types/transaction';
+import { decimalValue } from '@/utils/exact-decimal';
+import { buildTransactionsLink } from '@/utils/navigation';
 
 const MOVEMENTS_PAGE_SIZE = 200;
 
@@ -41,7 +33,7 @@ function MovementRow({
   realEstateId,
 }: {
   tx: Transaction;
-  label: string;
+  label?: string;
   currency: string;
   realEstateId?: number;
 }) {
@@ -50,7 +42,11 @@ function MovementRow({
   const description = tx.description || tx.payee || t('detail.title');
   const date = formatDate(tx.date);
   return (
-    <div className="group relative flex items-center justify-between px-4 py-3 bg-surface hover:bg-surface-elevated transition-colors">
+    <MovementItem
+      amount={
+        <TransactionAmount transaction={{ ...tx, currency: tx.currency || currency }} inline />
+      }
+    >
       <Link
         to={buildTransactionsLink({
           highlight: tx.id,
@@ -58,72 +54,103 @@ function MovementRow({
             ? { realEstateId: realEstateId ?? tx.realEstateId }
             : { liabilityId: tx.liabilityId }),
         })}
-        className="flex flex-1 items-center gap-3 min-w-0 rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex min-w-0 flex-1 basis-28 items-center rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span className="absolute inset-0" aria-hidden="true" />
         <div className="min-w-0">
-          <div className="flex min-w-0 flex-col items-start gap-1 text-sm text-text-primary sm:flex-row sm:items-center sm:gap-2">
-            <span className="max-w-full truncate group-hover:underline">{description}</span>{' '}
-            <span className="inline-flex max-w-full items-center px-2 py-0.5 rounded-md bg-surface-elevated text-text-secondary border border-border text-xs font-medium flex-shrink-0">
-              {label}
-            </span>
+          <div className="truncate text-sm text-text-primary group-hover:underline">
+            {description}
           </div>
-          <div className="text-xs text-text-tertiary">{date}</div>
+          <div className="flex flex-wrap gap-x-2 text-xs text-text-secondary">
+            {label && <span>{label}</span>}
+            <time dateTime={tx.date} className="tabular-nums">
+              {date}
+            </time>
+          </div>
         </div>
       </Link>
-      <div className="relative text-sm font-mono font-semibold text-text-primary ml-4 flex-shrink-0">
-        <TransactionAmount transaction={{ ...tx, currency: tx.currency || currency }} inline />
+    </MovementItem>
+  );
+}
+
+function FundingRow({ draw }: { draw: LiabilityTranche }) {
+  const { t } = useTranslation('realEstate');
+  const { date: formatDate } = useDateFormatter();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 py-3 text-sm sm:px-4 md:py-2">
+      <div className="min-w-0 flex-1 basis-28">
+        T{draw.trancheNo}
+        {draw.drawnDate && ` · ${formatDate(draw.drawnDate)}`}
+        {draw.reversedDate && (
+          <span className="block text-xs text-text-secondary">
+            {t('movements.reversed', { date: formatDate(draw.reversedDate) })}
+          </span>
+        )}
+        {(draw.capitalizedAmount ?? 0) > 0 && (
+          <span className="block text-xs text-text-secondary">
+            {t('movements.directCapitalizedCost')}
+          </span>
+        )}
       </div>
+      <CurrencyAmount
+        amount={decimalValue(draw, 'drawnAmount') ?? draw.drawnAmount ?? 0}
+        currency={draw.currency}
+        inline
+        className="ml-auto font-mono font-semibold tabular-nums"
+        conversionDate={draw.drawnDate ?? undefined}
+      />
     </div>
   );
 }
 
-function MovementList({
-  title,
-  icon,
-  transactions,
-  currency,
-  movementLabel,
-  realEstateId,
-}: {
-  title: string;
-  icon: React.ReactNode;
-  transactions: Transaction[];
-  currency: string;
-  movementLabel: (tx: Transaction) => string;
-  realEstateId?: number;
-}) {
-  if (transactions.length === 0) return null;
-  return (
-    <Card className="p-4">
-      <h4 className="plate-label text-sm font-semibold text-text-primary mb-3 flex items-center gap-2">
-        {icon}
-        {title}
-      </h4>
-      <div
-        role="region"
-        aria-label={title}
-        tabIndex={0}
-        className="max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain divide-y divide-border border border-border rounded-lg [scrollbar-gutter:stable] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-      >
-        {transactions.map(tx => (
-          <MovementRow
-            key={tx.id}
-            tx={tx}
-            label={movementLabel(tx)}
-            currency={currency}
-            realEstateId={realEstateId}
-          />
-        ))}
-      </div>
-    </Card>
-  );
+const groupIcons = {
+  acquisition: House,
+  directFunding: Banknote,
+  capitalized: Hammer,
+  maintenance: Wrench,
+  loanMovements: Landmark,
+};
+
+type MovementKey = keyof typeof groupIcons;
+
+type PropertyGroup =
+  | { key: 'directFunding'; rows: LiabilityTranche[] }
+  | { key: Exclude<MovementKey, 'directFunding'>; rows: Transaction[] };
+
+function MovementRows({ group, property }: { group: PropertyGroup; property: RealEstateProperty }) {
+  const { t } = useTranslation('realEstate');
+  const movementLabel = (tx: Transaction) => {
+    if (group.key === 'loanMovements') return t(`movements.movementTypes.${tx.movementType}`);
+    if (
+      group.key === 'acquisition' &&
+      property.convertedFromHolding &&
+      tx.assetId === property.assetId
+    ) {
+      return t(`transactions:form.types.${tx.transferId ? 'TRANSFER' : tx.type}`);
+    }
+  };
+
+  return group.key === 'directFunding'
+    ? group.rows.map(draw => <FundingRow key={draw.id} draw={draw} />)
+    : group.rows.map(tx => (
+        <MovementRow
+          key={tx.id}
+          tx={tx}
+          label={movementLabel(tx)}
+          currency={property.currency}
+          realEstateId={group.key === 'loanMovements' ? undefined : property.id}
+        />
+      ));
 }
 
 export function PropertyMovementsSection({ property }: { property: RealEstateProperty }) {
   const { t } = useTranslation('realEstate');
   const [page, setPage] = useViewState(`property:${property.id}:movementsPage`, 0);
   const [addingCost, setAddingCost] = useState(false);
+  const { groupProps, openGroup, clearReveal } = useMovementGroups<MovementKey>(
+    `property:${property.id}`
+  );
+
   const {
     data: costsPage,
     isLoading: isLoadingCosts,
@@ -150,64 +177,75 @@ export function PropertyMovementsSection({ property }: { property: RealEstatePro
     queryFn: async () =>
       (await apiClient.get<LiabilityTranche[]>(`/real-estate/${property.id}/drawdowns`)).data,
   });
-  const acquisition = (costsPage?.content ?? []).filter(
+  const error = costsError ?? loansError ?? funding.error ?? relatedLoans.error;
+  const isLoading =
+    !error && (isLoadingCosts || isLoadingLoans || funding.isLoading || relatedLoans.isLoading);
+  const costs = costsPage?.content ?? [];
+  const acquisition = costs.filter(
     tx => !['CAPITAL_IMPROVEMENT', 'MAINTENANCE'].includes(tx.movementType ?? '')
   );
-  const isLoading = isLoadingCosts || isLoadingLoans;
-  const error = costsError ?? loansError ?? funding.error ?? relatedLoans.error;
-
-  const costs = costsPage?.content ?? [];
-  const capitalized = costs.filter(tx => tx.movementType === 'CAPITAL_IMPROVEMENT');
-  const maintenance = costs.filter(tx => tx.movementType === 'MAINTENANCE');
   const loanMovements = [
     ...new Map([...loanTransactions, ...(relatedLoans.data ?? [])].map(tx => [tx.id, tx])).values(),
   ].filter(tx => tx.movementType != null && LOAN_MOVEMENT_TYPES.has(tx.movementType));
 
-  const hasNoMovements =
-    capitalized.length === 0 &&
-    maintenance.length === 0 &&
-    loanMovements.length === 0 &&
-    acquisition.length === 0 &&
-    !funding.data?.length;
+  const groups: PropertyGroup[] = [
+    { key: 'acquisition', rows: acquisition },
+    { key: 'directFunding', rows: funding.data ?? [] },
+    { key: 'capitalized', rows: costs.filter(tx => tx.movementType === 'CAPITAL_IMPROVEMENT') },
+    { key: 'maintenance', rows: costs.filter(tx => tx.movementType === 'MAINTENANCE') },
+    { key: 'loanMovements', rows: loanMovements },
+  ];
+  const visibleGroups = groups.filter(group => group.rows.length > 0);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+    <div className="flex h-full flex-col">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-4">
+        <div className="mr-auto flex items-center gap-2">
           <h3 className="plate-label">{t('movements.costsTitle')}</h3>
           <HelpTooltip text={t('assets:costEntry.sectionHint')} />
         </div>
+        <Link
+          to={buildTransactionsLink({ realEstateId: property.id })}
+          className="text-link inline-flex min-h-11 items-center text-sm max-[480px]:order-last max-[480px]:w-full"
+        >
+          {t('assets:costEntry.transactions')}
+        </Link>
         {property.isActive !== false &&
           !property.soldDate &&
           property.acquisitionType !== 'PLANNED' && (
             <Button
               type="button"
               variant="outline"
-              onClick={() => setAddingCost(true)}
+              className="max-sm:px-3"
+              onClick={() => {
+                clearReveal();
+                setAddingCost(true);
+              }}
               disabled={addingCost}
             >
               {t('assets:costEntry.add')}
             </Button>
           )}
       </div>
-      <Link
-        to={buildTransactionsLink({ realEstateId: property.id })}
-        className="text-link inline-flex py-2 text-sm"
-      >
-        {t('assets:costEntry.transactions')}
-      </Link>
       {addingCost && (
-        <RecordCostForm
-          target={{
-            id: property.id,
-            name: property.name,
-            currency: property.currency,
-            kind: 'property',
-            acquisitionType: property.acquisitionType,
-            purchaseDate: property.purchaseDate,
-          }}
-          onClose={() => setAddingCost(false)}
-        />
+        <div className="mb-3 shrink-0">
+          <RecordCostForm
+            target={{
+              id: property.id,
+              name: property.name,
+              currency: property.currency,
+              kind: 'property',
+              acquisitionType: property.acquisitionType,
+              purchaseDate: property.purchaseDate,
+            }}
+            onClose={savedType => {
+              setAddingCost(false);
+              if (savedType) {
+                openGroup(savedType === 'MAINTENANCE' ? 'maintenance' : 'capitalized');
+              }
+            }}
+          />
+        </div>
       )}
       {isLoading ? (
         <div className="space-y-2 animate-pulse">
@@ -220,88 +258,27 @@ export function PropertyMovementsSection({ property }: { property: RealEstatePro
           <AlertCircle className="h-4 w-4 flex-shrink-0" />
           <span>{t('movements.error')}</span>
         </div>
-      ) : hasNoMovements ? (
+      ) : visibleGroups.length === 0 ? (
         <p className="text-sm text-text-secondary">{t('movements.empty')}</p>
       ) : (
-        <>
-          <MovementList
-            title={t('movements.acquisition')}
-            icon={<Landmark className="h-4 w-4" />}
-            transactions={acquisition}
-            currency={property.currency}
-            realEstateId={property.id}
-            movementLabel={tx =>
-              property.convertedFromHolding && tx.assetId === property.assetId
-                ? t(`transactions:form.types.${tx.transferId ? 'TRANSFER' : tx.type}`)
-                : t('movements.acquisition')
-            }
-          />
-          {funding.data?.length ? (
-            <section className="space-y-2">
-              <h4 className="plate-label font-semibold">{t('movements.directFunding')}</h4>
-              <div
-                role="region"
-                aria-label={t('movements.directFunding')}
-                tabIndex={0}
-                className="max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain space-y-2 [scrollbar-gutter:stable] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-              >
-                {funding.data.map(draw => (
-                  <div
-                    key={draw.id}
-                    className="flex justify-between gap-3 border border-border rounded p-3 text-sm"
-                  >
-                    <span>
-                      T{draw.trancheNo} · {draw.drawnDate}
-                      {draw.reversedDate
-                        ? ` · ${t('movements.reversed', { date: draw.reversedDate })}`
-                        : ''}
-                      {(draw.capitalizedAmount ?? 0) > 0 && (
-                        <span className="block text-xs text-text-secondary">
-                          {t('movements.directCapitalizedCost')}
-                        </span>
-                      )}
-                    </span>
-                    <CurrencyAmount
-                      amount={decimalValue(draw, 'drawnAmount') ?? draw.drawnAmount ?? 0}
-                      currency={draw.currency}
-                      inline
-                      conversionDate={draw.drawnDate ?? undefined}
-                    />
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          <MovementList
-            title={t('movements.capitalized')}
-            icon={<Hammer className="h-4 w-4 text-text-secondary" />}
-            transactions={capitalized}
-            currency={property.currency}
-            movementLabel={tx => t(`movements.movementTypes.${tx.movementType}`)}
-            realEstateId={property.id}
-          />
-          <MovementList
-            title={t('movements.maintenance')}
-            icon={<Wrench className="h-4 w-4 text-text-secondary" />}
-            transactions={maintenance}
-            currency={property.currency}
-            movementLabel={tx => t(`movements.movementTypes.${tx.movementType}`)}
-            realEstateId={property.id}
-          />
-          {loanMovements.length > 0 && (
-            <MovementList
-              title={t('movements.loanMovements')}
-              icon={<Landmark className="h-4 w-4 text-text-secondary" />}
-              transactions={loanMovements}
-              currency={property.currency}
-              movementLabel={tx => t(`movements.movementTypes.${tx.movementType}`)}
-            />
-          )}
-        </>
+        visibleGroups.map((group, index) => (
+          <MovementGroup
+            key={group.key}
+            title={t(`movements.${group.key}`)}
+            icon={groupIcons[group.key]}
+            count={group.rows.length}
+            {...groupProps(group.key, index)}
+          >
+            {() => <MovementRows group={group} property={property} />}
+          </MovementGroup>
+        ))
       )}
 
       {(costsPage?.totalPages ?? 0) > 1 && (
-        <nav className="flex gap-3 items-center mt-4" aria-label={t('movementPaging.label')}>
+        <nav
+          className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 text-sm"
+          aria-label={t('movementPaging.label')}
+        >
           <Button variant="ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>
             {t('movementPaging.previous')}
           </Button>

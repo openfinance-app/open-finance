@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { registerUser, signIn } from './helpers/auth';
 
 test.setTimeout(120_000);
@@ -96,12 +96,11 @@ async function createLiability(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-async function createProperty(page: Page, name: string): Promise<void> {
+async function createProperty(page: Page, name: string): Promise<Locator> {
   await page.getByRole('button', { name: 'Create Property', exact: true }).click();
   const details = page.getByRole('dialog', { name, exact: true });
   await expect(details).toBeVisible();
-  await details.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  return details;
 }
 
 test('unlinked mortgage edits persist and linked mortgage deletion restores correctly through history', async ({
@@ -128,14 +127,15 @@ test('unlinked mortgage edits persist and linked mortgage deletion restores corr
   await page.getByLabel('Property Name *', { exact: true }).fill('Linked home');
   await page.getByLabel('Address *', { exact: true }).fill('Synthetic browser address');
   await page.getByLabel('Purchase Price *', { exact: true }).fill('1000');
-  await page.getByLabel('Current Value *', { exact: true }).fill('1000');
   await page.getByText('Mortgage & rental income (optional)', { exact: true }).click();
   await page
     .getByRole('combobox')
     .filter({ hasText: /^None$/ })
     .click();
   await page.getByRole('option', { name: /Editable loan/ }).click();
-  await createProperty(page, 'Linked home');
+  const home = await createProperty(page, 'Linked home');
+  await home.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(home).toBeHidden();
   await visit(page, 'Liabilities');
   await loanCard(page, 'Editable loan')
     .getByRole('button', { name: /^Actions for / })
@@ -169,7 +169,6 @@ test('lost purchase response retries once and the complete purchase can be undon
   await page.getByLabel('Property Name *', { exact: true }).fill('Retry home');
   await page.getByLabel('Address *', { exact: true }).fill('Synthetic purchase address');
   await page.getByLabel('Purchase Price *', { exact: true }).fill('100000');
-  await page.getByLabel('Current Value *', { exact: true }).fill('100000');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByLabel('Loan name *', { exact: true }).fill('Retry mortgage');
   await page.getByLabel('Loan amount *', { exact: true }).fill('80000');
@@ -332,7 +331,7 @@ test('payoff removes future insurance and the monthly payment from the loan card
   await evidence(page, info, 'paid-loan-no-future-costs');
 });
 
-test('deactivating a property keeps its earlier value in the dashboard history', async ({
+test('archiving a revalued property keeps its earlier value in the dashboard history', async ({
   page,
 }, info) => {
   await newUser(page);
@@ -347,15 +346,18 @@ test('deactivating a property keeps its earlier value in the dashboard history',
   await page.getByLabel('Property Name *', { exact: true }).fill('Historical home');
   await page.getByLabel('Address *', { exact: true }).fill('Synthetic historical address');
   await page.getByLabel('Purchase Price *', { exact: true }).fill('1000');
-  await page.getByLabel('Current Value *', { exact: true }).fill('1000');
   await page.getByLabel('Purchase Date *', { exact: true }).fill(`01/${month}/${year}`);
-  await createProperty(page, 'Historical home');
-  await page.getByRole('button', { name: 'Actions for Historical home', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit property', exact: true }).click();
-  await page.getByLabel('Current Value *', { exact: true }).fill('1200');
-  await page.getByText('Location, notes & status (optional)', { exact: true }).click();
-  await page.getByLabel('Property is active', { exact: true }).uncheck();
-  await page.getByRole('button', { name: 'Update Property', exact: true }).click();
+  const home = await createProperty(page, 'Historical home');
+  await home.getByRole('button', { name: 'Value history', exact: true }).click();
+  await home.getByRole('button', { name: 'Add valuation', exact: true }).click();
+  const effective = `03/${month}/${year}`;
+  await home.getByLabel('Effective date', { exact: true }).fill(effective);
+  await home.getByLabel('Total value (EUR)', { exact: true }).fill('1200');
+  await home.getByRole('button', { name: 'Save valuation', exact: true }).click();
+  await expect(home.getByText(`Valuation saved for ${effective}.`)).toBeVisible();
+  await home.getByRole('button', { name: 'Archive', exact: true }).click();
+  const archive = page.getByRole('dialog', { name: 'Archive property', exact: true });
+  await archive.getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
   await visit(page, 'Dashboard');

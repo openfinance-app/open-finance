@@ -166,7 +166,7 @@
   },
   "amortization": {
     "noSchedule": "A payoff estimate is unavailable. Add or review the repayment terms.",
-    "title": "Amortization Schedule",
+    "title": "Recorded and scheduled payments",
     "interestRate": "Interest Rate",
     "monthlyPayment": "Monthly Payment",
     "term": "Term",

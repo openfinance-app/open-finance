@@ -2,14 +2,13 @@ import { useArchiveAction } from '@/components/ownership/use-archive-action';
 import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { UndoPurchaseButton } from '@/components/ownership/OwnershipRemovalDialog';
 import { useState } from 'react';
-import { DetailFooter, DetailAction, detailBodyClass } from '@/components/ui/DetailPanel';
+import { DetailFooter, DetailAction, detailFrameClass } from '@/components/ui/DetailPanel';
 import { PropertyDeleteDialog } from '@/components/real-estate/PropertyDeleteDialog';
-import { SectionTab } from '@/components/ui/SectionTab';
+import { DetailTabs } from '@/components/ui/DetailTabs';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { ExactDecimal, decimalValue, decimalField } from '@/utils/exact-decimal';
 import { Link } from 'react-router';
-import { useViewScroll } from '@/hooks/useViewScroll';
 import { useViewState } from '@/hooks/useViewState';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { AssetValuationHistory } from '@/components/assets/AssetValuationHistory';
@@ -101,7 +100,6 @@ export function PropertyDetailView({
   const archive = useArchiveAction('real-estate', onClosed);
   const [removal, setRemoval] = useState<'delete' | 'undo' | null>(null);
   const { date: formatDate } = useDateFormatter();
-  const detailScrollRef = useViewScroll(`property:${propertyId}:scroll`);
   const [selectedTab, setActiveTab] = useViewState<TabType>(
     `property:${propertyId}:tab`,
     'overview'
@@ -146,7 +144,7 @@ export function PropertyDetailView({
         <DialogContent
           onAnimationEnd={onAnimationEnd}
           closeLabel={tc('aria.closeModal')}
-          className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+          className={cn(detailFrameClass, 'max-w-4xl')}
         >
           {loadingProperty ? (
             <div className="space-y-4 p-4 sm:p-6">
@@ -159,13 +157,16 @@ export function PropertyDetailView({
           ) : property ? (
             <>
               {/* Header */}
-              <DialogHeader className="shrink-0 py-4 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-2">
+              <DialogHeader className="@container shrink-0 py-4 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-2">
                 <div className="flex items-start gap-3">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <div className="hidden size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary @3xs:flex">
                     {getPropertyTypeIcon(property.propertyType)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <DialogTitle className="mb-1 line-clamp-2 [overflow-wrap:anywhere]">
+                    <DialogTitle
+                      title={property.name}
+                      className="mb-1 line-clamp-2 [overflow-wrap:anywhere] [@media(max-height:480px)]:line-clamp-1"
+                    >
                       {property.name}
                     </DialogTitle>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -187,11 +188,13 @@ export function PropertyDetailView({
                 </div>
               </DialogHeader>
 
-              <nav
-                aria-label={t('propertyDetail.sections')}
-                className="mx-4 flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border sm:mx-6"
-              >
-                {(
+              <DetailTabs
+                viewKey={`property:${propertyId}`}
+                label={t('propertyDetail.sections')}
+                activeTab={activeTab}
+                onChange={setActiveTab}
+                bodyClassName="space-y-6"
+                tabs={(
                   [
                     'overview',
                     'valuations',
@@ -204,32 +207,11 @@ export function PropertyDetailView({
                   ] as const
                 )
                   .filter(visible)
-                  .map(tab => (
-                    <SectionTab
-                      key={tab}
-                      help={
-                        tab === 'gallery' && activeTab === tab
-                          ? t('propertyDetail.gallery.hint')
-                          : undefined
-                      }
-                      selected={activeTab === tab}
-                      onClick={() => setActiveTab(tab)}
-                    >
-                      {t(`propertyDetail.tab.${tab}`)}
-                    </SectionTab>
-                  ))}
-              </nav>
-
-              {/* Tab Content */}
-              <div
-                ref={detailScrollRef}
-                role="region"
-                aria-label={t(`propertyDetail.tab.${activeTab}`)}
-                tabIndex={0}
-                className={cn(
-                  detailBodyClass,
-                  'space-y-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary'
-                )}
+                  .map(key => ({
+                    key,
+                    label: t(`propertyDetail.tab.${key}`),
+                    help: key === 'gallery' ? t('propertyDetail.gallery.hint') : undefined,
+                  }))}
               >
                 {activeTab === 'valuations' && <AssetValuationHistory asset={property} />}
                 {activeTab === 'costs' && <PropertyMovementsSection property={property} />}
@@ -925,7 +907,7 @@ export function PropertyDetailView({
                     />
                   </div>
                 )}
-              </div>
+              </DetailTabs>
               <DetailFooter
                 onClose={onClose}
                 onEdit={onEdit ? () => onEdit(property) : undefined}

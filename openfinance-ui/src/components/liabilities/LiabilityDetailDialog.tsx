@@ -1,14 +1,15 @@
 import { useArchiveAction } from '@/components/ownership/use-archive-action';
 import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { useState } from 'react';
-import { DetailFooter, DetailAction, detailBodyClass } from '@/components/ui/DetailPanel';
+import { DetailFooter, DetailAction, detailFrameClass } from '@/components/ui/DetailPanel';
 import { LiabilityDeleteDialog } from '@/components/liabilities/LiabilityDeleteDialog';
-import { SectionTab } from '@/components/ui/SectionTab';
+import { DetailTabs } from '@/components/ui/DetailTabs';
+import { MovementGroup, MovementItem } from '@/components/ui/MovementGroup';
+import { useMovementGroups } from '@/hooks/useMovementGroups';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { Link } from 'react-router';
 import { buildTransactionsLink } from '@/utils/navigation';
-import { useViewScroll } from '@/hooks/useViewScroll';
 import { useViewState } from '@/hooks/useViewState';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { RecordLoanPayment } from '@/components/liabilities/RecordLoanPayment';
@@ -29,7 +30,7 @@ import { AssetFinancingSection } from '@/components/assets/AssetFinancingSection
  */
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
-import { CreditCard, RefreshCcw, AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight, Banknote, CreditCard } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
@@ -338,6 +339,9 @@ function TotalCostHero({ liability }: { liability: Liability }) {
 function LinkedPaymentsTab({ liability }: { liability: Liability }) {
   const { t } = useTranslation('liabilities');
   const { date } = useDateFormatter();
+  const { groupProps, openGroup } = useMovementGroups<'payments' | 'drawdowns' | 'other'>(
+    `liability:${liability.id}`
+  );
   const { data: breakdown } = useLiabilityBreakdown(liability.id);
   const { data: transactions = [], isLoading, error } = useLiabilityTransactions(liability.id);
   const { data: tranches = [] } = useTranches(liability.id);
@@ -367,48 +371,24 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
         decimalValue(paymentTransfer, 'amount') ?? decimalValue(tx, 'amount') ?? tx.amount,
     };
   });
-  const groups = [
-    { key: 'payments', items: rows.filter(isPayment) },
-    { key: 'drawdowns', items: rows.filter(tx => tx.movementType === 'DISBURSEMENT') },
-    {
-      key: 'other',
-      items: rows.filter(tx => tx.movementType !== 'DISBURSEMENT' && !isPayment(tx)),
-    },
-  ].filter(group => group.items.length > 0);
+  const groups = (
+    [
+      { key: 'payments', icon: CreditCard, items: rows.filter(isPayment) },
+      {
+        key: 'drawdowns',
+        icon: Banknote,
+        items: rows.filter(tx => tx.movementType === 'DISBURSEMENT'),
+      },
+      {
+        key: 'other',
+        icon: ArrowLeftRight,
+        items: rows.filter(tx => tx.movementType !== 'DISBURSEMENT' && !isPayment(tx)),
+      },
+    ] as const
+  ).filter(group => group.items.length > 0);
 
   // trancheId → T{n} label, for repayments allocated to a specific tranche
   const trancheLabelById = new Map(tranches.map(tr => [tr.id, getTrancheLabel(tr.trancheNo)]));
-
-  if (isLoading) {
-    return (
-      <div className="space-y-2 animate-pulse py-4">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-12 bg-surface border border-border rounded-lg" />
-        ))}
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex items-center gap-2 p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
-        <AlertCircle className="h-4 w-4 flex-shrink-0" />
-        <span>{t('detail.paymentsError')}</span>
-      </div>
-    );
-  }
-
-  if (transactions.length === 0) {
-    return (
-      <div className="text-center py-12">
-        <CreditCard className="h-10 w-10 text-text-tertiary mx-auto mb-3" />
-        <div className="flex items-center justify-center gap-2">
-          <p className="text-text-secondary text-sm">{t('detail.noPayments')}</p>
-          <HelpTooltip text={t('detail.paymentsHint')} />
-        </div>
-      </div>
-    );
-  }
 
   /** Convert a native amount to base using the parent liability's rate */
   const toBase = (amount: number | string): string | undefined =>
@@ -418,152 +398,170 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
           .toFixed()
       : undefined;
 
-  return (
-    <div className="space-y-3">
-      <Link
-        to={buildTransactionsLink({ liabilityId: liability.id })}
-        className="text-link inline-flex py-2 text-sm"
-      >
-        {t('assets:costEntry.transactions')}
-      </Link>
-      {liability.convertedFromAccountId != null && liability.balanceStartDate && (
-        <p className="text-sm text-text-secondary">
-          {liability.fundingStatus === 'PAID'
-            ? t('conversion.settlement.history')
-            : t('conversion.importedHistory', { date: date(liability.balanceStartDate) })}
-        </p>
-      )}
-      {/* Summary banner */}
-      {breakdown && transactions.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-surface border border-border rounded-lg px-4 py-3 text-sm">
-          <span className="text-text-secondary">
-            {t('detail.linkedCount', { count: transactions.length })}
-          </span>
-          <span className="font-semibold font-mono text-text-primary">
-            {t('breakdown.totalPaid')}:{' '}
-            <ConvertedAmount
-              amount={decimalValue(breakdown, 'totalPaid') ?? breakdown.totalPaid}
-              currency={liability.currency}
-              convertedAmount={toBase(decimalValue(breakdown, 'totalPaid') ?? breakdown.totalPaid)}
-              baseCurrency={liability.baseCurrency}
-              exchangeRate={decimalValue(liability, 'exchangeRate') ?? liability.exchangeRate}
-              isConverted={liability.isConverted}
-              inline
-            />
-          </span>
-        </div>
-      )}
-
-      {groups.map((group, index) => (
-        <details
-          key={group.key}
-          open={index === 0}
-          className="group border border-border rounded-lg overflow-hidden"
-        >
-          <summary className="cursor-pointer px-4 py-3 bg-surface-elevated text-sm font-medium text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-            {t(`detail.operationGroups.${group.key}`)}{' '}
-            <span className="ml-2 text-text-secondary tabular-nums">{group.items.length}</span>
-          </summary>
-          <div
-            role="region"
-            aria-label={t(`detail.operationGroups.${group.key}`)}
-            tabIndex={0}
-            className="divide-y divide-border max-h-[min(24rem,45dvh)] overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+  const sections = groups.map((group, index) => (
+    <MovementGroup
+      key={group.key}
+      title={t(`detail.operationGroups.${group.key}`)}
+      icon={group.icon}
+      count={group.items.length}
+      {...groupProps(group.key, index)}
+    >
+      {() =>
+        group.items.map(tx => (
+          <MovementItem
+            key={tx.id}
+            amount={
+              <ConvertedAmount
+                amount={tx.displayAmount}
+                currency={tx.currency}
+                convertedAmount={
+                  tx.currency === liability.currency ? toBase(tx.displayAmount) : undefined
+                }
+                baseCurrency={liability.baseCurrency}
+                exchangeRate={decimalValue(liability, 'exchangeRate') ?? liability.exchangeRate}
+                isConverted={tx.currency === liability.currency ? liability.isConverted : false}
+                inline
+              />
+            }
           >
-            {group.items.map(tx => (
-              <div
-                key={tx.id}
-                className="relative flex items-center justify-between px-4 py-3 bg-surface hover:bg-surface-elevated transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <RefreshCcw className="h-4 w-4 text-text-tertiary flex-shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-sm text-text-primary flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                      <Link
-                        to={buildTransactionsLink({ liabilityId: liability.id, highlight: tx.id })}
-                        className="text-link truncate after:absolute after:inset-0"
-                      >
-                        {tx.description || tx.payee || t('detail.transaction')}
-                      </Link>
-                      {tx.movementType && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-elevated text-text-secondary border border-border text-xs font-medium flex-shrink-0">
-                          {isInterestCredit(tx)
-                            ? t('amortization.interestCredit')
-                            : t(`movementTypes.${tx.movementType}`)}
-                        </span>
-                      )}
-                      {tx.trancheId != null &&
-                        !tx.principalAllocations?.length &&
-                        trancheLabelById.has(tx.trancheId) && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/30 text-xs font-mono font-medium flex-shrink-0">
-                            {trancheLabelById.get(tx.trancheId)}
-                          </span>
-                        )}
-                    </div>
-                    <div className="text-xs text-text-tertiary">
-                      {tx.principalAllocations?.map((allocation, index) => (
-                        <span className="block" key={index}>
-                          {allocation.trancheId == null
-                            ? t('payments.openingPrincipal')
-                            : (trancheLabelById.get(allocation.trancheId) ??
-                              t('drawdowns.tranche'))}
-                          {': '}
-                          <CurrencyAmount
-                            amount={decimalValue(allocation, 'amount') ?? allocation.amount}
-                            currency={liability.currency}
-                            inline
-                            conversionDate={tx.date}
-                          />
-                        </span>
-                      ))}
-                      {tx.accountName && (
-                        <>
-                          <Link
-                            to={`/accounts?highlight=${tx.accountId}`}
-                            className="text-link relative z-10"
-                          >
-                            {tx.accountName}
-                          </Link>{' '}
-                          ·{' '}
-                        </>
-                      )}
-                      {date(tx.date)}
-                      {tx.paymentTransfer?.transferTransactionId != null && (
-                        <Link
-                          className="text-link relative z-10 block w-fit py-1"
-                          to={buildTransactionsLink({
-                            accountId: tx.paymentTransfer.toAccountId,
-                            highlight: tx.paymentTransfer.transferTransactionId,
-                          })}
-                        >
-                          {t('conversion.settlement.bankDebit')}
-                        </Link>
-                      )}
-                      {tx.payee && tx.description && tx.payee !== tx.description && (
-                        <span className="ml-2 text-text-tertiary">{tx.payee}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="text-sm font-mono font-semibold text-text-primary ml-4 flex-shrink-0">
-                  {/* Transactions carry their own currency; use liability conversion for badge */}
-                  <ConvertedAmount
-                    amount={tx.displayAmount}
-                    currency={tx.currency}
-                    convertedAmount={
-                      tx.currency === liability.currency ? toBase(tx.displayAmount) : undefined
-                    }
-                    baseCurrency={liability.baseCurrency}
-                    exchangeRate={decimalValue(liability, 'exchangeRate') ?? liability.exchangeRate}
-                    isConverted={tx.currency === liability.currency ? liability.isConverted : false}
-                    inline
-                  />
-                </div>
+            <div className="min-w-0 flex-1 basis-28 [overflow-wrap:anywhere]">
+              <div className="text-sm text-text-primary flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                <Link
+                  to={buildTransactionsLink({ liabilityId: liability.id, highlight: tx.id })}
+                  className="truncate text-text-primary group-hover:underline after:absolute after:inset-0 hover:text-primary"
+                >
+                  {tx.description || tx.payee || t('detail.transaction')}
+                </Link>
+                {tx.movementType && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-elevated text-text-secondary border border-border text-xs font-medium flex-shrink-0">
+                    {isInterestCredit(tx)
+                      ? t('amortization.interestCredit')
+                      : t(`movementTypes.${tx.movementType}`)}
+                  </span>
+                )}
+                {tx.trancheId != null &&
+                  !tx.principalAllocations?.length &&
+                  trancheLabelById.has(tx.trancheId) && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/30 text-xs font-mono font-medium flex-shrink-0">
+                      {trancheLabelById.get(tx.trancheId)}
+                    </span>
+                  )}
               </div>
-            ))}
+              <div className="text-xs text-text-secondary">
+                {tx.principalAllocations?.map((allocation, index) => (
+                  <span className="block" key={index}>
+                    {allocation.trancheId == null
+                      ? t('payments.openingPrincipal')
+                      : (trancheLabelById.get(allocation.trancheId) ?? t('drawdowns.tranche'))}
+                    {': '}
+                    <CurrencyAmount
+                      amount={decimalValue(allocation, 'amount') ?? allocation.amount}
+                      currency={liability.currency}
+                      inline
+                      conversionDate={tx.date}
+                    />
+                  </span>
+                ))}
+                {tx.accountName && (
+                  <>
+                    <Link
+                      to={`/accounts?highlight=${tx.accountId}`}
+                      className="text-link relative z-10"
+                    >
+                      {tx.accountName}
+                    </Link>{' '}
+                    ·{' '}
+                  </>
+                )}
+                {date(tx.date)}
+                {tx.paymentTransfer?.transferTransactionId != null && (
+                  <Link
+                    className="text-link relative z-10 block w-fit py-1"
+                    to={buildTransactionsLink({
+                      accountId: tx.paymentTransfer.toAccountId,
+                      highlight: tx.paymentTransfer.transferTransactionId,
+                    })}
+                  >
+                    {t('conversion.settlement.bankDebit')}
+                  </Link>
+                )}
+                {tx.payee && tx.description && tx.payee !== tx.description && (
+                  <span className="ml-2 text-text-tertiary">{tx.payee}</span>
+                )}
+              </div>
+            </div>
+          </MovementItem>
+        ))
+      }
+    </MovementGroup>
+  ));
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 empty:hidden">
+        {transactions.length > 0 && (
+          <Link
+            to={buildTransactionsLink({ liabilityId: liability.id })}
+            className="text-link inline-flex min-h-11 items-center text-sm max-[480px]:order-last max-[480px]:w-full"
+          >
+            {t('assets:costEntry.transactions')}
+          </Link>
+        )}
+        <RecordLoanPayment liability={liability} onRecorded={() => openGroup('payments')} />
+      </div>
+      {isLoading ? (
+        <div className="space-y-2 animate-pulse py-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="h-12 bg-surface border border-border rounded-lg" />
+          ))}
+        </div>
+      ) : error ? (
+        <div className="flex items-center gap-2 p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
+          <AlertCircle className="h-4 w-4 flex-shrink-0" />
+          <span>{t('detail.paymentsError')}</span>
+        </div>
+      ) : transactions.length === 0 ? (
+        <div className="text-center py-12">
+          <CreditCard className="h-10 w-10 text-text-tertiary mx-auto mb-3" />
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-text-secondary text-sm">{t('detail.noPayments')}</p>
+            <HelpTooltip text={t('detail.paymentsHint')} />
           </div>
-        </details>
-      ))}
+        </div>
+      ) : (
+        <>
+          {liability.convertedFromAccountId != null && liability.balanceStartDate && (
+            <p className="mb-3 shrink-0 text-sm text-text-secondary">
+              {liability.fundingStatus === 'PAID'
+                ? t('conversion.settlement.history')
+                : t('conversion.importedHistory', { date: date(liability.balanceStartDate) })}
+            </p>
+          )}
+          {/* Summary banner */}
+          {breakdown && (
+            <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-surface border border-border rounded-lg px-4 py-3 text-sm">
+              <span className="text-text-secondary">
+                {t('detail.linkedCount', { count: transactions.length })}
+              </span>
+              <span className="font-semibold font-mono text-text-primary">
+                {t('breakdown.totalPaid')}:{' '}
+                <ConvertedAmount
+                  amount={decimalValue(breakdown, 'totalPaid') ?? breakdown.totalPaid}
+                  currency={liability.currency}
+                  convertedAmount={toBase(
+                    decimalValue(breakdown, 'totalPaid') ?? breakdown.totalPaid
+                  )}
+                  baseCurrency={liability.baseCurrency}
+                  exchangeRate={decimalValue(liability, 'exchangeRate') ?? liability.exchangeRate}
+                  isConverted={liability.isConverted}
+                  inline
+                />
+              </span>
+            </div>
+          )}
+          {sections}
+        </>
+      )}
     </div>
   );
 }
@@ -589,14 +587,14 @@ export function LiabilityDetailDialog({
   const { t: tc } = useTranslation('common');
   const archive = useArchiveAction('liabilities', onClosed);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const detailScrollRef = useViewScroll(`liability:${liability?.id}:scroll`);
-  const [activeTab, setActiveTab] = useViewState<DetailTab>(
+  const [selectedTab, setActiveTab] = useViewState<DetailTab>(
     `liability:${liability?.id}:tab`,
     initialTab
   );
 
   // Recorded history stays available even when repayment terms are incomplete.
   const hasSchedule = !!liability && liability.representedByAccountId == null;
+  const activeTab = selectedTab === 'schedule' && !hasSchedule ? 'overview' : selectedTab;
   const {
     data: amortizationSchedule,
     isLoading: isLoadingSchedule,
@@ -626,10 +624,7 @@ export function LiabilityDetailDialog({
       <DialogContent
         onAnimationEnd={onAnimationEnd}
         closeLabel={tc('aria.closeModal')}
-        className={cn(
-          'flex max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0',
-          activeTab === 'schedule' ? 'sm:max-w-[1024px]' : 'sm:max-w-[800px]'
-        )}
+        className={cn(detailFrameClass, 'max-w-5xl')}
       >
         <DialogHeader className="min-w-0 shrink-0 py-4 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-2">
           <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">
@@ -637,11 +632,13 @@ export function LiabilityDetailDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <nav
-          aria-label={t('detail.sections')}
-          className="mx-4 flex shrink-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border sm:mx-6"
-        >
-          {(
+        <DetailTabs
+          viewKey={`liability:${liability.id}`}
+          label={t('detail.sections')}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          bodyClassName="space-y-4"
+          tabs={(
             [
               'overview',
               'assets',
@@ -650,14 +647,11 @@ export function LiabilityDetailDialog({
               'drawdowns',
               'attachments',
             ] as const
-          ).map(tab => (
-            <SectionTab key={tab} selected={activeTab === tab} onClick={() => setActiveTab(tab)}>
-              {t(tab === 'drawdowns' ? 'drawdowns.tab' : `detail.${tab}`)}
-            </SectionTab>
-          ))}
-        </nav>
-
-        <div ref={detailScrollRef} className={cn(detailBodyClass, 'space-y-4')}>
+          ).map(key => ({
+            key,
+            label: t(key === 'drawdowns' ? 'drawdowns.tab' : `detail.${key}`),
+          }))}
+        >
           {activeTab === 'assets' && <AssetFinancingSection liabilityId={liability.id} />}
           {/* Tab 1: Overview */}
           {activeTab === 'overview' && (
@@ -730,23 +724,15 @@ export function LiabilityDetailDialog({
           )}
 
           {/* Tab 3: Linked Payments */}
-          {activeTab === 'payments' && (
-            <div>
-              {liability.representedByAccountId != null ? (
-                <div className="flex items-center gap-2 text-sm text-text-secondary">
-                  <span>{t('form.accountSource')}</span>
-                  <HelpTooltip text={t('form.accountSourceHint')} />
-                </div>
-              ) : (
-                <>
-                  <div className="mb-4">
-                    <RecordLoanPayment liability={liability} />
-                  </div>
-                  <LinkedPaymentsTab liability={liability} />
-                </>
-              )}
-            </div>
-          )}
+          {activeTab === 'payments' &&
+            (liability.representedByAccountId != null ? (
+              <div className="flex items-center gap-2 text-sm text-text-secondary">
+                <span>{t('form.accountSource')}</span>
+                <HelpTooltip text={t('form.accountSourceHint')} />
+              </div>
+            ) : (
+              <LinkedPaymentsTab liability={liability} />
+            ))}
 
           {/* Tab 4: Drawdowns (staged loan tranches) */}
           {activeTab === 'drawdowns' && (
@@ -772,7 +758,7 @@ export function LiabilityDetailDialog({
               />
             </div>
           )}
-        </div>
+        </DetailTabs>
         <DetailFooter
           onClose={onClose}
           onEdit={

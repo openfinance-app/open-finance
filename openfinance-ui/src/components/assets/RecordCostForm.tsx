@@ -2,7 +2,7 @@ import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { buildTransactionsLink } from '@/utils/navigation';
 import { useId } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
@@ -29,8 +29,16 @@ type CostTarget = {
   purchaseDate?: string;
 };
 
+const costTypes = ['MAINTENANCE', 'CAPITAL_IMPROVEMENT'] as const;
+
 /** A focused expense form: the item and its currency are supplied by the detail view. */
-export function RecordCostForm({ target, onClose }: { target: CostTarget; onClose: () => void }) {
+export function RecordCostForm({
+  target,
+  onClose,
+}: {
+  target: CostTarget;
+  onClose: (savedType?: (typeof costTypes)[number]) => void;
+}) {
   const today = useToday();
   const { t } = useTranslation('assets');
   const id = useId();
@@ -53,7 +61,7 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
           t('costEntry.amountRequired')
         ),
       date: z.string().min(1, t('costEntry.dateRequired')),
-      movementType: z.enum(['MAINTENANCE', 'CAPITAL_IMPROVEMENT']),
+      movementType: z.enum(costTypes),
       valuationChange: z
         .string()
         .refine(
@@ -72,7 +80,6 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
     register,
     control,
     handleSubmit,
-    watch,
     formState: { errors },
   } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
@@ -85,6 +92,7 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
       valuationChange: '0',
     },
   });
+  const [movementType, amount] = useWatch({ control, name: ['movementType', 'amount'] });
   const submit = handleSubmit(async values => {
     try {
       await create.mutateAsync({
@@ -99,7 +107,7 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
           values.movementType === 'CAPITAL_IMPROVEMENT' ? values.valuationChange : undefined,
         ...(target.kind === 'asset' ? { assetId: target.id } : { realEstateId: target.id }),
       });
-      onClose();
+      onClose(values.movementType);
     } catch {
       // Keep the entered values available for correction or retry.
     }
@@ -119,7 +127,7 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
             </label>
             <HelpTooltip
               text={t(
-                watch('movementType') === 'MAINTENANCE'
+                movementType === 'MAINTENANCE'
                   ? 'costEntry.maintenanceHint'
                   : 'costEntry.improvementHint'
               )}
@@ -237,13 +245,13 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
             </p>
           )}
         </div>
-        {watch('movementType') === 'CAPITAL_IMPROVEMENT' && (
+        {movementType === 'CAPITAL_IMPROVEMENT' && (
           <Controller
             name="valuationChange"
             control={control}
             render={({ field }) => (
               <ImprovementValuationFields
-                amount={watch('amount')}
+                amount={amount}
                 currency={target.currency}
                 value={field.value}
                 onChange={field.onChange}
@@ -272,7 +280,7 @@ export function RecordCostForm({ target, onClose }: { target: CostTarget; onClos
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onClose} disabled={create.isPending}>
+        <Button type="button" variant="ghost" onClick={() => onClose()} disabled={create.isPending}>
           {t('form.cancel')}
         </Button>
         <Button

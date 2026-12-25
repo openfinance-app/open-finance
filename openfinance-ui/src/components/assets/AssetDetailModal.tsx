@@ -1,12 +1,11 @@
 import { assetChartTooltipStyle } from '@/components/assets/asset-chart';
 import { FilterChoice } from '@/components/ui/FilterChoice';
-import { SectionTab } from '@/components/ui/SectionTab';
+import { DetailTabs } from '@/components/ui/DetailTabs';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { toLocalISODate } from '@/utils/date';
 import { useReportingCalendar } from '@/hooks/useReportingCalendar';
 import { decimalValue, decimalField, ExactDecimal } from '@/utils/exact-decimal';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
-import { useViewScroll } from '@/hooks/useViewScroll';
 import { useViewState } from '@/hooks/useViewState';
 import { OwnershipActions } from '@/components/assets/OwnershipActions';
 import { useArchiveAction } from '@/components/ownership/use-archive-action';
@@ -25,7 +24,7 @@ import { AssetFinancingSection } from '@/components/assets/AssetFinancingSection
  *
  * Modal displaying detailed asset information with historical price chart
  */
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TrendingUp, TrendingDown, Calendar, DollarSign, Hash } from 'lucide-react';
 import {
@@ -44,12 +43,7 @@ import { canRefreshAssetPrice } from '@/utils/asset-symbol';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { LastUpdatedIndicator } from './LastUpdatedIndicator';
-import {
-  DetailPanel,
-  DetailFooter,
-  DetailAction,
-  detailBodyClass,
-} from '@/components/ui/DetailPanel';
+import { DetailPanel, DetailFooter, DetailAction } from '@/components/ui/DetailPanel';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
@@ -67,30 +61,6 @@ interface AssetDetailModalProps {
   onEdit?: (asset: Asset) => void;
   onCompletePurchase?: (asset: Asset) => void;
   onDelete?: (assetId: number) => void | Promise<void>;
-}
-
-/** Key each pane so its scroll position is saved before shorter content can clamp it to zero. */
-function AssetTabPanel({
-  field,
-  label,
-  children,
-}: {
-  field: string;
-  label: string;
-  children: ReactNode;
-}) {
-  const scrollRef = useViewScroll(field);
-  return (
-    <div
-      ref={scrollRef}
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-      className={`${detailBodyClass} flex-1 space-y-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary`}
-    >
-      {children}
-    </div>
-  );
 }
 
 export function AssetDetailModal({
@@ -163,17 +133,6 @@ export function AssetDetailModal({
     (selectedTab === 'financing' && !asset.isPhysical)
       ? 'overview'
       : selectedTab;
-  const scrollField = `asset:${asset.id}:${activeTab}:scroll`;
-  const navigation = useRef<HTMLElement>(null);
-  const tabLabel = (tab: typeof selectedTab) =>
-    t(`detail.tabs.${tab === 'costs' && !asset.isPhysical ? 'operations' : tab}`);
-  useEffect(() => {
-    navigation.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({
-      inline: 'nearest',
-      block: 'nearest',
-    });
-  }, [activeTab]);
-
   const symbol = canRefreshAssetPrice(asset) ? asset.symbol?.trim() : undefined;
   const historySymbol =
     asset.type === 'CRYPTO' && symbol && !symbol.includes('-')
@@ -218,7 +177,6 @@ export function AssetDetailModal({
         closing={closing}
         onAnimationEnd={onAnimationEnd}
         onClose={onClose}
-        className="h-[min(54rem,calc(100dvh-2rem))] sm:h-[min(48rem,calc(100dvh-2rem))]"
         header={
           <div className="min-w-0">
             <h2
@@ -238,28 +196,23 @@ export function AssetDetailModal({
           </div>
         }
       >
-        <nav
-          ref={navigation}
-          aria-label={t('detail.navigation')}
-          className="mx-4 flex shrink-0 scroll-px-2 gap-1 overflow-x-auto overscroll-x-contain border-b border-border sm:mx-6"
-        >
-          {(['overview', 'valuations', 'costs', 'financing', 'gallery', 'attachments'] as const)
+        <DetailTabs
+          viewKey={`asset:${asset.id}`}
+          label={t('detail.navigation')}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          bodyClassName="space-y-6"
+          tabs={(
+            ['overview', 'valuations', 'costs', 'financing', 'gallery', 'attachments'] as const
+          )
             .filter(tab => tab !== 'valuations' || hasValuations)
             .filter(tab => tab !== 'financing' || asset.isPhysical)
-            .map(tab => (
-              <SectionTab
-                key={tab}
-                help={tab === 'gallery' && activeTab === tab ? t('detail.gallery.hint') : undefined}
-                selected={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-              >
-                {tabLabel(tab)}
-              </SectionTab>
-            ))}
-        </nav>
-
-        {/* Tab Content */}
-        <AssetTabPanel key={scrollField} field={scrollField} label={tabLabel(activeTab)}>
+            .map(key => ({
+              key,
+              label: t(`detail.tabs.${key === 'costs' && !asset.isPhysical ? 'operations' : key}`),
+              help: key === 'gallery' ? t('detail.gallery.hint') : undefined,
+            }))}
+        >
           {activeTab === 'overview' && asset.type !== 'REAL_ESTATE' && (
             <OwnershipActions
               showTradeActions={false}
@@ -602,7 +555,7 @@ export function AssetDetailModal({
               <AttachmentUpload entityType={AttachmentEntityType.ASSET} entityId={asset.id} />
             </div>
           )}
-        </AssetTabPanel>
+        </DetailTabs>
 
         <DetailFooter
           onClose={onClose}

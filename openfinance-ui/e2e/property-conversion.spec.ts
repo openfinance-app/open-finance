@@ -348,6 +348,18 @@ for (const language of ['en', 'fr'] as const) {
         path: info.outputPath(`${viewport.name}-costs-end.png`),
         animations: 'disabled',
       });
+      const toggle = heading.getByRole('button', { name: labels.movements.acquisition });
+      await expect(toggle).toHaveAccessibleDescription(
+        common.movementEntries_other.replace('{{count}}', '40')
+      );
+      await toggle.press('Space');
+      await expect(paymentList).toBeHidden();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(toggle).toBeFocused();
+      expect((await tabs.boundingBox())!.y).toBeCloseTo(tabsBefore!.y, 0);
+      await toggle.press('Enter');
+      await expect(paymentList).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     }
   });
 }

@@ -68,6 +68,8 @@
   "hide": "Hide",
   "expand": "Expand",
   "collapse": "Collapse",
+  "movementEntries_one": "{{count}} entry",
+  "movementEntries_other": "{{count}} entries",
   "name": "Name",
   "description": "Description",
   "type": "Type",

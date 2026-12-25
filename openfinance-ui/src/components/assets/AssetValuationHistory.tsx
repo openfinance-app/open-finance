@@ -52,10 +52,10 @@ function ValuationChart({ history, quarterly }: { history: History; quarterly: b
   const { currency } = history;
   return (
     <figure className="min-w-0 overflow-x-clip">
-      <figcaption className="mb-2 text-sm text-text-secondary">
+      <figcaption className="mb-1 text-sm text-text-secondary">
         {t('valuation.valueChart', { currency })}
       </figcaption>
-      <div className="h-[clamp(7.5rem,21dvh,12rem)]">
+      <div className="h-[clamp(7.5rem,21dvh,12rem)] md:max-h-36">
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <LineChart data={points} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--color-border)" />
@@ -202,7 +202,7 @@ export function AssetValuationHistory({ asset }: { asset: Asset | RealEstateProp
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
@@ -257,7 +257,7 @@ export function AssetValuationHistory({ asset }: { asset: Asset | RealEstateProp
       {editor?.action === 'add' && !closed && form()}
       <ValuationChart history={history} quarterly={isProperty} />
       <div>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-semibold" ref={heading} tabIndex={-1}>
             {t('valuation.recorded')}
           </h3>
@@ -289,7 +289,7 @@ export function AssetValuationHistory({ asset }: { asset: Asset | RealEstateProp
                 {active?.action === 'edit' ? (
                   form(active.entry)
                 ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-1.5 sm:grid-cols-[7rem_minmax(0,1fr)_auto_auto] sm:gap-x-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-1.5 sm:grid-cols-[7rem_minmax(0,1fr)_auto_auto] sm:gap-x-3 md:py-1">
                     <time dateTime={entry.effectiveDate} className="font-medium tabular-nums">
                       {day}
                     </time>

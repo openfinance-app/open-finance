@@ -211,15 +211,32 @@ for (const language of ['en', 'fr'] as const) {
       dialog.getByRole('link', { name: 'Historical repayment', exact: true })
     ).toBeVisible();
     await capture('history');
-    await expect(
-      dialog.locator('summary').filter({ hasText: labels.detail.operationGroups.payments })
-    ).toContainText('1');
-    await expect(
-      dialog.locator('summary').filter({ hasText: labels.detail.operationGroups.drawdowns })
-    ).toContainText('1');
+    const groupButton = (name: string) => dialog.getByRole('button', { name, exact: true });
+    const payments = groupButton(labels.detail.operationGroups.payments);
+    const drawdowns = groupButton(labels.detail.operationGroups.drawdowns);
+    for (const header of [payments, drawdowns]) {
+      await expect(header).toHaveAccessibleDescription(
+        common.movementEntries_one.replace('{{count}}', '1')
+      );
+      await expect(header).toContainText('1');
+    }
+    await expect(payments).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawdowns).toHaveAttribute('aria-expanded', 'false');
+    await drawdowns.press('Enter');
+    await expect(dialog.getByRole('link', { name: 'Initial borrowing' })).toBeVisible();
+    await expect(payments).toHaveAttribute('aria-expanded', 'true');
+    await payments.press('Space');
+    await expect(payments).toBeFocused();
+    await expect(dialog.getByRole('link', { name: 'Historical repayment' })).toBeHidden();
+    await groupButton(labels.detail.overview).click();
+    await groupButton(labels.detail.payments).click();
+    await expect(drawdowns).toHaveAttribute('aria-expanded', 'true');
+    await expect(payments).toHaveAttribute('aria-expanded', 'false');
+    await payments.click();
     // Actual history remains accessible even when no forecast terms were supplied.
     await dialog.getByRole('button', { name: labels.detail.schedule, exact: true }).click();
-    const history = dialog.getByRole('region', { name: labels.amortization.title, exact: true });
+    const schedule = dialog.getByRole('region', { name: labels.detail.schedule, exact: true });
+    const history = schedule.getByRole('region', { name: labels.amortization.title, exact: true });
     await expect(history.getByText(labels.amortization.paid, { exact: true })).toBeVisible();
     await expect(history.getByRole('link', { name: '2024-06-01', exact: true })).toBeVisible();
     const recorded = await api('GET', `/liabilities/${loans[0].id}/amortization/history`);
@@ -257,7 +274,7 @@ for (const language of ['en', 'fr'] as const) {
     await page.goto(`/liabilities?highlight=${loans[0].id}`);
     await dialog.getByRole('button', { name: labels.detail.schedule, exact: true }).click();
     await expect(dialog.getByRole('combobox')).toHaveValue('0');
-    await expect(dialog.locator('[role="region"]')).toHaveCount(1);
+    await expect(schedule.getByRole('region')).toHaveCount(1);
     await expect(history.locator('[data-testid="converted-amount"]')).toHaveCount(100);
     await dialog.getByRole('combobox').selectOption('18');
     await expect(history).toBeVisible();

@@ -8,7 +8,7 @@ import type {
   LiabilityTranche,
 } from '@/types/liability';
 import type { Transaction } from '@/types/transaction';
-import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
 import { useViewStateStore } from '@/stores/viewState';
 import { getToday } from '@/utils/date';
 import i18n from '@/test/i18n-test';
@@ -327,6 +327,47 @@ describe('Liability details preserve recorded payments and incomplete schedules'
     ).toBeInTheDocument();
   });
 
+  it('remembers independently expanded movement groups for each loan', async () => {
+    const user = userEvent.setup();
+    state.transactions = [
+      transaction(1, { movementType: 'REPAYMENT' }),
+      transaction(2, { movementType: 'INTEREST' }),
+      transaction(3, { movementType: 'DISBURSEMENT' }),
+    ];
+    const { rerender } = mount({}, 'payments');
+    const group = (key: 'payments' | 'drawdowns', expanded: boolean) =>
+      screen.getByRole('button', { name: label(`detail.operationGroups.${key}`), expanded });
+    const payments = group('payments', true);
+    const drawdowns = group('drawdowns', false);
+    expect(payments).toHaveAccessibleDescription('2 entries');
+    expect(drawdowns).toHaveAccessibleDescription('1 entry');
+    expect(screen.queryByRole('link', { name: 'Payment 3' })).toBeNull();
+    drawdowns.focus();
+    await user.keyboard('{Enter}');
+    const list = screen.getByRole('region', { name: label('detail.operationGroups.drawdowns') });
+    expect(drawdowns).toHaveAttribute('aria-controls', list.id);
+    expect(within(list).getByRole('link', { name: 'Payment 3' })).toBeVisible();
+    expect(payments).toHaveAttribute('aria-expanded', 'true');
+    payments.focus();
+    await user.keyboard(' ');
+    expect(payments).toHaveFocus();
+    expect(screen.queryByRole('link', { name: 'Payment 1' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: label('detail.overview') }));
+    await user.click(screen.getByRole('button', { name: label('detail.payments') }));
+    expect(group('payments', false)).toBeVisible();
+    expect(group('drawdowns', true)).toBeVisible();
+
+    rerender(
+      <LiabilityDetailDialog
+        liability={{ ...debt, id: debt.id + 1 }}
+        initialTab="payments"
+        onClose={vi.fn()}
+      />
+    );
+    expect(group('payments', true)).toBeVisible();
+    expect(group('drawdowns', false)).toBeVisible();
+  });
+
   it('shows the gross bank debit once and keeps the interest credit outside payments', () => {
     state.transactions = [
       transaction(1, {
@@ -369,6 +410,7 @@ describe('Liability details preserve recorded payments and incomplete schedules'
     expect(
       within(payments).getByRole('link', { name: label('conversion.settlement.bankDebit') })
     ).toHaveAttribute('href', '/transactions?highlight=3&accountId=4');
+    fireEvent.click(screen.getByRole('button', { name: label('detail.operationGroups.other') }));
     const other = screen.getByRole('region', { name: label('detail.operationGroups.other') });
     expect(other).toHaveTextContent(label('amortization.interestCredit'));
     expect(other).toHaveTextContent('€10.00');
@@ -398,6 +440,9 @@ describe('Liability details preserve recorded payments and incomplete schedules'
     expect(
       screen.getByRole('region', { name: label('detail.operationGroups.payments') })
     ).toHaveTextContent('Lender');
+    fireEvent.click(
+      screen.getByRole('button', { name: label('detail.operationGroups.drawdowns') })
+    );
     const drawdowns = screen.getByRole('region', {
       name: label('detail.operationGroups.drawdowns'),
     });
@@ -409,6 +454,7 @@ describe('Liability details preserve recorded payments and incomplete schedules'
       'href',
       '/accounts?highlight=2'
     );
+    fireEvent.click(screen.getByRole('button', { name: label('detail.operationGroups.other') }));
     expect(screen.getByRole('link', { name: label('detail.transaction') })).toHaveAttribute(
       'href',
       expect.stringContaining('highlight=3')

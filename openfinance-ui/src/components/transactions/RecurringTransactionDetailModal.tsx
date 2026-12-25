@@ -1,4 +1,4 @@
-import { SectionTab } from '@/components/ui/SectionTab';
+import { DetailTabs } from '@/components/ui/DetailTabs';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
@@ -18,7 +18,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ArrowDownLeft, ArrowRightLeft, Calendar, Paperclip } from 'lucide-react';
 import { parseISO, formatDistanceToNow } from 'date-fns';
-import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { DetailPanel, DetailFooter } from '@/components/ui/DetailPanel';
 import { Badge } from '@/components/ui/Badge';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
@@ -125,10 +125,14 @@ export function RecurringTransactionDetailModal({
     }
   };
 
-  const tabs: { key: Tab; label: string }[] = [
+  const tabs = [
     { key: 'overview', label: tr('detail.tabs.overview') },
-    { key: 'attachments', label: tr('detail.tabs.attachments') },
-  ];
+    {
+      key: 'attachments',
+      label: tr('detail.tabs.attachments'),
+      icon: <Paperclip aria-hidden="true" className="hidden min-[480px]:block size-3.5" />,
+    },
+  ] as const;
 
   return (
     <DetailPanel
@@ -162,7 +166,13 @@ export function RecurringTransactionDetailModal({
       }
     >
       {/* ── Content ── */}
-      <div className={detailBodyClass}>
+      <DetailTabs
+        viewKey={`recurring:${recurringTransaction.id}`}
+        label={tr('detail.sections.details')}
+        tabs={tabs}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+      >
         {/* Amount hero */}
         <div className="mb-6 p-4 bg-background border border-border rounded-lg flex flex-wrap gap-2 items-center justify-between">
           <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -193,29 +203,6 @@ export function RecurringTransactionDetailModal({
             >
               {statusText}
             </Badge>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="border-b border-border mb-6">
-          <div className="grid grid-flow-col auto-cols-fr min-[480px]:flex min-[480px]:flex-wrap min-[480px]:gap-x-4">
-            {tabs.map(tab => (
-              <SectionTab
-                key={tab.key}
-                className="min-w-0 px-1 text-xs min-[480px]:px-3 min-[480px]:text-sm"
-                selected={activeTab === tab.key}
-                onClick={() => setActiveTab(tab.key)}
-              >
-                {tab.key === 'attachments' ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Paperclip className="hidden min-[480px]:block size-3.5" />
-                    {tab.label}
-                  </span>
-                ) : (
-                  tab.label
-                )}
-              </SectionTab>
-            ))}
           </div>
         </div>
 
@@ -363,7 +350,7 @@ export function RecurringTransactionDetailModal({
             />
           </div>
         )}
-      </div>
+      </DetailTabs>
       <DetailFooter
         onClose={onClose}
         onEdit={

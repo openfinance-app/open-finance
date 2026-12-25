@@ -8,7 +8,8 @@
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { act } from '@testing-library/react';
-import { renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
+import { useViewStateStore } from '@/stores/viewState';
 import React from 'react';
 import { LiabilityDetailDialog } from '../LiabilityDetailDialog';
 import * as useLiabilitiesModule from '@/hooks/useLiabilities';
@@ -150,6 +151,9 @@ vi.mock('@/components/ui/Dialog', () => ({
 describe('LiabilityDetailDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthentication();
+    useViewStateStore.getState().clear();
+    Element.prototype.scrollIntoView = vi.fn();
 
     // Set default mock returns
     mockUseLiabilityBreakdown.mockReturnValue({
@@ -610,9 +614,10 @@ describe('LiabilityDetailDialog', () => {
 
       mockUseLiabilityTransactions.mockReturnValue({
         data: [
-          ...mockTransactions,
+          { ...mockTransactions[0], movementType: 'REPAYMENT' },
           {
             ...mockTransactions[0],
+            movementType: 'DISBURSEMENT',
             id: 'source-drawdown',
             description: 'Imported drawdown',
             amount: 100000,
@@ -632,10 +637,37 @@ describe('LiabilityDetailDialog', () => {
       });
 
       expect(screen.getByText('Mortgage Payment')).toBeInTheDocument();
-      expect(screen.getByText('Imported drawdown')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Drawdowns', expanded: false }));
+      expect(screen.getByText('Imported drawdown')).toBeVisible();
       expect(screen.getByText('2 transactions linked')).toBeInTheDocument();
       expect(screen.getByText('Total Paid:')).toHaveTextContent('€60,600.00');
       expect(screen.getAllByText('€1,500.00')).toHaveLength(1);
+    });
+
+    it('keeps an in-progress payment when the linked history finishes loading', async () => {
+      const user = userEvent.setup();
+      mockUseLiabilityTransactions.mockReturnValue({
+        data: undefined,
+        isLoading: true,
+        error: null,
+      });
+      const details = () => (
+        <LiabilityDetailDialog liability={mockLiability} initialTab="payments" onClose={vi.fn()} />
+      );
+      const { rerender } = renderWithProviders(details());
+      await user.click(screen.getByRole('button', { name: 'Record a loan payment' }));
+      const amount = screen.getByLabelText('Total payment');
+      await user.type(amount, '125');
+
+      mockUseLiabilityTransactions.mockReturnValue({
+        data: [{ ...mockTransactions[0], movementType: 'REPAYMENT' }],
+        isLoading: false,
+        error: null,
+      });
+      rerender(details());
+      expect(screen.getByRole('button', { name: 'Payments', expanded: true })).toBeVisible();
+      expect(amount).toHaveFocus();
+      expect(amount).toHaveValue('125');
     });
 
     it('shows loading skeleton in Linked Payments tab while loading', () => {
@@ -771,21 +803,20 @@ describe('LiabilityDetailDialog', () => {
       ],
       isLoading: false,
       error: null,
-    } as any);
+    });
     renderWithProviders(
       <LiabilityDetailDialog liability={mockLiability} initialTab="payments" onClose={vi.fn()} />
     );
     const payments = await screen.findByRole('region', { name: 'Payments' });
     expect(within(payments).getByText('Mortgage Payment')).toBeInTheDocument();
     expect(within(payments).queryByText('Funds released')).not.toBeInTheDocument();
-    expect(payments).toHaveClass('overflow-y-auto', 'max-h-[min(24rem,45dvh)]');
-    const drawdowns = screen.getByText(/^Drawdowns/, { selector: 'summary' });
-    expect(drawdowns.parentElement).not.toHaveAttribute('open');
+    expect(payments).toHaveClass('overflow-y-auto', 'max-h-[min(20rem,40dvh)]');
+    const drawdowns = screen.getByRole('button', { name: 'Drawdowns', expanded: false });
     fireEvent.click(drawdowns);
     expect(
       within(screen.getByRole('region', { name: 'Drawdowns' })).getByText('Funds released')
     ).toBeInTheDocument();
-    expect(screen.getByText(/^Other movements/, { selector: 'summary' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Other movements', expanded: false })).toBeVisible();
   });
 
   describe('Linked Payments movement badges', () => {

@@ -1,17 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/mocks/server';
 import type { LiabilityTranche } from '@/types/liability';
-/**
- * Unit tests for PropertyMovementsSection (Task 8)
- *
- * Verifies the Costs section (Capitalized vs Maintenance, fetched via the
- * realEstateId transaction filter) and the Loan movements section
- * (repayments/disbursements of the property's mortgage).
- */
 import { screen, within, waitFor } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
 import { PropertyMovementsSection } from '@/components/real-estate/PropertyMovementsSection';
+import { useViewStateStore } from '@/stores/viewState';
 import * as useTransactionsModule from '@/hooks/useTransactions';
 import * as useLiabilitiesModule from '@/hooks/useLiabilities';
 import type { RealEstateProperty } from '@/types/realEstate';
@@ -24,10 +18,12 @@ vi.mock('@/components/assets/RecordCostForm', () => ({
     onClose,
   }: {
     target: { id: number; kind: string };
-    onClose: () => void;
+    onClose: (savedType?: 'MAINTENANCE' | 'CAPITAL_IMPROVEMENT') => void;
   }) => (
     <section aria-label={`Cost for ${target.kind} ${target.id}`}>
-      <button onClick={onClose}>Close cost form</button>
+      <button onClick={() => onClose()}>Close cost form</button>
+      <button onClick={() => onClose('MAINTENANCE')}>Save repair</button>
+      <button onClick={() => onClose('CAPITAL_IMPROVEMENT')}>Save improvement</button>
     </section>
   ),
 }));
@@ -129,6 +125,7 @@ const repaymentTx: Transaction = {
 describe('PropertyMovementsSection', () => {
   beforeEach(() => {
     mockAuthentication();
+    useViewStateStore.getState().clear();
     server.use(
       http.get('*/real-estate/7/drawdowns', () => HttpResponse.json([])),
       http.get('*/real-estate/7/loan-movements', () => HttpResponse.json([]))
@@ -153,12 +150,59 @@ describe('PropertyMovementsSection', () => {
     } as unknown as ReturnType<typeof useLiabilitiesModule.useLiabilityTransactions>);
   });
 
-  it('renders the kitchen improvement under Capitalized', () => {
+  it('toggles groups independently with the keyboard and remembers them across tab changes', async () => {
+    const user = userEvent.setup();
+    const view = <PropertyMovementsSection property={mockProperty} />;
+    const { rerender } = renderWithProviders(view);
+    const capitalized = await screen.findByRole('button', { name: 'Capitalized', expanded: true });
+    const repairs = screen.getByRole('button', { name: 'Maintenance', expanded: false });
+    expect(screen.queryByRole('link', { name: /Roof leak repair/ })).toBeNull();
+    repairs.focus();
+    await user.keyboard('{Enter}');
+    const list = screen.getByRole('region', { name: 'Maintenance' });
+    expect(repairs).toHaveAttribute('aria-controls', list.id);
+    expect(within(list).getByRole('link', { name: /Roof leak repair/ })).toBeVisible();
+    expect(capitalized).toHaveAttribute('aria-expanded', 'true');
+    capitalized.focus();
+    await user.keyboard(' ');
+    expect(capitalized).toHaveFocus();
+    expect(screen.queryByRole('region', { name: 'Capitalized' })).toBeNull();
+    expect(list).toBeVisible();
+    rerender(<div />);
+    rerender(view);
+    expect(
+      await screen.findByRole('button', { name: 'Maintenance', expanded: true })
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Capitalized', expanded: false })).toBeVisible();
+  });
+
+  it.each([
+    ['Maintenance', 'Save repair'],
+    ['Capitalized', 'Save improvement'],
+  ])('reveals %s only after a cost is saved and leaves other groups open', async (name, save) => {
+    const user = userEvent.setup();
+    renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
+    const group = await screen.findByRole('button', { name });
+    const loans = screen.getByRole('button', { name: 'Loan movements' });
+    if (group.getAttribute('aria-expanded') === 'true') await user.click(group);
+    await user.click(loans);
+    const add = screen.getByRole('button', { name: 'Add cost' });
+    await user.click(add);
+    await user.click(screen.getByRole('button', { name: 'Close cost form' }));
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+    await user.click(add);
+    await user.click(screen.getByRole('button', { name: save }));
+    expect(group).toHaveAttribute('aria-expanded', 'true');
+    expect(loans).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('renders the kitchen improvement under Capitalized', async () => {
     renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
 
     expect(screen.getByText('Costs')).toBeInTheDocument();
-    // Section title + movement badge both read "Capitalized"
-    expect(screen.getAllByText('Capitalized').length).toBeGreaterThanOrEqual(1);
+    expect(
+      await screen.findByRole('button', { name: 'Capitalized', expanded: true })
+    ).toBeVisible();
     expect(screen.getByText('Kitchen renovation')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Kitchen renovation/ })).toHaveAttribute(
       'href',
@@ -167,10 +211,10 @@ describe('PropertyMovementsSection', () => {
     expect(screen.getByText('$15,000.00')).toBeInTheDocument();
   });
 
-  it('renders the repair under Maintenance', () => {
+  it('renders the repair under Maintenance', async () => {
     renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
 
-    expect(screen.getAllByText('Maintenance').length).toBeGreaterThanOrEqual(1);
+    await userEvent.click(await screen.findByRole('button', { name: 'Maintenance' }));
     expect(screen.getByText('Roof leak repair')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Roof leak repair/ })).toHaveAttribute(
       'href',
@@ -179,10 +223,10 @@ describe('PropertyMovementsSection', () => {
     expect(screen.getByText('$500.00')).toBeInTheDocument();
   });
 
-  it('renders the mortgage repayment under Loan movements', () => {
+  it('renders the mortgage repayment under Loan movements', async () => {
     renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
 
-    expect(screen.getByText('Loan movements')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Loan movements' }));
     expect(screen.getByText('Mortgage payment')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Mortgage payment/ })).toHaveAttribute(
       'href',
@@ -200,7 +244,7 @@ describe('PropertyMovementsSection', () => {
 
   it.each(['base', 'native', 'both'] as const)(
     'honors %s currency display for acquisition, costs and loan transactions',
-    mode => {
+    async mode => {
       currencyDisplay.mode = mode;
       const conversion = {
         currency: 'XOF',
@@ -248,6 +292,8 @@ describe('PropertyMovementsSection', () => {
         ['Loan movements', '€4,000.00', /2,623,828/],
       ] as const;
       for (const [section, base, native] of amounts) {
+        const toggle = await screen.findByRole('button', { name: section, exact: true });
+        if (toggle.getAttribute('aria-expanded') === 'false') await userEvent.click(toggle);
         const list = within(screen.getByRole('region', { name: section, exact: true }));
         if (mode !== 'native') expect(list.getByText(base)).toBeVisible();
         else expect(list.queryByText(base)).not.toBeInTheDocument();
@@ -257,7 +303,7 @@ describe('PropertyMovementsSection', () => {
     }
   );
 
-  it('shows imported transfers alongside new costs and opens the same property history', () => {
+  it('shows imported transfers alongside new costs and opens the same property history', async () => {
     const imported: Transaction = {
       ...kitchenTx,
       id: 104,
@@ -290,13 +336,14 @@ describe('PropertyMovementsSection', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: /Imported property contribution\s*Transfer/ })
+      await screen.findByRole('link', { name: /Imported property contribution\s*Transfer/ })
     ).toHaveAttribute('href', '/transactions?realEstateId=7&highlight=104');
     expect(screen.getByRole('link', { name: 'Open transactions' })).toHaveAttribute(
       'href',
       '/transactions?realEstateId=7'
     );
-    expect(screen.getByText('Kitchen renovation')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Capitalized' }));
+    expect(screen.getByText('Kitchen renovation')).toBeVisible();
     expect(screen.queryByText(/no movements recorded yet/i)).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'View imported transactions' })
@@ -310,7 +357,7 @@ describe('PropertyMovementsSection', () => {
     expect(mockUseLiabilityTransactions).toHaveBeenCalledWith(42);
   });
 
-  it('renders the empty state when there are no movements at all', () => {
+  it('renders the empty state when there are no movements at all', async () => {
     mockUseTransactions.mockReturnValue({
       data: { content: [], totalElements: 0, totalPages: 1, number: 0, size: 0 },
       isLoading: false,
@@ -324,7 +371,7 @@ describe('PropertyMovementsSection', () => {
 
     renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
 
-    expect(screen.getByText(/no movements recorded yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no movements recorded yet/i)).toBeInTheDocument();
   });
 
   it('renders the error banner when the costs query is rejected', () => {
@@ -410,7 +457,7 @@ describe('PropertyMovementsSection', () => {
       const list = within(await screen.findByRole('region', { name: 'Funding drawdowns' }));
       expect(list.getByText('$12.35')).toBeVisible();
       if (reversed) {
-        expect(list.getByText(/reversed 2026-01-03/)).toBeVisible();
+        expect(list.getByText('reversed 01/03/2026')).toBeVisible();
         expect(list.getByText('Added to property cost')).toBeVisible();
       } else expect(list.queryByText('Added to property cost')).not.toBeInTheDocument();
     }
@@ -439,27 +486,30 @@ describe('PropertyMovementsSection', () => {
       )
     );
     renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
-    expect(await screen.findByText('Loan fee')).toBeVisible();
+    const loans = await screen.findByRole('button', { name: 'Loan movements' });
+    expect(loans).toHaveAccessibleDescription('2 entries');
+    await userEvent.click(loans);
+    expect(screen.getByText('Loan fee')).toBeVisible();
     expect(screen.getAllByText('Mortgage payment')).toHaveLength(1);
     expect(screen.queryByText('Unclassified')).not.toBeInTheDocument();
     expect(screen.queryByText('Unrelated cost')).not.toBeInTheDocument();
   });
 
-  it('uses a transaction fallback label and the property currency for older cost records', () => {
+  it('uses a transaction fallback label and the property currency for older cost records', async () => {
     mockUseTransactions.mockReturnValue({
       data: { content: [{ ...kitchenTx, description: '', currency: '' }], totalPages: 1 },
       isLoading: false,
       error: null,
     } as unknown as ReturnType<typeof useTransactionsModule.useTransactions>);
     renderWithProviders(<PropertyMovementsSection property={mockProperty} />);
-    expect(screen.getByRole('link', { name: /^Transaction\b/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /^Transaction\b/ })).toHaveAttribute(
       'href',
       '/transactions?realEstateId=7&highlight=101'
     );
     expect(screen.getByText('$15,000.00')).toBeVisible();
   });
 
-  it('ordinary imported holding income is not labeled as a transfer', () => {
+  it('ordinary imported holding income is not labeled as a transfer', async () => {
     mockUseTransactions.mockReturnValue({
       data: {
         content: [{ ...kitchenTx, assetId: 8, movementType: undefined, type: 'INCOME' }],
@@ -478,7 +528,7 @@ describe('PropertyMovementsSection', () => {
         }}
       />
     );
-    expect(screen.getByRole('link', { name: /Kitchen renovation\s*Income/ })).toBeVisible();
+    expect(await screen.findByRole('link', { name: /Kitchen renovation\s*Income/ })).toBeVisible();
     expect(mockUseLiabilityTransactions).toHaveBeenCalledWith(null);
   });
 

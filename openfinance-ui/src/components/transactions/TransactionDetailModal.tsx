@@ -1,8 +1,7 @@
-import { SectionTab } from '@/components/ui/SectionTab';
+import { DetailTabs } from '@/components/ui/DetailTabs';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { useViewState } from '@/hooks/useViewState';
-import { useViewScroll } from '@/hooks/useViewScroll';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 /**
  * TransactionDetailModal Component
@@ -20,7 +19,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ArrowUpRight, ArrowDownLeft, ArrowRightLeft, Paperclip, Scissors } from 'lucide-react';
-import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { DetailPanel, DetailFooter } from '@/components/ui/DetailPanel';
 import { Badge } from '@/components/ui/Badge';
 import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { ConfirmBankSync } from '@/components/bank/ConfirmBankSync';
@@ -87,12 +86,12 @@ export function TransactionDetailModal({
   fromSplitLink = false,
 }: TransactionDetailModalProps) {
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
-  const [activeTab, setActiveTab] = useViewState<Tab>(
+  const [selectedTab, setActiveTab] = useViewState<Tab>(
     `transaction:${transaction.id}:tab`,
     'overview'
   );
+  const activeTab = selectedTab === 'splits' && !transaction.hasSplits ? 'overview' : selectedTab;
   const navigate = useNavigate();
-  const detailScrollRef = useViewScroll(`transaction:${transaction.id}:scroll`);
   const { format: formatCurrency } = useFormatCurrency();
   const { date: formatDate } = useDateFormatter();
   const { t } = useTranslation('transactions');
@@ -129,11 +128,15 @@ export function TransactionDetailModal({
           .filter(Boolean)
       : [];
 
-  const tabs: { key: Tab; label: string }[] = [
+  const tabs = [
     { key: 'overview', label: t('detail.tabs.overview') },
     ...(transaction.hasSplits ? [{ key: 'splits' as Tab, label: t('detail.tabs.splits') }] : []),
-    { key: 'attachments', label: t('detail.tabs.attachments') },
-  ];
+    {
+      key: 'attachments',
+      label: t('detail.tabs.attachments'),
+      icon: <Paperclip aria-hidden="true" className="hidden min-[480px]:block size-3.5" />,
+    },
+  ] as const;
 
   return (
     <DetailPanel
@@ -172,7 +175,14 @@ export function TransactionDetailModal({
       }
     >
       {/* ── Content ── */}
-      <div ref={detailScrollRef} className={detailBodyClass}>
+      <DetailTabs
+        viewKey={`transaction:${transaction.id}`}
+        label={t('detail.title')}
+        autoFocusTab={linkedTab}
+        tabs={tabs}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+      >
         {/* Amount hero */}
         <div className="mb-6 p-4 bg-background border border-border rounded-lg flex flex-wrap gap-2 items-center justify-between">
           <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -208,30 +218,6 @@ export function TransactionDetailModal({
             <ConfirmBankSync ids={[transaction.id]} onConfirmed={onClosed} />
           </div>
         )}
-
-        {/* Tabs */}
-        <div className="border-b border-border mb-6">
-          <div className="grid grid-flow-col auto-cols-fr min-[480px]:flex min-[480px]:flex-wrap min-[480px]:gap-x-4">
-            {tabs.map(tab => (
-              <SectionTab
-                key={tab.key}
-                className="min-w-0 px-1 text-xs min-[480px]:px-3 min-[480px]:text-sm"
-                selected={activeTab === tab.key}
-                autoFocus={tab.key === linkedTab}
-                onClick={() => setActiveTab(tab.key)}
-              >
-                {tab.key === 'attachments' ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Paperclip className="hidden min-[480px]:block size-3.5" />
-                    {tab.label}
-                  </span>
-                ) : (
-                  tab.label
-                )}
-              </SectionTab>
-            ))}
-          </div>
-        </div>
 
         {/* ── Overview Tab ── */}
         {activeTab === 'overview' && (
@@ -421,7 +407,7 @@ export function TransactionDetailModal({
             />
           </div>
         )}
-      </div>
+      </DetailTabs>
       <DetailFooter
         onClose={onClose}
         onEdit={

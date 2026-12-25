@@ -1,6 +1,6 @@
 import { useToday } from '@/hooks/useReportingCalendar';
 import { useId, useState } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,13 @@ import { apiErrorMessage } from '@/utils/api-error';
 import type { Liability } from '@/types/liability';
 
 /** Actual statement amounts, never a made-up principal/interest split from an incomplete schedule. */
-export function RecordLoanPayment({ liability }: { liability: Liability }) {
+export function RecordLoanPayment({
+  liability,
+  onRecorded,
+}: {
+  liability: Liability;
+  onRecorded?: () => void;
+}) {
   const today = useToday();
   const { t } = useTranslation('liabilities');
   const { date: formatDate } = useDateFormatter();
@@ -71,15 +77,13 @@ export function RecordLoanPayment({ liability }: { liability: Liability }) {
     control,
     register,
     handleSubmit,
-    watch,
     reset,
     formState: { errors },
   } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { accountId: '', amount: '', principal: '', date: today },
   });
-  const value = watch();
-  const valid = schema.safeParse(value).success;
+  const preview = schema.safeParse(useWatch({ control }));
   if (!open)
     return liability.currentBalance > 0 ? (
       <Button
@@ -111,6 +115,7 @@ export function RecordLoanPayment({ liability }: { liability: Liability }) {
           });
           setOpen(false);
           reset();
+          onRecorded?.();
         } catch {
           /* Keep actual statement amounts for correction. */
         }
@@ -180,14 +185,14 @@ export function RecordLoanPayment({ liability }: { liability: Liability }) {
           {error.message}
         </p>
       ))}
-      {valid && (
+      {preview.success && (
         <dl className="grid grid-cols-2 gap-2 text-sm [&>dd]:text-right">
           <dt>{t('recordPayment.cashChange')}</dt>
           <dd>
             <ConvertedAmount
               className="font-mono tabular-nums"
               inline
-              amount={-Number(value.amount)}
+              amount={-Number(preview.data.amount)}
               currency={liability.currency}
             />
           </dd>
@@ -197,7 +202,7 @@ export function RecordLoanPayment({ liability }: { liability: Liability }) {
               className="font-mono tabular-nums"
               inline
               amount={new ExactDecimal(decimalField(liability, 'currentBalance'))
-                .minus(value.principal)
+                .minus(preview.data.principal)
                 .toFixed()}
               currency={liability.currency}
             />

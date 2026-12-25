@@ -166,7 +166,7 @@
   },
   "amortization": {
     "noSchedule": "L’estimation du remboursement est indisponible. Renseignez ou vérifiez les modalités de remboursement.",
-    "title": "Tableau d'amortissement",
+    "title": "Paiements enregistrés et prévus",
     "interestRate": "Taux d'intérêt",
     "monthlyPayment": "Mensualité",
     "term": "Durée",

@@ -1,5 +1,5 @@
 import { FilterChoice } from '@/components/ui/FilterChoice';
-import { SectionTab } from '@/components/ui/SectionTab';
+import { DetailTabs } from '@/components/ui/DetailTabs';
 import { buttonStyles } from '@/components/ui/button-styles';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { apiErrorMessage } from '@/utils/api-error';
@@ -7,7 +7,6 @@ import { decimalValue } from '@/utils/exact-decimal';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { buildTransactionsLink } from '@/utils/navigation';
-import { useViewScroll } from '@/hooks/useViewScroll';
 import { useViewState } from '@/hooks/useViewState';
 import { AccountBalanceBreakdown } from '@/components/accounts/AccountBalanceBreakdown';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
@@ -43,7 +42,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { DetailPanel, DetailFooter } from '@/components/ui/DetailPanel';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
@@ -111,8 +110,7 @@ export function AccountDetailModal({
 }: AccountDetailModalProps) {
   const { onClose, closing, onAnimationEnd } = useAnimatedClose(onClosed);
   const [period, setPeriod] = useViewState(`account:${accountId}:period`, '3M');
-  const detailScrollRef = useViewScroll(`account:${accountId}:scroll`);
-  const [activeTab, setActiveTab] = useViewState<Tab>(`account:${accountId}:tab`, 'overview');
+  const [selectedTab, setActiveTab] = useViewState<Tab>(`account:${accountId}:tab`, 'overview');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const { format: formatCurrency } = useFormatCurrency();
@@ -176,7 +174,8 @@ export function AccountDetailModal({
 
   const transactions = transactionsData?.content ?? [];
 
-  // Determine which tabs to show
+  const activeTab =
+    selectedTab === 'interest' && !account?.isInterestEnabled ? 'overview' : selectedTab;
   const tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: t('detail.overview') },
     ...(account?.isInterestEnabled
@@ -249,7 +248,13 @@ export function AccountDetailModal({
         }
       >
         {/* ── Content ── */}
-        <div ref={detailScrollRef} className={detailBodyClass}>
+        <DetailTabs
+          viewKey={`account:${accountId}`}
+          label={t('detail.details')}
+          tabs={account && !isLoadingAccount ? tabs : []}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+        >
           {isLoadingAccount ? (
             <div className="space-y-4">
               <LoadingSkeleton className="h-10 w-full" />
@@ -304,21 +309,6 @@ export function AccountDetailModal({
                 </p>
               )}
 
-              {/* Tabs */}
-              <div className="border-b border-border mb-6">
-                <div className="flex flex-wrap gap-x-2 gap-y-1 sm:gap-x-4">
-                  {tabs.map(tab => (
-                    <SectionTab
-                      key={tab.key}
-                      selected={activeTab === tab.key}
-                      onClick={() => setActiveTab(tab.key)}
-                    >
-                      {tab.label}
-                    </SectionTab>
-                  ))}
-                </div>
-              </div>
-
               {/* ── Overview Tab ── */}
               {activeTab === 'overview' && (
                 <div className="space-y-6">
@@ -358,16 +348,16 @@ export function AccountDetailModal({
                             data={chartHistory}
                             margin={{ top: 4, right: 20, left: 0, bottom: 4 }}
                           >
-                            <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                             <XAxis
                               dataKey="date"
-                              stroke="#666"
-                              tick={{ fill: '#666', fontSize: 11 }}
+                              stroke="var(--color-text-secondary)"
+                              tick={{ fontSize: 11 }}
                               tickFormatter={v => formatDate(String(v))}
                             />
                             <YAxis
-                              stroke="#666"
-                              tick={{ fill: '#666', fontSize: 11 }}
+                              stroke="var(--color-text-secondary)"
+                              tick={{ fontSize: 11 }}
                               tickFormatter={v =>
                                 formatCurrency(v, chartCurrency, { compact: true })
                               }
@@ -410,10 +400,10 @@ export function AccountDetailModal({
                             <Line
                               type="monotone"
                               dataKey="displayBalance"
-                              stroke="#c5a254"
+                              stroke="var(--color-primary)"
                               strokeWidth={2}
                               dot={false}
-                              activeDot={{ r: 4, fill: '#c5a254' }}
+                              activeDot={{ r: 4, fill: 'var(--color-primary)' }}
                             />
                           </LineChart>
                         </ResponsiveContainer>
@@ -575,7 +565,7 @@ export function AccountDetailModal({
               )}
             </>
           )}
-        </div>
+        </DetailTabs>
         <DetailFooter
           onClose={onClose}
           onEdit={

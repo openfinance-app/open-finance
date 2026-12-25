@@ -6,6 +6,10 @@ import { Button } from '@/components/ui/Button';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { cn } from '@/lib/utils';
 
+// Keep the frame stationary across tabs. Stacked phone layouts can use more vertical space.
+export const detailFrameClass =
+  'flex h-[calc(100dvh-2rem)] max-h-[54rem] min-w-0 flex-col gap-0 overflow-hidden p-0 md:max-h-[40rem]';
+
 interface DetailPanelProps {
   label: string;
   header: ReactNode;
@@ -41,7 +45,8 @@ export function DetailPanel({
         aria-modal="true"
         aria-label={label}
         className={cn(
-          'detail-panel relative flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-4xl flex-col overflow-hidden rounded-[var(--radius-card)] border border-border-strong bg-surface shadow-plate-lift',
+          'detail-panel relative w-full max-w-4xl rounded-[var(--radius-card)] border border-border-strong bg-surface shadow-plate-lift',
+          detailFrameClass,
           className
         )}
       >
@@ -65,7 +70,7 @@ export function DetailPanel({
 }
 
 export const detailBodyClass =
-  'min-h-0 min-w-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [scrollbar-gutter:stable]';
+  'min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [scrollbar-gutter:stable] [@media(max-height:480px)]:py-2';
 
 interface DetailFooterProps {
   onClose: () => void;
@@ -90,7 +95,7 @@ export function DetailFooter({
   const { t } = useTranslation('common');
   const compact = !!ownershipActions && 'max-[410px]:size-11 max-[410px]:p-0';
   return (
-    <footer className="flex flex-wrap shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3 sm:gap-3 sm:px-6 [@media(max-height:480px)]:py-1">
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3 max-[410px]:gap-1 max-[410px]:px-3 sm:gap-3 sm:px-6 [@media(max-height:480px)]:py-1">
       {(onDelete || ownershipActions) && (
         <div className="mr-auto flex flex-wrap items-center gap-1">
           {onDelete && (

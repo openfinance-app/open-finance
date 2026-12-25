@@ -64,6 +64,7 @@ describe('Record cost from the item', () => {
         ...(kind === 'asset' ? { assetId: 7 } : { realEstateId: 7 }),
       });
       expect(close).toHaveBeenCalledOnce();
+      expect(close).toHaveBeenCalledWith('MAINTENANCE');
     }
   );
 
