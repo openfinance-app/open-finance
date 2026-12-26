@@ -163,6 +163,8 @@ describe('Recurring card actions', () => {
   it('edit/delete send the selected record without opening its detail', async () => {
     const value = recurring();
     mount('card', value);
+    const menu = await openRecordActions();
+    expect(menu.queryByRole('menuitem', { name: 'View' })).not.toBeInTheDocument();
     await chooseRecordAction('Edit recurring transaction');
     await chooseRecordAction('Delete recurring transaction');
     expect(state.edit).toHaveBeenCalledWith(value);

@@ -17,7 +17,6 @@ import {
   Pause,
   Play,
   Edit,
-  Eye,
   Trash2,
   TrendingUp,
   TrendingDown,
@@ -215,11 +214,6 @@ export function RecurringTransactionCard({
             <RecordActionsMenu
               name={recurringTransaction.description || t('common:noDescription')}
               actions={[
-                onViewDetail && {
-                  label: t('common:view'),
-                  icon: Eye,
-                  onSelect: () => onViewDetail(recurringTransaction),
-                },
                 !recurringTransaction.isEnded &&
                   recurringTransaction.isActive && {
                     label: t('card.aria.pause'),

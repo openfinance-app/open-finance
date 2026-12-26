@@ -1,4 +1,4 @@
-import { chooseRecordAction } from '@/test/record-actions';
+import { chooseRecordAction, openRecordActions } from '@/test/record-actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
@@ -185,6 +185,8 @@ describe('Transaction row metadata and actions', () => {
   it('edit and delete target the selected transaction without opening detail', async () => {
     const row = transaction();
     mount([row]);
+    const menu = await openRecordActions();
+    expect(menu.queryByRole('menuitem', { name: 'View' })).not.toBeInTheDocument();
     await chooseRecordAction('Edit transaction');
     await chooseRecordAction('Delete transaction');
     expect(state.edit).toHaveBeenCalledWith(row);

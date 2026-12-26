@@ -17,7 +17,6 @@ import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import {
   Edit2,
-  Eye,
   Trash2,
   ArrowUpRight,
   ArrowDownLeft,
@@ -582,11 +581,6 @@ function TransactionItem({
         <RecordActionsMenu
           name={transaction.description || transaction.payee || t('noDescription')}
           actions={[
-            onViewDetail && {
-              label: t('view'),
-              icon: Eye,
-              onSelect: () => onViewDetail(transaction),
-            },
             {
               label:
                 transaction.splitParentId != null
