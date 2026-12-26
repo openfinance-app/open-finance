@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
@@ -213,10 +214,16 @@ public class OpenAIProvider implements AIProvider {
                             if (temperatureUnsupported) request.remove("temperature");
                             if (limits.reply() > 0) {
                                 String field = chatCompletions ? "max_tokens" : "max_output_tokens";
-                                request.put(
-                                        field,
-                                        limits.forInput(chatTextTokens(request.toString()))
-                                                .reply());
+                                // Image payloads use vision tokens. Never tokenize megabytes of
+                                // Base64 as text.
+                                boolean image =
+                                        request.path(chatCompletions ? "messages" : "input")
+                                                .path(0)
+                                                .path("content")
+                                                .isArray();
+                                int input =
+                                        image ? limits.input() : chatTextTokens(request.toString());
+                                request.put(field, limits.forInput(input).reply());
                             }
                             return send(request, responseType)
                                     .onErrorResume(
@@ -259,6 +266,22 @@ public class OpenAIProvider implements AIProvider {
         body.put("instructions", instructions(context));
         body.put("input", prompt);
         return body;
+    }
+
+    @Override
+    public Mono<String> readImage(String mediaType, byte[] image) {
+        String data = "data:" + mediaType + ";base64," + Base64.getEncoder().encodeToString(image);
+        ObjectNode body = JSON.createObjectNode().put("model", model).put("stream", false);
+        ArrayNode messages = body.putArray(chatCompletions ? "messages" : "input");
+        if (!chatCompletions) body.put("store", false);
+        ArrayNode parts = messages.addObject().put("role", "user").putArray("content");
+        parts.addObject()
+                .put("type", chatCompletions ? "text" : "input_text")
+                .put("text", AttachmentReader.IMAGE_INSTRUCTIONS);
+        if (chatCompletions)
+            parts.addObject().put("type", "image_url").putObject("image_url").put("url", data);
+        else parts.addObject().put("type", "input_image").put("image_url", data);
+        return complete(body);
     }
 
     @Override

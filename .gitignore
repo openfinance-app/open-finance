@@ -118,6 +118,7 @@ backups/
 .devcontainer/*.log
 scripts/download-institution-logos.sh
 scripts/download-payee-logos.sh
+scripts/__pycache__/
 scripts/bank-directory/__pycache__/
 scripts/bank-directory/exports/
 scripts/bank-directory/.cache/

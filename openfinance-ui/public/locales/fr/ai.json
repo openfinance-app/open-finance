@@ -1,4 +1,9 @@
 {
+  "editReview": {
+    "title": "Examiner la modification proposée",
+    "scope": "« Accepter pour cette question » autorise aussi les propositions suivantes pour cette réponse. « Ignorer » met fin aux modifications pour cette question.",
+    "closed": "Cette demande est clôturée ou l’opération a changé. Redemandez un aperçu pour continuer."
+  },
   "searchReview": {
     "closed": "Cette demande de recherche est clôturée. Posez à nouveau votre question si nécessaire.",
     "terms": "Termes de recherche",
@@ -19,7 +24,7 @@
   },
   "welcome": {
     "title": "Bienvenue chez votre conseiller financier IA",
-    "description": "Je peux vous aider à analyser vos dépenses, créer des budgets, optimiser vos investissements et vous fournir des conseils financiers personnalisés basés sur vos données financières réelles."
+    "description": "Je peux analyser vos dépenses, vérifier un reçu ou proposer une modification d’opération à examiner. Quand je consulte une pièce jointe, le fournisseur d’IA configuré reçoit le texte ou l’image."
   },
   "prompt": {
     "spending": "Analyser mes dépenses",
@@ -82,7 +87,13 @@
     "hiddenTitle": "Conversation {{id}}"
   },
   "contentHidden": "Le contenu du chat est masqué lorsque les montants sont masqués.",
+  "reviewEdits": "Examiner les modifications proposées dans Opérations",
   "activity": {
+    "editStatus": {
+      "running": "Préparation de la proposition",
+      "done": "Proposition à examiner",
+      "reused": "Déjà proposée"
+    },
     "title": "Étapes de la réponse",
     "thinking": "Analyse de votre question",
     "review": "Vérification des données",
@@ -101,6 +112,8 @@
       "recurring_bills": "Échéances récurrentes",
       "financial_history": "Historique financier",
       "web_search": "Recherche sur le Web",
+      "edit_transaction": "Modification d’une opération",
+      "read_attachments": "Pièces jointes",
       "property_portfolio": "Immobilier et portefeuille"
     },
     "status": {
@@ -108,7 +121,9 @@
       "done": "Consulté",
       "unavailable": "Indisponible",
       "reused": "Déjà consulté",
-      "interrupted": "Interrompu"
+      "interrupted": "Interrompu",
+      "pending": "En attente de votre accord",
+      "skipped": "Ignoré"
     }
   },
   "copy": "Copier",

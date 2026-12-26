@@ -693,6 +693,7 @@ public class TransactionController {
             @RequestParam(required = false) Long importSessionId,
             @RequestParam(required = false) Boolean bankSynced,
             @RequestParam(required = false) Boolean bankReviewPending,
+            @RequestParam(required = false) Boolean aiReviewPending,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Boolean includeSubcategories,
             @RequestParam(required = false) TransactionType type,
@@ -727,6 +728,7 @@ public class TransactionController {
                         .importSessionId(importSessionId)
                         .bankSynced(bankSynced)
                         .bankReviewPending(bankReviewPending)
+                        .aiReviewPending(aiReviewPending)
                         .recordId(recordId)
                         .keyword(keyword)
                         .keywordRegex(keywordRegex)

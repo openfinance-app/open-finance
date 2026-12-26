@@ -12,6 +12,13 @@ import org.openfinance.service.ai.LedgerQuery.Section;
 
 /** Tool-specific arguments shared by the native, structured-selection and MCP transports. */
 enum LedgerFilters {
+    RECORD(
+            "recordId",
+            "integer",
+            "Specific transaction ID. Use period all for any date.",
+            1,
+            Long.MAX_VALUE,
+            Section.TRANSACTIONS),
     PAGE("page", "integer", "Zero-based result page", 0, 1000000, Section.TRANSACTIONS),
     SIZE("size", "integer", "Rows per page", 1, 100, Section.TRANSACTIONS),
     ACCOUNT(

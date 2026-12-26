@@ -22,6 +22,7 @@ import org.openfinance.repository.UserRepository;
 import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.service.ai.AIProvider;
 import org.openfinance.service.ai.AIRequestLimits;
+import org.openfinance.service.ai.EditTransactionTool;
 import org.openfinance.service.ai.LedgerChatAgent;
 import org.openfinance.service.ai.WebSearchQuery;
 import org.springframework.beans.factory.annotation.Value;
@@ -116,9 +117,9 @@ public class AIService {
         AIConversation conversation = loadOrCreateConversation(userId, request.getConversationId());
 
         List<AIDto.Message> history = parseMessages(conversation.getMessages());
-        if (request.getSearchDecision() != null) {
-            claimSearchDecision(conversation, history, request, locale);
-        } else if (!history.isEmpty() && history.getLast().getSearchReview() != null) {
+        if (request.getSearchDecision() != null || request.getEditDecision() != null) {
+            claimDecision(conversation, history, request, locale);
+        } else if (!history.isEmpty() && isReview(history.getLast())) {
             closeReview(history.getLast(), locale);
         }
         String instructions = messageSource.getMessage("ai.chat.instructions", null, locale);
@@ -134,8 +135,7 @@ public class AIService {
                         progress);
 
         // 4. Save conversation messages
-        if (reply.getSearchReview() != null)
-            reply.setContent(messageSource.getMessage("ai.search.review", null, locale));
+        if (isReview(reply)) reply.setContent(reviewText(reply, locale));
         saveConversationMessages(conversation, history, request.getQuestion(), reply);
 
         // 5. Generate title if first message
@@ -299,38 +299,87 @@ public class AIService {
     }
 
     /**
-     * Commit the versioned claim before sending any query. Retries and concurrent clicks cannot
-     * reuse it.
+     * Commit the versioned claim before using a tool. Retries and concurrent clicks cannot reuse
+     * it.
      */
-    private void claimSearchDecision(
+    private void claimDecision(
             AIConversation conversation,
             List<AIDto.Message> history,
             AIDto.ChatRequest request,
             Locale locale) {
-        AIDto.SearchDecision decision = request.getSearchDecision();
-        AIDto.SearchReview pending = history.isEmpty() ? null : history.getLast().getSearchReview();
-        if (pending == null
-                || history.getLast().getSearchContext() == null
-                || !pending.id().equals(decision.id())
-                || history.size() < 2
+        if (history.size() < 2
+                || (request.getSearchDecision() != null && request.getEditDecision() != null)
+                || !"user".equals(history.get(history.size() - 2).getRole())
                 || !request.getQuestion().equals(history.get(history.size() - 2).getContent())) {
-            throw new OptimisticLockingFailureException("This search review is no longer pending");
+            throw expiredReview();
         }
-        if (decision.query() != null) new WebSearchQuery(decision.query());
-        request.setIncludeFullContext(pending.fullContext());
-        request.setSearchContext(history.getLast().getSearchContext());
-        request.setPriorActivity(history.getLast().getActivity());
-        closeReview(history.getLast(), locale);
+        AIDto.Message pending = history.getLast();
+        if (!"assistant".equals(pending.getRole())) throw expiredReview();
+        if (request.getEditDecision() != null) {
+            validateEditDecision(pending, request.getEditDecision());
+            request.setPendingEdit(pending.getEditReview());
+            // Only a full-context lookup can produce an edit preview.
+            request.setIncludeFullContext(true);
+        } else {
+            AIDto.SearchDecision decision = request.getSearchDecision();
+            if (pending.getSearchReview() == null
+                    || pending.getSearchContext() == null
+                    || !pending.getSearchReview().id().equals(decision.id())) throw expiredReview();
+            if (decision.query() != null) new WebSearchQuery(decision.query());
+            request.setIncludeFullContext(pending.getSearchReview().fullContext());
+        }
+        request.setEditContext(pending.getEditContext());
+        request.setSearchContext(pending.getSearchContext());
+        request.setPriorActivity(pending.getActivity());
+        closeReview(pending, locale);
         writeMessages(conversation, history);
         conversation.setVersion(conversationWriter.save(conversation).getVersion());
         history.removeLast();
         history.removeLast();
     }
 
+    private void validateEditDecision(AIDto.Message message, AIDto.EditDecision decision) {
+        if (message.getEditReview() == null
+                || !message.getEditReview().id().equals(decision.id())
+                || decision.scope() == null
+                || message.getEditContext() == null
+                || message.getEditContext().arguments() == null
+                || message.getActivity() == null
+                || message.getActivity().isEmpty()
+                || !EditTransactionTool.NAME.equals(message.getActivity().getLast().tool())
+                || !"pending".equals(message.getActivity().getLast().status()))
+            throw expiredReview();
+    }
+
+    private OptimisticLockingFailureException expiredReview() {
+        return new OptimisticLockingFailureException("This chat review is no longer pending");
+    }
+
+    private boolean isReview(AIDto.Message message) {
+        return message.getSearchReview() != null || message.getEditReview() != null;
+    }
+
+    private String reviewText(AIDto.Message message, Locale locale) {
+        return messageSource.getMessage(
+                message.getEditReview() == null ? "ai.search.review" : "ai.edit.review",
+                null,
+                locale);
+    }
+
     private void closeReview(AIDto.Message message, Locale locale) {
+        boolean edit = message.getEditReview() != null;
+        if (edit && message.getActivity() != null)
+            message.setActivity(
+                    message.getActivity().stream()
+                            .filter(step -> !"pending".equals(step.status()))
+                            .toList());
+        message.setEditReview(null);
+        message.setEditContext(null);
         message.setSearchReview(null);
         message.setSearchContext(null);
-        message.setContent(messageSource.getMessage("ai.search.review.closed", null, locale));
+        message.setContent(
+                messageSource.getMessage(
+                        edit ? "ai.edit.review.closed" : "ai.search.review.closed", null, locale));
     }
 
     private List<AIDto.Message> parseMessages(String messagesJson) {
@@ -361,6 +410,7 @@ public class AIService {
                 .valuations(reply.getValuations())
                 .activity(reply.getActivity())
                 .searchReview(reply.getSearchReview())
+                .editReview(reply.getEditReview())
                 .conversationId(conversation.getId())
                 .timestamp(LocalDateTime.now())
                 .tokenCount(estimateTokenCount(reply.getContent()))
@@ -383,11 +433,9 @@ public class AIService {
         List<AIDto.Message> messages = parseMessages(conversation.getMessages());
 
         for (AIDto.Message message : messages) {
-            if (message.getSearchReview() != null) {
-                message.setContent(
-                        messageSource.getMessage(
-                                "ai.search.review", null, LocaleContextHolder.getLocale()));
-            }
+            if (isReview(message))
+                message.setContent(reviewText(message, LocaleContextHolder.getLocale()));
+            message.setEditContext(null);
             message.setSearchContext(null);
         }
         return AIDto.ConversationDetail.builder()

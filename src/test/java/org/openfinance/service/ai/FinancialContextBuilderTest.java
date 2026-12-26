@@ -46,6 +46,7 @@ import org.openfinance.service.DefaultCurrencyProvider;
 import org.openfinance.service.ExchangeRateService;
 import org.openfinance.service.LiabilityService;
 import org.openfinance.service.NetWorthService;
+import org.openfinance.service.TransactionEditService;
 import org.openfinance.service.TransactionService;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -540,7 +541,14 @@ class FinancialContextBuilderTest {
         AIContextBudget budget = new AIContextBudget(provider, objectMapper);
         AIRequestLimits limits = new AIRequestLimits();
         LedgerChatAgent agent =
-                new LedgerChatAgent(provider, budget, builder, objectMapper, limits);
+                new LedgerChatAgent(
+                        provider,
+                        budget,
+                        builder,
+                        objectMapper,
+                        limits,
+                        mock(TransactionEditService.class),
+                        mock(AttachmentReader.class));
         ReflectionTestUtils.setField(agent, "maxToolCalls", calls.size());
         agent.answer(
                 1L,

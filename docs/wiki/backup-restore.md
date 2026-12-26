@@ -26,6 +26,8 @@ The backup is encrypted using your **master password** — it cannot be opened o
 
 ---
 
+**Pending transaction edits** stay with their transactions in a portable backup. After restoring, open [Transactions → Review edits](transactions.md#review-ai-edits) to approve or discard them. Restoring a suggestion leaves the posted amount and balance unchanged.
+
 **Bank connections** are excluded from portable user backups. Restoring one removes that user's saved connections. After restoring, [reconnect each provider](accounts.md#bank-connections) and link it to the restored accounts. Keep the server's `BANK_SYNC_KEY`, when used, separate from full database backups.
 
 ## Backup Types

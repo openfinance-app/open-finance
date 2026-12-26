@@ -1,5 +1,9 @@
 import type { ActivityStep, ChatResponse } from '@/types/ai';
 
+export function hasProposedEdit(activity?: ActivityStep[]): boolean {
+  return !!activity?.some(step => step.tool === 'edit_transaction' && step.status === 'done');
+}
+
 export class ChatActivityError extends Error {
   readonly activity: ActivityStep[];
 

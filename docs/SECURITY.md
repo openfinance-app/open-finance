@@ -74,7 +74,7 @@ When encryption is disabled:
 
 ### Attachment Encryption
 
-With encryption enabled, file attachments use AES-256-GCM before being written to `./attachments/`. With encryption disabled, attachment content is stored without application-layer encryption.
+With encryption enabled, Open-Finance encrypts file contents with AES-256-GCM before storing them in the database. It also encrypts the original and proposed values of pending transaction edits. With encryption disabled, these values and files are stored without application-layer encryption.
 
 ### Database-Level Security
 
@@ -250,8 +250,14 @@ Each backup includes a content checksum. Open-Finance verifies it on restore and
 | Service                          | Data sent                          | Trigger                                  |
 | -------------------------------- | ---------------------------------- | ---------------------------------------- |
 | Yahoo Finance (yfinance wrapper) | Ticker symbols only (e.g., `AAPL`) | Live price fetch                         |
-| Ollama (local)                   | Financial context + question       | AI chat — local, no internet             |
-| OpenAI or configured compatible endpoint | Chat questions and relevant financial context, insight requests, or transaction categorization inputs | When an AI feature uses `provider: openai` |
+| Ollama (local)                   | Questions, relevant financial context, selected attachment metadata and content | AI chat using a local Ollama endpoint |
+| OpenAI or configured compatible endpoint | Chat questions, relevant financial context, selected attachment metadata and content, insight requests, or transaction categorization inputs | When an AI feature uses `provider: openai` |
+
+When the [built-in assistant reads an attachment](wiki/ai-assistant.md#read-attachments), it verifies ownership of the record and file. The configured provider can receive file names and descriptions, extracted text, a selected image, or a rendered page from a scanned PDF. Image transcription runs separately without conversation history or callable tools.
+
+The MCP endpoint exposes ten read-only ledger tools. It rejects `edit_transaction`, `read_attachments` and `web_search`. These tools are exclusive to the built-in assistant.
+
+The assistant needs permission in chat to submit an edit suggestion. Permission applies to one suggestion or the current question and is independent of web search. The server checks the saved preview against the transaction before submission. Only **Approve edit** in **Transactions** applies the changes to your ledger.
 
 ### Disabling External Calls (air-gapped mode)
 
@@ -265,10 +271,10 @@ application:
 
 ### GDPR / Data Subject Rights
 
-All data is stored locally on the user's device:
+Transactions, suggestions and attachments are stored in the installation's database. The selected AI provider may also receive the data described above.
 
-- **Right to access**: `openfinance.db` + `./attachments/`
-- **Right to erasure**: delete the database file and attachments directory
+- **Right to access** — a [portable backup](wiki/backup-restore.md) includes the user's attachments and pending transaction edits.
+- **Right to erasure** — account for data in the database, backups and any external provider. A shared database can also contain other users' records.
 - **Right to portability**: CSV / PDF export
 
 No personal data is transmitted to or processed by the Open-Finance project maintainers.

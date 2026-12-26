@@ -236,6 +236,17 @@ npx playwright test                   # E2E tests
 - Use `waitFor` for async assertions
 - Mock `Element.prototype.scrollIntoView = vi.fn()` for components that auto-scroll
 
+### Live assistant tests
+
+The live receipt tests are opt-in. They send synthetic data to the configured OpenAI endpoint and can incur API charges. Set `APPLICATION_AI_OPENAI_API_KEY` in the environment and choose a vision-capable `APPLICATION_AI_OPENAI_MODEL`. Run from the repository root with Java 21 and Playwright Chromium installed.
+
+```sh
+APPLICATION_AI_PROVIDER=openai OPEN_FINANCE_LIVE_AI=true mvn -Dtest=AssistantTransactionIntegrationTest#liveOpenAIReadsReceiptAndProposesAnEdit test
+APPLICATION_AI_PROVIDER=openai OPEN_FINANCE_LIVE_AI=true python3 scripts/run-browser-tests.py e2e/assistant-edits.spec.ts
+```
+
+The backend test uses a generated receipt image. The browser test reads a text receipt. Both check the chat permission step and the separate approval in Transactions. With `OPEN_FINANCE_LIVE_AI` unset, the browser runner uses a local model fixture to test chat permissions, approval, discard and stale suggestions without an API key. Both modes also verify that external MCP calls to built-in tools are rejected.
+
 ---
 
 ## Commit Style

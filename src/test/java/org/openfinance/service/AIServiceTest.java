@@ -38,6 +38,7 @@ import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.service.ai.AIProvider;
 import org.openfinance.service.ai.AIProviderException;
 import org.openfinance.service.ai.AgentTools;
+import org.openfinance.service.ai.AttachmentReader;
 import org.openfinance.service.ai.ChatInput;
 import org.openfinance.service.ai.ConversationLedger;
 import org.openfinance.service.ai.FinancialContextBuilder;
@@ -179,7 +180,13 @@ class AIServiceTest {
     void parallelNativeCallsRespectTheLimitAndDeduplicateEquivalentCalendarPeriods() {
         LedgerChatAgent agent =
                 new LedgerChatAgent(
-                        aiProvider, contextBudget, contextBuilder, objectMapper, requestLimits);
+                        aiProvider,
+                        contextBudget,
+                        contextBuilder,
+                        objectMapper,
+                        requestLimits,
+                        org.mockito.Mockito.mock(TransactionEditService.class),
+                        org.mockito.Mockito.mock(AttachmentReader.class));
         org.springframework.test.util.ReflectionTestUtils.setField(agent, "maxToolCalls", 3);
         when(aiProvider.supportsToolChat()).thenReturn(true);
         List<AgentTools.Call> calls =
@@ -836,7 +843,13 @@ class AIServiceTest {
                 aiService,
                 "chatAgent",
                 new LedgerChatAgent(
-                        aiProvider, contextBudget, contextBuilder, objectMapper, requestLimits));
+                        aiProvider,
+                        contextBudget,
+                        contextBuilder,
+                        objectMapper,
+                        requestLimits,
+                        org.mockito.Mockito.mock(TransactionEditService.class),
+                        org.mockito.Mockito.mock(AttachmentReader.class)));
         lenient()
                 .when(conversationWriter.save(any()))
                 .thenAnswer(

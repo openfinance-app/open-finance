@@ -21,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.openfinance.dto.AIDto;
+import org.openfinance.service.TransactionEditService;
 
 class AgenticChatContractTest {
     private final ObjectMapper json = new ObjectMapper();
@@ -110,6 +111,70 @@ class AgenticChatContractTest {
 
     @ParameterizedTest
     @EnumSource(AgentTools.Wire.class)
+    void imageTranscriptionHasNoLedgerConversationOrTools(AgentTools.Wire wire) throws Exception {
+        List<JsonNode> requests = new ArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    if ("GET".equals(exchange.getRequestMethod())
+                            || "/api/show".equals(exchange.getRequestURI().getPath())) {
+                        exchange.sendResponseHeaders(404, -1);
+                        exchange.close();
+                        return;
+                    }
+                    requests.add(json.readTree(exchange.getRequestBody()));
+                    byte[] result =
+                            textReply(wire, "Sample receipt").getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, result.length);
+                    exchange.getResponseBody().write(result);
+                    exchange.close();
+                });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort();
+            AIProvider provider =
+                    wire == AgentTools.Wire.OLLAMA
+                            ? new OllamaAIProvider(url, "fixture", 0, 256, 10, null)
+                            : new OpenAIProvider(
+                                    "",
+                                    "fixture",
+                                    0,
+                                    256,
+                                    10,
+                                    url
+                                            + (wire == AgentTools.Wire.RESPONSES
+                                                    ? "/v1/responses"
+                                                    : "/v1"));
+            assertThat(provider.readImage("image/png", new byte[] {1, 2, 3}).block())
+                    .isEqualTo("Sample receipt");
+            assertThat(requests).hasSize(1);
+            JsonNode request = requests.getFirst();
+            assertThat(request.toString())
+                    .contains(AttachmentReader.IMAGE_INSTRUCTIONS)
+                    .doesNotContain("tools", "<ledger>", "assistant", "previous_response_id");
+            assertThat(request.path(wire == AgentTools.Wire.RESPONSES ? "input" : "messages"))
+                    .hasSize(1);
+            String data = "data:image/png;base64,AQID";
+            switch (wire) {
+                case OLLAMA -> assertThat(request.at("/messages/0/images/0").asText())
+                        .isEqualTo("AQID");
+                case CHAT_COMPLETIONS -> assertThat(
+                                request.at("/messages/0/content/1/image_url/url").asText())
+                        .isEqualTo(data);
+                case RESPONSES -> {
+                    assertThat(request.path("store").asBoolean(true)).isFalse();
+                    assertThat(request.at("/input/0/content/1/image_url").asText()).isEqualTo(data);
+                }
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(AgentTools.Wire.class)
     void readsAgainAfterAResultAndReplaysTheCorrectToolIds(AgentTools.Wire wire) throws Exception {
         List<JsonNode> requests = new ArrayList<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -170,7 +235,13 @@ class AgenticChatContractTest {
             AIRequestLimits limits = new AIRequestLimits();
             LedgerChatAgent agent =
                     new LedgerChatAgent(
-                            provider, new AIContextBudget(provider, json), ledger, json, limits);
+                            provider,
+                            new AIContextBudget(provider, json),
+                            ledger,
+                            json,
+                            limits,
+                            mock(TransactionEditService.class),
+                            mock(AttachmentReader.class));
             AIDto.Message result =
                     agent.answer(
                             41L,
@@ -206,7 +277,9 @@ class AgenticChatContractTest {
             assertThat(requests.getLast().has("tools")).isFalse();
             assertThat(requests.getLast().toString()).contains("26.40 EUR", "37.80 EUR");
             assertThat(requests.getFirst().path("tools"))
-                    .hasSize(wire == AgentTools.Wire.OLLAMA ? 12 : 11);
+                    .hasSize(wire == AgentTools.Wire.OLLAMA ? 14 : 13);
+            assertThat(requests.getFirst().path("tools").findValuesAsText("name"))
+                    .contains("edit_transaction", "read_attachments");
             String field = wire == AgentTools.Wire.RESPONSES ? "input" : "messages";
             JsonNode second = requests.get(1).path(field);
             JsonNode last = requests.get(2).path(field);

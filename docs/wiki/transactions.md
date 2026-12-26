@@ -78,6 +78,12 @@ When importing Skrooge JSON, expand a split in the preview to see which account 
 
 **Delete** reverses the selected payment's effect on balances. A purchase payment can be linked to an asset or property. To reverse the whole purchase and its financing, open that item and review [Undo purchase](history.md#undo-a-purchase). For an eligible deletion, use [Operation History](history.md) to restore the payment.
 
+## Review AI edits
+
+The [built-in AI assistant](ai-assistant.md#suggest-a-transaction-edit) asks for permission in chat before submitting suggestions. Select **Review edits** or use the **Pending AI edits** filter to see submitted suggestions. You can also open a transaction marked **AI edit pending** to compare the original and proposed values.
+
+**Approve edit** applies the changes and updates any affected balances. **Discard suggestion** removes the suggestion and keeps the original transaction. If the transaction or category changed while you were reviewing it, request a fresh suggestion. Bank sync confirmation is separate. Automatically posted bank transactions already affect balances while they await confirmation.
+
 ## Bulk Edit
 
 Select multiple transactions in the list view and apply a shared category, tag, payee, or date adjustment to all of them at once. This saves time when categorising a batch of imported transactions.

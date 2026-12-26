@@ -11,7 +11,7 @@
  * @since Sprint 11 - AI Assistant Integration
  */
 import { useRef, useState } from 'react';
-import { chatActivityReader } from '@/services/chat-activity';
+import { chatActivityReader, hasProposedEdit } from '@/services/chat-activity';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { resolveEncryptionEnabled, useSecurityConfig } from '@/hooks/useSecurityConfig';
 import apiClient from '@/services/apiClient';
@@ -83,6 +83,13 @@ export function useSendMessage(live = false) {
         headers: buildEncryptionHeaders(encryptionEnabled),
       });
       return response.data;
+    },
+    onSettled: (data, error) => {
+      // The edit may have been queued even if the final answer failed to arrive.
+      if (error || hasProposedEdit(data?.activity)) {
+        void queryClient.invalidateQueries({ queryKey: ['transactions'] });
+        void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      }
     },
     onSuccess: data => {
       // Invalidate conversations list to show new/updated conversation

@@ -16,11 +16,11 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import ChatMessage from '@/components/ai/ChatMessage';
 import { ChatActivityError } from '@/services/chat-activity';
 import { ChatActivity } from '@/components/ai/ChatActivity';
-import { closeSearchReview } from '@/components/ai/search-review';
+import { closeToolReview, decisionPayload } from '@/components/ai/tool-review';
 import ChatInput from '@/components/ai/ChatInput';
 import SuggestedPrompts from '@/components/ai/SuggestedPrompts';
 import { FullPageSpinner } from '@/components/LoadingComponents';
-import type { Message, SearchDecision } from '@/types/ai';
+import type { Message, ChatDecision } from '@/types/ai';
 
 export const AIAssistantPage: React.FC = () => {
   const { t } = useTranslation('ai');
@@ -43,7 +43,7 @@ export const AIAssistantPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSendMessage = async (decision?: SearchDecision) => {
+  const handleSendMessage = async (decision?: ChatDecision) => {
     const question = decision ? messages.at(-2)?.content : inputValue.trim();
     if (!question || sendMessage.isPending) return;
 
@@ -66,7 +66,7 @@ export const AIAssistantPage: React.FC = () => {
         question: userMessage.content,
         conversation_id: conversationId,
         include_full_context: true,
-        ...(decision && { search_decision: decision }),
+        ...decisionPayload(decision),
       });
 
       if (generation.current !== turn) return;
@@ -78,6 +78,7 @@ export const AIAssistantPage: React.FC = () => {
         valuations: response.valuations,
         activity: response.activity,
         search_review: response.search_review,
+        edit_review: response.edit_review,
       };
 
       setMessages(prev => [...(decision ? prev.slice(0, -1) : prev), aiMessage]);
@@ -87,10 +88,16 @@ export const AIAssistantPage: React.FC = () => {
       if (decision) {
         if (error instanceof ChatActivityError) {
           setMessages(prev =>
-            closeSearchReview(prev, decision.id, t('processingError'), error.activity)
+            closeToolReview(prev, decision.id, t('processingError'), error.activity)
           );
         } else if (axios.isAxiosError(error) && error.response?.status === 409) {
-          setMessages(prev => closeSearchReview(prev, decision.id, t('searchReview.closed')));
+          setMessages(prev =>
+            closeToolReview(
+              prev,
+              decision.id,
+              t('query' in decision ? 'searchReview.closed' : 'editReview.closed')
+            )
+          );
         }
         return;
       }
@@ -196,7 +203,7 @@ export const AIAssistantPage: React.FC = () => {
                   key={index}
                   message={message}
                   isStreaming={false}
-                  onSearchDecision={
+                  onDecision={
                     index === messages.length - 1 && conversationId ? handleSendMessage : undefined
                   }
                   busy={sendMessage.isPending}

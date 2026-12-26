@@ -67,6 +67,71 @@ describe('FloatingAIChat', () => {
 
   // ====== Rendering ======
 
+  it.each([
+    ['Accept once', 'once'],
+    ['Accept for this question', 'session'],
+    ['Skip', 'skip'],
+    ['Accept once', 'expired'],
+  ])(
+    'handles %s for a transaction edit (%s) independently of web search',
+    async (button, scope) => {
+      const question = 'Add my ticket number to the ferry.';
+      const answer = { conversation_id: '52', timestamp: '2026-03-19T10:00:00Z' };
+      mockMutateAsync.mockResolvedValueOnce({
+        ...answer,
+        response: 'Allow this suggestion?',
+        activity: [{ kind: 'tool', tool: 'edit_transaction', status: 'pending' }],
+        edit_review: {
+          id: 'preview-2',
+          transaction: {
+            transactionId: 85,
+            description: 'Ferry ticket',
+            date: '2026-03-01',
+            amount: '10',
+            currency: 'EUR',
+            changes: [{ field: 'notes', before: '', after: 'FERRY-42' }],
+          },
+        },
+      } satisfies ChatResponse);
+      if (scope === 'expired') {
+        mockMutateAsync.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
+      } else {
+        mockMutateAsync.mockResolvedValueOnce({
+          ...answer,
+          response: 'Finished.',
+          activity: [
+            {
+              kind: 'tool',
+              tool: 'edit_transaction',
+              status: scope === 'skip' ? 'skipped' : 'done',
+            },
+          ],
+        });
+      }
+      renderWithProviders(<FloatingAIChat />);
+      fireEvent.click(screen.getByRole('button', { name: 'Open AI Assistant' }));
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: question } });
+      fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+      expect(await screen.findByText('FERRY-42')).toBeVisible();
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(
+        await screen.findByText(scope === 'expired' ? /This edit request has closed/ : 'Finished.')
+      ).toBeVisible();
+      expect(mockMutateAsync).toHaveBeenLastCalledWith({
+        question,
+        conversation_id: '52',
+        include_full_context: true,
+        edit_decision: { id: 'preview-2', scope: scope === 'expired' ? 'once' : scope },
+      });
+      expect(screen.queryByRole('form', { name: 'Review transaction suggestion' })).toBeNull();
+      expect(screen.getAllByText(question)).toHaveLength(1);
+      const link = screen.queryByRole('link', { name: 'Review suggested edits in Transactions' });
+      if (scope === 'expired' || scope === 'skip') expect(link).toBeNull();
+      else expect(link).toBeVisible();
+    }
+  );
+
   it('resumes the original question with the edited query and replaces the pending review', async () => {
     const question = 'What rate does my bank offer?';
     const answer = { conversation_id: '42', timestamp: '2026-01-01T12:00:00Z' };

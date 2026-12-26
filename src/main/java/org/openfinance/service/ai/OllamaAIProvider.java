@@ -10,6 +10,7 @@ import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.service.AiServices;
 import dev.langchain4j.service.TokenStream;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -142,6 +143,18 @@ public class OllamaAIProvider implements AIProvider {
     }
 
     @Override
+    public Mono<String> readImage(String mediaType, byte[] image) {
+        ObjectNode body = JSON.createObjectNode().put("model", model).put("stream", false);
+        body.putArray("messages")
+                .addObject()
+                .put("role", "user")
+                .put("content", AttachmentReader.IMAGE_INSTRUCTIONS)
+                .putArray("images")
+                .add(Base64.getEncoder().encodeToString(image));
+        return completeChat(body, 0);
+    }
+
+    @Override
     public Mono<String> searchWeb(WebSearchQuery query) {
         return search.search(query);
     }
@@ -217,8 +230,13 @@ public class OllamaAIProvider implements AIProvider {
                 request.putObject("options")
                         .put("temperature", requestTemperature)
                         .put("num_ctx", limits.window());
-        if (limits.reply() > 0)
-            options.put("num_predict", limits.forInput(chatTextTokens(body.toString())).reply());
+        if (limits.reply() > 0) {
+            int input =
+                    body.at("/messages/0/images").isArray()
+                            ? limits.input()
+                            : chatTextTokens(body.toString());
+            options.put("num_predict", limits.forInput(input).reply());
+        }
         return healthClient.post().uri("/api/chat").bodyValue(request).retrieve();
     }
 

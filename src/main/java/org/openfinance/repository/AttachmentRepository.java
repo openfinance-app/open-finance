@@ -3,8 +3,10 @@ package org.openfinance.repository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.openfinance.dto.AttachmentSummary;
 import org.openfinance.entity.Attachment;
 import org.openfinance.entity.EntityType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -25,6 +27,20 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
+    /** Select metadata only, without allocating every encrypted file in the list. */
+    @Query(
+            """
+            SELECT new org.openfinance.dto.AttachmentSummary(a.id, a.fileName, a.fileType, a.fileSize, a.description)
+            FROM Attachment a WHERE a.userId = :owner AND a.entityType = :type AND a.entityId = :entity
+              AND (:file IS NULL OR a.id = :file)
+            ORDER BY a.id DESC
+            """)
+    List<AttachmentSummary> summaries(
+            @Param("owner") Long owner,
+            @Param("type") EntityType type,
+            @Param("entity") Long entity,
+            @Param("file") Long file,
+            Pageable page);
 
     void deleteByUserIdAndEntityTypeAndEntityId(Long userId, EntityType type, Long entityId);
 

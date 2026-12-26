@@ -36,10 +36,11 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
+import { AIEditReview } from '@/components/transactions/AIEditReview';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { LinkedOperationHint } from '@/components/transactions/LinkedOperationHint';
 import { groupByDate } from '@/utils/date';
-import type { Transaction } from '@/types/transaction';
+import type { PendingTransactionEdit, Transaction } from '@/types/transaction';
 import type { PaymentMethod } from '@/types/transaction';
 import type { Payee } from '@/types/payee';
 import type { Account } from '@/types/account';
@@ -52,6 +53,8 @@ import { SplitPaymentLink } from './SplitPaymentLink';
 
 interface TransactionListProps {
   transactions: Transaction[];
+  pendingEdits?: ReadonlyMap<number, PendingTransactionEdit>;
+  showEdits?: boolean;
   onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
   highlightedId?: number | null;
@@ -241,6 +244,8 @@ function PaymentMethodPill({ method, label }: { method: PaymentMethod; label: st
 // Single transaction item component
 function TransactionItem({
   transaction,
+  pendingEdit,
+  showEdits,
   onEdit,
   onDelete,
   isTransferSource,
@@ -255,6 +260,8 @@ function TransactionItem({
   onFilterByAccount,
 }: {
   transaction: Transaction;
+  pendingEdit?: PendingTransactionEdit;
+  showEdits?: boolean;
   onEdit: (t: Transaction) => void;
   onDelete: (t: Transaction) => void;
   isTransferSource?: boolean;
@@ -318,7 +325,7 @@ function TransactionItem({
       id={`transaction-${transaction.id}`}
       className={cn(
         'selection-item record-card grid grid-cols-[auto_minmax(0,1fr)] min-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 p-4 bg-surface rounded-[10px] border border-border hover:bg-surface-elevated hover:border-border-strong transition-all duration-300 group relative',
-        transaction.bankReviewPending && 'bg-primary/5 border-primary/30',
+        (transaction.bankReviewPending || pendingEdit) && 'bg-primary/5 border-primary/30',
         isHighlighted &&
           'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/5 shadow-plate-lift scale-[1.02] z-30',
         onViewDetail && 'cursor-pointer'
@@ -388,6 +395,7 @@ function TransactionItem({
             />
           </p>
           {transaction.bankReviewPending && <BankSyncBadge />}
+          {pendingEdit && !showEdits && <Badge variant="info">{tl('aiReview.badge')}</Badge>}
           {isFutureDate(transaction.date, today) && (
             <Badge
               variant="warning"
@@ -593,12 +601,17 @@ function TransactionItem({
           ]}
         />
       </div>
+      {pendingEdit && showEdits && (
+        <AIEditReview key={pendingEdit.id} edit={pendingEdit} currency={transaction.currency} />
+      )}
     </div>
   );
 }
 
 export function TransactionList({
   transactions,
+  pendingEdits,
+  showEdits,
   onEdit,
   onDelete,
   highlightedId,
@@ -670,6 +683,8 @@ export function TransactionList({
                       >
                         <TransactionItem
                           transaction={sourceTx}
+                          pendingEdit={pendingEdits?.get(sourceTx.id)}
+                          showEdits={showEdits}
                           onEdit={onEdit}
                           onDelete={onDelete}
                           isTransferSource
@@ -684,6 +699,8 @@ export function TransactionList({
                         <div className="mt-2">
                           <TransactionItem
                             transaction={destTx}
+                            pendingEdit={pendingEdits?.get(destTx.id)}
+                            showEdits={showEdits}
                             onEdit={onEdit}
                             onDelete={onDelete}
                             isTransferDest
@@ -711,6 +728,8 @@ export function TransactionList({
                   >
                     <TransactionItem
                       transaction={transaction}
+                      pendingEdit={pendingEdits?.get(transaction.id)}
+                      showEdits={showEdits}
                       onEdit={onEdit}
                       onDelete={onDelete}
                       isHighlighted={highlightedId === transaction.id}

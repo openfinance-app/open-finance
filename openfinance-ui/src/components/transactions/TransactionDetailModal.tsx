@@ -22,6 +22,7 @@ import { ArrowUpRight, ArrowDownLeft, ArrowRightLeft, Paperclip, Scissors } from
 import { DetailPanel, detailTitleClass, DetailFooter } from '@/components/ui/DetailPanel';
 import { Badge } from '@/components/ui/Badge';
 import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
+import { AIEditReview } from '@/components/transactions/AIEditReview';
 import { ConfirmBankSync } from '@/components/bank/ConfirmBankSync';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
@@ -32,12 +33,13 @@ import { SplitDetail } from './SplitDetail';
 import { SplitPaymentLink } from './SplitPaymentLink';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { cn } from '@/lib/utils';
-import type { Transaction } from '@/types/transaction';
+import type { PendingTransactionEdit, Transaction } from '@/types/transaction';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface TransactionDetailModalProps {
   transaction: Transaction;
+  pendingEdit?: PendingTransactionEdit;
   onClose: () => void;
   onEdit?: (transaction: Transaction) => void;
   onDelete?: (transaction: Transaction) => void;
@@ -79,6 +81,7 @@ const TYPE_CONFIG = {
 
 export function TransactionDetailModal({
   transaction,
+  pendingEdit,
   onClose: onClosed,
   onEdit,
   onDelete,
@@ -203,6 +206,11 @@ export function TransactionDetailModal({
           </div>
         </div>
 
+        {pendingEdit && (
+          <div className="mb-5">
+            <AIEditReview key={pendingEdit.id} edit={pendingEdit} currency={transaction.currency} />
+          </div>
+        )}
         {transaction.bankReviewPending && (
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <p className="flex-[1_1_15rem] text-sm text-text-secondary">{t('bankReview.hint')}</p>

@@ -40,6 +40,9 @@ public class TransactionResponse {
     /** Automatically posted from bank sync and awaiting optional user review. */
     private boolean bankReviewPending;
 
+    /** A separate proposal awaits review. The values in this response are still posted values. */
+    private boolean aiReviewPending;
+
     /** ID of the account this transaction belongs to. */
     private Long accountId;
 

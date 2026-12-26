@@ -128,6 +128,7 @@ export interface TransactionSplitResponse extends SplitPosting {
 export interface Transaction {
   bankSynced?: boolean;
   bankReviewPending?: boolean;
+  aiReviewPending?: boolean;
   exactValues?: Record<string, string>;
   id: number;
   userId: number;
@@ -290,9 +291,30 @@ export interface InvestmentQuote {
   source: string;
 }
 
+export interface PendingTransactionEdit {
+  id: number;
+  transactionId: number;
+  stale: boolean;
+  changes: {
+    field:
+      | 'description'
+      | 'payee'
+      | 'notes'
+      | 'tags'
+      | 'category'
+      | 'isReconciled'
+      | 'amount'
+      | 'date'
+      | 'paymentMethod';
+    before: string;
+    after: string;
+  }[];
+}
+
 export interface TransactionFilters {
   bankSynced?: boolean;
   bankReviewPending?: boolean;
+  aiReviewPending?: boolean;
   recordId?: number;
   includeSubcategories?: boolean;
   payeeExact?: boolean;

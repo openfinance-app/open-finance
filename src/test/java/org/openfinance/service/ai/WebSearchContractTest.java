@@ -31,6 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.openfinance.config.AIProviderConfig;
 import org.openfinance.dto.AIDto;
+import org.openfinance.service.TransactionEditService;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
@@ -463,7 +464,13 @@ class WebSearchContractTest {
         AIRequestLimits limits = new AIRequestLimits();
         LedgerChatAgent agent =
                 new LedgerChatAgent(
-                        provider, new AIContextBudget(provider, JSON), ledger, JSON, limits);
+                        provider,
+                        new AIContextBudget(provider, JSON),
+                        ledger,
+                        JSON,
+                        limits,
+                        mock(TransactionEditService.class),
+                        mock(AttachmentReader.class));
         AIDto.Message result =
                 agent.answer(
                         777L,

@@ -72,6 +72,8 @@ public class TransactionSearchCriteria {
     /** Restrict results to bank postings still awaiting review. */
     private Boolean bankReviewPending;
 
+    private Boolean aiReviewPending;
+
     /**
      * Filter by specific category ID.
      *
@@ -211,6 +213,7 @@ public class TransactionSearchCriteria {
                 || importSessionId != null
                 || Boolean.TRUE.equals(bankSynced)
                 || Boolean.TRUE.equals(bankReviewPending)
+                || Boolean.TRUE.equals(aiReviewPending)
                 || categoryId != null
                 || type != null
                 || Boolean.TRUE.equals(excludeTransfers)

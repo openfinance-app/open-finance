@@ -38,6 +38,11 @@ public interface AIProvider {
      */
     Mono<String> sendPrompt(String prompt, String context);
 
+    /** A single document image, with no conversation, ledger, or callable tools. */
+    default Mono<String> readImage(String mediaType, byte[] image) {
+        return Mono.error(new AIProviderException(getProviderName(), "Image reading unavailable"));
+    }
+
     /** Looks up a free-text query through the configured search provider. */
     default Mono<String> searchWeb(WebSearchQuery query) {
         return Mono.error(new AIProviderException(getProviderName(), "Public search unavailable"));

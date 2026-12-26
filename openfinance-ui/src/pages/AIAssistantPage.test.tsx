@@ -24,9 +24,6 @@ vi.mock('@/hooks/useAIChat', () => ({
     isPending: mockSendPending,
   }),
 }));
-vi.mock('@/components/ai/ChatMessage', () => ({
-  default: ({ message }: any) => <div data-testid="chat-message">{message?.content}</div>,
-}));
 vi.mock('@/components/ai/ChatInput', () => ({
   default: ({ onSubmit, isLoading }: any) => (
     <div>
@@ -114,6 +111,42 @@ describe('AIAssistantPage', () => {
     renderWithProviders(<AIAssistantPage />);
     await user.click(screen.getByTestId('prompt-1'));
     // Prompt should be sent or populated
+  });
+
+  it('resumes edit permission on the original turn without repeating the question', async () => {
+    mockOllamaAvailable = true;
+    const answer = { conversation_id: '57', timestamp: '2026-03-19T10:00:00Z' };
+    mockSendMessage
+      .mockResolvedValueOnce({
+        ...answer,
+        response: 'Allow this suggestion?',
+        edit_review: {
+          id: 'preview-3',
+          transaction: {
+            transactionId: 56,
+            description: 'Train',
+            date: '2026-03-01',
+            amount: '26',
+            currency: 'EUR',
+            changes: [{ field: 'notes', before: '', after: 'Ticket code' }],
+          },
+        },
+      })
+      .mockResolvedValueOnce({ ...answer, response: 'No edits made.' });
+    const user = userEvent.setup();
+    renderWithProviders(<AIAssistantPage />);
+    await user.click(screen.getByRole('button', { name: 'Prompt' }));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(await screen.findByRole('button', { name: 'Skip' }));
+    expect(mockSendMessage).toHaveBeenLastCalledWith({
+      question: 'What is my spending?',
+      conversation_id: '57',
+      include_full_context: true,
+      edit_decision: { id: 'preview-3', scope: 'skip' },
+    });
+    expect(await screen.findByText('No edits made.')).toBeVisible();
+    expect(screen.getAllByText('What is my spending?')).toHaveLength(1);
+    expect(screen.queryByText('Ticket code')).toBeNull();
   });
 
   it('shows unavailable state with health error', () => {

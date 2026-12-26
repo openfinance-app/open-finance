@@ -374,6 +374,8 @@ export const transactionHandlers = [
     ])
   ),
 
+  http.get(`${API_BASE_URL}/transactions/ai-edits`, () => HttpResponse.json([])),
+
   // Get transaction by ID
   http.get(`${API_BASE_URL}/transactions/:id`, ({ params }) => {
     const transaction = mockTransactions.content.find(t => t.id === Number(params.id));

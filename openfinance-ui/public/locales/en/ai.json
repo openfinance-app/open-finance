@@ -1,4 +1,9 @@
 {
+  "editReview": {
+    "title": "Review transaction suggestion",
+    "scope": "“Accept for this question” also allows further suggestions in this answer. “Skip” stops edits for this question.",
+    "closed": "This edit request has closed or the transaction has changed. Ask again for a new preview."
+  },
   "searchReview": {
     "closed": "This search review has closed. Ask again if you still need the information.",
     "terms": "Search terms",
@@ -19,7 +24,7 @@
   },
   "welcome": {
     "title": "Welcome to Your AI Financial Advisor",
-    "description": "I can help you analyze your spending, create budgets, optimize investments, and provide personalized financial advice based on your actual financial data."
+    "description": "I can help you analyze your spending, check a receipt or suggest a transaction edit for your review. When I read an attachment, the configured AI provider receives its text or image."
   },
   "prompt": {
     "spending": "Analyze my spending",
@@ -82,7 +87,13 @@
     "hiddenTitle": "Conversation {{id}}"
   },
   "contentHidden": "Chat content is hidden while amounts are hidden.",
+  "reviewEdits": "Review suggested edits in Transactions",
   "activity": {
+    "editStatus": {
+      "running": "Preparing suggestion",
+      "done": "Submitted for review",
+      "reused": "Already submitted"
+    },
     "title": "Answer activity",
     "thinking": "Considering your question",
     "review": "Checking the evidence",
@@ -101,6 +112,8 @@
       "recurring_bills": "Recurring schedules",
       "financial_history": "Financial history",
       "web_search": "Web search",
+      "edit_transaction": "Transaction edit",
+      "read_attachments": "Attachments",
       "property_portfolio": "Property and portfolio"
     },
     "status": {
@@ -108,7 +121,9 @@
       "done": "Read",
       "unavailable": "Unavailable",
       "reused": "Already read",
-      "interrupted": "Interrupted"
+      "interrupted": "Interrupted",
+      "pending": "Waiting for permission",
+      "skipped": "Skipped"
     }
   },
   "copy": "Copy",

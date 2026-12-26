@@ -61,7 +61,8 @@
     "excludeTransfers": "Transfers excluded",
     "bankSynced": "Synced from a bank",
     "includeSubcategories": "Include subcategories",
-    "bankReviewPending": "Bank transactions to confirm"
+    "bankReviewPending": "Bank transactions to confirm",
+    "aiReviewPending": "Pending AI edits"
   },
   "loadError": "Failed to load transactions. Please try again later.",
   "empty": {
@@ -455,6 +456,24 @@
     "tooLong": "Use up to 50 characters per tag.",
     "remove": "Remove tag {{tag}}",
     "limit": "Maximum {{count}} tags reached"
+  },
+  "aiReview": {
+    "title": "Suggested transaction edit",
+    "badge": "AI edit pending",
+    "pending_one": "{{count}} suggested edit awaits review",
+    "pending_other": "{{count}} suggested edits await review",
+    "hint": "Your transactions and balances stay the same until you approve.",
+    "review": "Review edits",
+    "hidden": "Show amounts to review this suggestion.",
+    "stale": "The transaction or category changed after this suggestion. Discard it and request a new edit.",
+    "before": "Original",
+    "after": "Proposed",
+    "approve": "Approve edit",
+    "discard": "Discard suggestion",
+    "error": "Could not save your decision. Try again.",
+    "loadError": "Could not load suggested edits.",
+    "empty": "No pending edits in this view",
+    "noMatch": "No transactions matching these filters need an edit review."
   },
   "bankReview": {
     "hint": "Already in your ledger. Confirming clears the badge and leaves your balance and reconciliation unchanged.",

@@ -4,12 +4,14 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -48,7 +50,35 @@ public class AIDto {
     public record CompletedSearch(String proposal, String query, String evidence, String status) {}
 
     @JsonIgnoreProperties("answered")
-    public record SearchContext(String proposal, List<CompletedSearch> completed) {}
+    public record SearchContext(
+            String proposal,
+            List<CompletedSearch> completed,
+            int scopeStart,
+            boolean reviewFollowUps,
+            boolean skipped) {}
+
+    /** Only the comparison and its one-use decision ID are sent to the chat client. */
+    public record EditReview(UUID id, TransactionEdit.Preview transaction) {}
+
+    public enum EditScope {
+        @JsonProperty("once")
+        ONCE,
+        @JsonProperty("session")
+        SESSION,
+        @JsonProperty("skip")
+        SKIP
+    }
+
+    public record EditDecision(@NotNull UUID id, @NotNull EditScope scope) {}
+
+    /**
+     * Saved with the current question only. The client cannot supply tool arguments on approval.
+     */
+    public record EditContext(
+            JsonNode arguments,
+            EditScope permission,
+            List<TransactionEdit> submitted,
+            Set<Long> seenTransactions) {}
 
     public enum SearchScope {
         @JsonProperty("once")
@@ -93,9 +123,15 @@ public class AIDto {
         @JsonProperty("search_decision")
         private SearchDecision searchDecision;
 
+        @Valid
+        @JsonProperty("edit_decision")
+        private EditDecision editDecision;
+
         @JsonIgnore private boolean reviewWebSearches;
         @JsonIgnore private List<Activity> priorActivity;
         @JsonIgnore private SearchContext searchContext;
+        @JsonIgnore private EditReview pendingEdit;
+        @JsonIgnore private EditContext editContext;
     }
 
     /** Response DTO containing AI assistant's reply. */
@@ -117,6 +153,10 @@ public class AIDto {
         @JsonProperty("search_review")
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private SearchReview searchReview;
+
+        @JsonProperty("edit_review")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private EditReview editReview;
 
         /** Conversation ID for this exchange. */
         @JsonProperty("conversation_id")
@@ -206,6 +246,13 @@ public class AIDto {
         @JsonProperty("search_review")
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private SearchReview searchReview;
+
+        @JsonProperty("edit_review")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private EditReview editReview;
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private EditContext editContext;
 
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private SearchContext searchContext;

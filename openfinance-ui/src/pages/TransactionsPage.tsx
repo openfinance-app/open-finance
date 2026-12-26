@@ -17,7 +17,7 @@ import { apiErrorMessage } from '@/utils/api-error';
  */
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { Plus } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
@@ -48,6 +48,7 @@ import {
   useCategories,
 } from '@/hooks/useTransactions';
 import { useAccounts } from '@/hooks/useAccounts';
+import { usePendingTransactionEdits } from '@/hooks/useTransactionEdits';
 import type {
   Transaction,
   TransactionRequest,
@@ -74,6 +75,7 @@ const DEEP_LINK_FILTER_KEYS = [
   'excludeTransfers',
   'bankSynced',
   'bankReviewPending',
+  'aiReviewPending',
   'dateFrom',
   'dateTo',
 ];
@@ -144,6 +146,7 @@ export default function TransactionsPage() {
       excludeTransfers: searchParams.get('excludeTransfers') === 'true' || undefined,
       bankSynced: searchParams.get('bankSynced') === 'true' || undefined,
       bankReviewPending: searchParams.get('bankReviewPending') === 'true' || undefined,
+      aiReviewPending: searchParams.get('aiReviewPending') === 'true' || undefined,
       dateFrom: dateFromFilter,
       dateTo: dateToFilter,
     },
@@ -151,7 +154,9 @@ export default function TransactionsPage() {
   );
   const [showFilters, setShowFilters] = useViewState(
     'showFilters',
-    hasFormFilters && searchParams.get('bankReviewPending') !== 'true',
+    hasFormFilters &&
+      searchParams.get('bankReviewPending') !== 'true' &&
+      searchParams.get('aiReviewPending') !== 'true',
     hasLinkedFilters
   );
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -167,6 +172,7 @@ export default function TransactionsPage() {
   const detailId = detail?.id ?? null;
   const linkedTransactionTrigger = useRef<HTMLElement | null>(null);
   const listQuery = useTransactions(filters);
+  const pendingEdits = usePendingTransactionEdits();
   const { data: transactionsPage, isLoading, error } = listQuery;
   const summaryQuery = useTransactionSummary(filters);
   const reads = listQueries(listQuery, summaryQuery);
@@ -405,6 +411,27 @@ export default function TransactionsPage() {
       {highlightError && <QueryError message={t('loadError')} onRetry={retryDetail} />}
 
       <PendingBankReviews />
+      {pendingEdits.isError && (
+        <QueryError message={t('aiReview.loadError')} onRetry={() => void pendingEdits.refetch()} />
+      )}
+      {!!pendingEdits.data?.size && !filters.aiReviewPending && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-primary/30 bg-primary/5 px-4 py-3">
+          <Sparkles aria-hidden className="size-5 text-primary-strong" />
+          <div className="min-w-0 flex-[1_1_15rem]">
+            <p className="font-medium text-text-primary">
+              {t('aiReview.pending', { count: pendingEdits.data.size })}
+            </p>
+            <p className="text-sm text-text-secondary">{t('aiReview.hint')}</p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => handleFiltersChange({ aiReviewPending: true })}
+          >
+            {t('aiReview.review')}
+          </Button>
+        </div>
+      )}
       {/* Filters */}
       {showFilters ? (
         <div id="transaction-filters" className="mb-6">
@@ -441,48 +468,65 @@ export default function TransactionsPage() {
       )}
 
       {/* Empty State */}
-      {!error && !isLoading && transactions.length === 0 && filters.bankReviewPending && (
+      {!error && !isLoading && transactions.length === 0 && filters.aiReviewPending && (
         <EmptyState
-          title={t('bankReview.empty')}
-          description={t('bankReview.complete')}
+          title={t('aiReview.empty')}
+          description={t('aiReview.noMatch')}
           action={{ label: t('bankReview.showAll'), onClick: () => handleFiltersChange({}) }}
         />
       )}
-      {!error && !isLoading && transactions.length === 0 && !filters.bankReviewPending && (
-        <EmptyState
-          title={t('empty.noResults')}
-          description={
-            filters.keyword
-              ? t('empty.noKeywordMatch')
-              : Object.entries(filters).some(
-                    ([k, v]) =>
-                      !['page', 'size', 'sort'].includes(k) &&
-                      v !== undefined &&
-                      v !== null &&
-                      v !== ''
-                  )
-                ? t('empty.noMatch')
-                : t('empty.noTransactions')
-          }
-          action={
-            !Object.entries(filters).some(
-              ([k, v]) =>
-                !['page', 'size', 'sort'].includes(k) && v !== undefined && v !== null && v !== ''
-            )
-              ? {
-                  label: t('empty.addCta'),
-                  onClick: handleCreate,
-                }
-              : undefined
-          }
-        />
-      )}
+      {!error &&
+        !isLoading &&
+        transactions.length === 0 &&
+        !filters.aiReviewPending &&
+        filters.bankReviewPending && (
+          <EmptyState
+            title={t('bankReview.empty')}
+            description={t('bankReview.complete')}
+            action={{ label: t('bankReview.showAll'), onClick: () => handleFiltersChange({}) }}
+          />
+        )}
+      {!error &&
+        !isLoading &&
+        transactions.length === 0 &&
+        !filters.bankReviewPending &&
+        !filters.aiReviewPending && (
+          <EmptyState
+            title={t('empty.noResults')}
+            description={
+              filters.keyword
+                ? t('empty.noKeywordMatch')
+                : Object.entries(filters).some(
+                      ([k, v]) =>
+                        !['page', 'size', 'sort'].includes(k) &&
+                        v !== undefined &&
+                        v !== null &&
+                        v !== ''
+                    )
+                  ? t('empty.noMatch')
+                  : t('empty.noTransactions')
+            }
+            action={
+              !Object.entries(filters).some(
+                ([k, v]) =>
+                  !['page', 'size', 'sort'].includes(k) && v !== undefined && v !== null && v !== ''
+              )
+                ? {
+                    label: t('empty.addCta'),
+                    onClick: handleCreate,
+                  }
+                : undefined
+            }
+          />
+        )}
 
       {/* Transactions List */}
       {!error && !isLoading && transactions.length > 0 && (
         <>
           <TransactionList
             transactions={transactions}
+            pendingEdits={pendingEdits.data}
+            showEdits={filters.aiReviewPending}
             onEdit={handleEdit}
             onDelete={handleDelete}
             highlightedId={highlightId}
@@ -563,6 +607,7 @@ export default function TransactionsPage() {
         <TransactionDetailModal
           key={detailTransaction.id}
           transaction={detailTransaction}
+          pendingEdit={pendingEdits.data?.get(detailTransaction.id)}
           fromSplitLink={detail?.fromSplitLink}
           onViewLinkedTransaction={viewLinkedTransaction}
           onClose={closeDetail}

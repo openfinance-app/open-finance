@@ -61,7 +61,8 @@
     "excludeTransfers": "Virements exclus",
     "bankSynced": "Synchronisées avec la banque",
     "includeSubcategories": "Inclure les sous-catégories",
-    "bankReviewPending": "Opérations bancaires à confirmer"
+    "bankReviewPending": "Opérations bancaires à confirmer",
+    "aiReviewPending": "Modifications de l’IA à examiner"
   },
   "loadError": "Impossible de charger les transactions. Veuillez réessayer ultérieurement.",
   "empty": {
@@ -455,6 +456,24 @@
     "tooLong": "Utilisez au maximum 50 caractères par étiquette.",
     "remove": "Supprimer l’étiquette {{tag}}",
     "limit": "Limite de {{count}} étiquettes atteinte"
+  },
+  "aiReview": {
+    "title": "Modification proposée de l’opération",
+    "badge": "Proposition de l’IA",
+    "pending_one": "{{count}} modification proposée à examiner",
+    "pending_other": "{{count}} modifications proposées à examiner",
+    "hint": "Vos opérations et vos soldes restent inchangés jusqu’à votre approbation.",
+    "review": "Examiner les modifications",
+    "hidden": "Affichez les montants pour examiner cette proposition.",
+    "stale": "L’opération ou la catégorie a changé depuis cette proposition. Écartez-la et demandez une nouvelle modification.",
+    "before": "Valeur initiale",
+    "after": "Valeur proposée",
+    "approve": "Approuver la modification",
+    "discard": "Écarter la proposition",
+    "error": "Impossible d’enregistrer votre décision. Réessayez.",
+    "loadError": "Impossible de charger les modifications proposées.",
+    "empty": "Aucune modification à examiner dans cette vue",
+    "noMatch": "Aucune opération correspondant à ces filtres ne comporte de modification à examiner."
   },
   "bankReview": {
     "hint": "Déjà ajoutée au registre. La confirmation retire le badge sans modifier le solde ni le rapprochement.",

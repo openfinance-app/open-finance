@@ -3,6 +3,7 @@ package org.openfinance.repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
 import org.springframework.data.domain.Page;
@@ -42,6 +43,9 @@ import org.springframework.stereotype.Repository;
 public interface TransactionRepository
         extends JpaRepository<Transaction, Long>, JpaSpecificationExecutor<Transaction> {
     List<Transaction> findByUserIdAndPayeeId(Long userId, Long payeeId);
+
+    @Query("SELECT e.transactionId FROM PendingTransactionEdit e WHERE e.userId = :owner")
+    Set<Long> pendingEditTransactionIds(@Param("owner") Long owner);
 
     List<Transaction> findByUserIdAndIdInAndBankReviewPendingTrueAndIsDeletedFalse(
             Long userId, List<Long> ids);

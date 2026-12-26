@@ -11,6 +11,9 @@
  * @since Sprint 11 - AI Assistant Integration
  */
 import { Button } from '@/components/ui/Button';
+import { Link } from 'react-router';
+import { ROUTES } from '@/constants/routes';
+import { hasProposedEdit } from '@/services/chat-activity';
 import React from 'react';
 import { useVisibility } from '@/context/VisibilityContext';
 import { useTranslation } from 'react-i18next';
@@ -18,15 +21,25 @@ import { COPY_FEEDBACK_RESET_MS } from '@/constants/timing';
 import { ChatMarkdown } from '@/components/ai/ChatMarkdown';
 import { ChatActivity } from '@/components/ai/ChatActivity';
 import { Bot, User, Copy, Check } from 'lucide-react';
-import type { Message, SearchDecision, SearchReview } from '@/types/ai';
+import type {
+  ChatDecision,
+  EditDecision,
+  EditReview,
+  Message,
+  SearchDecision,
+  SearchReview,
+} from '@/types/ai';
+import { TransactionEditComparison } from '@/components/transactions/TransactionEditComparison';
+import { formatExactNumber } from '@/utils/format';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { displayedChatMarkdown } from '@/components/ai/chat-amounts';
 
 interface ChatMessageProps {
   message: Message;
   isStreaming?: boolean;
-  onSearchDecision?: (decision: SearchDecision) => void;
+  onDecision?: (decision: ChatDecision) => void;
   onSearchEdit?: (review: SearchReview) => void;
+  onReviewEdits?: () => void;
   busy?: boolean;
 }
 
@@ -36,8 +49,9 @@ interface ChatMessageProps {
 export const ChatMessage = React.memo(function ChatMessage({
   message,
   isStreaming = false,
-  onSearchDecision,
+  onDecision,
   onSearchEdit,
+  onReviewEdits,
   busy = false,
 }: ChatMessageProps) {
   const [copied, setCopied] = React.useState(false);
@@ -54,8 +68,13 @@ export const ChatMessage = React.memo(function ChatMessage({
     setTimeout(() => setCopied(false), COPY_FEEDBACK_RESET_MS);
   };
 
-  if (busy && message.search_review && onSearchDecision) return null;
+  const needsDecision = !!(message.search_review || message.edit_review);
+  if (busy && needsDecision && onDecision) return null;
 
+  const activity =
+    message.edit_review && !onDecision
+      ? message.activity?.filter(step => step.status !== 'pending')
+      : message.activity;
   const formattedTime = time(message.timestamp);
 
   return (
@@ -80,9 +99,7 @@ export const ChatMessage = React.memo(function ChatMessage({
             isUser ? 'bg-primary/10 text-text-primary' : 'bg-surface-elevated text-text-primary'
           }`}
         >
-          {!isUser && isAmountsVisible && !!message.activity?.length && (
-            <ChatActivity steps={message.activity} />
-          )}
+          {!isUser && isAmountsVisible && !!activity?.length && <ChatActivity steps={activity} />}
           {/* Message text */}
           {!isAmountsVisible ? (
             <p>{t('contentHidden')}</p>
@@ -95,20 +112,24 @@ export const ChatMessage = React.memo(function ChatMessage({
             >
               <ChatMarkdown
                 content={
-                  message.search_review && !onSearchDecision
-                    ? t('searchReview.closed')
+                  needsDecision && !onDecision
+                    ? t(message.edit_review ? 'editReview.closed' : 'searchReview.closed')
                     : message.content
                 }
                 valuations={message.valuations}
               />
 
-              {message.search_review && onSearchDecision && (
+              {message.search_review && onDecision && (
                 <SearchReviewForm
                   key={message.search_review.id}
                   review={message.search_review}
-                  onDecision={onSearchDecision}
+                  onDecision={onDecision}
                   onEdit={onSearchEdit}
                 />
+              )}
+
+              {message.edit_review && onDecision && (
+                <EditReviewForm review={message.edit_review} onDecision={onDecision} />
               )}
 
               {/* Streaming indicator */}
@@ -122,11 +143,21 @@ export const ChatMessage = React.memo(function ChatMessage({
             </div>
           )}
 
+          {!isUser && isAmountsVisible && hasProposedEdit(activity) && (
+            <Link
+              to={ROUTES.TRANSACTIONS + '?aiReviewPending=true'}
+              onClick={onReviewEdits}
+              className="text-link mt-2 inline-flex min-h-9 items-center text-sm font-medium"
+            >
+              {t('reviewEdits')}
+            </Link>
+          )}
+
           {/* Timestamp and actions */}
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-text-secondary">
             <span>{formattedTime}</span>
 
-            {isAmountsVisible && !isUser && !isStreaming && !message.search_review && (
+            {isAmountsVisible && !isUser && !isStreaming && !needsDecision && (
               <Button
                 type="button"
                 variant="ghost"
@@ -190,29 +221,80 @@ function SearchReviewForm({
           required
         />
       </label>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" type="submit" disabled={!query}>
-          {t('searchReview.acceptOnce')}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          type="button"
-          disabled={!query}
-          onClick={() => onDecision({ id: review.id, query, scope: 'session' })}
-        >
-          {t('searchReview.acceptQuestion')}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          type="button"
-          onClick={() => onDecision({ id: review.id, query: null })}
-        >
-          {t('searchReview.skip')}
-        </Button>
-      </div>
+      <ReviewButtons
+        disabled={!query}
+        onAcceptQuestion={() => onDecision({ id: review.id, query, scope: 'session' })}
+        onSkip={() => onDecision({ id: review.id, query: null })}
+      />
     </form>
+  );
+}
+
+function EditReviewForm({
+  review,
+  onDecision,
+}: {
+  review: EditReview;
+  onDecision: (decision: EditDecision) => void;
+}) {
+  const { t } = useTranslation('ai');
+  const { date } = useDateFormatter();
+  const { transaction } = review;
+  return (
+    <form
+      aria-label={t('editReview.title')}
+      className="not-prose @container/review mt-3 text-sm"
+      onSubmit={event => {
+        event.preventDefault();
+        onDecision({ id: review.id, scope: 'once' });
+      }}
+    >
+      <div className="font-semibold">
+        <bdi>{transaction.description}</bdi>{' '}
+        <span className="text-text-secondary">#{transaction.transactionId}</span>
+      </div>
+      <p className="text-text-secondary tabular-nums">
+        {date(transaction.date)} · {formatExactNumber(transaction.amount)} {transaction.currency}
+      </p>
+      <TransactionEditComparison currency={transaction.currency} changes={transaction.changes} />
+      <p className="mb-3 text-xs text-text-secondary">{t('editReview.scope')}</p>
+      <ReviewButtons
+        onAcceptQuestion={() => onDecision({ id: review.id, scope: 'session' })}
+        onSkip={() => onDecision({ id: review.id, scope: 'skip' })}
+      />
+    </form>
+  );
+}
+
+function ReviewButtons({
+  disabled = false,
+  onAcceptQuestion,
+  onSkip,
+}: {
+  disabled?: boolean;
+  onAcceptQuestion: () => void;
+  onSkip: () => void;
+}) {
+  const { t } = useTranslation('ai');
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" type="submit" disabled={disabled}>
+        {t('searchReview.acceptOnce')}
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        type="button"
+        disabled={disabled}
+        className="h-auto min-h-8 whitespace-normal"
+        onClick={onAcceptQuestion}
+      >
+        {t('searchReview.acceptQuestion')}
+      </Button>
+      <Button variant="ghost" size="sm" type="button" onClick={onSkip}>
+        {t('searchReview.skip')}
+      </Button>
+    </div>
   );
 }
 

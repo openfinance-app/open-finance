@@ -360,12 +360,15 @@ public class DashboardService {
                         : categoryRepository.findAllByIds(categoryIds).stream()
                                 .collect(Collectors.toMap(Category::getId, Function.identity()));
 
+        Set<Long> pendingEdits = transactionRepository.pendingEditTransactionIds(userId);
         List<TransactionResponse> responses =
                 transactions.stream()
                         .map(
                                 transaction -> {
                                     TransactionResponse response =
                                             transactionMapper.toResponse(transaction);
+                                    response.setAiReviewPending(
+                                            pendingEdits.contains(transaction.getId()));
 
                                     // Fields already decrypted by JPA converter
                                     if (transaction.getDescription() != null

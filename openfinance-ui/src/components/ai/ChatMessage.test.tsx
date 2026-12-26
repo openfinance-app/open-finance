@@ -17,6 +17,26 @@ describe('ChatMessage', () => {
     timestamp: '2024-01-15T10:30:05Z',
   };
 
+  const pendingEdit: Message = {
+    ...assistantMessage,
+    content: 'Allow this suggestion?',
+    activity: [{ kind: 'tool', tool: 'edit_transaction', status: 'pending' }],
+    edit_review: {
+      id: 'preview-1',
+      transaction: {
+        transactionId: 95,
+        description: 'Harbour ferry',
+        date: '2026-03-19',
+        amount: '15.32',
+        currency: 'EUR',
+        changes: [
+          { field: 'notes', before: 'Old reference', after: 'New reference' },
+          { field: 'amount', before: '15.32', after: '17.96' },
+        ],
+      },
+    },
+  };
+
   beforeEach(() => {
     mockAuthentication();
     localStorage.removeItem('open_finance_amounts_visible');
@@ -26,13 +46,82 @@ describe('ChatMessage', () => {
     });
   });
 
+  it('previews the target and exact changes and sends only the decision ID and scope', () => {
+    const onDecision = vi.fn();
+    const { rerender } = render(<ChatMessage message={pendingEdit} onDecision={onDecision} />);
+    expect(screen.getByRole('form', { name: 'Review transaction suggestion' })).toBeVisible();
+    expect(screen.getByText('Harbour ferry')).toBeVisible();
+    expect(screen.getByText('#95')).toBeVisible();
+    expect(screen.getByText('Old reference')).toBeVisible();
+    expect(screen.getByText('New reference')).toBeVisible();
+    expect(screen.getByText('17.96 EUR')).toBeVisible();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByTitle('Copy to clipboard')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Answer activity' }));
+    expect(screen.getByText(/Waiting for permission/)).toBeVisible();
+    expect(onDecision).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept once' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept for this question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(onDecision.mock.calls).toEqual([
+      [{ id: 'preview-1', scope: 'once' }],
+      [{ id: 'preview-1', scope: 'session' }],
+      [{ id: 'preview-1', scope: 'skip' }],
+    ]);
+    rerender(<ChatMessage message={pendingEdit} onDecision={onDecision} busy />);
+    expect(screen.queryByRole('form')).toBeNull();
+    rerender(<ChatMessage message={pendingEdit} />);
+    expect(screen.getByText(/This edit request has closed/)).toBeVisible();
+    expect(screen.queryByText('New reference')).toBeNull();
+  });
+
+  it('hides transaction previews and permission buttons in privacy mode', () => {
+    localStorage.setItem('open_finance_amounts_visible', 'false');
+    try {
+      render(<ChatMessage message={pendingEdit} onDecision={vi.fn()} />);
+      expect(screen.queryByText('Harbour ferry')).toBeNull();
+      expect(screen.queryByText('New reference')).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
+    } finally {
+      localStorage.removeItem('open_finance_amounts_visible');
+    }
+  });
+
+  it('links completed suggestions to review and labels attachment reads', () => {
+    const onReviewEdits = vi.fn();
+    const message: Message = {
+      ...assistantMessage,
+      activity: [
+        { kind: 'tool', tool: 'read_attachments', status: 'done' },
+        { kind: 'tool', tool: 'edit_transaction', status: 'done' },
+      ],
+    };
+    const { rerender } = render(<ChatMessage message={message} onReviewEdits={onReviewEdits} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Answer activity' }));
+    expect(screen.getByText('Attachments')).toBeVisible();
+    expect(screen.getByText(/Submitted for review/)).toBeVisible();
+    const link = screen.getByRole('link', { name: 'Review suggested edits in Transactions' });
+    expect(link).toHaveAttribute('href', '/transactions?aiReviewPending=true');
+    fireEvent.click(link);
+    expect(onReviewEdits).toHaveBeenCalledTimes(1);
+    rerender(
+      <ChatMessage
+        message={{
+          ...message,
+          activity: [{ kind: 'tool', tool: 'edit_transaction', status: 'unavailable' }],
+        }}
+      />
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('submits only edited search terms on approval and allows skipping the lookup', () => {
     const onDecision = vi.fn();
     const message = {
       ...assistantMessage,
       search_review: { id: 'review-1', query: 'Saved lender rates' },
     };
-    render(<ChatMessage message={message} onSearchDecision={onDecision} />);
+    render(<ChatMessage message={message} onDecision={onDecision} />);
     const terms = screen.getByRole('textbox', { name: 'Search terms' });
     expect(terms).toHaveValue('Saved lender rates');
     expect(onDecision).not.toHaveBeenCalled();
@@ -62,7 +151,7 @@ describe('ChatMessage', () => {
       content: 'Review the starting terms.',
       search_review: { id: 'review', query: 'Current rates' },
     };
-    const { rerender } = render(<ChatMessage message={pending} onSearchDecision={vi.fn()} busy />);
+    const { rerender } = render(<ChatMessage message={pending} onDecision={vi.fn()} busy />);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByText(pending.content)).not.toBeInTheDocument();
     const answer: Message = {

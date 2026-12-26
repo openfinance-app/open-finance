@@ -140,21 +140,19 @@ public final class AgentTools {
         if (wire == Wire.OLLAMA && rounds.isEmpty()) addDirectReply(tools);
         for (LedgerQuery.Section section : LedgerQuery.Section.values()) {
             if (section == LedgerQuery.Section.NONE) continue;
-            ObjectNode tool = tools.addObject().put("type", "function");
-            ObjectNode function = wire == Wire.RESPONSES ? tool : tool.putObject("function");
-            function.put("name", section.toolName())
-                    .put("description", section.description())
-                    .set("parameters", parameters(section));
-            if (wire == Wire.RESPONSES) function.put("strict", false);
+            function(tools, wire, section.toolName(), section.description())
+                    .setAll(parameters(section));
         }
-        ObjectNode searchTool = tools.addObject().put("type", "function");
-        ObjectNode search = wire == Wire.RESPONSES ? searchTool : searchTool.putObject("function");
-        search.put("name", "web_search")
-                .put(
-                        "description",
-                        "Search the web for information and sources relevant to the user’s question.");
-        if (wire == Wire.RESPONSES) search.put("strict", false);
-        WebSearchQuery.schema(search.putObject("parameters"));
+        WebSearchQuery.schema(
+                function(
+                        tools,
+                        wire,
+                        "web_search",
+                        "Search the web for information and sources relevant to the user’s question."));
+        EditTransactionTool.schema(
+                function(tools, wire, EditTransactionTool.NAME, EditTransactionTool.DESCRIPTION));
+        AttachmentQuery.schema(
+                function(tools, wire, AttachmentQuery.NAME, AttachmentQuery.DESCRIPTION));
         ArrayNode messages =
                 JSON.valueToTree(wire == Wire.RESPONSES ? chat.turns() : chat.messages());
         body.set(wire == Wire.RESPONSES ? "input" : "messages", messages);
@@ -214,6 +212,16 @@ public final class AgentTools {
             }
             remaining = allowance - tokens.applyAsInt(body.toString()) - 128;
         }
+        if (remaining < 512) {
+            // The chat policy still explains how to use the tools. Prefer the actual records
+            // over repeating those instructions in every function declaration.
+            for (JsonNode tool : tools) {
+                ObjectNode function =
+                        (ObjectNode) (wire == Wire.RESPONSES ? tool : tool.path("function"));
+                function.remove("description");
+            }
+            remaining = allowance - tokens.applyAsInt(body.toString()) - 128;
+        }
         if (remaining < 0) return false;
         int[] sizes = new int[results.size()];
         for (int i = 0; i < results.size(); i++) sizes[i] = encodedCost(results.get(i), tokens);
@@ -233,6 +241,15 @@ public final class AgentTools {
             remaining -= encodedCost(result, tokens);
         }
         return true;
+    }
+
+    private static ObjectNode function(
+            ArrayNode tools, Wire wire, String name, String description) {
+        ObjectNode item = tools.addObject().put("type", "function");
+        ObjectNode function = wire == Wire.RESPONSES ? item : item.putObject("function");
+        function.put("name", name).put("description", description);
+        if (wire == Wire.RESPONSES) function.put("strict", false);
+        return function.putObject("parameters");
     }
 
     // Some Ollama templates require a function on the first turn, even for ordinary conversation.

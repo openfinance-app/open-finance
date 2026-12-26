@@ -15,9 +15,9 @@ import { useAuthContext } from '@/context/AuthContext';
 import ChatMessage from '@/components/ai/ChatMessage';
 import { ChatActivityError } from '@/services/chat-activity';
 import { ChatActivity } from '@/components/ai/ChatActivity';
-import { closeSearchReview } from '@/components/ai/search-review';
+import { closeToolReview, decisionPayload } from '@/components/ai/tool-review';
 import ChatInput from '@/components/ai/ChatInput';
-import type { Message, SearchDecision, SearchReview } from '@/types/ai';
+import type { Message, ChatDecision, SearchReview } from '@/types/ai';
 
 interface AdvisorProps {
   dock?: HTMLElement | null;
@@ -92,7 +92,7 @@ function FloatingAIChatSession({ selectionKey, dock }: AdvisorProps & { selectio
   ]);
 
   const handleSendMessage = useCallback(
-    async (decision?: SearchDecision) => {
+    async (decision?: ChatDecision) => {
       const question = decision ? messages.at(-2)?.content : inputValue.trim();
       if (!question || sendMessage.isPending || isLoadingConversation || conversationError) return;
       const requestGeneration = generation.current;
@@ -113,7 +113,7 @@ function FloatingAIChatSession({ selectionKey, dock }: AdvisorProps & { selectio
           question: userMessage.content,
           conversation_id: conversationId,
           include_full_context: true,
-          ...(decision && { search_decision: decision }),
+          ...decisionPayload(decision),
         });
 
         if (generation.current !== requestGeneration) return;
@@ -124,6 +124,7 @@ function FloatingAIChatSession({ selectionKey, dock }: AdvisorProps & { selectio
           valuations: response.valuations,
           activity: response.activity,
           search_review: response.search_review,
+          edit_review: response.edit_review,
         };
 
         setMessages(prev => [...(decision ? messages.slice(0, -1) : (prev ?? [])), aiMessage]);
@@ -134,10 +135,16 @@ function FloatingAIChatSession({ selectionKey, dock }: AdvisorProps & { selectio
         if (decision) {
           if (error instanceof ChatActivityError) {
             setMessages(prev =>
-              closeSearchReview(prev ?? messages, decision.id, t('processingError'), error.activity)
+              closeToolReview(prev ?? messages, decision.id, t('processingError'), error.activity)
             );
           } else if (axios.isAxiosError(error) && error.response?.status === 409) {
-            setMessages(closeSearchReview(messages, decision.id, t('searchReview.closed')));
+            setMessages(
+              closeToolReview(
+                messages,
+                decision.id,
+                t('query' in decision ? 'searchReview.closed' : 'editReview.closed')
+              )
+            );
           }
           return;
         }
@@ -292,10 +299,11 @@ function FloatingAIChatSession({ selectionKey, dock }: AdvisorProps & { selectio
                 key={index}
                 message={message}
                 isStreaming={false}
-                onSearchDecision={
+                onDecision={
                   index === messages.length - 1 && conversationId ? handleSendMessage : undefined
                 }
                 onSearchEdit={index === messages.length - 1 ? handleSearchEdit : undefined}
+                onReviewEdits={dock ? undefined : () => setIsOpen(false)}
                 busy={sendMessage.isPending}
               />
             ))}

@@ -81,7 +81,9 @@ class TransactionLedgerSearch {
         Map<String, String> filters = new LinkedHashMap<>(query.filters());
         filters.remove("page");
         filters.remove("size");
-        boolean allDates = filters.remove("allDates") != null;
+        boolean allDates =
+                filters.remove("allDates") != null
+                        || (filters.containsKey("recordId") && query.start() == null);
         filters.computeIfPresent("type", (key, type) -> type.toUpperCase(Locale.ROOT));
         TransactionSearchCriteria criteria =
                 mapper.convertValue(filters, TransactionSearchCriteria.class);

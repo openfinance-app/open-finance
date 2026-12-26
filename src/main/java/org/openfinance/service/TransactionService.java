@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
@@ -1647,7 +1648,10 @@ public class TransactionService {
                                                 transactionId, userId));
 
         // Decrypt and return response with denormalized data
-        return toResponseWithDecryption(transaction);
+        TransactionResponse response = toResponseWithDecryption(transaction);
+        response.setAiReviewPending(
+                transactionRepository.pendingEditTransactionIds(userId).contains(transactionId));
+        return response;
     }
 
     /** Loads the original source leg so either side can open the same transfer editor. */
@@ -1863,21 +1867,8 @@ public class TransactionService {
 
         if (pageable.getSort().getOrderFor("amount") != null) {
             List<Transaction> all = transactionRepository.findAll(spec);
-            Map<String, List<Transaction>> allTransfers = transferLegs(all, userId);
             List<TransactionResponse> responses =
-                    all.stream()
-                            .map(
-                                    transaction ->
-                                            toResponseWithDecryption(
-                                                    transaction,
-                                                    transaction.getTransferId() == null
-                                                            ? List.of()
-                                                            : allTransfers.getOrDefault(
-                                                                    transaction.getTransferId(),
-                                                                    List.of())))
-                            .collect(
-                                    java.util.stream.Collectors.toCollection(
-                                            java.util.ArrayList::new));
+                    new java.util.ArrayList<>(toResponsesWithDecryption(all, userId));
             return TransactionSearchOrdering.page(
                     responses, pageable, criteria.getAmountCurrencyMode());
         }
@@ -1893,16 +1884,10 @@ public class TransactionService {
                 transactionPage.getTotalPages());
 
         // Decrypt and map to responses (preserving pagination metadata)
-        Map<String, List<Transaction>> transfers =
-                transferLegs(transactionPage.getContent(), userId);
-        return transactionPage.map(
-                transaction ->
-                        toResponseWithDecryption(
-                                transaction,
-                                transaction.getTransferId() == null
-                                        ? List.of()
-                                        : transfers.getOrDefault(
-                                                transaction.getTransferId(), List.of())));
+        return new org.springframework.data.domain.PageImpl<>(
+                toResponsesWithDecryption(transactionPage.getContent(), userId),
+                pageable,
+                transactionPage.getTotalElements());
     }
 
     private List<Long> findMatchingTransactionIds(
@@ -2500,16 +2485,22 @@ public class TransactionService {
 
     private List<TransactionResponse> toResponsesWithDecryption(
             List<Transaction> transactions, Long userId) {
+        if (transactions.isEmpty()) return List.of();
         Map<String, List<Transaction>> transfers = transferLegs(transactions, userId);
+        Set<Long> pending = transactionRepository.pendingEditTransactionIds(userId);
         return transactions.stream()
                 .map(
-                        transaction ->
-                                toResponseWithDecryption(
-                                        transaction,
-                                        transaction.getTransferId() == null
-                                                ? List.of()
-                                                : transfers.getOrDefault(
-                                                        transaction.getTransferId(), List.of())))
+                        transaction -> {
+                            List<Transaction> legs =
+                                    transaction.getTransferId() == null
+                                            ? List.of()
+                                            : transfers.getOrDefault(
+                                                    transaction.getTransferId(), List.of());
+                            TransactionResponse response =
+                                    toResponseWithDecryption(transaction, legs);
+                            response.setAiReviewPending(pending.contains(transaction.getId()));
+                            return response;
+                        })
                 .toList();
     }
 

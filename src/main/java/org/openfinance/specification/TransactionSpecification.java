@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import org.openfinance.dto.TransactionSearchCriteria;
 import org.openfinance.entity.ImportSession;
+import org.openfinance.entity.PendingTransactionEdit;
 import org.openfinance.entity.RealEstateProperty;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionSplit;
@@ -76,6 +77,13 @@ public class TransactionSpecification {
 
             if (Boolean.TRUE.equals(criteria.getBankReviewPending())) {
                 predicates.add(criteriaBuilder.isTrue(root.get("bankReviewPending")));
+            }
+            if (Boolean.TRUE.equals(criteria.getAiReviewPending())) {
+                Subquery<Long> pending = query.subquery(Long.class);
+                Root<PendingTransactionEdit> edit = pending.from(PendingTransactionEdit.class);
+                pending.select(edit.get("transactionId"))
+                        .where(criteriaBuilder.equal(edit.get("userId"), userId));
+                predicates.add(root.get("id").in(pending));
             }
             if (Boolean.TRUE.equals(criteria.getBankSynced())) {
                 // externalReference is encrypted. Use the import's durable, non-sensitive origin.

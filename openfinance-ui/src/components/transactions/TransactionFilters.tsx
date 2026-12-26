@@ -127,6 +127,14 @@ export function TransactionFilters({
               {t('filterKeys.bankReviewPending')}
             </label>
           </fieldset>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary">
+            <input
+              type="checkbox"
+              checked={!!filters.aiReviewPending}
+              onChange={event => handleChange('aiReviewPending', event.target.checked || undefined)}
+            />
+            {t('filterKeys.aiReviewPending')}
+          </label>
           {/* Payee filter - using PayeeSelector */}
           <div>
             <label

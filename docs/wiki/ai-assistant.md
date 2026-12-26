@@ -60,7 +60,25 @@ While a reply is being prepared, open the activity line to follow its financial 
 
 You can start with a suggested question or write your own. Follow-ups in the same conversation can refer to earlier questions, answers and plans. For example, after asking where your money went this month, you can ask “Which of those expenses could I reduce?” or “What about last month?”
 
-The four suggested questions are editable prompts. The configured model can answer directly or call read-only tools, inspect their results and make further lookups before replying. For example, it can fetch March and April grocery totals separately, or read a saved alert, identify a merchant and then check that merchant’s recurring bills. After a native tool lookup, the model checks which sources it actually read and can fetch evidence for a missing part of the question. Recent conversation turns remain available for follow-up questions.
+The four suggested questions are editable prompts. The assistant can answer directly or consult several records before replying. For example, it can compare grocery totals across two months or identify a merchant in a saved alert and check that merchant’s recurring bills.
+
+### Read attachments
+
+Try “Read the receipt attached to my North Pier purchase. What reference number is on it?” The built-in assistant first finds the relevant record, lists its files and reads the selected attachment. It can check files on transactions, accounts, recurring transactions, assets, properties and liabilities.
+
+Open-Finance extracts text from PDFs, Word documents, spreadsheets, CSV and plain text. Each lookup can read up to 6,000 characters, then continue at the next offset or PDF page. Images and scanned pages require a model that supports images. Files over 10 MiB are unavailable to the assistant.
+
+**Privacy** · The configured AI provider receives the selected text or image, including a rendered page for a scanned PDF. Images are sent in a separate request without chat history or tools. A remote provider can see the document content. Check the original file before relying on a transcription.
+
+### Suggest a transaction edit
+
+Try “Add the receipt reference to the notes on that purchase.” The assistant can suggest changes to the description, payee, notes, tags, category, reconciliation status or payment method. Simple income and expense entries also support amount and date corrections. Use the transaction editor for changes to transfers, splits, currency conversions or linked movements that affect how they are posted.
+
+Chat shows the transaction and the original and proposed values before submitting the first suggestion. Choose **Accept once** for just that suggestion, **Accept for this question** to allow further suggestions while answering the same question, or **Skip** to stop further edits for this question. Starting a new question closes an unanswered request. Web search permissions are separate.
+
+Accepting in chat sends a suggestion to **Transactions**. The posted values, balances and reports stay the same. Select **Review suggested edits in Transactions** in the reply or **Review edits** on the Transactions page. Compare the values and choose **Approve edit** to apply the change or **Discard suggestion** to keep the original.
+
+You can have one pending suggestion per transaction. If the record changes, discard the outdated suggestion and request a new one. Deleting a conversation leaves submitted suggestions available in Transactions.
 
 ### Web search
 
@@ -85,9 +103,11 @@ The model receives as many complete records and recent turns as its context wind
 
 ## Connect an MCP client
 
-The built-in assistant and external Model Context Protocol clients can query the same ten read-only tools. The model chooses a tool using its description and supplies any reporting dates or entity name. The server returns dated records as readable text and structured facts with exact decimal amounts and currency codes. The built-in assistant calls the tool handlers directly. External clients discover them with `tools/list` and invoke them with `tools/call`. See the [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
+Open-Finance exposes **10 read-only MCP tools**. Clients discover the tools with `tools/list` and invoke them with `tools/call`. Ledger results include readable text and structured facts with exact decimal amounts and currency codes. See the [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
 
-| Tool | Records |
+Only the built-in assistant has `web_search`, `read_attachments` and `edit_transaction`. The MCP server rejects calls to all three. Only the user can approve or discard submitted suggestions in Transactions.
+
+| Tool | Purpose |
 | --- | --- |
 | `accounts` | Account balances, institution, cash and holdings. Active accounts include comparable rankings and available versus locked capital. Use `status` to request closed accounts or all accounts. |
 | `spending` | Dated income, expenses, cash flow, category totals and ranked merchants. Supply an account ID to scope spending or a partial merchant name to find matches. |
@@ -101,6 +121,8 @@ The built-in assistant and external Model Context Protocol clients can query the
 | `property_portfolio` | Current properties with linked mortgage balances and monthly payments, equity, rent and yield, plus investment holdings, allocation, cost basis and unrealized gains. Historical portfolio returns are unavailable. |
 
 Transaction searches return 10 postings by default. Pass `size` (1–100) and a zero-based `page`, and follow `structuredContent.page.nextPage` while it has a value. The total counts postings, including each matching leg of a transfer. Use `subject` for a keyword search in descriptions, notes and payees. Omit the period for the current month to date, or pass `"period":"all"` to search all dates. For example, `{"subject":"insurance","period":"all","size":20,"page":0}` returns the first page of matches.
+
+Use `{"recordId":42,"period":"all"}` to retrieve a specific transaction across all dates.
 
 In your MCP client, add a **Streamable HTTP** server at `https://YOUR-OPEN-FINANCE-HOST/api/v1/mcp`. Configure the following headers on the **client** using credentials from the Open-Finance login response. The client needs to support custom request headers.
 

@@ -3,13 +3,12 @@ package org.openfinance.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import jakarta.persistence.EntityManager;
 import java.util.Optional;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterEach;
@@ -33,13 +32,11 @@ import org.springframework.security.access.AccessDeniedException;
 @DisplayName("AI conversation writes preserve ownership and concurrent message updates")
 class AIConversationWriterTest {
     @Mock AIConversationRepository repository;
-    @Mock EntityManager entityManager;
     private AIConversationWriterImpl writer;
 
     @BeforeEach
     void setUp() {
-        writer =
-                new AIConversationWriterImpl(repository, entityManager, new EncryptionProperties());
+        writer = new AIConversationWriterImpl(repository, new EncryptionProperties());
         EncryptionContext.setKey(new SecretKeySpec(new byte[32], "AES"));
     }
 
@@ -53,7 +50,7 @@ class AIConversationWriterTest {
         EncryptionContext.clear();
         assertThatThrownBy(() -> writer.save(conversation(null, 0)))
                 .isInstanceOf(AccessDeniedException.class);
-        verifyNoInteractions(repository, entityManager);
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -65,36 +62,32 @@ class AIConversationWriterTest {
     }
 
     @Test
-    void refreshDetectsAConcurrentWriteBeforeReplacingMessages() {
-        AIConversation current = conversation(9L, 1);
+    void rejectsAnAlreadyClaimedVersionWithoutOverwritingTheWinningAnswer() {
+        AIConversation current = conversation(9L, 2);
         when(repository.findByIdAndUser_Id(9L, 7L)).thenReturn(Optional.of(current));
-        doAnswer(
-                        invocation -> {
-                            current.setVersion(2);
-                            return null;
-                        })
-                .when(entityManager)
-                .refresh(current);
         AIConversation generated = conversation(9L, 1);
         generated.setMessages("new inference");
         assertThatThrownBy(() -> writer.save(generated))
                 .isInstanceOf(OptimisticLockingFailureException.class);
+        verify(repository)
+                .updateIfCurrent(
+                        eq(9L), eq(7L), eq(1L), eq("new inference"), eq("Original"), any());
         assertThat(current.getMessages()).isEqualTo("original messages");
         verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
-    void matchingVersionUpdatesTheManagedConversationAndFlushes() {
-        AIConversation current = conversation(9L, 2);
+    void matchingVersionReturnsTheUpdatedConversation() {
         AIConversation generated = conversation(9L, 2);
         generated.setTitle("Updated title");
         generated.setMessages("Updated messages");
-        when(repository.findByIdAndUser_Id(9L, 7L)).thenReturn(Optional.of(current));
-        when(repository.saveAndFlush(current)).thenReturn(current);
-        assertThat(writer.save(generated)).isSameAs(current);
-        assertThat(current.getTitle()).isEqualTo("Updated title");
-        assertThat(current.getMessages()).isEqualTo("Updated messages");
-        verify(entityManager).refresh(current);
+        AIConversation stored = conversation(9L, 3);
+        when(repository.updateIfCurrent(
+                        eq(9L), eq(7L), eq(2L), eq("Updated messages"), eq("Updated title"), any()))
+                .thenReturn(1);
+        when(repository.findByIdAndUser_Id(9L, 7L)).thenReturn(Optional.of(stored));
+        assertThat(writer.save(generated)).isSameAs(stored);
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -102,7 +95,6 @@ class AIConversationWriterTest {
         AIConversation created = conversation(null, 0);
         when(repository.saveAndFlush(created)).thenReturn(created);
         assertThat(writer.save(created)).isSameAs(created);
-        verifyNoInteractions(entityManager);
         verify(repository, never()).findByIdAndUser_Id(any(), any());
     }
 

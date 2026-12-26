@@ -78,6 +78,7 @@ function transactionSearchParams(filters?: TransactionFilters, paginated = true)
   if (filters?.importSessionId) params.append('importSessionId', String(filters.importSessionId));
   if (filters?.bankSynced) params.append('bankSynced', 'true');
   if (filters?.bankReviewPending) params.append('bankReviewPending', 'true');
+  if (filters?.aiReviewPending) params.append('aiReviewPending', 'true');
   if (filters?.accountId) params.append('accountId', filters.accountId.toString());
   if (filters?.type) params.append('type', filters.type);
   if (filters?.excludeTransfers) params.append('excludeTransfers', 'true');
@@ -113,11 +114,15 @@ function transactionSearchParams(filters?: TransactionFilters, paginated = true)
   return params;
 }
 
+// Another tab can change the pending set while a cached review is closed.
+const reviewRefresh = { staleTime: 0, refetchOnWindowFocus: true } as const;
+
 /** Summary covers the same filters as the list, independently of its current page. */
 export function useTransactionSummary(filters?: TransactionFilters) {
   const params = transactionSearchParams(filters, false).toString();
   return useQuery<TransactionSummary>({
     queryKey: ['transactions', 'summary', params],
+    ...(filters?.aiReviewPending && reviewRefresh),
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<TransactionSummary>(`/transactions/summary?${params}`, {
         headers: buildEncryptionHeaders(),
@@ -137,6 +142,7 @@ export function useTransactions(filters?: TransactionFilters) {
     queryKey: ['transactions', filters],
     // Review must start from the latest ledger revision, including changes in another tab.
     refetchOnMount: filters?.bankReviewPending ? 'always' : true,
+    ...(filters?.aiReviewPending && reviewRefresh),
     queryFn: async ({ signal }) => {
       const endpoint = `/transactions/search?${transactionSearchParams(filters)}`;
 

@@ -52,6 +52,27 @@ public interface AIConversationRepository extends JpaRepository<AIConversation, 
     Optional<AIConversation> findByIdAndUser_Id(Long id, Long userId);
 
     /**
+     * Claim the expected version in the write itself. A separate read before the write can
+     * otherwise leave a stale SQLite WAL snapshot when two tabs answer the same prompt. JPQL binds
+     * the encrypted attributes through their normal converters.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+            """
+        UPDATE AIConversation c
+           SET c.messages = :messages, c.title = :title,
+               c.updatedAt = :updated, c.version = c.version + 1
+         WHERE c.id = :id AND c.user.id = :owner AND c.version = :expected
+        """)
+    int updateIfCurrent(
+            @Param("id") Long id,
+            @Param("owner") Long owner,
+            @Param("expected") long expected,
+            @Param("messages") String messages,
+            @Param("title") String title,
+            @Param("updated") LocalDateTime updated);
+
+    /**
      * Deletes all conversations for a user except the specified one.
      *
      * <p>Used to implement "keep only current conversation" functionality.

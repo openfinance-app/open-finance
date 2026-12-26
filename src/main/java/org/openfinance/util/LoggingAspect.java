@@ -256,6 +256,9 @@ public class LoggingAspect {
         // data.
         String packageName = argument.getClass().getPackageName();
         if (argument instanceof BigDecimal
+                || argument instanceof com.fasterxml.jackson.databind.JsonNode
+                || argument instanceof org.openfinance.service.ai.EditTransactionTool
+                || argument instanceof org.openfinance.dto.TransactionEdit.Preview
                 || argument instanceof Collection<?>
                 || argument instanceof Map<?, ?>
                 || argument.getClass().isArray()

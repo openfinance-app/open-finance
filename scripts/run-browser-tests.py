@@ -15,6 +15,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
+from browser_test_ai import browser_ai
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -60,7 +62,7 @@ def main():
                    '--application.crypto-list.enabled=false',
                    f'--spring.datasource.url=jdbc:sqlite:{runtime / "browser.db"}?foreign_keys=on&journal_mode=WAL&busy_timeout=10000',
                    '--logging.level.root=WARN', '--logging.file.name=' + str(artifacts / 'backend.log')]
-        with (artifacts / 'launcher.log').open('w') as log:
+        with browser_ai(env), (artifacts / 'launcher.log').open('w') as log:
             process = subprocess.Popen(command, cwd=runtime, env=env, stdout=log, stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic() + 120

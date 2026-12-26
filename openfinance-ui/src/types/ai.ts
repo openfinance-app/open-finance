@@ -7,6 +7,8 @@
  * @since Sprint 11 - AI Assistant Integration
  */
 
+import type { PendingTransactionEdit } from '@/types/transaction';
+
 export type LedgerTool =
   | 'overview'
   | 'accounts'
@@ -21,8 +23,8 @@ export type LedgerTool =
 
 export interface ActivityStep {
   kind: 'thinking' | 'tool' | 'review' | 'writing' | 'retry' | 'summary';
-  tool?: LedgerTool | 'web_search';
-  status?: 'running' | 'done' | 'unavailable' | 'reused' | 'interrupted';
+  tool?: LedgerTool | 'web_search' | 'read_attachments' | 'edit_transaction';
+  status?: 'running' | 'done' | 'unavailable' | 'reused' | 'interrupted' | 'pending' | 'skipped';
   subject?: string;
   start?: string;
   end?: string;
@@ -37,6 +39,19 @@ export interface SearchReview {
 export type SearchDecision =
   | { id: string; query: string; scope: 'once' | 'session' }
   | { id: string; query: null };
+
+export interface EditReview {
+  id: string;
+  transaction: Pick<PendingTransactionEdit, 'transactionId' | 'changes'> & {
+    description?: string | null;
+    date: string;
+    amount: string;
+    currency: string;
+  };
+}
+
+export type EditDecision = { id: string; scope: 'once' | 'session' | 'skip' };
+export type ChatDecision = SearchDecision | EditDecision;
 
 export interface ChatValuation {
   amount: string;
@@ -57,6 +72,7 @@ export interface Message {
   valuations?: ChatValuation[];
   activity?: ActivityStep[];
   search_review?: SearchReview;
+  edit_review?: EditReview;
 
   /** Message timestamp (ISO 8601 format) */
   timestamp: string;
@@ -75,6 +91,7 @@ export interface ChatRequest {
   /** Whether to include full financial context (default: true) */
   include_full_context?: boolean;
   search_decision?: SearchDecision;
+  edit_decision?: EditDecision;
 }
 
 /**
@@ -86,6 +103,7 @@ export interface ChatResponse {
   valuations?: ChatValuation[];
   activity?: ActivityStep[];
   search_review?: SearchReview;
+  edit_review?: EditReview;
 
   /** Conversation ID (for follow-up messages) */
   conversation_id: string;

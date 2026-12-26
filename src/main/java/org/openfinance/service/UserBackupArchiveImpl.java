@@ -61,6 +61,7 @@ public class UserBackupArchiveImpl implements UserBackupArchive {
                     "import_sessions",
                     "bank_sync_items",
                     "transactions",
+                    "pending_transaction_edits",
                     "transactions_archive",
                     "transaction_splits",
                     "liability_principal_allocations",

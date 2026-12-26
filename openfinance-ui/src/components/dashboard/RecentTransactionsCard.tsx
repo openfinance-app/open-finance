@@ -215,6 +215,9 @@ export default function RecentTransactionsCard({
                     />
                   </div>
                   {transaction.bankReviewPending && <BankSyncBadge />}
+                  {transaction.aiReviewPending && (
+                    <Badge variant="info">{t('transactions:aiReview.badge')}</Badge>
+                  )}
                   {isFutureDate(transaction.date, today) && (
                     <Badge
                       variant="warning"
