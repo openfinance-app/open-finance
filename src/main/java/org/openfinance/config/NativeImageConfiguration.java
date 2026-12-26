@@ -30,7 +30,7 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.NativeDetector;
 
 @Configuration(proxyBeanMethods = false)
-@ImportRuntimeHints(NativeImageConfiguration.Hints.class)
+@ImportRuntimeHints({NativeImageConfiguration.Hints.class, AttachmentNativeHints.class})
 @RegisterReflectionForBinding({CountryBorrowingRates.Rates.class, HistoryChangeSet.class})
 class NativeImageConfiguration {
 

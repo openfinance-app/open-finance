@@ -764,6 +764,8 @@
                             <imageName>open-finance</imageName>
                             <buildArgs>
                                 <buildArg>-H:IncludeLocales=en,fr</buildArg>
+                                <!-- POI and legacy bank exports use code pages such as Windows-1252. -->
+                                <buildArg>-H:+AddAllCharsets</buildArg>
                             </buildArgs>
                         </configuration>
                     </plugin>
