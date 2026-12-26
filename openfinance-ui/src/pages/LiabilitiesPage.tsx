@@ -1,3 +1,5 @@
+import { listQueries } from '@/utils/query-group';
+import { QueryError } from '@/components/ui/QueryError';
 import { ActiveFilterRow, FilterChip } from '@/components/ui/FilterChip';
 import { getLiabilityFilterCounts, selectedRecordId } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
@@ -29,6 +31,7 @@ import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
   useLiabilitiesPaged,
+  useLiabilityTotals,
   useCreateLiability,
   useUpdateLiability,
   useDeleteLiability,
@@ -41,7 +44,6 @@ import { LiabilityList } from '@/components/liabilities/LiabilityList';
 import { LiabilityFilters } from '@/components/liabilities/LiabilityFilters';
 import { LiabilitySummaryCards } from '@/components/liabilities/LiabilitySummaryCards';
 import { LiabilityDetailDialog } from '@/components/liabilities/LiabilityDetailDialog';
-import { FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
 
 export default function LiabilitiesPage() {
   const { t } = useTranslation('liabilities');
@@ -64,7 +66,7 @@ export default function LiabilitiesPage() {
     recordId ?? null,
     Boolean(highlightId || recordId)
   );
-  const { data: fetchedDetailLiability } = useLiability(detailId);
+  const detail = useLiability(highlightId ?? detailId);
   const [filters, setFilters] = useViewState<Filters>(
     'filters',
     {
@@ -81,16 +83,13 @@ export default function LiabilitiesPage() {
     ...filters,
     archiveStatus: filters.archiveStatus ?? (filters.recordId ? 'all' : 'active'),
   };
-  const { data: liabilitiesPage, isLoading, error } = useLiabilitiesPaged(listFilters);
+  const listQuery = useLiabilitiesPaged(listFilters);
+  const { data: liabilitiesPage, isLoading, error } = listQuery;
   const createLiability = useCreateLiability();
   const updateLiability = useUpdateLiability();
   const deleteLiability = useDeleteLiability();
 
-  // Fetch all liabilities for summary cards (unfiltered)
-  const { data: allLiabilities } = useLiabilitiesPaged(
-    { page: 0, size: FETCH_ALL_PAGE_SIZE },
-    true
-  );
+  const totalsQuery = useLiabilityTotals();
   const hasActiveFilters =
     listFilters.archiveStatus !== 'active' ||
     !!filters.recordId ||
@@ -99,11 +98,10 @@ export default function LiabilitiesPage() {
     filters.balanceMin !== undefined ||
     filters.balanceMax !== undefined ||
     filters.balanceExact !== undefined;
-  const { data: matchingLiabilities } = useLiabilitiesPaged(
-    { ...listFilters, page: 0, size: FETCH_ALL_PAGE_SIZE },
-    true,
-    hasActiveFilters
-  );
+  const matchingQuery = useLiabilityTotals(listFilters, hasActiveFilters);
+  const totals = totalsQuery.data;
+  const matching = hasActiveFilters ? matchingQuery.data : totals;
+  const reads = listQueries(listQuery, totalsQuery, hasActiveFilters && matchingQuery);
 
   useEffect(() => {
     if (!searchParams.has('recordId')) return;
@@ -112,17 +110,13 @@ export default function LiabilitiesPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // Deep link ?highlight=<id>: open the detail dialog once liabilities load
   useEffect(() => {
     if (!highlightId) return;
-    const liability = allLiabilities?.content?.find(l => l.id === highlightId);
-    if (liability) {
-      setDetailId(liability.id);
-      const next = new URLSearchParams(searchParams);
-      next.delete('highlight');
-      setSearchParams(next, { replace: true });
-    }
-  }, [highlightId, allLiabilities, searchParams, setSearchParams, setDetailId]);
+    setDetailId(highlightId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('highlight');
+    setSearchParams(next, { replace: true });
+  }, [highlightId, searchParams, setSearchParams, setDetailId]);
 
   // A bulk deletion can remove the last page entirely. Return to the nearest valid page.
   if (
@@ -135,7 +129,7 @@ export default function LiabilitiesPage() {
   }
 
   const liabilities = liabilitiesPage?.content || [];
-  const hasLiabilities = (allLiabilities?.content?.length ?? 0) > 0;
+  const selected = detail.data ?? liabilities.find(item => item.id === detailId);
 
   const handleCreate = () => {
     setSaveError(null);
@@ -195,23 +189,12 @@ export default function LiabilitiesPage() {
     setFilters({ ...filters, page: 0, size });
   };
 
-  if (error) {
-    return (
-      <div className="xl:p-8">
-        <PageHeader title={t('title')} />
-        <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-          {t('loadError')}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <BulkSelection
       resource="liabilities"
       items={liabilities.map(item => ({ id: item.id, label: item.name }))}
       scopeKey={JSON.stringify(filters)}
-      className="xl:p-8"
+      className="@min-[60rem]/workspace:p-8"
     >
       {/* Header */}
       <PageHeader
@@ -255,20 +238,34 @@ export default function LiabilitiesPage() {
       )}
 
       {/* Summary Cards - Show when there are liabilities */}
-      {!isLoading && hasLiabilities && (
+      {!error && reads.totalsFailed && (
+        <QueryError
+          message={t('common:totalsUnavailable')}
+          onRetry={reads.retry}
+          retrying={reads.retrying}
+        />
+      )}
+      {detail.error && (
+        <QueryError
+          message={t('loadError')}
+          onRetry={detail.refetch}
+          retrying={detail.isFetching}
+        />
+      )}
+      {reads.totalsReady && totals && matching && totals.count > 0 && (
         <div className="mb-8">
           <LiabilitySummaryCards
-            liabilities={allLiabilities?.content || []}
-            filteredLiabilities={
-              hasActiveFilters ? matchingLiabilities?.content : allLiabilities?.content
-            }
-            isActiveFilter={hasActiveFilters}
+            totals={totals}
+            filteredTotals={hasActiveFilters ? matching : undefined}
           />
         </div>
       )}
 
       <BulkToolbar />
 
+      {error && (
+        <QueryError message={t('loadError')} onRetry={reads.retry} retrying={reads.retrying} />
+      )}
       {/* Loading State */}
       {isLoading && (
         <div className="space-y-4">
@@ -279,7 +276,7 @@ export default function LiabilitiesPage() {
       )}
 
       {/* Empty State */}
-      {!isLoading && liabilities.length === 0 && !hasActiveFilters && (
+      {!error && !isLoading && liabilities.length === 0 && !hasActiveFilters && (
         <EmptyState
           title={t('empty.noLiabilities')}
           description={t('empty.addFirst')}
@@ -291,7 +288,7 @@ export default function LiabilitiesPage() {
       )}
 
       {/* No Results for Filter */}
-      {!isLoading && liabilities.length === 0 && hasActiveFilters && (
+      {!error && !isLoading && liabilities.length === 0 && hasActiveFilters && (
         <EmptyState
           title={t('empty.noResults')}
           description={t('empty.noMatch')}
@@ -308,7 +305,7 @@ export default function LiabilitiesPage() {
       )}
 
       {/* Liabilities List */}
-      {!isLoading && liabilities.length > 0 && (
+      {!error && !isLoading && liabilities.length > 0 && (
         <>
           <LiabilityList
             liabilities={liabilities}
@@ -363,11 +360,7 @@ export default function LiabilitiesPage() {
       {/* Requirement 2.1: Unified Liability Details Dialog (Overview / Amortization / Linked Payments) */}
       <LiabilityDetailDialog
         key={detailId ?? 'closed'}
-        liability={
-          allLiabilities?.content.find(item => item.id === detailId) ??
-          fetchedDetailLiability ??
-          null
-        }
+        liability={selected?.id === detailId ? selected : null}
         onClose={() => setDetailId(null)}
         onEdit={handleEdit}
         onDelete={handleDelete}

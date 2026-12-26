@@ -176,15 +176,6 @@ public class NetWorthService {
         // Net worth = assets - liabilities
         BigDecimal netWorth = totalAssets.subtract(totalLiabilities);
 
-        log.debug(
-                "Net worth calculated: totalAssets={} {}, totalLiabilities={} {}, netWorth={} {}",
-                totalAssets,
-                baseCurrency,
-                totalLiabilities,
-                baseCurrency,
-                netWorth,
-                baseCurrency);
-
         return netWorth;
     }
 
@@ -378,15 +369,6 @@ public class NetWorthService {
                                     return BigDecimal.ZERO;
                                 })
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        log.debug(
-                "Total liabilities: negativeBalances={} {}, liabilityDebts={} {}, total={} {}",
-                negativeBalances,
-                baseCurrency,
-                liabilityDebts,
-                baseCurrency,
-                negativeBalances.add(liabilityDebts),
-                baseCurrency);
 
         return negativeBalances.add(liabilityDebts);
     }
@@ -621,10 +603,6 @@ public class NetWorthService {
         NetWorth comparable = inReportingCurrency(previous.get(), current.get().getCurrency());
         BigDecimal change = current.get().calculateChangeFrom(comparable);
         BigDecimal percentageChange = current.get().calculatePercentageChangeFrom(comparable);
-
-        log.debug(
-                "Monthly change calculated for user {}: amount={}, percentage={}%",
-                userId, change, percentageChange);
 
         return new NetWorthChange(change, percentageChange, true);
     }
@@ -1139,13 +1117,6 @@ public class NetWorthService {
                                     .build();
                     collect.accept(snapshot);
                     savedCount++;
-                    log.debug(
-                            "Backfilled net worth snapshot for user {} on {}: assets={}, liabilities={}, net={}",
-                            userId,
-                            targetDate,
-                            totalAssets,
-                            totalLiabilities,
-                            netWorthAtDate);
                 }
             }
         }

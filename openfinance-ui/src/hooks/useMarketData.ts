@@ -115,12 +115,15 @@ export function useUpdateAssetPrice() {
 export function useUpdateAllAssetPrices() {
   const queryClient = useQueryClient();
 
-  return useMutation<{ updated: number; failed: number }, Error, number[]>({
-    mutationFn: async (_assetIds: number[]) => {
+  return useMutation<{ updated: number; failed: number }, Error, number>({
+    mutationFn: async expectedCount => {
       const response = await apiClient.post<{ message: string; updated: number }>(
         '/market/assets/refresh-all'
       );
-      return { updated: response.data.updated, failed: 0 };
+      return {
+        updated: response.data.updated,
+        failed: Math.max(0, expectedCount - response.data.updated),
+      };
     },
     onSuccess: async () => {
       // Invalidate assets query to refetch with updated prices

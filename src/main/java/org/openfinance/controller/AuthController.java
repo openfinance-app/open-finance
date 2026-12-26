@@ -110,11 +110,11 @@ public class AuthController {
         if (!registrationEnabled) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        log.info("Received registration request for username: {}", request.getUsername());
+        log.info("Received registration request");
 
         UserResponse response = userService.registerUser(request);
 
-        log.info("User registration successful for username: {}", response.getUsername());
+        log.info("Registration successful for user {}", response.getId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -174,11 +174,11 @@ public class AuthController {
      */
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        log.info("Received login request for username: {}", request.getUsername());
+        log.info("Received login request");
 
         LoginResponse response = authService.login(request);
 
-        log.info("User login successful for username: {}", response.getUsername());
+        log.info("Login successful for user {}", response.getUserId());
 
         return ResponseEntity.ok(response);
     }
@@ -239,7 +239,7 @@ public class AuthController {
         User user = (User) authentication.getPrincipal();
         UserResponse response = userService.getUserProfile(user.getId());
 
-        log.info("Profile retrieval successful for user: {}", user.getUsername());
+        log.info("Profile retrieval successful for user: {}", user.getId());
 
         return ResponseEntity.ok(response);
     }
@@ -312,7 +312,7 @@ public class AuthController {
         User user = (User) authentication.getPrincipal();
         UserResponse response = userService.updateProfile(user.getId(), request);
 
-        log.info("Profile update successful for user: {}", user.getUsername());
+        log.info("Profile update successful for user: {}", user.getId());
 
         return ResponseEntity.ok(response);
     }

@@ -72,8 +72,8 @@ export function useFinancialFreedom() {
       try {
         const defaults = await getCalculationDefaults();
         setState(prev => ({ ...prev, defaults }));
-      } catch (error) {
-        console.error('Failed to load calculation defaults:', error);
+      } catch {
+        console.error('Failed to load calculation defaults.');
       }
     };
 

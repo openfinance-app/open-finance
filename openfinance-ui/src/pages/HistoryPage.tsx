@@ -1,3 +1,6 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { FilterPanel } from '@/components/ui/FilterPanel';
+import { DateInput } from '@/components/ui/DateInput';
 import { HistoryEntryDetails } from '@/components/history/HistoryEntryDetails';
 import { historyFieldChanges } from '@/utils/history-changes';
 import { useViewState } from '@/hooks/useViewState';
@@ -56,6 +59,8 @@ export default function HistoryPage() {
     data: historyPage,
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['history', currentPage, pageSize, entityType, operationType, since, until, timeZone],
     queryFn: () =>
@@ -87,7 +92,8 @@ export default function HistoryPage() {
     : null;
   const entityLabel = (type: EntityType): string =>
     t(`filters.${type === 'REAL_ESTATE' ? 'realEstate' : type.toLowerCase()}`);
-  const hasActiveFilters = !!entityType || !!operationType || since !== '' || until !== '';
+  const activeCount = [entityType, operationType, since, until].filter(Boolean).length;
+  const hasActiveFilters = activeCount > 0;
   const handleClearFilters = () => {
     setEntityType(undefined);
     setOperationType(undefined);
@@ -99,79 +105,82 @@ export default function HistoryPage() {
   return (
     <div className="space-y-5">
       <PageHeader title={t('title')} description={t('description')} />
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-3 shadow-plate">
-        <label className="flex flex-col gap-1 text-sm">
-          {t('entityType')}
-          <select
-            className={inputClass}
-            aria-label={t('entityType')}
-            value={entityType ?? ''}
-            onChange={event => {
-              setEntityType((event.target.value as EntityType) || undefined);
-              setCurrentPage(0);
-            }}
-          >
-            <option value="">{t('filters.all')}</option>
-            {entities.map(type => (
-              <option key={type} value={type}>
-                {entityLabel(type)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('operation')}
-          <select
-            className={inputClass}
-            aria-label={t('operation')}
-            value={operationType ?? ''}
-            onChange={event => {
-              setOperationType((event.target.value as OperationType) || undefined);
-              setCurrentPage(0);
-            }}
-          >
-            <option value="">{t('allOperations')}</option>
-            {(['CREATE', 'UPDATE', 'DELETE'] as const).map(type => (
-              <option key={type} value={type}>
-                {t(`operations.${type.toLowerCase()}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('fromDate')}
-          <input
-            type="date"
-            className={inputClass}
-            value={since}
-            max={until || undefined}
-            onChange={event => {
-              setSince(event.target.value);
-              setCurrentPage(0);
-            }}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('toDate')}
-          <input
-            type="date"
-            className={inputClass}
-            value={until}
-            min={since || undefined}
-            onChange={event => {
-              setUntil(event.target.value);
-              setCurrentPage(0);
-            }}
-          />
-        </label>
-      </div>
-      {(error || mutationError) && (
+      <FilterPanel activeCount={activeCount} onClear={handleClearFilters}>
+        <div className="grid gap-3 @md/workspace:grid-cols-2 @4xl/workspace:grid-cols-4">
+          <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+            {t('entityType')}
+            <select
+              className={inputClass}
+              aria-label={t('entityType')}
+              value={entityType ?? ''}
+              onChange={event => {
+                setEntityType((event.target.value as EntityType) || undefined);
+                setCurrentPage(0);
+              }}
+            >
+              <option value="">{t('filters.all')}</option>
+              {entities.map(type => (
+                <option key={type} value={type}>
+                  {entityLabel(type)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+            {t('operation')}
+            <select
+              className={inputClass}
+              aria-label={t('operation')}
+              value={operationType ?? ''}
+              onChange={event => {
+                setOperationType((event.target.value as OperationType) || undefined);
+                setCurrentPage(0);
+              }}
+            >
+              <option value="">{t('allOperations')}</option>
+              {(['CREATE', 'UPDATE', 'DELETE'] as const).map(type => (
+                <option key={type} value={type}>
+                  {t(`operations.${type.toLowerCase()}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+            <label htmlFor="history-since">{t('fromDate')}</label>
+            <DateInput
+              id="history-since"
+              value={since}
+              max={until || undefined}
+              className="bg-background shadow-slot"
+              onChange={date => {
+                setSince(date);
+                setCurrentPage(0);
+              }}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+            <label htmlFor="history-until">{t('toDate')}</label>
+            <DateInput
+              id="history-until"
+              value={until}
+              min={since || undefined}
+              className="bg-background shadow-slot"
+              onChange={date => {
+                setUntil(date);
+                setCurrentPage(0);
+              }}
+            />
+          </div>
+        </div>
+      </FilterPanel>
+      {error && <QueryError message={t('loadError')} onRetry={refetch} retrying={isFetching} />}
+      {mutationError && (
         <div
           role="alert"
           className="p-4 bg-error/10 border border-error/20 rounded-lg text-error flex items-center gap-2"
         >
           <AlertCircle className="w-5 h-5 shrink-0" />
-          {mutationError || t('loadError')}
+          {mutationError}
         </div>
       )}
       {notice && (
@@ -203,14 +212,24 @@ export default function HistoryPage() {
       {!isLoading && historyPage && historyPage.content.length > 0 && (
         <div className="bg-surface rounded-xl border border-border shadow-plate overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="block w-full text-sm text-left sm:table">
-              <thead className="hidden plate-label bg-background border-b border-border sm:table-header-group">
+            <table className="finance-table block w-full text-sm text-left sm:table">
+              <thead className="hidden bg-background border-b border-border sm:table-header-group">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">{t('operation')}</th>
-                  <th className="px-4 py-3 font-semibold">{t('name')}</th>
-                  <th className="px-4 py-3 font-semibold">{t('date')}</th>
-                  <th className="px-4 py-3 font-semibold">{t('status')}</th>
-                  <th className="px-4 py-3 font-semibold text-right">{t('actions')}</th>
+                  <th scope="col" className="px-4">
+                    {t('operation')}
+                  </th>
+                  <th scope="col" className="px-4">
+                    {t('name')}
+                  </th>
+                  <th scope="col" className="px-4">
+                    {t('date')}
+                  </th>
+                  <th scope="col" className="px-4">
+                    {t('status')}
+                  </th>
+                  <th scope="col" className="px-4 text-right">
+                    {t('actions')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="block divide-y divide-border sm:table-row-group">

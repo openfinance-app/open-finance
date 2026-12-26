@@ -360,21 +360,15 @@ describe('Property form ownership and optional-data decisions', () => {
 
   it('keeps user input after a failed save and supports retry', async () => {
     submit.mockRejectedValueOnce(new Error('Save failed'));
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      renderForm();
-      change('name', 'Edited home');
-      save();
-      await waitFor(() =>
-        expect(error).toHaveBeenCalledWith('Failed to save property:', expect.any(Error))
-      );
-      expect(input('name')).toHaveValue('Edited home');
-      save();
-      await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
-      expect(submit.mock.calls[1][0]).toMatchObject({ name: 'Edited home' });
-    } finally {
-      error.mockRestore();
-    }
+    renderForm();
+    change('name', 'Edited home');
+    save();
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('realEstate:saveError'));
+    expect(input('name')).toHaveValue('Edited home');
+    save();
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    expect(submit.mock.calls[1][0]).toMatchObject({ name: 'Edited home' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('cancels without submitting and disables submission while saving', () => {

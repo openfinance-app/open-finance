@@ -2,11 +2,32 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import {
   getResultTypeDisplayName,
+  getResultSubtitle,
   getResultTypeIcon,
   getResultRoute,
   highlightMatch,
 } from './search';
 import type { SearchResult, SearchResultType } from './search';
+
+it('translates structured recurring schedule labels even when no subtitle is provided', () => {
+  const labels: Record<string, string> = {
+    'recurring:filters.monthly': 'Mensuel',
+    'transactions:form.types.EXPENSE': 'Dépense',
+  };
+  expect(
+    getResultSubtitle(
+      {
+        id: 3,
+        title: 'Train',
+        resultType: 'RECURRING_TRANSACTION',
+        frequency: 'MONTHLY',
+        transactionType: 'EXPENSE',
+        createdAt: '2026-01-30',
+      },
+      (key, defaultValue) => labels[key] ?? defaultValue
+    )
+  ).toBe('Mensuel · Dépense');
+});
 
 describe('getResultTypeDisplayName', () => {
   it('returns display name for each type without translator', () => {

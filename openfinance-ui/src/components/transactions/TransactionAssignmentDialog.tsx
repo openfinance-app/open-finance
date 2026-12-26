@@ -11,6 +11,10 @@ import {
   DialogTitle,
 } from '@/components/ui/Dialog';
 import { PayeeCombobox } from '@/components/ui/PayeeSelector';
+import {
+  ReviewCategorySelector,
+  ReviewPayeeSelector,
+} from '@/components/transactions/ReviewSelectors';
 import type { ImportTransactionDTO } from '@/types/import';
 import type { ReviewReason } from '@/types/transaction-review';
 import { categoryPath, type CategoryPathNode } from '@/utils/category-path';
@@ -63,6 +67,19 @@ export function TransactionAssignmentDialog({
     invalidCategory || invalidPayee || (!single && !payee.trim() && !category.trim());
 
   function categoryInput(value: string, label: string, change: (name: string) => void) {
+    if (!single) {
+      return (
+        <ReviewCategorySelector
+          value={value}
+          label={t('import:review.table.category')}
+          categoryId={mappings[value]}
+          onChange={(name, id) => {
+            setMappings(id == null ? {} : { [name]: id });
+            change(name);
+          }}
+        />
+      );
+    }
     return (
       <CategoryCombobox
         value={value}
@@ -104,7 +121,7 @@ export function TransactionAssignmentDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="[&_[role=listbox]]:static [&_[role=listbox]]:max-h-32">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('review.edit', { count: indices.length })}</DialogTitle>
           <p className="text-sm text-text-secondary [overflow-wrap:anywhere]">
@@ -161,13 +178,21 @@ export function TransactionAssignmentDialog({
         {showPayee && (
           <div className="space-y-1">
             <p className="text-sm font-medium">{t('import:review.table.payee')}</p>
-            <PayeeCombobox
-              value={payee}
-              onValueChange={setPayee}
-              onInputChange={setPayee}
-              placeholder={t('import:review.table.payee')}
-              className="min-h-10"
-            />
+            {single ? (
+              <PayeeCombobox
+                value={payee}
+                onValueChange={setPayee}
+                onInputChange={setPayee}
+                placeholder={t('import:review.table.payee')}
+                className="min-h-10"
+              />
+            ) : (
+              <ReviewPayeeSelector
+                label={t('import:review.table.payee')}
+                value={payee}
+                onChange={setPayee}
+              />
+            )}
             {invalidPayee && (
               <p role="alert" className="text-sm text-error">
                 {t('review.invalidPayee')}

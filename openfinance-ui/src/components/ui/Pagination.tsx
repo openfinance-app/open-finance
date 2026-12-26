@@ -117,7 +117,7 @@ export function Pagination({
           onClick={() => onPageChange(0)}
           disabled={currentPage === 0}
           className="hidden sm:flex"
-          aria-label="First page"
+          aria-label={t('pagination.first')}
         >
           <ChevronsLeft className="h-4 w-4" />
         </Button>
@@ -128,7 +128,7 @@ export function Pagination({
           size="sm"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 0}
-          aria-label="Previous page"
+          aria-label={t('pagination.previous')}
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -166,7 +166,7 @@ export function Pagination({
           size="sm"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages - 1}
-          aria-label="Next page"
+          aria-label={t('pagination.next')}
         >
           <ChevronRight className="h-4 w-4" />
         </Button>
@@ -178,7 +178,7 @@ export function Pagination({
           onClick={() => onPageChange(totalPages - 1)}
           disabled={currentPage >= totalPages - 1}
           className="hidden sm:flex"
-          aria-label="Last page"
+          aria-label={t('pagination.last')}
         >
           <ChevronsRight className="h-4 w-4" />
         </Button>

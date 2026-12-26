@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -34,14 +35,15 @@ describe('yearly balance variations', () => {
   it('changes scope without mixing account, institution, and total balances', () => {
     renderWithProviders(<BalanceVariationCard currency="USD" />);
     expect(screen.getByText(/1,500/)).toBeInTheDocument();
-    const [scope, chart] = screen.getAllByRole('combobox');
-    fireEvent.change(scope, { target: { value: 'account:7' } });
+    const scope = screen.getByRole('combobox', { name: 'Balance to compare' });
+    const chart = screen.getByRole('combobox', { name: 'Chart type' });
+    chooseOption(scope, 'Checking');
     expect(screen.getByText(/400\.00/)).toBeInTheDocument();
     expect(screen.queryByText(/1,500/)).not.toBeInTheDocument();
     expect(screen.getByText('-20.0%')).toBeInTheDocument();
     fireEvent.change(chart, { target: { value: 'line' } });
     expect(screen.getByText(/400\.00/)).toBeInTheDocument();
-    fireEvent.change(scope, { target: { value: 'institution:9' } });
+    chooseOption(scope, 'Bank');
     expect(screen.getByText(/600\.00/)).toBeInTheDocument();
     expect(screen.queryByText(/400\.00/)).not.toBeInTheDocument();
   });

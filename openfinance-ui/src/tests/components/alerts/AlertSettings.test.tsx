@@ -324,13 +324,14 @@ describe('AlertSettings', () => {
     });
 
     it('should delete alert with confirmation', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       mockUseAlertsByBudget.mockReturnValue({
         data: [makeAlert({ id: '1', threshold: 75 })],
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
       await chooseRecordAction(/delete alert/i);
+      expect(mockDeleteAlertMutate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
       expect(mockDeleteAlertMutate).toHaveBeenCalledWith(
         '1',
         expect.objectContaining({ onError: expect.any(Function) })
@@ -339,13 +340,14 @@ describe('AlertSettings', () => {
     });
 
     it('should not delete alert when confirmation is cancelled', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(false);
       mockUseAlertsByBudget.mockReturnValue({
         data: [makeAlert({ id: '1', threshold: 75 })],
         isLoading: false,
       });
       renderWithProviders(<AlertSettings budgetId={1} />);
       await chooseRecordAction(/delete alert/i);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(mockDeleteAlertMutate).not.toHaveBeenCalled();
       vi.restoreAllMocks();
     });

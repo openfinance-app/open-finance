@@ -91,7 +91,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
         ))}
       </div>
       <p
-        className={`text-xs ${score <= 1 ? 'text-error' : score === 2 ? 'text-warning' : score === 3 ? 'text-blue-400' : 'text-success'}`}
+        className={`text-xs ${score <= 1 ? 'text-error' : score === 2 ? 'text-warning' : score === 3 ? 'text-info' : 'text-success'}`}
       >
         {label}
       </p>

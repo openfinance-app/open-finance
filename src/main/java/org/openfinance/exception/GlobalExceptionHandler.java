@@ -2,6 +2,7 @@ package org.openfinance.exception;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.AllArgsConstructor;
@@ -157,7 +158,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDuplicateUser(
             DuplicateUserException ex, WebRequest request) {
 
-        log.warn("Duplicate user registration attempt: {}", ex.getMessage());
+        log.warn("Duplicate user registration attempt");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -176,7 +177,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDuplicatePayee(
             DuplicatePayeeException ex, WebRequest request) {
 
-        log.warn("Duplicate payee name: {}", ex.getMessage());
+        log.warn("Duplicate payee name");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -204,7 +205,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDuplicateSimulation(
             DuplicateSimulationException ex, WebRequest request) {
 
-        log.warn("Duplicate simulation name: {}", ex.getMessage());
+        log.warn("Duplicate simulation name");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -237,7 +238,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBadCredentials(
             BadCredentialsException ex, WebRequest request) {
 
-        log.warn("Authentication failed: {}", ex.getMessage());
+        log.warn("Authentication failed");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -272,7 +273,7 @@ public class GlobalExceptionHandler {
                             validationErrors.put(fieldName, errorMessage);
                         });
 
-        log.warn("Validation failed: {}", validationErrors);
+        log.warn("Validation failed ({} fields)", validationErrors.size());
 
         String message =
                 messageSource.getMessage(
@@ -330,7 +331,7 @@ public class GlobalExceptionHandler {
                                             });
                         });
 
-        log.warn("Method validation failed: {}", validationErrors);
+        log.warn("Method validation failed ({} fields)", validationErrors.size());
 
         String message =
                 messageSource.getMessage(
@@ -360,7 +361,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccountNotFound(
             AccountNotFoundException ex, WebRequest request) {
 
-        log.warn("Account not found: {}", ex.getMessage());
+        log.warn("Account not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -388,7 +389,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccountHasTransactions(
             AccountHasTransactionsException ex, WebRequest request) {
 
-        log.warn("Cannot delete account with transactions: {}", ex.getMessage());
+        log.warn("Cannot delete account with transactions");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -413,7 +414,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleCategoryNotFound(
             CategoryNotFoundException ex, WebRequest request) {
 
-        log.warn("Category not found: {}", ex.getMessage());
+        log.warn("Category not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -447,7 +448,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidCategory(
             InvalidCategoryException ex, WebRequest request) {
 
-        log.warn("Invalid category operation: {}", ex.getMessage());
+        log.warn("Invalid category operation");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -472,7 +473,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidTransaction(
             InvalidTransactionException ex, WebRequest request) {
 
-        log.warn("Invalid transaction: {}", ex.getMessage());
+        log.warn("Invalid transaction");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -497,7 +498,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleTransactionNotFound(
             TransactionNotFoundException ex, WebRequest request) {
 
-        log.warn("Transaction not found: {}", ex.getMessage());
+        log.warn("Transaction not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -522,7 +523,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAssetNotFound(
             AssetNotFoundException ex, WebRequest request) {
 
-        log.warn("Asset not found: {}", ex.getMessage());
+        log.warn("Asset not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -547,7 +548,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleLiabilityNotFound(
             LiabilityNotFoundException ex, WebRequest request) {
 
-        log.warn("Liability not found: {}", ex.getMessage());
+        log.warn("Liability not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -572,7 +573,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidLiabilityState(
             InvalidLiabilityStateException ex, WebRequest request) {
 
-        log.warn("Invalid liability state: {}", ex.getMessage());
+        log.warn("Invalid liability state");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -597,7 +598,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidAssetState(
             InvalidAssetStateException ex, WebRequest request) {
 
-        log.warn("Invalid asset state: {}", ex.getMessage());
+        log.warn("Invalid asset state");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -622,7 +623,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBudgetNotFound(
             BudgetNotFoundException ex, WebRequest request) {
 
-        log.warn("Budget not found: {}", ex.getMessage());
+        log.warn("Budget not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -647,7 +648,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleRealEstatePropertyNotFound(
             RealEstatePropertyNotFoundException ex, WebRequest request) {
 
-        log.warn("Real estate property not found: {}", ex.getMessage());
+        log.warn("Real estate property not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -672,7 +673,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAttachmentNotFound(
             AttachmentNotFoundException ex, WebRequest request) {
 
-        log.warn("Attachment not found: {}", ex.getMessage());
+        log.warn("Attachment not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -697,7 +698,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleRecurringTransactionNotFound(
             RecurringTransactionNotFoundException ex, WebRequest request) {
 
-        log.warn("Recurring transaction not found: {}", ex.getMessage());
+        log.warn("Recurring transaction not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -731,9 +732,9 @@ public class GlobalExceptionHandler {
                 };
 
         if (status == HttpStatus.INTERNAL_SERVER_ERROR) {
-            log.error("Backup operation failed: {}", message, ex);
+            logFailure("Backup operation failed", ex);
         } else {
-            log.warn("Backup request rejected ({}): {}", status.value(), message);
+            log.warn("Backup request rejected ({})", status.value());
         }
 
         ErrorResponse errorResponse =
@@ -759,7 +760,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleFileStorageException(
             FileStorageException ex, WebRequest request) {
 
-        log.error("File storage error: {}", ex.getMessage(), ex);
+        logFailure("File storage error", ex);
 
         String message =
                 messageSource.getMessage(
@@ -787,7 +788,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleResourceNotFound(
             ResourceNotFoundException ex, WebRequest request) {
 
-        log.warn("Resource not found: {}", ex.getMessage());
+        log.warn("Resource not found");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -812,7 +813,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleIllegalState(
             IllegalStateException ex, WebRequest request) {
 
-        log.warn("Illegal state: {}", ex.getMessage());
+        log.warn("Illegal state");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -840,7 +841,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(
             AccessDeniedException ex, WebRequest request) {
 
-        log.warn("Access denied: {}", ex.getMessage());
+        log.warn("Access denied");
 
         String message =
                 messageSource.getMessage(
@@ -872,7 +873,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleSecurityException(
             SecurityException ex, WebRequest request) {
 
-        log.warn("Security exception: {}", ex.getMessage());
+        log.warn("Security exception");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -897,7 +898,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleUnauthorized(
             UnauthorizedException ex, WebRequest request) {
 
-        log.warn("Unauthorized access: {}", ex.getMessage());
+        log.warn("Unauthorized access");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -922,7 +923,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAccountLocked(
             AccountLockedException ex, WebRequest request) {
 
-        log.warn("Account locked: {}", ex.getMessage());
+        log.warn("Account locked");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -947,7 +948,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleIllegalArgument(
             IllegalArgumentException ex, WebRequest request) {
 
-        log.warn("Illegal argument: {}", ex.getMessage());
+        log.warn("Illegal argument");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -972,11 +973,9 @@ public class GlobalExceptionHandler {
             cause = cause.getCause();
         }
         if (DisconnectedClientHelper.isClientDisconnectedException(cause)) {
-            log.debug(
-                    "Client connection closed before the response was written: {}",
-                    ex.getMessage());
+            log.debug("Client connection closed before the response was written");
         } else {
-            log.error("Unable to write the HTTP response", ex);
+            logFailure("Unable to write the HTTP response", ex);
         }
         return null;
     }
@@ -1025,7 +1024,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MarketDataException.class)
     public ResponseEntity<ErrorResponse> handleUnavailableMarketData(
             MarketDataException ex, WebRequest request) {
-        log.warn("Market data is unavailable for symbol {}", ex.getSymbol());
+        log.warn("Market data is unavailable");
         return error(HttpStatus.SERVICE_UNAVAILABLE, "error.marketData.unavailable", null, request);
     }
 
@@ -1048,7 +1047,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResourceFound(
             NoResourceFoundException ex, WebRequest request) {
-        log.debug("Static resource not found: {}", ex.getResourcePath());
+        log.debug("Static resource not found");
         return error(
                 HttpStatus.NOT_FOUND,
                 "error.resource.not.found",
@@ -1056,10 +1055,19 @@ public class GlobalExceptionHandler {
                 request);
     }
 
+    // Exception messages and causes may echo financial input. Keep diagnostic frames only.
+    private static void logFailure(String operation, Exception failure) {
+        log.error(
+                "{} ({}) at {}",
+                operation,
+                failure.getClass().getName(),
+                Arrays.stream(failure.getStackTrace()).limit(10).toList());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGlobalException(Exception ex, WebRequest request) {
 
-        log.error("Unexpected error occurred: {}", ex.getMessage(), ex);
+        logFailure("Unexpected request failure", ex);
 
         String unexpectedMsg =
                 messageSource.getMessage("error.unexpected", null, LocaleContextHolder.getLocale());
@@ -1089,8 +1097,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleCalculationValidationException(
             CalculationValidationException ex, WebRequest request) {
 
-        log.warn(
-                "Calculation validation error: {} - Field: {}", ex.getMessage(), ex.getFieldName());
+        log.warn("Calculation validation error");
 
         Map<String, String> validationErrors = new HashMap<>();
         if (ex.getFieldName() != null) {
@@ -1124,7 +1131,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleCalculationOverflowException(
             CalculationOverflowException ex, WebRequest request) {
 
-        log.warn("Calculation overflow: {} - Operation: {}", ex.getMessage(), ex.getOperation());
+        log.warn("Calculation overflow");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -1152,7 +1159,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleCalculationException(
             CalculationException ex, WebRequest request) {
 
-        log.warn("Calculation error: {}", ex.getMessage());
+        log.warn("Calculation error");
 
         ErrorResponse errorResponse =
                 ErrorResponse.builder()
@@ -1179,7 +1186,7 @@ public class GlobalExceptionHandler {
             org.springframework.web.multipart.support.MissingServletRequestPartException ex,
             WebRequest request) {
 
-        log.warn("Missing file parameter: {}", ex.getMessage());
+        log.warn("Missing file parameter");
 
         String missingFileMsg =
                 messageSource.getMessage(

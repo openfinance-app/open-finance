@@ -1,3 +1,4 @@
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
 import { decimalValue } from '@/utils/exact-decimal';
 import React from 'react';
 import { isInvestmentInputs } from '@/validators/simulationShape';
@@ -37,6 +38,9 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
   const [propertyOpen, setPropertyOpen] = React.useState(true);
   const [revenueOpen, setRevenueOpen] = React.useState(true);
   const [expensesOpen, setExpensesOpen] = React.useState(true);
+  const inputsForm = React.useRef<HTMLFormElement>(null);
+  const [inputVersion, setInputVersion] = React.useState(0);
+  const [priceTouched, setPriceTouched] = React.useState(false);
   const [resultsCollapseCount, setResultsCollapseCount] = React.useState(0);
   const baseCurrency = RENTAL_SIMULATION_CURRENCY;
 
@@ -45,6 +49,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
     results,
     isCalculating,
     errors,
+    canCalculate,
     recommendedRegime,
     eligibleRegimes,
     updatePropertyInput,
@@ -58,6 +63,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
     isRegimeEligible,
   } = useRentalSimulator(sharedData);
 
+  const storage = useSimulationStorage();
   const {
     simulations,
     saveSimulation,
@@ -66,13 +72,23 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
     hasSimulationWithName,
     error: storageError,
     isSaving,
-  } = useSimulationStorage();
+  } = storage;
 
-  const hasErrors = errors.length > 0;
-  const generalErrors = errors;
+  const generalErrors = errors.filter(e => e.field === 'general' || e.field.startsWith('credit.'));
+  const expandInputs = () => {
+    setPropertyOpen(true);
+    setRevenueOpen(true);
+    setExpensesOpen(true);
+  };
+  const resetDraft = (loaded: boolean) => {
+    setPriceTouched(loaded);
+    setInputVersion(previous => previous + 1);
+    setLoadError(null);
+    expandInputs();
+  };
 
   const handleSaveSimulation = async () => {
-    if (!simulationName.trim()) return;
+    if (!simulationName.trim() || !canCalculate || !inputsForm.current?.reportValidity()) return;
     const success = await saveSimulation(simulationName, 'rental_investment', inputs);
     if (success) setSimulationName('');
   };
@@ -81,14 +97,20 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
     const simulation = loadSimulation(id);
     if (simulation?.metadata.type === 'rental_investment' && isInvestmentInputs(simulation.data)) {
       setInputs(simulation.data);
-      setLoadError(null);
+      resetDraft(true);
       setLegacyCurrency(simulation.data.currency !== 'EUR');
     } else {
       setLoadError(t('validation.invalidSimulation'));
     }
   };
 
-  const handleCalculate = () => {
+  const handleCalculate = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPriceTouched(true);
+    if (!canCalculate) {
+      expandInputs();
+      return;
+    }
     calculate();
     setPropertyOpen(false);
     setRevenueOpen(false);
@@ -173,6 +195,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
       {/* Simulation Header */}
       <div className="mb-6">
         <SimulationHeader
+          storage={storage}
           simulationType="rental_investment"
           simulationName={simulationName}
           onNameChange={setSimulationName}
@@ -182,7 +205,7 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
           simulations={simulations}
           canSave={
             !isSaving &&
-            !hasErrors &&
+            canCalculate &&
             !hasSimulationWithName(simulationName) &&
             simulationName.trim().length > 0
           }
@@ -197,8 +220,8 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
       )}
 
       {/* Summary Card */}
-      <Card className="p-4 bg-muted/50 mb-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+      <Card className="record-card @container p-4 bg-muted/50 mb-6">
+        <div className="grid grid-cols-2 @max-[14rem]:grid-cols-1 @min-[40rem]:grid-cols-4 gap-4 text-sm">
           <div>
             <p className="text-muted-foreground">{t('rentalSimulator.totalPrice')}</p>
             <p className="font-semibold">
@@ -239,62 +262,88 @@ export const PropertyRentalSimulator: React.FC<PropertyRentalSimulatorProps> = (
         </div>
       </Card>
 
-      {/* Input Sections Grid — individually collapsible, synced on desktop */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-        <PropertySection
-          inputs={inputs.property}
-          errors={errors.filter(e => e.field.startsWith('property.'))}
-          onUpdate={updatePropertyInput}
-          isOpen={propertyOpen}
-          onToggle={toggleProperty}
-        />
+      <ValidatedForm
+        key={inputVersion}
+        ref={inputsForm}
+        onSubmit={handleCalculate}
+        onInvalidCapture={event => {
+          const input = event.target;
+          if (input instanceof HTMLElement && input.closest('[inert]')) {
+            expandInputs();
+            requestAnimationFrame(() =>
+              inputsForm.current?.querySelector<HTMLElement>(':invalid')?.focus()
+            );
+          }
+        }}
+      >
+        {/* Input Sections Grid — individually collapsible, synced on desktop */}
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+          <PropertySection
+            inputs={inputs.property}
+            errors={errors.filter(
+              e =>
+                e.field.startsWith('property.') &&
+                (priceTouched ||
+                  e.field !== 'property.totalPrice' ||
+                  inputs.property.totalPrice !== 0)
+            )}
+            onPriceBlur={() => setPriceTouched(true)}
+            onUpdate={updatePropertyInput}
+            isOpen={propertyOpen}
+            onToggle={toggleProperty}
+          />
 
-        <RevenueSection
-          inputs={inputs.revenue}
-          errors={errors.filter(e => e.field.startsWith('revenue.'))}
-          onUpdate={updateRevenueInput}
-          isOpen={revenueOpen}
-          onToggle={toggleRevenue}
-        />
+          <RevenueSection
+            inputs={inputs.revenue}
+            errors={errors.filter(e => e.field.startsWith('revenue.'))}
+            onUpdate={updateRevenueInput}
+            isOpen={revenueOpen}
+            onToggle={toggleRevenue}
+          />
 
-        <ExpensesSection
-          inputs={inputs.expenses}
-          errors={errors.filter(e => e.field.startsWith('expenses.'))}
-          onUpdate={updateExpenseInput}
-          isOpen={expensesOpen}
-          onToggle={toggleExpenses}
-        />
-      </div>
+          <ExpensesSection
+            inputs={inputs.expenses}
+            errors={errors.filter(e => e.field.startsWith('expenses.'))}
+            onUpdate={updateExpenseInput}
+            isOpen={expensesOpen}
+            onToggle={toggleExpenses}
+          />
+        </div>
 
-      <TaxContextSection inputs={inputs.tax} onUpdate={updateTaxInput} />
+        <TaxContextSection inputs={inputs.tax} onUpdate={updateTaxInput} />
 
-      {/* Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 justify-center mb-8">
-        <Button
-          size="lg"
-          onClick={handleCalculate}
-          disabled={isCalculating || hasErrors}
-          className="min-w-[200px]"
-        >
-          {isCalculating ? (
-            <>
-              <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              {t('rentalSimulator.calculating')}
-            </>
-          ) : (
-            <>
-              <Calculator className="mr-2 h-4 w-4" />
-              {t('rentalSimulator.calculateAllRegimes')}
-            </>
-          )}
-        </Button>
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 justify-center mb-8">
+          <Button size="lg" type="submit" disabled={isCalculating} className="min-w-[200px]">
+            {isCalculating ? (
+              <>
+                <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                {t('rentalSimulator.calculating')}
+              </>
+            ) : (
+              <>
+                <Calculator className="mr-2 h-4 w-4" />
+                {t('rentalSimulator.calculateAllRegimes')}
+              </>
+            )}
+          </Button>
 
-        <Button variant="outline" size="lg" onClick={reset} disabled={isCalculating}>
-          <RefreshCw className="mr-2 h-4 w-4" />
-          {t('rentalSimulator.reset')}
-        </Button>
-      </div>
-
+          <Button
+            variant="outline"
+            size="lg"
+            type="button"
+            onClick={() => {
+              reset();
+              resetDraft(false);
+              setLegacyCurrency(false);
+            }}
+            disabled={isCalculating}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {t('rentalSimulator.reset')}
+          </Button>
+        </div>
+      </ValidatedForm>
       {/* Results — shown inline below inputs */}
       {results && (
         <RegimeComparisonGrid

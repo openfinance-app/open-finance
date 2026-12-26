@@ -30,7 +30,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center',
+        'record-card flex w-full flex-col items-center justify-center',
         'py-16 px-4 text-center',
         className
       )}
@@ -44,7 +44,7 @@ export function EmptyState({
         </div>
       )}
 
-      <h3 className="font-display text-lg uppercase tracking-[0.06em] text-text-primary mb-2">
+      <h3 className="max-w-full font-display text-lg uppercase tracking-[0.06em] text-text-primary mb-2">
         {title}
       </h3>
 

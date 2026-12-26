@@ -133,6 +133,38 @@ beforeEach(() => {
 });
 
 describe('account history and editing behavior', () => {
+  it.each(['account', 'transactions', 'history'] as const)(
+    'retries a failed %s read instead of claiming there are no records',
+    part => {
+      const refetch = vi.fn();
+      state[part].mockReturnValue({ error: new Error('offline'), refetch });
+      renderWithProviders(<AccountDetailModal accountId={1} onClose={vi.fn()} />);
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(
+        i18n.t(
+          part === 'account'
+            ? 'accounts:detail.failedToLoad'
+            : part === 'history'
+              ? 'accounts:historyUnavailable'
+              : 'accounts:transactionsUnavailable'
+        )
+      );
+      if (part !== 'account') {
+        expect(
+          screen.queryByText(
+            i18n.t(
+              part === 'history'
+                ? 'accounts:detail.noBalanceHistory'
+                : 'accounts:detail.noTransactions'
+            )
+          )
+        ).not.toBeInTheDocument();
+      }
+      fireEvent.click(within(alert).getByRole('button', { name: i18n.t('common:retry') }));
+      expect(refetch).toHaveBeenCalledOnce();
+    }
+  );
+
   it.each<AmountDisplayMode>(['base', 'both', 'native'])(
     'plots a single denomination correctly in %s mode',
     mode => {

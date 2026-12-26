@@ -497,9 +497,9 @@ export function formatCurrencyWithColor(
   let className: string;
   const value = monetaryDecimal(amount);
   if (value.gt(0)) {
-    className = 'text-green-500';
+    className = 'text-success';
   } else if (value.lt(0)) {
-    className = 'text-red-500';
+    className = 'text-error';
   } else {
     className = 'text-text-muted';
   }

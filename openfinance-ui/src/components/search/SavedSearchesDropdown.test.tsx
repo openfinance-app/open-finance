@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithProviders as render, mockAuthentication } from '@/test/test-utils';
 import { SavedSearchesDropdown } from '@/components/search/SavedSearchesDropdown';
 import type { SavedSearch } from '@/types/search';
@@ -168,15 +169,14 @@ describe('SavedSearchesDropdown', () => {
     expect(names[1].textContent).toBe('My Search');
   });
 
-  it('closes dropdown when backdrop is clicked', () => {
+  it('closes the dropdown on an outside click', async () => {
+    const user = userEvent.setup();
     render(
       <SavedSearchesDropdown savedSearches={mockSearches} onLoad={onLoad} onDelete={onDelete} />
     );
-    fireEvent.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('button'));
     expect(screen.getByText('My Search')).toBeInTheDocument();
-    // Click the backdrop (fixed inset-0 div)
-    const backdrop = document.querySelector('.fixed.inset-0');
-    fireEvent.click(backdrop!);
+    await user.click(document.body);
     expect(screen.queryByText('My Search')).not.toBeInTheDocument();
   });
 });

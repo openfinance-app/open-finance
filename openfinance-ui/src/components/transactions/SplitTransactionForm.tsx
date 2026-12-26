@@ -1,3 +1,5 @@
+import { useRowKeys } from '@/hooks/useRowKeys';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { ExactDecimal, distributeExact } from '@/utils/exact-decimal';
@@ -51,8 +53,7 @@ interface SplitTransactionFormProps {
   renderCategory?: (index: number) => ReactNode;
   /** Reviewed mixed statements may change descriptions, tags and categories, but keep their postings. */
   fixedAmounts?: boolean;
-  commitTagsOnBlur?: boolean;
-  splitKey?: (index: number) => number;
+  maxTags?: number;
 }
 
 function SplitLineDetails({
@@ -116,9 +117,9 @@ export function SplitTransactionForm({
   compact = false,
   renderCategory,
   fixedAmounts = false,
-  commitTagsOnBlur,
-  splitKey,
+  maxTags,
 }: SplitTransactionFormProps) {
+  const { keys, removeKey } = useRowKeys(splits.length);
   const { t } = useTranslation('transactions');
   const minimumHelpId = useId();
   const decimals = Math.max(
@@ -165,6 +166,7 @@ export function SplitTransactionForm({
 
   // REQ-SPL-3.8: remove a split line by index
   const handleRemove = (index: number) => {
+    removeKey(index);
     onChange(splits.filter((_, i) => i !== index));
   };
 
@@ -233,7 +235,7 @@ export function SplitTransactionForm({
         );
         const tagField = (
           <TagInput
-            commitOnBlur={commitTagsOnBlur}
+            maxTags={maxTags}
             value={split.tags ?? []}
             onChange={tags => handleChangeField(index, 'tags', tags)}
             suggestions={tagSuggestions}
@@ -244,7 +246,7 @@ export function SplitTransactionForm({
         );
         return (
           <div
-            key={splitKey?.(index) ?? index}
+            key={keys[index]}
             className={
               compact
                 ? 'review-split-columns border-b border-border py-1.5'
@@ -273,31 +275,24 @@ export function SplitTransactionForm({
               )}
               <div className={compact || showTargets ? 'min-w-0' : 'col-span-full min-w-0'}>
                 {transfer ? (
-                  <SimpleSelect
+                  <AccountPicker
                     className={splitField}
                     aria-label={t('splitForm.otherAccount', { index: index + 1 })}
-                    value={split.toAccountId || ''}
-                    required
-                    onChange={event =>
+                    value={String(split.toAccountId || '')}
+                    aria-required
+                    placeholder={t('splitForm.chooseAccount')}
+                    onValueChange={id =>
                       replaceLine(index, {
                         ...split,
-                        toAccountId: Number(event.target.value),
+                        toAccountId: Number(id),
                         transferAmount: undefined,
                       })
                     }
-                  >
-                    <option value="">{t('splitForm.chooseAccount')}</option>
-                    {accounts
-                      ?.filter(
-                        a =>
-                          a.id !== accountId && (a.isActive !== false || a.id === split.toAccountId)
-                      )
-                      .map(account => (
-                        <option key={account.id} value={account.id}>
-                          {account.name} · {account.currency}
-                        </option>
-                      ))}
-                  </SimpleSelect>
+                    accounts={(accounts ?? []).filter(
+                      a =>
+                        a.id !== accountId && (a.isActive !== false || a.id === split.toAccountId)
+                    )}
+                  />
                 ) : renderCategory ? (
                   renderCategory(index)
                 ) : (

@@ -98,7 +98,7 @@ export default function CashFlowChart({
         <div className="text-xs text-text-secondary mb-1">{t('cashFlowChart.net')}</div>
         <div
           className={`text-2xl font-bold font-mono ${
-            cashFlow.netCashFlow >= 0 ? 'text-green-500' : 'text-red-500'
+            cashFlow.netCashFlow >= 0 ? 'text-success' : 'text-error'
           }`}
         >
           {cashFlow.netCashFlow >= 0 ? '+' : '-'}
@@ -111,14 +111,22 @@ export default function CashFlowChart({
       </div>
 
       {/* Chart */}
-      <div className="w-full h-[300px]">
+      <div className="w-full h-[300px]" aria-hidden={!isAmountsVisible}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
-          <BarChart data={data} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} />
-            <XAxis dataKey="name" stroke="#9ca3af" tick={{ fill: '#9ca3af', fontSize: 12 }} />
+          <BarChart
+            accessibilityLayer={isAmountsVisible}
+            data={data}
+            margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+            <XAxis
+              dataKey="name"
+              stroke="var(--color-text-secondary)"
+              tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }}
+            />
             <YAxis
-              stroke="#9ca3af"
-              tick={{ fill: '#9ca3af', fontSize: 12 }}
+              stroke="var(--color-text-secondary)"
+              tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }}
               tickFormatter={value => {
                 if (!isAmountsVisible) {
                   return '••••';
@@ -126,10 +134,12 @@ export default function CashFlowChart({
                 return formatCompact(value, currency, { showSymbol: false });
               }}
             />
-            <Tooltip
-              content={<CustomTooltip currency={currency} />}
-              cursor={{ fill: '#374151', opacity: 0.2 }}
-            />
+            {isAmountsVisible && (
+              <Tooltip
+                content={<CustomTooltip currency={currency} />}
+                cursor={{ fill: 'var(--color-text-primary)', opacity: 0.08 }}
+              />
+            )}
             <Bar
               dataKey="amount"
               radius={[8, 8, 0, 0]}
@@ -150,7 +160,7 @@ export default function CashFlowChart({
           aria-label={t('cashFlowChart.viewIncome')}
         >
           <span className="text-text-secondary">{t('cashFlowChart.income')}:</span>
-          <span className="text-green-500 font-semibold font-mono">
+          <span className="text-success font-semibold font-mono">
             <ConvertedAmount
               amount={decimalValue(cashFlow, 'income') ?? cashFlow.income}
               currency={currency}
@@ -165,7 +175,7 @@ export default function CashFlowChart({
           aria-label={t('cashFlowChart.viewExpenses')}
         >
           <span className="text-text-secondary">{t('cashFlowChart.expenses')}:</span>
-          <span className="text-red-500 font-semibold font-mono">
+          <span className="text-error font-semibold font-mono">
             <ConvertedAmount
               amount={decimalValue(cashFlow, 'expenses') ?? cashFlow.expenses}
               currency={currency}

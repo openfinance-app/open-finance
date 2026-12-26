@@ -129,7 +129,7 @@ public class AuthService {
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse login(LoginRequest request) {
-        log.info("Login attempt for username: {}", request.getUsername());
+        log.debug("Validating login request");
         HttpServletRequest httpRequest = resolveHttpRequest();
 
         // 1. Find user by username (auto-committed read — no outer tx)
@@ -143,7 +143,7 @@ public class AuthService {
                     EventType.LOGIN_FAILURE,
                     httpRequest,
                     "User not found");
-            log.warn("Login failed: username '{}' not found", request.getUsername());
+            log.warn("Login failed for an unknown account");
             throw new BadCredentialsException(
                     messageSource.getMessage(
                             "auth.invalid.credentials", null, LocaleContextHolder.getLocale()));
@@ -161,7 +161,7 @@ public class AuthService {
                         "Account locked until " + user.getLockedUntil());
                 log.warn(
                         "Login rejected: account '{}' is locked until {}",
-                        user.getUsername(),
+                        user.getId(),
                         user.getLockedUntil());
                 throw new AccountLockedException(
                         "Account is locked. Please try again after " + user.getLockedUntil());
@@ -186,8 +186,7 @@ public class AuthService {
                         httpRequest,
                         null);
 
-                log.info(
-                        "Login successful for user: {} (ID: {})", user.getUsername(), user.getId());
+                log.info("Login successful for user {}", user.getId());
 
                 return LoginResponse.builder()
                         .token(token)
@@ -218,10 +217,7 @@ public class AuthService {
                 } catch (IllegalArgumentException
                         | IllegalStateException
                         | BadCredentialsException e) {
-                    log.error(
-                            "Login failed: master password verification error for username '{}': {}",
-                            request.getUsername(),
-                            e.getMessage());
+                    log.warn("Master password verification failed for user {}", user.getId());
                     handleFailedLogin(user, httpRequest);
                     throw new BadCredentialsException("Invalid master password");
                 }
@@ -248,8 +244,7 @@ public class AuthService {
                         httpRequest,
                         null);
 
-                log.info(
-                        "Login successful for user: {} (ID: {})", user.getUsername(), user.getId());
+                log.info("Login successful for user {}", user.getId());
 
                 LoginResponse response =
                         LoginResponse.builder()
@@ -341,7 +336,7 @@ public class AuthService {
 
         log.warn(
                 "Login failed for user '{}': attempt {}/{}",
-                user.getUsername(),
+                user.getId(),
                 newAttempts,
                 maxFailedAttempts);
     }

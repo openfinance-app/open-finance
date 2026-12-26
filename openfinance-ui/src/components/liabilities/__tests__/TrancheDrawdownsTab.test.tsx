@@ -6,6 +6,7 @@
  * label and interest-only flag. Since Task 9 also covers the "Add tranche"
  * form with the interest-only fields.
  */
+import { chooseOption } from '@/test/picker';
 import { screen, act, fireEvent, waitFor, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -322,7 +323,7 @@ describe('TrancheDrawdownsTab', () => {
       <TrancheDrawdownsTab liability={{ ...mockLiability, principal: 11000000 }} />
     );
     fireEvent.click(screen.getByRole('button', { name: /^draw$/i }));
-    fireEvent.change(screen.getByLabelText(/account/i), { target: { value: '3' } });
+    chooseOption(screen.getByRole('combobox', { name: /account/i }), /Checking/);
     fireEvent.click(screen.getByRole('button', { name: /confirm disbursement/i }));
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({
@@ -359,10 +360,8 @@ describe('TrancheDrawdownsTab', () => {
     const prefilled = (screen.getByLabelText(/amount/i) as HTMLInputElement).value;
     expect(Number(prefilled.replace(/,/g, ''))).toBe(50000);
 
-    await act(async () => {
-      fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2025-06-15' } });
-      fireEvent.change(screen.getByLabelText(/account/i), { target: { value: '3' } });
-    });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2025-06-15' } });
+    chooseOption(screen.getByRole('combobox', { name: /account/i }), /Checking/);
     expect(
       screen.getByText('Cash change', { selector: 'dt' }).nextElementSibling
     ).toHaveTextContent('$50,000.00');

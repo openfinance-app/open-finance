@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, within, fireEvent } from '@testing-library/react';
 import {
@@ -303,12 +304,12 @@ describe('CategoriesPage', () => {
     mockCategoryData[0].subcategories[0].transactionCount = 0;
     renderWithProviders(<CategoriesPage />);
     const group = screen.getByRole('combobox', { name: 'Category group' });
-    await user.selectOptions(group, '1');
+    chooseOption(group, 'Food & Dining');
     await user.type(screen.getByRole('textbox', { name: /search categories/i }), 'Grocer');
     await user.click(screen.getByRole('button', { name: 'Hide empty categories' }));
     expect(screen.getByText('No categories with transactions')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Actions for Groceries' })).not.toBeInTheDocument();
-    expect(group).toHaveValue('1');
+    expect(group).toHaveTextContent('Food & Dining');
     await user.click(screen.getByRole('button', { name: 'Show empty categories' }));
     expect(screen.getByRole('button', { name: 'Hide empty categories' })).toHaveAttribute(
       'aria-pressed',
@@ -316,7 +317,7 @@ describe('CategoriesPage', () => {
     );
     expect(screen.getByRole('button', { name: 'Actions for Groceries' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /search categories/i })).toHaveValue('Grocer');
-    expect(group).toHaveValue('1');
+    expect(group).toHaveTextContent('Food & Dining');
   });
 
   it('remembers the hide-empty preference when returning to the categories view', async () => {
@@ -344,7 +345,7 @@ describe('CategoriesPage', () => {
   it('retains the category group while categories reload on a return visit', async () => {
     const user = userEvent.setup();
     const firstVisit = renderWithProviders(<CategoriesPage />);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Category group' }), '1');
+    chooseOption(screen.getByRole('combobox', { name: 'Category group' }), 'Food & Dining');
     firstVisit.unmount();
     const loadedCategories = mockCategoryData;
     mockCategoryData = [];
@@ -353,7 +354,9 @@ describe('CategoriesPage', () => {
     mockCategoryData = loadedCategories;
     mockIsLoading = false;
     returnVisit.rerender(<CategoriesPage />);
-    expect(screen.getByRole('combobox', { name: 'Category group' })).toHaveValue('1');
+    expect(screen.getByRole('combobox', { name: 'Category group' })).toHaveTextContent(
+      'Food & Dining'
+    );
   });
 
   it('shows loading skeletons', () => {
@@ -574,7 +577,7 @@ describe('CategoriesPage', () => {
   it('keeps parent and direct transaction scopes when filtering or searching a group', async () => {
     const user = userEvent.setup();
     renderWithProviders(<CategoriesPage />);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Category group' }), '1');
+    chooseOption(screen.getByRole('combobox', { name: 'Category group' }), 'Food & Dining');
     expect(screen.queryByRole('button', { name: 'Actions for Salary' })).not.toBeInTheDocument();
     expect(screen.getByTitle('Including subcategories')).toHaveTextContent('500');
     await user.type(screen.getByRole('textbox', { name: /search categories/i }), 'Food');
@@ -710,7 +713,15 @@ describe('CategoriesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Create' }));
       expect(await screen.findByText(message as string)).toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Retry me');
+      const confirm = vi
+        .spyOn(window, 'confirm')
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(true);
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Retry me');
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(confirm).toHaveBeenCalledTimes(2);
+      confirm.mockRestore();
       fireEvent.click(screen.getByRole('button', { name: 'Add Category' }));
       expect(screen.queryByText(message as string)).not.toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
@@ -731,7 +742,7 @@ describe('CategoriesPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
       target: { value: 'x'.repeat(91) },
     });
-    expect(screen.getByText('91/100')).toHaveClass('text-red-500');
+    expect(screen.getByText('91/100')).toHaveClass('text-warning');
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute('maxlength', '100');
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
     expect(screen.getByText('Retry later')).toBeInTheDocument();
@@ -756,11 +767,13 @@ describe('CategoriesPage', () => {
 
   it('returns to all groups when the selected root disappears after refresh', async () => {
     const { rerender } = renderWithProviders(<CategoriesPage />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Category group' }), '1');
+    chooseOption(screen.getByRole('combobox', { name: 'Category group' }), 'Food & Dining');
     mockCategoryData = [mockCategoryData[1]];
     rerender(<CategoriesPage />);
     await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: 'Category group' })).toHaveValue('all')
+      expect(screen.getByRole('combobox', { name: 'Category group' })).toHaveTextContent(
+        'All groups'
+      )
     );
     expect(screen.getByRole('button', { name: 'Actions for Salary' })).toBeInTheDocument();
   });

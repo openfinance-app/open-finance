@@ -16,6 +16,57 @@ import org.junit.jupiter.params.provider.ValueSource;
 class PortfolioSearchIntegrationTest extends AuditApiTestSupport {
     @ParameterizedTest
     @ValueSource(strings = {"accounts", "assets", "real-estate", "liabilities"})
+    void totalsIncludeAllMatchingRowsButNoRecordDetails(String domain) throws Exception {
+        jdbc.update("UPDATE users SET base_currency = 'EUR' WHERE id = ?", owner.id());
+        create(domain, register(), "Matching foreign", 1000);
+        create(domain, owner, "Matching A", 10);
+        create(domain, owner, "Matching B", 100);
+        create(domain, owner, "Unrelated", 1);
+        String keyword = domain.equals("liabilities") ? "search" : "keyword";
+        boolean balance = domain.equals("liabilities") || domain.equals("accounts");
+        String filter =
+                "?"
+                        + keyword
+                        + "=^Match&"
+                        + keyword
+                        + "Regex=true&"
+                        + (balance ? "balanceMin=10" : "valueMin=10&purchaseDateFrom=" + START);
+        String path = "/" + domain + "/totals";
+        JsonNode rows = json("GET", endpoint(domain) + filter + "&size=1", null, owner, 200);
+        assertThat(rows.path("totalElements").asLong()).isEqualTo(2);
+        JsonNode totals = json("GET", path + filter, null, owner, 200);
+        String field = balance ? "totalBalance" : "totalValue";
+        assertThat(totals.path("count").asLong()).isEqualTo(2);
+        assertThat(totals.path("currency").asText()).isEqualTo("EUR");
+        assertThat(totals.path(field).decimalValue()).isEqualByComparingTo("110");
+        assertThat(new BigDecimal(totals.path("exactValues").path(field).asText()))
+                .isEqualByComparingTo("110");
+        assertThat(totals.has("content")).isFalse();
+        assertThat(totals.toString())
+                .doesNotContain("Matching A", "Matching B", "Matching foreign", "Unrelated");
+        assertThat(json("GET", path, null, owner, 200).path(field).decimalValue())
+                .isEqualByComparingTo("111");
+        JsonNode empty = json("GET", path + "?" + keyword + "=absent", null, owner, 200);
+        assertThat(empty.path("count").asInt(-1)).isZero();
+        assertThat(empty.path(field).decimalValue()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void totalsRespectActiveAndClosedAccounts() throws Exception {
+        jdbc.update("UPDATE users SET base_currency = 'EUR' WHERE id = ?", owner.id());
+        long first = create("accounts", owner, "First", 0);
+        create("accounts", owner, "Second", 42);
+        json("POST", "/accounts/" + first + "/close", null, owner, 204);
+        JsonNode active = json("GET", "/accounts/totals?isActive=true", null, owner, 200);
+        JsonNode closed = json("GET", "/accounts/totals?isActive=false", null, owner, 200);
+        assertThat(active.path("byCurrency").path("EUR").path("nativeTotal").decimalValue())
+                .isEqualByComparingTo("42");
+        assertThat(closed.path("count").asInt()).isEqualTo(1);
+        assertThat(closed.path("totalBalance").decimalValue()).isEqualByComparingTo("0");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"accounts", "assets", "real-estate", "liabilities"})
     void searchAndPaginationNeverExposeAnotherUsersRecords(String domain) throws Exception {
         Auth other = register();
         create(domain, other, "Alpha foreign", 1000);

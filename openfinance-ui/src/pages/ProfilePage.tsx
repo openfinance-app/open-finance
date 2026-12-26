@@ -9,6 +9,11 @@
  *
  * Note: Password change has been moved to Security Settings
  */
+import { usePreventUnload } from '@/hooks/useFormDraft';
+import { apiErrorMessage } from '@/utils/api-error';
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
+import { Input } from '@/components/ui/Input';
+import { QueryError } from '@/components/ui/QueryError';
 import { Button } from '@/components/ui/Button';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,22 +28,28 @@ import { useGetProfile, useUpdateProfile } from '@/hooks/useAuth';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ProfileImageUpload } from '@/components/settings/ProfileImageUpload';
-import { HelpTooltip } from '@/components/ui/HelpTooltip';
 
 export default function ProfilePage() {
   const { t } = useTranslation('settings');
   const { t: tErrors } = useTranslation('errors');
   const { date: formatDate } = useDateFormatter();
   useDocumentTitle(t('profile.documentTitle'));
-  const { data: profile, isLoading: isLoadingProfile, error: profileError } = useGetProfile();
+  const {
+    data: profile,
+    isLoading: isLoadingProfile,
+    error: profileError,
+    refetch,
+    isFetching,
+  } = useGetProfile();
   const updateProfile = useUpdateProfile();
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
     reset,
   } = useForm<UpdateProfileFormData>({
     resolver: zodResolver(updateProfileSchema),
@@ -48,17 +59,19 @@ export default function ProfilePage() {
     },
   });
 
-  // Update form when profile loads
+  // Preserve a draft on background refresh only. A successful save must clear the password.
+  const storedEmail = profile?.email;
   useEffect(() => {
-    if (profile) {
-      reset({
-        email: profile.email,
-        currentPassword: '',
-      });
+    if (storedEmail != null) {
+      reset({ email: storedEmail, currentPassword: '' }, { keepDirtyValues: true });
     }
-  }, [profile, reset]);
+  }, [storedEmail, reset]);
+
+  usePreventUnload(!!dirtyFields.email);
 
   const onSubmit = async (data: UpdateProfileFormData) => {
+    if (!profile || profileError) return;
+    setUpdateError(null);
     setSuccessMessage(null);
     setInfoMessage(null);
 
@@ -87,8 +100,7 @@ export default function ProfilePage() {
         currentPassword: '',
       });
     } catch (error) {
-      // Error is handled by mutation's onError
-      console.error('Failed to update profile:', error);
+      setUpdateError(apiErrorMessage(error, tErrors('profile.updateError')));
     }
   };
 
@@ -100,20 +112,21 @@ export default function ProfilePage() {
     );
   }
 
-  if (profileError) {
+  const failure = (
+    <QueryError message={tErrors('profile.loadError')} onRetry={refetch} retrying={isFetching} />
+  );
+
+  if (!profile) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-error">{tErrors('profile.loadError')}</div>
-      </div>
+      <>
+        <PageHeader title={t('profile.title')} />
+        {failure}
+      </>
     );
   }
 
-  if (!profile) {
-    return null;
-  }
-
   return (
-    <div className="container mx-auto px-4 py-8 max-w-2xl">
+    <div className="container mx-auto sm:px-4 py-8 max-w-2xl [overflow-wrap:anywhere]">
       <PageHeader
         title={t('profile.title')}
         description={
@@ -127,18 +140,32 @@ export default function ProfilePage() {
         }
       />
 
+      {profileError && failure}
+
       {/* ── Profile Image Card ─────────────────────────────────────────── */}
-      <div className="mt-8 bg-surface rounded-lg shadow-lg border border-border p-6">
-        <h2 className="plate-label  mb-4">{t('profile.photoSection')}</h2>
+      <div className="record-card mt-8 bg-surface rounded-lg shadow-lg border border-border p-4 sm:p-6">
+        <h2 className="plate-label mb-4">{t('profile.photoSection')}</h2>
         <ProfileImageUpload currentImage={profile.profileImage} username={profile.username} />
       </div>
 
       {/* ── Profile Details Form ───────────────────────────────────────── */}
       <div className="mt-6 bg-surface rounded-lg shadow-lg border border-border">
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-6">
+        <ValidatedForm
+          noValidate
+          onChange={() => {
+            setSuccessMessage(null);
+            setInfoMessage(null);
+            setUpdateError(null);
+          }}
+          onSubmit={handleSubmit(onSubmit)}
+          className="finance-form p-[min(1.5rem,24px)] space-y-6"
+        >
           {/* Success Message */}
           {successMessage && (
-            <div className="p-4 bg-success/10 border border-success/30 rounded-lg text-success flex items-center gap-2">
+            <div
+              role="status"
+              className="p-4 bg-success/10 border border-success/30 rounded-lg text-success flex items-center gap-2"
+            >
               <CheckCircle size={20} className="flex-shrink-0" />
               <span>{successMessage}</span>
             </div>
@@ -146,40 +173,32 @@ export default function ProfilePage() {
 
           {/* No-changes Info */}
           {infoMessage && (
-            <div className="p-4 bg-primary/10 border border-primary/30 rounded-lg text-text-secondary flex items-center gap-2">
+            <div
+              role="status"
+              className="p-4 bg-primary/10 border border-primary/30 rounded-lg text-text-secondary flex items-center gap-2"
+            >
               <AlertCircle size={20} className="flex-shrink-0" />
               <span>{infoMessage}</span>
             </div>
           )}
 
-          {/* Error Message */}
-          {updateProfile.error && (
-            <div className="p-4 bg-error/10 border border-error/30 rounded-lg text-error flex items-center gap-2">
-              <AlertCircle size={20} className="flex-shrink-0" />
-              <span>
-                {(updateProfile.error.response?.data as { message?: string })?.message ||
-                  tErrors('profile.updateError')}
-              </span>
-            </div>
-          )}
-
           {/* Read-only Information */}
           <div className="space-y-4 pb-6 border-b border-border">
-            <h2 className="plate-label ">{t('profile.accountInfoSection')}</h2>
+            <h2 className="plate-label">{t('profile.accountInfoSection')}</h2>
 
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1">
+              <span className="block text-sm font-medium text-text-secondary mb-1">
                 {t('profile.username')}
-              </label>
+              </span>
               <div className="p-3 bg-surface-elevated rounded-lg text-text-primary">
                 {profile.username}
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1">
+              <span className="block text-sm font-medium text-text-secondary mb-1">
                 {t('profile.memberSince')}
-              </label>
+              </span>
               <div className="p-3 bg-surface-elevated rounded-lg text-text-primary">
                 {formatDate(profile.createdAt)}
               </div>
@@ -188,54 +207,43 @@ export default function ProfilePage() {
 
           {/* Editable Fields */}
           <div className="space-y-4">
-            <h2 className="plate-label ">{t('profile.updateSection')}</h2>
+            <h2 className="plate-label">{t('profile.updateSection')}</h2>
 
-            {/* Email */}
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-text-primary mb-1">
-                {t('profile.emailAddress')}
-              </label>
-              <input
-                type="email"
-                id="email"
-                {...register('email')}
-                className="w-full px-4 py-2 bg-surface-elevated border border-border rounded-lg text-text-primary placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                placeholder={t('profile.emailPlaceholder')}
-              />
-              {errors.email && (
-                <p className="mt-1 text-sm text-error">{t(errors.email.message!)}</p>
-              )}
-            </div>
-
-            {/* Current Password - Always Required */}
-            <div>
-              <div className="flex items-center gap-1 mb-1">
-                <label
-                  htmlFor="currentPassword"
-                  className="block text-sm font-medium text-text-primary"
-                >
-                  {t('profile.currentPassword')} <span className="text-error">*</span>
-                </label>
-                <HelpTooltip text={t('profile.currentPasswordHint')} side="right" />
-              </div>
-              <input
-                type="password"
-                id="currentPassword"
-                autoComplete="current-password"
-                {...register('currentPassword')}
-                className="w-full px-4 py-2 bg-surface-elevated border border-border rounded-lg text-text-primary placeholder-text-secondary focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                placeholder={t('profile.currentPasswordPlaceholder')}
-              />
-              {errors.currentPassword && (
-                <p className="mt-1 text-sm text-error">{t(errors.currentPassword.message!)}</p>
-              )}
-            </div>
+            <Input
+              type="email"
+              id="email"
+              autoComplete="email"
+              required
+              label={t('profile.emailAddress')}
+              {...register('email')}
+              placeholder={t('profile.emailPlaceholder')}
+              error={errors.email?.message && t(errors.email.message)}
+              readOnly={isSubmitting}
+            />
+            <Input
+              type="password"
+              id="currentPassword"
+              autoComplete="current-password"
+              required
+              label={t('profile.currentPassword')}
+              help={t('profile.currentPasswordHint')}
+              {...register('currentPassword')}
+              placeholder={t('profile.currentPasswordPlaceholder')}
+              error={errors.currentPassword?.message && t(errors.currentPassword.message)}
+              readOnly={isSubmitting}
+            />
           </div>
 
           {/* Submit Button */}
           <div className="pt-6 border-t border-border">
+            {updateError && (
+              <p className="mb-3 text-sm text-error" role="alert">
+                {updateError}
+              </p>
+            )}
             <Button
               type="submit"
+              disabled={!!profileError}
               isLoading={isSubmitting || updateProfile.isPending}
               className="w-full"
             >
@@ -246,7 +254,7 @@ export default function ProfilePage() {
               )}
             </Button>
           </div>
-        </form>
+        </ValidatedForm>
       </div>
     </div>
   );

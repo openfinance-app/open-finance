@@ -124,10 +124,13 @@ it('hides realized performance for a plan and passes the selected property to th
   expect(complete).toHaveBeenCalledWith(plan);
 });
 it('lets the user close a failed detail request without showing stale property data', async () => {
-  hooks.property.mockReturnValue({ error: new Error('Not found') });
+  const refetch = vi.fn();
+  hooks.property.mockReturnValue({ error: new Error('Not found'), refetch });
   const close = vi.fn();
   renderWithProviders(<PropertyDetailView propertyId={7} onClose={close} />);
-  expect(screen.getByText(tr('loadError'))).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(tr('loadError'));
+  await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }));
+  expect(refetch).toHaveBeenCalledOnce();
   expect(screen.queryByText(property.name)).not.toBeInTheDocument();
   await userEvent.click(screen.getAllByRole('button', { name: tr('close') })[0]);
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
@@ -232,9 +235,12 @@ it.each(['equity', 'roi'] as const)('handles a loading and then failed %s reques
   await userEvent.click(screen.getByRole('button', { name: tr(`tab.${tab}`) }));
   const error = tr(tab === 'equity' ? 'loadEquityError' : 'loadROIError');
   expect(screen.queryByText(error)).not.toBeInTheDocument();
-  hook.mockReturnValue({ isLoading: false, data: undefined });
+  const refetch = vi.fn();
+  hook.mockReturnValue({ isLoading: false, data: undefined, refetch, error: new Error('offline') });
   rerender(<PropertyDetailView propertyId={7} onClose={vi.fn()} />);
-  expect(screen.getByText(error)).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(error);
+  await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }));
+  expect(refetch).toHaveBeenCalledOnce();
 });
 
 it.each([null, -20000])(

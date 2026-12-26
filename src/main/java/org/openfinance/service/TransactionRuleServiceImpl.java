@@ -74,7 +74,6 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
             userArgument = 0,
             idArgument = -1)
     public TransactionRuleResponse createRule(Long userId, TransactionRuleRequest request) {
-        log.debug("Creating rule '{}' for userId={}", request.getName(), userId);
         TransactionRule rule = transactionRuleMapper.toEntity(userId, request);
         TransactionRule saved = transactionRuleRepository.save(rule);
         operationHistoryService.record(
@@ -242,7 +241,7 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
                     applyActions(rule.getActions(), tx);
                     tx.addValidationError("RULE_MATCH: Rule '" + rule.getName() + "' matched");
                     matchedIndices.add(i);
-                    log.debug("Rule '{}' matched transaction index={}", rule.getName(), i);
+                    log.debug("Rule {} matched transaction index {}", rule.getId(), i);
                     break; // stop-on-first-match — REQ-TR-4.5
                 }
             }
@@ -427,7 +426,7 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
         try {
             expected = new BigDecimal(expectedStr.trim());
         } catch (NumberFormatException e) {
-            log.warn("Condition value '{}' is not a valid number; condition skipped", expectedStr);
+            log.warn("Skipped condition with invalid number");
             return false;
         }
 
@@ -482,13 +481,11 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
                 if (action.getActionValue() != null) {
                     tx.setCategory(action.getActionValue());
                     tx.setSourceCategoryId(null);
-                    log.debug("SET_CATEGORY → '{}'", action.getActionValue());
                 }
             }
             case SET_PAYEE -> {
                 if (action.getActionValue() != null) {
                     tx.setPayee(action.getActionValue());
-                    log.debug("SET_PAYEE → '{}'", action.getActionValue());
                 }
             }
             case ADD_TAG -> {
@@ -509,7 +506,6 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
             case SET_DESCRIPTION -> {
                 if (action.getActionValue() != null) {
                     tx.setMemo(action.getActionValue());
-                    log.debug("SET_DESCRIPTION → '{}'", action.getActionValue());
                 }
             }
             case SET_AMOUNT -> {
@@ -517,11 +513,8 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
                     try {
                         BigDecimal newAmount = new BigDecimal(action.getActionValue().trim());
                         tx.setAmount(newAmount);
-                        log.debug("SET_AMOUNT → {}", newAmount);
                     } catch (NumberFormatException e) {
-                        log.warn(
-                                "SET_AMOUNT action value '{}' is not a valid number; skipping",
-                                action.getActionValue());
+                        log.warn("Skipped SET_AMOUNT action with invalid amount");
                     }
                 }
             }
@@ -543,10 +536,8 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
                             tx.setSplits(new ArrayList<>());
                         }
                         tx.getSplits().add(split);
-                        log.debug("ADD_SPLIT → category='{}', amount={}", category, splitAmount);
                     } catch (NumberFormatException e) {
-                        log.warn(
-                                "ADD_SPLIT amount '{}' is not a valid number; skipping", amountStr);
+                        log.warn("Skipped ADD_SPLIT action with invalid amount");
                     }
                 }
             }

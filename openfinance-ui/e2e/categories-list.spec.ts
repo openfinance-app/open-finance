@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { expect, test, type Page } from '@playwright/test';
 import { loginAs, registerWithRetry } from './helpers/auth';
 import en from '../public/locales/en/categories.json' with { type: 'json' };
@@ -126,22 +127,21 @@ for (const language of ['en', 'fr'] as const) {
         );
       }
       for (const name of [labels.list.group, labels.sort.label]) {
-        const fit = await page
-          .getByRole('combobox', { name })
-          .evaluate((element: HTMLSelectElement) => {
-            const style = getComputedStyle(element);
-            const canvas = document.createElement('canvas');
-            const context = canvas.getContext('2d')!;
-            context.font = style.font;
-            const textWidth = context.measureText(
-              element.selectedOptions[0].textContent || ''
-            ).width;
-            return {
-              required:
-                textWidth + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 24,
-              available: element.clientWidth,
-            };
-          });
+        const fit = await page.getByRole('combobox', { name }).evaluate(element => {
+          const style = getComputedStyle(element);
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d')!;
+          context.font = style.font;
+          const textWidth = context.measureText(
+            (element instanceof HTMLSelectElement ? element.selectedOptions[0] : element)
+              .textContent || ''
+          ).width;
+          return {
+            required:
+              textWidth + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 24,
+            available: element.clientWidth,
+          };
+        });
         expect(fit.required, `${name} at ${width}px`).toBeLessThanOrEqual(fit.available);
       }
       await expect(
@@ -180,9 +180,7 @@ for (const language of ['en', 'fr'] as const) {
         });
         if (language === 'fr') {
           if (width === 390) {
-            await page
-              .getByRole('combobox', { name: labels.list.group })
-              .selectOption(String(home.id));
+            await chooseRecord(page.getByRole('combobox', { name: labels.list.group }), 'Maison');
             await expect(page.getByRole('button', { name: actions('Loyer') })).toHaveCount(0);
             await page.getByRole('button', { name: labels.list.expandAll, exact: true }).click();
             await page.getByRole('main').evaluate(element => {
@@ -193,7 +191,10 @@ for (const language of ['en', 'fr'] as const) {
               fullPage: true,
               animations: 'disabled',
             });
-            await page.getByRole('combobox', { name: labels.list.group }).selectOption('all');
+            await chooseRecord(
+              page.getByRole('combobox', { name: labels.list.group }),
+              labels.list.allGroups
+            );
             await page.getByRole('button', { name: labels.list.expandAll, exact: true }).click();
           } else if (width === 1280) {
             await page.evaluate(() => {
@@ -249,7 +250,7 @@ for (const language of ['en', 'fr'] as const) {
       }
     }
     await page.setViewportSize({ width: 1280, height: 1000 });
-    await page.getByRole('combobox', { name: labels.list.group }).selectOption(String(home.id));
+    await chooseRecord(page.getByRole('combobox', { name: labels.list.group }), 'Maison');
     await expect(page.getByRole('button', { name: actions('Salaire') })).toHaveCount(0);
     await expect(directLink()).toBeVisible();
     const search = page.getByRole('textbox', { name: labels.search.placeholder });
@@ -260,7 +261,10 @@ for (const language of ['en', 'fr'] as const) {
     await search.fill('Salaire');
     await expect(page.getByText(labels.empty.noMatch, { exact: true })).toBeVisible();
     await search.fill('');
-    await page.getByRole('combobox', { name: labels.list.group }).selectOption('all');
+    await chooseRecord(
+      page.getByRole('combobox', { name: labels.list.group }),
+      labels.list.allGroups
+    );
     await search.fill('Santé');
     await expect(
       page.getByRole('button', { name: actions('Consultations et soins spécialisés') })

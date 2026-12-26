@@ -253,7 +253,9 @@ describe('Review from the notifications menu', () => {
     await user.click(button('Edit selected'));
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.queryByLabelText('No category')).toBeNull();
-    await user.type(dialog.getByLabelText('Payee'), 'Better merchant');
+    await user.click(dialog.getByLabelText('Payee'));
+    await user.type(screen.getByRole('combobox', { name: 'Search payee' }), 'Better merchant');
+    await user.click(await screen.findByRole('option', { name: /Use.*Better merchant/ }));
     expect(dialog.getByRole('button', { name: 'Apply to 2' })).toBeEnabled();
     await user.click(dialog.getByRole('button', { name: 'Apply to 2' }));
     expect(await screen.findAllByText('Better merchant')).toHaveLength(2);

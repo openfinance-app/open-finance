@@ -11,13 +11,15 @@
  *
  * Requirement: REQ-TR-6.3, REQ-TR-6.4
  */
+import { FieldError, ValidatedForm } from '@/components/ui/ValidatedForm';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { Switch } from '@/components/ui/Switch';
 import { useState, useLayoutEffect } from 'react';
 import Decimal from 'decimal.js';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { FormDialog, FormDismissButton } from '@/components/ui/FormDialog';
+import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { NumberInput } from '@/components/ui/NumberInput';
@@ -117,7 +119,7 @@ export function RuleForm({
   existingRules = [],
 }: RuleFormProps) {
   const [formState, setFormState] = useState(emptyForm);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
   const { t } = useTranslation('rules');
 
   // Sync form state when the dialog opens or the target rule changes
@@ -125,7 +127,7 @@ export function RuleForm({
     if (open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormState(rule ? formFromRule(rule) : emptyForm());
-      setErrors({});
+      setSubmitted(false);
     }
   }, [open, rule]);
 
@@ -133,7 +135,23 @@ export function RuleForm({
   // Validation
   // ---------------------------------------------------------------------------
 
-  const validate = (): boolean => {
+  const missingAction = formState.actions.some(
+    action => action.actionType !== 'SKIP_TRANSACTION' && !action.actionValue?.trim()
+  );
+  const splitErrorIndex = missingAction
+    ? -1
+    : formState.actions.findIndex(action => {
+        if (action.actionType !== 'ADD_SPLIT') return false;
+        try {
+          const amount = new Decimal(action.actionValue2?.trim() || 'NaN');
+          return (
+            !amount.isFinite() || !amount.gt(0) || amount.decimalPlaces() > 18 || amount.e >= 26
+          );
+        } catch {
+          return true;
+        }
+      });
+  const validate = (): Record<string, string> => {
     const newErrors: Record<string, string> = {};
 
     if (!formState.name.trim()) {
@@ -167,33 +185,14 @@ export function RuleForm({
 
     if (formState.actions.length === 0) {
       newErrors.actions = t('form.errors.actionRequired');
-    } else {
-      // BUG #1: validate action values (SKIP_TRANSACTION needs no value)
-      const hasEmptyActionValue = formState.actions.some(
-        a => a.actionType !== 'SKIP_TRANSACTION' && !a.actionValue?.trim()
-      );
-      if (hasEmptyActionValue) {
-        newErrors.actions = t('form.errors.actionValueRequired');
-      } else if (
-        formState.actions.some(a => {
-          if (a.actionType !== 'ADD_SPLIT') return false;
-          try {
-            const amount = new Decimal(a.actionValue2?.trim() || 'NaN');
-            return (
-              !amount.isFinite() || !amount.gt(0) || amount.decimalPlaces() > 18 || amount.e >= 26
-            );
-          } catch {
-            return true;
-          }
-        })
-      ) {
-        newErrors.actions = t('form.errors.splitAmountRequired');
-      }
+    } else if (missingAction) {
+      newErrors.actions = t('form.errors.actionValueRequired');
+    } else if (splitErrorIndex >= 0) {
+      newErrors.actions = t('form.errors.splitAmountRequired');
     }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return newErrors;
   };
+  const errors = submitted ? validate() : {};
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -201,7 +200,8 @@ export function RuleForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    setSubmitted(true);
+    if (Object.keys(validate()).length) return;
 
     const payload: TransactionRuleRequest = {
       name: formState.name.trim(),
@@ -215,42 +215,31 @@ export function RuleForm({
     onSubmit(payload);
   };
 
-  const handleClose = () => {
-    if (!isLoading) {
-      onOpenChange(false);
-    }
-  };
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
+  const dirty =
+    JSON.stringify(formState) !== JSON.stringify(rule ? formFromRule(rule) : emptyForm());
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={nextOpen => {
-        if (!isLoading) onOpenChange(nextOpen);
-      }}
-    >
+    <FormDialog open={open} onOpenChange={onOpenChange} dirty={dirty} busy={isLoading}>
       <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{rule ? t('form.editTitle') : t('form.createTitle')}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <ValidatedForm noValidate onSubmit={handleSubmit} className="space-y-6">
           {/* Name */}
           <div className="space-y-1">
             <label className="text-sm font-medium text-text-primary" htmlFor="rule-name">
-              {t('form.name')} <span className="text-red-500">*</span>
+              {t('form.name')} <span className="text-error">*</span>
             </label>
             <Input
               id="rule-name"
+              required
+              error={errors.name}
               value={formState.name}
               onChange={e => setFormState(prev => ({ ...prev, name: e.target.value }))}
               placeholder={t('form.namePlaceholder')}
               maxLength={100}
             />
-            {errors.name && <p className="text-xs text-red-500">{errors.name}</p>}
           </div>
 
           {/* Priority & Enabled row */}
@@ -264,6 +253,7 @@ export function RuleForm({
               </div>
               <NumberInput
                 id="rule-priority"
+                error={errors.priority}
                 min={0}
                 value={formState.priority}
                 onChange={value =>
@@ -273,7 +263,6 @@ export function RuleForm({
                   }))
                 }
               />
-              {errors.priority && <p className="text-xs text-red-500">{errors.priority}</p>}
             </div>
 
             <div className="space-y-1">
@@ -298,7 +287,7 @@ export function RuleForm({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1">
                 <h3 className="text-sm font-medium text-text-primary">
-                  {t('form.conditionsLabel')} <span className="text-red-500">*</span>
+                  {t('form.conditionsLabel')} <span className="text-error">*</span>
                 </h3>
                 <HelpTooltip
                   text={
@@ -325,25 +314,28 @@ export function RuleForm({
               </div>
             </div>
             <RuleConditionBuilder
+              error={errors.conditions}
               conditions={formState.conditions}
               onChange={conditions => setFormState(prev => ({ ...prev, conditions }))}
             />
-            {errors.conditions && <p className="text-xs text-red-500">{errors.conditions}</p>}
+            <FieldError id="rule-conditions" message={errors.conditions} />
           </div>
 
           {/* Actions */}
           <div className="space-y-2">
             <div className="flex items-center gap-1">
               <h3 className="text-sm font-medium text-text-primary">
-                {t('form.actionsLabel')} <span className="text-red-500">*</span>
+                {t('form.actionsLabel')} <span className="text-error">*</span>
               </h3>
               <HelpTooltip text={t('form.actionsHint')} side="right" />
             </div>
             <RuleActionBuilder
+              error={errors.actions}
+              splitErrorIndex={splitErrorIndex}
               actions={formState.actions}
               onChange={actions => setFormState(prev => ({ ...prev, actions }))}
             />
-            {errors.actions && <p className="text-xs text-red-500">{errors.actions}</p>}
+            <FieldError id="rule-actions" message={errors.actions} />
           </div>
 
           {/* Form buttons */}
@@ -356,16 +348,20 @@ export function RuleForm({
               </Alert>
             )}
             <div className="flex justify-end gap-3">
-              <Button type="button" variant="outline" onClick={handleClose} disabled={isLoading}>
+              <FormDismissButton
+                variant="outline"
+                onDismiss={() => onOpenChange(false)}
+                disabled={isLoading}
+              >
                 {t('form.cancel')}
-              </Button>
+              </FormDismissButton>
               <Button type="submit" isLoading={isLoading}>
                 {rule ? t('form.update') : t('form.create')}
               </Button>
             </div>
           </div>
-        </form>
+        </ValidatedForm>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

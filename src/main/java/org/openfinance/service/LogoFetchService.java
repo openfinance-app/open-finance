@@ -53,35 +53,28 @@ public class LogoFetchService {
      */
     public Optional<String> fetchLogo(String name) {
         if (!properties.isEnabled()) {
-            log.debug("Logo auto-fetch disabled, skipping for: {}", name);
             return Optional.empty();
         }
         try {
             String domain = inferDomain(name);
             String url = String.format(FAVICON_URL_TEMPLATE, domain);
-            log.debug("Fetching logo for '{}' via URL: {}", name, url);
 
             byte[] bytes = restTemplate.getForObject(url, byte[].class);
 
             if (bytes == null || bytes.length < properties.getMinResponseBytes()) {
-                log.warn(
-                        "Logo response too small for {} ({} bytes, min {}), skipping",
-                        domain,
-                        bytes == null ? 0 : bytes.length,
-                        properties.getMinResponseBytes());
+                log.warn("Skipping empty or incomplete logo response");
                 return Optional.empty();
             }
 
             String base64 = Base64.getEncoder().encodeToString(bytes);
             String dataUri = "data:image/png;base64," + base64;
-            log.debug("Fetched logo for '{}' from {} ({} bytes)", name, domain, bytes.length);
             return Optional.of(dataUri);
 
         } catch (RestClientException e) {
-            log.warn("Could not fetch logo for '{}': {}", name, e.getMessage());
+            log.warn("Unable to fetch logo ({})", e.getClass().getSimpleName());
             return Optional.empty();
         } catch (Exception e) {
-            log.warn("Unexpected error fetching logo for '{}': {}", name, e.getMessage());
+            log.warn("Unexpected error fetching logo ({})", e.getClass().getSimpleName());
             return Optional.empty();
         }
     }

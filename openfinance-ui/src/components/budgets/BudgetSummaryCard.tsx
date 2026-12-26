@@ -73,7 +73,7 @@ export function BudgetSummaryCard({
         {summary.activeBudgets === 0 && (
           <p className="mb-5 text-sm text-text-secondary">{t('summary.noActiveBudgets')}</p>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 @lg/workspace:grid-cols-2 @min-[60rem]/workspace:grid-cols-4 gap-6">
           {/* Total Budgeted */}
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-text-secondary">

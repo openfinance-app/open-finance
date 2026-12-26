@@ -11,6 +11,10 @@ import {
 import apiClient from '@/services/apiClient';
 
 vi.mock('@/services/apiClient');
+const profile = vi.hoisted(() => ({ id: 1 as number | undefined }));
+vi.mock('@/context/AuthContext', () => ({
+  useAuthContext: () => ({ user: profile.id ? { id: profile.id } : null }),
+}));
 const mockedApiClient = apiClient as any;
 
 const mockSessionStorage = {
@@ -49,6 +53,7 @@ describe('useSearch hooks', () => {
       defaultOptions: { queries: { retry: false } },
     });
     vi.clearAllMocks();
+    profile.id = 1;
     mockSessionStorage.getItem.mockReturnValue('test-encryption-key');
     // Clear localStorage mock data
     Object.keys(localStorageData).forEach(k => delete localStorageData[k]);
@@ -83,6 +88,7 @@ describe('useSearch hooks', () => {
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(result.current.data).toEqual(mockSearchResponse);
       expect(mockedApiClient.get).toHaveBeenCalledWith('/search', {
+        signal: expect.any(AbortSignal),
         params: { q: 'test', limit: 50, regex: false },
         headers: { 'X-Encryption-Session': 'test-encryption-key' },
       });
@@ -120,6 +126,7 @@ describe('useSearch hooks', () => {
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(mockedApiClient.get).toHaveBeenCalledWith('/search', {
+        signal: expect.any(AbortSignal),
         params: { q: 'test', limit: 10, regex: false },
         headers: { 'X-Encryption-Session': 'test-encryption-key' },
       });
@@ -197,7 +204,7 @@ describe('useSearch hooks', () => {
       const existing = [
         { id: '1', name: 'My Search', filters: { query: 'test' }, createdAt: '2024-01-01' },
       ];
-      localStorageData['saved-searches'] = JSON.stringify(existing);
+      localStorageData['saved-searches:1'] = JSON.stringify(existing);
 
       const { result } = renderHook(() => useSavedSearches(), { wrapper });
       expect(result.current.savedSearches).toEqual(existing);
@@ -213,7 +220,7 @@ describe('useSearch hooks', () => {
       expect(result.current.savedSearches).toHaveLength(1);
       expect(result.current.savedSearches[0].name).toBe('My Filter');
       expect(result.current.savedSearches[0].filters).toEqual({ query: 'rent', minAmount: 100 });
-      expect(mockLocalStorage.setItem).toHaveBeenCalledWith('saved-searches', expect.any(String));
+      expect(mockLocalStorage.setItem).toHaveBeenCalledWith('saved-searches:1', expect.any(String));
     });
 
     it('should delete a saved search', () => {
@@ -221,7 +228,7 @@ describe('useSearch hooks', () => {
         { id: '1', name: 'Search 1', filters: { query: 'a' }, createdAt: '2024-01-01' },
         { id: '2', name: 'Search 2', filters: { query: 'b' }, createdAt: '2024-01-02' },
       ];
-      localStorageData['saved-searches'] = JSON.stringify(existing);
+      localStorageData['saved-searches:1'] = JSON.stringify(existing);
 
       const { result } = renderHook(() => useSavedSearches(), { wrapper });
 
@@ -237,7 +244,7 @@ describe('useSearch hooks', () => {
       const existing = [
         { id: '1', name: 'Search 1', filters: { query: 'a' }, createdAt: '2024-01-01' },
       ];
-      localStorageData['saved-searches'] = JSON.stringify(existing);
+      localStorageData['saved-searches:1'] = JSON.stringify(existing);
 
       const { result } = renderHook(() => useSavedSearches(), { wrapper });
 
@@ -248,8 +255,88 @@ describe('useSearch hooks', () => {
       expect(result.current.savedSearches[0].lastUsed).toBeDefined();
     });
 
+    it('isolates searches on profile switches and never attributes old unowned data', () => {
+      localStorageData['recent-searches'] = JSON.stringify(['private']);
+      localStorageData['saved-searches'] = JSON.stringify([
+        { id: 'legacy', name: 'original', filters: { query: 'private' }, createdAt: '2024-01-01' },
+      ]);
+      const { result, rerender } = renderHook(
+        () => ({ saved: useSavedSearches(), recent: useSearchWithDebounce() }),
+        { wrapper }
+      );
+      expect(result.current.saved.savedSearches).toEqual([]);
+      expect(result.current.recent.getRecentSearches()).toEqual([]);
+      act(() => {
+        result.current.saved.saveSearch('Bills', { query: 'energy' });
+        result.current.recent.saveRecentSearch('energy');
+      });
+      profile.id = 2;
+      rerender();
+      expect(result.current.saved.savedSearches).toEqual([]);
+      expect(result.current.recent.getRecentSearches()).toEqual([]);
+      act(() => {
+        result.current.saved.saveSearch('Car', { query: 'service' });
+        result.current.recent.saveRecentSearch('service');
+      });
+      profile.id = undefined;
+      rerender();
+      expect(result.current.saved.savedSearches).toEqual([]);
+      expect(result.current.recent.getRecentSearches()).toEqual([]);
+      expect(result.current.saved.saveSearch('Invalid', { query: 'invalid' })).toBe(false);
+      expect(localStorageData['saved-searches']).toContain('original');
+      expect(localStorageData['recent-searches']).toContain('private');
+      profile.id = 1;
+      rerender();
+      expect(result.current.saved.savedSearches.map(s => s.name)).toEqual(['Bills']);
+      expect(result.current.recent.getRecentSearches()).toEqual(['energy']);
+    });
+
+    it('reacts to another tab and reads the latest value before each change', () => {
+      const { result } = renderHook(() => useSavedSearches(), { wrapper });
+      localStorageData['saved-searches:1'] = JSON.stringify([
+        { id: 'first', name: 'Other', filters: { query: 'work' }, createdAt: '2024-01-01' },
+      ]);
+      act(() => {
+        window.dispatchEvent(new Event('storage'));
+      });
+      expect(result.current.savedSearches).toHaveLength(1);
+      act(() => {
+        result.current.saveSearch('Second', { query: 'rent' });
+        result.current.saveSearch('Third', { query: 'food' });
+      });
+      expect(result.current.savedSearches.map(s => s.name)).toEqual(['Other', 'Second', 'Third']);
+      expect(new Set(result.current.savedSearches.map(s => s.id)).size).toBe(3);
+    });
+
+    it('reports a storage failure without erasing a saved search or leaking its contents', () => {
+      const { result } = renderHook(() => useSavedSearches(), { wrapper });
+      act(() => {
+        result.current.saveSearch('Bills', { query: 'rent' });
+      });
+      mockLocalStorage.setItem.mockImplementationOnce(() => {
+        throw new Error('private data');
+      });
+      expect(result.current.deleteSearch(result.current.savedSearches[0].id)).toBe(false);
+      expect(result.current.savedSearches).toHaveLength(1);
+    });
+
+    it('keeps damaged browser data intact when the next search is saved', () => {
+      localStorageData['saved-searches:1'] = '[{}]';
+      localStorageData['recent-searches:1'] = '[{}]';
+      const { result } = renderHook(
+        () => ({ saved: useSavedSearches(), recent: useSearchWithDebounce() }),
+        { wrapper }
+      );
+      expect(result.current.saved.storageUnavailable).toBe(true);
+      expect(result.current.recent.recentUnavailable).toBe(true);
+      expect(result.current.saved.saveSearch('Bills', { query: 'rent' })).toBe(false);
+      result.current.recent.saveRecentSearch('rent');
+      expect(localStorageData['saved-searches:1']).toBe('[{}]');
+      expect(localStorageData['recent-searches:1']).toBe('[{}]');
+    });
+
     it('should handle corrupted localStorage gracefully', () => {
-      localStorageData['saved-searches'] = 'invalid-json{{{';
+      localStorageData['saved-searches:1'] = 'invalid-json{{{';
 
       const { result } = renderHook(() => useSavedSearches(), { wrapper });
       expect(result.current.savedSearches).toEqual([]);
@@ -305,6 +392,24 @@ describe('useSearch hooks', () => {
       vi.useRealTimers();
     });
 
+    it('cancels the previous timer so a partial query cannot replace the latest text', () => {
+      vi.useFakeTimers();
+      try {
+        const { result } = renderHook(() => useSearchWithDebounce(), { wrapper });
+        act(() => result.current.updateQuery('re'));
+        act(() => vi.advanceTimersByTime(180));
+        act(() => result.current.updateQuery('rent'));
+        act(() => vi.advanceTimersByTime(135));
+        expect(result.current.debouncedQuery).toBe('');
+        expect(mockedApiClient.get).not.toHaveBeenCalled();
+        act(() => result.current.updateQuery(''));
+        act(() => vi.advanceTimersByTime(350));
+        expect(mockedApiClient.get).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('should save recent search to localStorage', () => {
       const { result } = renderHook(() => useSearchWithDebounce(), { wrapper });
 
@@ -313,7 +418,7 @@ describe('useSearch hooks', () => {
       });
 
       expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
-        'recent-searches',
+        'recent-searches:1',
         expect.stringContaining('my search')
       );
     });
@@ -326,13 +431,13 @@ describe('useSearch hooks', () => {
       });
 
       expect(mockLocalStorage.setItem).not.toHaveBeenCalledWith(
-        'recent-searches',
+        'recent-searches:1',
         expect.any(String)
       );
     });
 
     it('should get recent searches from localStorage', () => {
-      localStorageData['recent-searches'] = JSON.stringify(['search1', 'search2']);
+      localStorageData['recent-searches:1'] = JSON.stringify(['search1', 'search2']);
 
       const { result } = renderHook(() => useSearchWithDebounce(), { wrapper });
 
@@ -342,7 +447,7 @@ describe('useSearch hooks', () => {
 
     it('should limit recent searches to 10', () => {
       const existingRecent = Array.from({ length: 10 }, (_, i) => `search${i}`);
-      localStorageData['recent-searches'] = JSON.stringify(existingRecent);
+      localStorageData['recent-searches:1'] = JSON.stringify(existingRecent);
 
       const { result } = renderHook(() => useSearchWithDebounce(), { wrapper });
 
@@ -350,13 +455,13 @@ describe('useSearch hooks', () => {
         result.current.saveRecentSearch('new search');
       });
 
-      const savedData = JSON.parse(localStorageData['recent-searches']);
+      const savedData = JSON.parse(localStorageData['recent-searches:1']);
       expect(savedData).toHaveLength(10);
       expect(savedData[0]).toBe('new search');
     });
 
     it('should deduplicate recent searches', () => {
-      localStorageData['recent-searches'] = JSON.stringify(['existing', 'other']);
+      localStorageData['recent-searches:1'] = JSON.stringify(['existing', 'other']);
 
       const { result } = renderHook(() => useSearchWithDebounce(), { wrapper });
 
@@ -364,7 +469,7 @@ describe('useSearch hooks', () => {
         result.current.saveRecentSearch('existing');
       });
 
-      const savedData = JSON.parse(localStorageData['recent-searches']);
+      const savedData = JSON.parse(localStorageData['recent-searches:1']);
       // 'existing' should appear only once, at the front
       expect(savedData.filter((s: string) => s === 'existing')).toHaveLength(1);
       expect(savedData[0]).toBe('existing');

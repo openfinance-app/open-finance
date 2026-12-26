@@ -2,17 +2,18 @@ import { useDialogDraft } from '@/hooks/useFormDraft';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** Keep invalid localized drafts out of submissions, including forms using noValidate. */
-export function useInputValidation(message?: string, draftChanged = false) {
+export function useInputValidation(message?: string, draftChanged = false, mounted = true) {
   useDialogDraft(!!message && draftChanged);
   const ref = useRef<HTMLInputElement>(null);
   const [revealed, setRevealed] = useState(false);
   const reveal = () => setRevealed(true);
 
   useLayoutEffect(() => {
-    ref.current?.setCustomValidity(message ?? '');
-  }, [message]);
+    if (mounted) ref.current?.setCustomValidity(message ?? '');
+  }, [message, mounted]);
 
   useEffect(() => {
+    if (!mounted) return;
     const input = ref.current;
     const form = input?.form;
     const rejectInvalidDraft = (event: Event) => {
@@ -33,7 +34,7 @@ export function useInputValidation(message?: string, draftChanged = false) {
       form?.removeEventListener('submit', rejectInvalidDraft, true);
       input?.removeEventListener('invalid', rejectInvalidDraft);
     };
-  }, []);
+  }, [mounted]);
 
   return {
     ref,

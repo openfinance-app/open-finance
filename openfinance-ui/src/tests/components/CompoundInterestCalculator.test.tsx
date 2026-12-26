@@ -346,7 +346,7 @@ describe('CompoundInterestCalculator', () => {
 
       renderWithProviders(<CompoundInterestCalculator />);
 
-      expect(document.querySelector('.text-red-600')).toBeTruthy();
+      expect(document.querySelector('.text-error')).toBeTruthy();
       expect(screen.getByText(/Network Error/i)).toBeInTheDocument();
     });
   });

@@ -199,7 +199,6 @@ public class PayeeService {
      */
     @Transactional(readOnly = true)
     public List<PayeeResponse> searchPayees(String query, Long userId) {
-        log.debug("Searching payees by name: {} for user: {}", query, userId);
         // Name is encrypted — LIKE queries on ciphertext won't work.
         // Fetch all active payees for user and filter in Java.
         Predicate<String> matches = RegexSearchUtil.pickerMatcher(query);
@@ -277,7 +276,6 @@ public class PayeeService {
         }
 
         String trimmedName = name.trim();
-        log.debug("Finding or creating payee: {} for user: {}", trimmedName, userId);
 
         // Name is encrypted — SQL equality on ciphertext won't match.
         // Fetch all payees for user and find by name in Java.
@@ -287,10 +285,9 @@ public class PayeeService {
             if (Boolean.FALSE.equals(existingPayee.getIsActive())) {
                 existingPayee.setIsActive(true);
                 Payee saved = payeeRepository.save(existingPayee);
-                log.info("Reactivated payee: {}", saved.getName());
+                log.info("Reactivated payee {}", saved.getId());
                 return toResponse(saved, null, null);
             }
-            log.debug("Found existing payee: {}", existingPayee.getName());
             return toResponse(existingPayee, null, null);
         }
 
@@ -308,7 +305,7 @@ public class PayeeService {
 
         Payee saved = payeeRepository.save(newPayee);
         indexPayeeSearchTokens(saved);
-        log.info("Created new payee: {} for user: {}", saved.getName(), userId);
+        log.info("Created payee {} for user {}", saved.getId(), userId);
         return toResponse(saved, null, null);
     }
 
@@ -328,7 +325,6 @@ public class PayeeService {
             idArgument = -1)
     public PayeeResponse createPayee(PayeeRequest request, Long userId) {
         String trimmedName = request.getName().trim();
-        log.debug("Creating payee: {} for user: {}", trimmedName, userId);
 
         if (existsByNameForUser(trimmedName, userId)) {
             throw new DuplicatePayeeException(trimmedName);

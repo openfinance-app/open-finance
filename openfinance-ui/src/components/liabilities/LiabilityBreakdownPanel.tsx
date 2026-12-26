@@ -1,3 +1,4 @@
+import { QueryError } from '@/components/ui/QueryError';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { formatDecimal } from '@/utils/format';
 /**
@@ -15,7 +16,7 @@ import { formatDecimal } from '@/utils/format';
  * in the liability's native currency; the parent Liability object's exchangeRate /
  * baseCurrency / isConverted are used to derive the converted value client-side.
  */
-import { TrendingDown, DollarSign, Shield, AlertCircle, Home } from 'lucide-react';
+import { TrendingDown, DollarSign, Shield, Home } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
@@ -112,6 +113,8 @@ export function LiabilityBreakdownPanel({ liability }: LiabilityBreakdownPanelPr
     data: breakdown,
     isLoading: isLoadingBreakdown,
     error: breakdownError,
+    refetch,
+    isFetching,
   } = useLiabilityBreakdown(liability.id);
   const { t } = useTranslation('liabilities');
 
@@ -127,10 +130,11 @@ export function LiabilityBreakdownPanel({ liability }: LiabilityBreakdownPanelPr
 
   if (breakdownError) {
     return (
-      <div className="flex items-center gap-2 p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
-        <AlertCircle className="h-4 w-4 flex-shrink-0" />
-        <span>{t('breakdown.loadError')}</span>
-      </div>
+      <QueryError
+        message={t('breakdown.loadError')}
+        onRetry={() => void refetch()}
+        retrying={isFetching}
+      />
     );
   }
 

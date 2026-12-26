@@ -33,7 +33,9 @@ async function fillCost(): Promise<void> {
   fireEvent.change(screen.getByLabelText('Amount (USD)'), {
     target: { value: '120.000000000000000001' },
   });
-  await userEvent.selectOptions(screen.getByLabelText('Paid from'), '1');
+  await userEvent.click(screen.getByLabelText('Paid from'));
+  expect(screen.queryByRole('option', { name: /Euro account/ })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('option', { name: /Checking/ }));
 }
 
 describe('Record cost from the item', () => {
@@ -47,7 +49,7 @@ describe('Record cost from the item', () => {
           onClose={close}
         />
       );
-      expect(screen.queryByRole('option', { name: /Euro account/ })).not.toBeInTheDocument();
+
       expect(screen.getByText(/already imported or recorded/i)).toBeVisible();
       expect(screen.getByRole('link', { name: 'Open transactions' })).toBeVisible();
       await fillCost();

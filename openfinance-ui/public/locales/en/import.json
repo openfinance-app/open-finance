@@ -1,4 +1,5 @@
 {
+  "unknownAccount": "Unknown account",
   "title": "Import Transactions",
   "description": "Upload transaction files from your financial institutions",
   "supportedFormats": {

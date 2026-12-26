@@ -127,16 +127,6 @@ export interface AmortizationSchedule {
   history?: AmortizationPayment[];
 }
 
-export interface LiabilityTotals {
-  [currency: string]: {
-    totalLiabilities: number;
-    totalPrincipal: number;
-    totalInterest: number;
-    averageInterestRate: number;
-    count: number;
-  };
-}
-
 // UI Filter state
 export interface LiabilityFilters {
   archiveStatus?: 'active' | 'archived' | 'all';

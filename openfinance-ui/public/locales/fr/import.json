@@ -1,4 +1,5 @@
 {
+  "unknownAccount": "Compte inconnu",
   "title": "Importer des transactions",
   "description": "Téléversez des fichiers de transactions provenant de vos établissements financiers",
   "supportedFormats": {

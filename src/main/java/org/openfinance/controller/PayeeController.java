@@ -115,7 +115,6 @@ public class PayeeController {
     @GetMapping("/search")
     public ResponseEntity<List<PayeeResponse>> searchPayees(
             @RequestParam String query, Authentication authentication) {
-        log.debug("GET /api/v1/payees/search?q={}", query);
         User user = (User) authentication.getPrincipal();
         List<PayeeResponse> payees = payeeService.searchPayees(query, user.getId());
         return ResponseEntity.ok(payees);
@@ -160,7 +159,6 @@ public class PayeeController {
     @PostMapping("/find-or-create")
     public ResponseEntity<PayeeResponse> findOrCreatePayee(
             @RequestParam String name, Authentication authentication) {
-        log.debug("POST /api/v1/payees/find-or-create?name={}", name);
         User user = (User) authentication.getPrincipal();
         PayeeResponse payee = payeeService.findOrCreatePayee(name, user.getId());
         if (payee == null) {

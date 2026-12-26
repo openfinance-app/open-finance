@@ -67,6 +67,14 @@ export function useKeyboardShortcuts({ onFocusSearch }: UseKeyboardShortcutsOpti
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // A modal owns the keyboard, including when its active control is a button.
+      if (
+        e.defaultPrevented ||
+        (e.target instanceof Element && e.target.closest('[aria-modal="true"]'))
+      ) {
+        return;
+      }
+
       // ── Ctrl/Cmd + K — focus search ──────────────────────────────────────
       if (isModifierHeld(e) && e.key === 'k') {
         e.preventDefault();

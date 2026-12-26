@@ -77,12 +77,7 @@ public class SecurityAuditService {
 
         auditLogRepository.save(entry);
 
-        log.info(
-                "Security audit: event={}, user={}, ip={}, details={}",
-                eventType,
-                username,
-                ipAddress,
-                details);
+        log.info("Security audit: event={}, userId={}", eventType, userId);
     }
 
     /**

@@ -366,6 +366,14 @@ export const transactionHandlers = [
     return HttpResponse.json(mockTransactions);
   }),
 
+  // Match tag suggestions before the parameterized transaction route.
+  http.get(`${API_BASE_URL}/transactions/tags`, () =>
+    HttpResponse.json([
+      { tag: 'Groceries', count: 3 },
+      { tag: 'Transit', count: 1 },
+    ])
+  ),
+
   // Get transaction by ID
   http.get(`${API_BASE_URL}/transactions/:id`, ({ params }) => {
     const transaction = mockTransactions.content.find(t => t.id === Number(params.id));

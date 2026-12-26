@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { test, expect, type Page } from '@playwright/test';
 import { registerWithRetry, signIn } from './helpers/auth';
 
@@ -80,6 +81,56 @@ async function accountFixture(page: Page) {
   );
 }
 
+test('the advisor docks beside the page and keeps the draft when the window narrows', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.route('**/api/v1/ai/health', route => route.fulfill({ json: { available: true } }));
+  await completeOnboarding(page);
+  const launcher = page.getByRole('button', { name: 'Open AI Assistant' });
+  await launcher.click();
+  const advisor = page.getByRole('complementary', { name: 'AI Financial Advisor' });
+  await expect(advisor).toBeInViewport({ ratio: 1 });
+  const bounds = await advisor.boundingBox();
+  const main = await page.getByRole('main').boundingBox();
+  expect(bounds!.x).toBeCloseTo(main!.x + main!.width, 0);
+  expect(bounds!.x + bounds!.width).toBeCloseTo(1440, 0);
+  expect(bounds!.height).toBeCloseTo(820, 0);
+  const draft = 'How do my expenses compare?';
+  const input = advisor.getByRole('textbox');
+  await input.fill(draft);
+  await page.getByRole('button', { name: 'Hide amounts' }).click();
+  await expect(input).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show amounts' }).click();
+  await expect(input).toHaveValue(draft);
+  await expect(page.getByRole('button', { name: 'Hide amounts' })).toBeFocused();
+
+  await page.setViewportSize({ width: 980, height: 720 });
+  const drawer = page.getByRole('dialog', { name: 'AI Financial Advisor' });
+  await expect(drawer.getByRole('textbox')).toHaveValue(draft);
+  await expect(advisor).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await expect(input).toHaveValue(draft);
+  await input.press('Escape');
+  await expect(advisor).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+  await launcher.click();
+  await expect(input).toHaveValue(draft);
+  await page.getByRole('link', { name: 'Accounts', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/accounts(?:\?.*)?$/);
+  await expect(input).toHaveValue(draft);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const toggle = page.getByRole('button', { name: 'Filters', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  const filters = page.getByRole('region', { name: 'Filter results' });
+  await expect(filters).toBeVisible();
+  const sort = filters.getByLabel(/^sort by$/i);
+  await expect(sort).toBeVisible();
+  expect((await sort.boundingBox())!.width).toBeGreaterThan(150);
+  await expect(input).toHaveValue(draft);
+});
+
 test('account description links open a new tab from the card and update while editing', async ({
   page,
   context,
@@ -135,7 +186,7 @@ test('locked capital accounts can be created in French and distinguished from av
   const form = page.getByRole('dialog', { name: 'Créer un compte' });
   await form.getByRole('textbox', { name: /^Nom du compte/ }).fill('Mon PEE');
   await form.getByLabel(/Type de compte/).selectOption({ label: 'Capital bloqué' });
-  const currency = form.getByText('Devise *', { exact: true }).locator('..').getByRole('button');
+  const currency = form.getByRole('combobox', { name: 'Devise *', exact: true });
   if (!(await currency.textContent())?.includes('EUR')) {
     await currency.click();
     await page.getByRole('option', { name: /^EUR / }).click();
@@ -376,7 +427,7 @@ test('CSV validation preserves decimal amounts and completed imports appear in h
     buffer: Buffer.from(`Date;Payee;Amount\n${today};UX exact;-10,99\n`),
   });
   await page.getByRole('button', { name: /^upload file$/i }).click();
-  await page.locator('select').selectOption(String(account.id));
+  await chooseRecord(page.locator('#import-destination-account'), account.name);
   await page.getByRole('button', { name: /^next$/i }).click();
   await expect(
     page.getByRole('heading', { name: 'Review Transactions', exact: true })
@@ -420,7 +471,7 @@ test('OFX confirmation accepts sub-cent history and preserves its exact ledger v
       <DTASOF>20260202</DTASOF></LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`),
   });
   await page.getByRole('button', { name: /^upload file$/i }).click();
-  await page.locator('select').selectOption(String(account.id));
+  await chooseRecord(page.locator('#import-destination-account'), account.name);
   const next = page.getByRole('button', { name: /^next$/i });
   await next.click();
   await expect(page.getByRole('table', { name: 'Review Transactions' })).toContainText('Deposit');
@@ -450,7 +501,7 @@ test('import review bulk corrections reach only the selected ledger transactions
     ),
   });
   await page.getByRole('button', { name: /^upload file$/i }).click();
-  await page.locator('select').selectOption(String(account.id));
+  await chooseRecord(page.locator('#import-destination-account'), account.name);
   const next = page.getByRole('button', { name: /^next$/i });
   await next.click();
   const table = page.getByRole('table', { name: 'Review Transactions' });
@@ -516,6 +567,219 @@ test('import review bulk corrections reach only the selected ledger transactions
   );
 });
 
+test('transaction and rule editors can select suggestions inside scrolled dialogs', async ({
+  page,
+}, info) => {
+  await completeOnboarding(page);
+  const account = await accountFixture(page);
+  const category = await api(page, '/categories', { name: 'Tickets' }, 'POST');
+  await api(page, '/payees', { name: 'Café Express' }, 'POST');
+  const expense = {
+    accountId: account.id,
+    type: 'EXPENSE',
+    date: today,
+    currency: 'EUR',
+    amount: 3,
+  };
+  await api(
+    page,
+    '/transactions',
+    {
+      ...expense,
+      description: 'Shared ticket',
+      splits: [
+        { categoryId: category.id, amount: 2, tags: ['Travel pass'] },
+        { categoryId: category.id, amount: 1 },
+      ],
+    },
+    'POST'
+  );
+  const row = await api(
+    page,
+    '/transactions',
+    {
+      ...expense,
+      description: 'Other ticket',
+      tags: 'Existing',
+    },
+    'POST'
+  );
+  await api(
+    page,
+    '/transaction-rules',
+    {
+      name: 'Ticket rule',
+      priority: 0,
+      isEnabled: true,
+      conditionMatch: 'AND',
+      conditions: [{ field: 'PAYEE', operator: 'CONTAINS', value: 'Coffee' }],
+      actions: [{ actionType: 'ADD_TAG', actionValue: 'Existing' }],
+    },
+    'POST'
+  );
+  await page.goto('/transactions');
+  await page
+    .locator(`#transaction-${row.id}`)
+    .getByRole('button', { name: /^Actions for / })
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit transaction', exact: true }).click();
+  await page.setViewportSize({ width: 840, height: 410 });
+  const dialog = page.getByRole('dialog').first();
+  await dialog.getByRole('combobox', { name: 'Payee', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Search payee' }).fill('cafe');
+  await page.getByRole('option', { name: 'Café Express' }).click();
+  await dialog.locator('#categoryId').click();
+  await page.getByRole('combobox', { name: /Search categories/ }).fill('tickets');
+  await page.getByRole('option', { name: /^Tickets/ }).click();
+  const pickTag = async (label: string, file: string) => {
+    const input = dialog.getByRole('combobox', { name: label });
+    await input.fill('pass');
+    const option = page.getByRole('option', { name: 'Travel pass' });
+    await expect(option).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath(file), animations: 'disabled' });
+    await option.click();
+    await expect(input).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Remove tag Travel pass' })).toBeVisible();
+  };
+  await pickTag('Tags (Optional)', 'transaction-tags.png');
+  page.once('dialog', confirmation => confirmation.accept());
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.goto('/transaction-rules');
+  await page
+    .getByRole('button', { name: /^Actions / })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit rule', exact: true }).click();
+  const condition = dialog.getByRole('combobox', { name: 'Condition value' });
+  await condition.fill('cafe');
+  await page.getByRole('option', { name: 'Café Express' }).click();
+  await expect(condition).toHaveValue('Café Express');
+  await pickTag('Tag name', 'rule-tags.png');
+});
+
+test.describe('Import review suggestions', () => {
+  test.use({ hasTouch: true });
+
+  test('review suggestions remain clickable at the bottom of the table and inside Tags and splits', async ({
+    page,
+  }, info) => {
+    await completeOnboarding(page);
+    const account = await accountFixture(page);
+    const choices = ['Rail', 'Rail pass', 'Rail trip', 'Railway', 'Railway café'];
+    for (const name of choices) {
+      await api(page, '/payees', { name }, 'POST');
+      await api(page, '/categories', { name }, 'POST');
+    }
+    await api(
+      page,
+      '/transactions',
+      {
+        accountId: account.id,
+        description: 'Earlier trip',
+        type: 'EXPENSE',
+        date: today,
+        amount: 3,
+        currency: 'EUR',
+        tags: choices.join(','),
+      },
+      'POST'
+    );
+    await page.setViewportSize({ width: 1630, height: 760 });
+    await page.goto('/import');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'travel.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        [
+          'Date;Payee;Amount;Description',
+          ...Array.from({ length: 25 }, (_, i) => `${today};Card ${i};-${i + 1};Fare ${i}`),
+        ].join('\n')
+      ),
+    });
+    await page.getByRole('button', { name: /^upload file$/i }).click();
+    await chooseRecord(page.locator('#import-destination-account'), account.name);
+    await page.getByRole('button', { name: /^next$/i }).click();
+    const table = page.getByRole('table', { name: 'Review Transactions' });
+    const row = table.getByRole('row').last();
+    const checkMenu = async (name: string) => {
+      const menu = page.getByRole('listbox');
+      await expect(menu.getByRole('option')).toHaveCount(5);
+      // A clipped option still has a box. Verify it actually receives pointer events.
+      await expect
+        .poll(() =>
+          menu
+            .getByRole('option')
+            .last()
+            .evaluate(option => {
+              const { x, y, width, height } = option.getBoundingClientRect();
+              return option.contains(document.elementFromPoint(x + width / 2, y + height - 2));
+            })
+        )
+        .toBe(true);
+      await page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' });
+      const choice = menu.getByRole('option', { name: 'Railway café' });
+      if (name === 'split-tags') await choice.tap();
+      else await choice.click();
+    };
+    await row.getByRole('button', { name: 'Edit transaction', exact: true }).click();
+    const payee = row.getByRole('combobox', { name: 'Payee' });
+    await payee.fill('rail');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await table.evaluate(element => element.parentElement?.scrollTo({ top: 0 }));
+    await expect(payee).toHaveAttribute('aria-expanded', 'false');
+    await payee.click();
+    await checkMenu('last-payee');
+    await expect(payee).toHaveValue('Railway café');
+    await row.getByRole('combobox', { name: 'No category' }).fill('rail');
+    await checkMenu('last-category');
+    await row.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.setViewportSize({ width: 813, height: 465 });
+    await row.getByRole('button', { name: 'Tags and splits', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    const tags = dialog.getByLabel('Transaction tags');
+    await tags.fill('rail');
+    await checkMenu('dialog-tags');
+    await expect(tags).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Remove tag Railway café' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Split transaction', exact: true }).click();
+    await dialog.getByLabel('Split 2 category').fill('rail');
+    await checkMenu('split-category');
+    await dialog.getByRole('button', { name: 'Notes and tags for split 2' }).click();
+    await page.setViewportSize({ width: 390, height: 650 });
+    await dialog.getByLabel('Split 2 tags').fill('rail');
+    await checkMenu('split-tags');
+    await expect(dialog.getByRole('button', { name: 'Remove tag Railway café' })).toHaveCount(2);
+    page.once('dialog', confirmation => confirmation.accept());
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await row.getByRole('button', { name: 'Tags and splits', exact: true }).click();
+    await tags.fill('Existing tag');
+    await tags.press('Enter');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await row.getByRole('checkbox').check();
+    const bulk = page.getByRole('region', { name: '1 selected' });
+    await bulk.getByRole('combobox', { name: 'Payee', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Search payee' }).fill('rail trip');
+    await page.getByRole('option', { name: 'Rail trip', exact: true }).click();
+    await bulk.getByRole('combobox', { name: 'Category', exact: true }).click();
+    await page.getByRole('combobox', { name: /Search categories/ }).fill('rail pass');
+    await page
+      .getByRole('listbox', { name: /Set Category/ })
+      .getByRole('option', { name: /^Rail pass/ })
+      .click();
+    await bulk.getByRole('combobox', { name: /Add tags/ }).fill('rail');
+    await checkMenu('review-bulk-tags');
+    await bulk.getByRole('button', { name: 'Apply to 1' }).click();
+    await expect(row).toContainText('Rail trip');
+    await expect(row).toContainText('Rail pass');
+    await expect(row.getByLabel('Transaction tags')).toContainText('Existing tag');
+    await expect(row.getByLabel('Transaction tags')).toContainText('Railway café');
+  });
+});
+
 test('import review saves transaction tags and both split lines through confirmation', async ({
   page,
 }, testInfo) => {
@@ -535,7 +799,7 @@ test('import review saves transaction tags and both split lines through confirma
     ),
   });
   await page.getByRole('button', { name: /^upload file$/i }).click();
-  await page.locator('select').selectOption(String(account.id));
+  await chooseRecord(page.locator('#import-destination-account'), account.name);
   const next = page.getByRole('button', { name: /^next$/i });
   await next.click();
   const table = page.getByRole('table', { name: 'Review Transactions' });
@@ -584,12 +848,12 @@ test('import review saves transaction tags and both split lines through confirma
   await dialog.getByRole('textbox', { name: 'Split 2 amount' }).fill('3.74');
   await dialog.getByRole('combobox', { name: 'Split 1 category' }).fill('Transport');
   await dialog.getByRole('button', { name: 'Notes and tags for split 1' }).click();
-  await dialog.getByRole('textbox', { name: 'Split 1 tags' }).fill('Work trip');
+  await dialog.getByRole('combobox', { name: 'Split 1 tags' }).fill('Work trip');
   await dialog.getByRole('textbox', { name: 'Split 1 description' }).fill('Fare');
   await dialog.getByRole('combobox', { name: 'Split 2 category' }).fill('Food');
   await dialog.getByRole('button', { name: 'Notes and tags for split 2' }).click();
-  await dialog.getByRole('textbox', { name: 'Split 2 tags' }).fill('Personal');
-  await dialog.getByRole('textbox', { name: 'Transaction tags' }).fill('Reviewed');
+  await dialog.getByRole('combobox', { name: 'Split 2 tags' }).fill('Personal');
+  await dialog.getByRole('combobox', { name: 'Transaction tags' }).fill('Reviewed');
   await testInfo.attach('desktop-review', {
     body: await page.screenshot(),
     contentType: 'image/png',
@@ -835,7 +1099,7 @@ test('repairing an unbalanced QIF split in review makes the row importable', asy
     ),
   });
   await page.getByRole('button', { name: /^upload file$/i }).click();
-  await page.locator('select').selectOption(String(account.id));
+  await chooseRecord(page.locator('#import-destination-account'), account.name);
   const next = page.getByRole('button', { name: /^next$/i });
   await next.click();
   await page.getByRole('button', { name: 'Tags and splits', exact: true }).click();
@@ -845,6 +1109,50 @@ test('repairing an unbalanced QIF split in review makes the row importable', asy
   await next.click();
   await page.getByRole('button', { name: /^confirm import$/i }).click();
   await expect.poll(async () => (await api(page, `/accounts/${account.id}`)).balance).toBe(974.5);
+});
+
+test('search and profile menus fit short screens without scrolling the page', async ({
+  page,
+}, info) => {
+  await completeOnboarding(page);
+  await page.evaluate(() => {
+    const names = ['Rent', 'Grocery', 'Cards', 'Insurance', 'Transport'];
+    const { id } = JSON.parse(
+      localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || '{}'
+    );
+    localStorage.setItem(`recent-searches:${id}`, JSON.stringify(names));
+    localStorage.setItem(
+      `saved-searches:${id}`,
+      JSON.stringify(
+        names.map((name, i) => ({
+          id: String(i),
+          name,
+          filters: { query: name },
+          createdAt: new Date().toISOString(),
+        }))
+      )
+    );
+  });
+  await page.setViewportSize({ width: 844, height: 280 });
+  await page.goto('/search');
+  const header = page.getByRole('banner');
+  await header.getByRole('textbox').click();
+  await expect(header.getByRole('region', { name: 'Search' })).toBeInViewport({ ratio: 1 });
+  await header.getByRole('button', { name: 'Transport' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('global-search.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await header.getByRole('button', { name: 'User menu' }).click();
+  await expect(header.getByRole('region', { name: 'User menu' })).toBeInViewport({ ratio: 1 });
+  const logout = header.getByRole('button', { name: 'Logout' });
+  await logout.scrollIntoViewIfNeeded();
+  await logout.click({ trial: true, position: { x: 190, y: 25 } });
+  await page.screenshot({ path: info.outputPath('profile.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Saved Searches/ }).click();
+  const saved = page.getByRole('dialog', { name: 'Saved Searches' });
+  await expect(saved).toBeInViewport({ ratio: 1 });
+  await saved.getByRole('button', { name: /Transport/ }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('saved-searches.png'), animations: 'disabled' });
 });
 
 test('clear all dismisses system notifications and every triggered budget alert', async ({
@@ -896,6 +1204,17 @@ test('clear all dismisses system notifications and every triggered budget alert'
   });
   await expect(panel.getByRole('button', { name: /^Budget alert:/ })).toHaveCount(5);
   await expect(balanceNotification).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 320 });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await panel
+    .getByRole('button', { name: /^Budget alert:/ })
+    .last()
+    .scrollIntoViewIfNeeded();
+  await expect(clear).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath('short-notifications.png'),
+    animations: 'disabled',
+  });
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(clear).toBeInViewport();
@@ -1093,7 +1412,7 @@ test('QIF review preserves Food instead of matching Fast Food and explains accou
   });
   await page.getByRole('button', { name: /^upload file$/i }).click();
   await expect(page.getByText(/predates the account opening date/)).toBeVisible();
-  await page.locator('select').selectOption(String(account.id));
+  await chooseRecord(page.locator('#import-destination-account'), account.name);
   await page.getByRole('button', { name: /^next$/i }).click();
   await expect(
     page.getByRole('heading', { name: 'Review Transactions', exact: true })

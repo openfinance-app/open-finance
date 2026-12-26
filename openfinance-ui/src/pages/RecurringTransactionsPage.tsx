@@ -1,3 +1,9 @@
+import { FilterPanel } from '@/components/ui/FilterPanel';
+import { countActiveFilters } from '@/utils/filter-utils';
+import { useFilterDraft } from '@/hooks/useFilterDraft';
+import { listQueries } from '@/utils/query-group';
+import { useRecordAction } from '@/hooks/useRecordAction';
+import { QueryError } from '@/components/ui/QueryError';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { apiErrorMessage } from '@/utils/api-error';
@@ -25,6 +31,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { AccountSelector } from '@/components/ui/AccountSelector';
 import {
   useRecurringTransactionsPaged,
+  useRecurringTransactionCounts,
   useCreateRecurringTransaction,
   useUpdateRecurringTransaction,
   useDeleteRecurringTransaction,
@@ -43,7 +50,6 @@ import { Badge } from '@/components/ui/Badge';
 import { RecurringTransactionForm } from '@/components/transactions/RecurringTransactionForm';
 import { Input } from '@/components/ui/Input';
 import { RegexToggle } from '@/components/ui/RegexToggle';
-import { FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
 
 export default function RecurringTransactionsPage() {
   const { t } = useTranslation('recurring');
@@ -61,23 +67,22 @@ export default function RecurringTransactionsPage() {
   const [detailTransaction, setDetailTransaction] = useState<RecurringTransaction | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const {
-    data: recurringTransactionsPage,
-    isLoading,
-    error,
-  } = useRecurringTransactionsPaged(filters);
-  // Fetch all (unfiltered) for global stat totals
-  const { data: allRecurringPage } = useRecurringTransactionsPaged({
-    page: 0,
-    size: FETCH_ALL_PAGE_SIZE,
-    sort: 'nextOccurrence,asc',
-  });
-  // Fetch all matching current filters (no pagination) for filtered stats
-  const { data: allFilteredPage } = useRecurringTransactionsPaged({
-    ...filters,
-    page: 0,
-    size: FETCH_ALL_PAGE_SIZE,
-  });
+  const listQuery = useRecurringTransactionsPaged(filters);
+  const { data: recurringTransactionsPage, isLoading, error } = listQuery;
+  /** True when any meaningful filter (beyond pagination/sort) is active */
+  const isFiltered = !!(
+    filters.search ||
+    filters.type ||
+    filters.frequency ||
+    filters.isActive !== undefined ||
+    filters.accountId
+  );
+
+  const globalCounts = useRecurringTransactionCounts();
+  const filteredCounts = useRecurringTransactionCounts(filters, isFiltered);
+  const counts = globalCounts.error ? undefined : globalCounts.data;
+  const filtered = isFiltered ? filteredCounts.data : undefined;
+  const reads = listQueries(listQuery, globalCounts, isFiltered && filteredCounts);
   const { data: accounts = [] } = useAccounts();
   const { data: categories = [] } = useCategories();
   const createMutation = useCreateRecurringTransaction();
@@ -101,8 +106,6 @@ export default function RecurringTransactionsPage() {
   }
 
   const recurringTransactions = recurringTransactionsPage?.content || [];
-  const allRecurring = allRecurringPage?.content || [];
-  const allFiltered = allFilteredPage?.content || [];
 
   const handleCreate = () => {
     setEditingTransaction(null);
@@ -140,19 +143,13 @@ export default function RecurringTransactionsPage() {
       const errorMessage = apiErrorMessage(error, t('saveError'));
 
       setFormError(errorMessage);
-      console.error('Failed to save recurring transaction:', error);
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deletingTransaction) return;
-
-    try {
-      await deleteMutation.mutateAsync(deletingTransaction.id);
-      setDeletingTransaction(null);
-    } catch (error) {
-      console.error('Failed to delete recurring transaction:', error);
-    }
+  const deletion = useRecordAction(deleteMutation, t('common:errors.deleteFailed'));
+  const handleConfirmDelete = () => {
+    if (deletingTransaction)
+      void deletion.run(deletingTransaction.id, () => setDeletingTransaction(null));
   };
 
   const handleFormCancel = () => {
@@ -161,33 +158,22 @@ export default function RecurringTransactionsPage() {
     setFormError(null);
   };
 
-  const handlePause = async (id: number) => {
-    try {
-      await pauseMutation.mutateAsync(id);
-    } catch (error) {
-      console.error('Failed to pause recurring transaction:', error);
-    }
-  };
+  const pause = useRecordAction(pauseMutation, t('pauseError'));
+  const resume = useRecordAction(resumeMutation, t('resumeError'));
 
-  const handleResume = async (id: number) => {
-    try {
-      await resumeMutation.mutateAsync(id);
-    } catch (error) {
-      console.error('Failed to resume recurring transaction:', error);
-    }
-  };
-
-  const handleFilterChange = (key: keyof RecurringTransactionFilters, value: any) => {
-    setFilters(prev => ({
-      ...prev,
-      page: 0,
-      [key]: value === 'all' ? undefined : value,
-    }));
-  };
-
-  const handleFiltersChange = (newFilters: RecurringTransactionFilters) => {
-    setFilters({ ...newFilters, page: 0, size: filters.size || 20 });
-  };
+  const { filters: draft, apply, textField } = useFilterDraft(filters, setFilters);
+  const activeCount = countActiveFilters([
+    draft.search,
+    draft.searchRegex,
+    draft.accountId,
+    draft.type,
+    draft.frequency,
+    draft.isActive !== undefined,
+  ]);
+  const handleFilterChange = (
+    key: keyof RecurringTransactionFilters,
+    value: string | boolean | number | undefined
+  ) => apply({ ...draft, page: 0, [key]: value === 'all' ? undefined : value });
 
   const handlePageChange = (page: number) => {
     setFilters({ ...filters, page });
@@ -198,37 +184,8 @@ export default function RecurringTransactionsPage() {
   };
 
   const clearFilters = () => {
-    setFilters({ page: 0, size: filters.size || 20, sort: filters.sort || 'nextOccurrence,asc' });
+    apply({ page: 0, size: filters.size || 20, sort: filters.sort || 'nextOccurrence,asc' });
   };
-
-  /** True when any meaningful filter (beyond pagination/sort) is active */
-  const isFiltered = !!(
-    filters.search ||
-    filters.type ||
-    filters.frequency ||
-    filters.isActive !== undefined ||
-    filters.accountId
-  );
-
-  // Global stats — always across the full unfiltered dataset
-  const activeCount = allRecurring.filter(rt => rt.isActive && !rt.isEnded).length;
-  const pausedCount = allRecurring.filter(rt => !rt.isActive && !rt.isEnded).length;
-  const endedCount = allRecurring.filter(rt => rt.isEnded).length;
-  const dueCount = allRecurring.filter(rt => rt.isDue).length;
-
-  // Filtered stats — counts within the current filter selection
-  const filteredActiveCount = allFiltered.filter(rt => rt.isActive && !rt.isEnded).length;
-  const filteredPausedCount = allFiltered.filter(rt => !rt.isActive && !rt.isEnded).length;
-  const filteredEndedCount = allFiltered.filter(rt => rt.isEnded).length;
-  const filteredDueCount = allFiltered.filter(rt => rt.isDue).length;
-
-  if (error) {
-    return (
-      <div className="container mx-auto xl:px-4 xl:py-8">
-        <div className="text-center text-red-500">{t('loadError')}</div>
-      </div>
-    );
-  }
 
   return (
     <BulkSelection
@@ -246,7 +203,7 @@ export default function RecurringTransactionsPage() {
       <div className="my-4 flex flex-wrap items-center gap-3">
         <Button
           variant="secondary"
-          disabled={dueCount === 0 || processMutation.isPending}
+          disabled={!counts?.due || processMutation.isPending}
           onClick={() => processMutation.mutate()}
         >
           {t(processMutation.isPending ? 'processing' : 'processDue')}
@@ -264,38 +221,45 @@ export default function RecurringTransactionsPage() {
 
       {/* Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        {/* Statistics */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="success">
-            {isFiltered
-              ? t('badges.activeFiltered', { filtered: filteredActiveCount, total: activeCount })
-              : t('badges.active', { count: activeCount })}
-          </Badge>
-          <Badge variant="info">
-            {isFiltered
-              ? t('badges.pausedFiltered', { filtered: filteredPausedCount, total: pausedCount })
-              : t('badges.paused', { count: pausedCount })}
-          </Badge>
-          <Badge variant="default">
-            {isFiltered
-              ? t('badges.endedFiltered', { filtered: filteredEndedCount, total: endedCount })
-              : t('badges.ended', { count: endedCount })}
-          </Badge>
-          {(isFiltered ? filteredDueCount : dueCount) > 0 && (
-            <Badge variant="error">
-              {isFiltered
-                ? t('badges.dueFiltered', { filtered: filteredDueCount, total: dueCount })
-                : t('badges.due', { count: dueCount })}
-            </Badge>
-          )}
-        </div>
+        {reads.totalsFailed ? (
+          !error && (
+            <QueryError
+              message={t('countsUnavailable')}
+              onRetry={reads.retry}
+              retrying={reads.retrying}
+            />
+          )
+        ) : counts && (!isFiltered || filtered) ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {(['active', 'paused', 'ended', 'due'] as const).map(key => {
+              if (key === 'due' && !(filtered ?? counts).due) return null;
+              const variant = {
+                active: 'success',
+                paused: 'info',
+                ended: 'default',
+                due: 'error',
+              } as const;
+              return (
+                <Badge key={key} variant={variant[key]}>
+                  {filtered
+                    ? t(`badges.${key}Filtered`, { filtered: filtered[key], total: counts[key] })
+                    : t(`badges.${key}`, { count: counts[key] })}
+                </Badge>
+              );
+            })}
+          </div>
+        ) : (
+          <span role="status" className="text-sm text-text-secondary">
+            {t('common:loading')}
+          </span>
+        )}
 
         {/* Actions */}
         <div className="flex max-w-full flex-wrap items-center gap-2">
           <FilterToggle
             label={t('filters.label')}
             expanded={showFilters}
-            active={isFiltered || !!filters.searchRegex}
+            active={activeCount > 0}
             panelId="recurring-filters"
             onToggle={() => setShowFilters(!showFilters)}
             size="sm"
@@ -309,124 +273,125 @@ export default function RecurringTransactionsPage() {
 
       {/* Filters Panel */}
       {showFilters && (
-        <div id="recurring-filters" className="mb-6 p-4 bg-surface rounded-lg border border-border">
-          {/* Search */}
-          <div className="mb-4">
-            <label htmlFor="search" className="block text-sm font-medium mb-2">
-              {t('filters.search')}
-            </label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary" />
-              <Input
-                id="search"
-                type="text"
-                placeholder={t('filters.searchPlaceholder')}
-                value={filters.search || ''}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  handleFiltersChange({ ...filters, search: e.target.value })
-                }
-                className="pl-10 pr-10"
-              />
-              <RegexToggle
-                enabled={!!filters.searchRegex}
-                onChange={val => handleFiltersChange({ ...filters, searchRegex: val || undefined })}
-                className="absolute right-2 top-1/2 -translate-y-1/2"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            {/* Account Filter - using AccountSelector */}
-            <div>
-              <label htmlFor="recurring-filter-account" className="block text-sm font-medium mb-2">
-                {t('filters.account')}
-              </label>
-              <AccountSelector
-                id="recurring-filter-account"
-                value={filters.accountId}
-                onValueChange={val => handleFiltersChange({ ...filters, accountId: val })}
-                placeholder={t('filters.allAccounts')}
-                allowNone={true}
-              />
-            </div>
-
-            {/* Type Filter */}
-            <div>
-              <label htmlFor="recurring-filter-type" className="block text-sm font-medium mb-2">
-                {t('filters.type')}
-              </label>
-              <select
-                id="recurring-filter-type"
-                className="w-full px-3 pr-8 py-2 bg-background border border-border rounded-md"
-                value={filters.type || 'all'}
-                onChange={e => handleFilterChange('type', e.target.value)}
-              >
-                <option value="all">{t('filters.allTypes')}</option>
-                <option value="INCOME">{t('filters.income')}</option>
-                <option value="EXPENSE">{t('filters.expense')}</option>
-                <option value="TRANSFER">{t('filters.transfer')}</option>
-              </select>
-            </div>
-
-            {/* Frequency Filter */}
-            <div>
+        <div id="recurring-filters" className="mb-6">
+          <FilterPanel activeCount={activeCount} onClear={clearFilters}>
+            {/* Search */}
+            <div className="mb-4">
               <label
-                htmlFor="recurring-filter-frequency"
-                className="block text-sm font-medium mb-2"
+                htmlFor="search"
+                className="block text-sm font-medium text-text-primary mb-1.5"
               >
-                {t('filters.frequency')}
+                {t('filters.search')}
               </label>
-              <select
-                id="recurring-filter-frequency"
-                className="w-full px-3 pr-8 py-2 bg-background border border-border rounded-md"
-                value={filters.frequency || 'all'}
-                onChange={e => handleFilterChange('frequency', e.target.value)}
-              >
-                <option value="all">{t('filters.allFrequencies')}</option>
-                <option value="DAILY">{t('filters.daily')}</option>
-                <option value="WEEKLY">{t('filters.weekly')}</option>
-                <option value="BIWEEKLY">{t('filters.biweekly')}</option>
-                <option value="MONTHLY">{t('filters.monthly')}</option>
-                <option value="QUARTERLY">{t('filters.quarterly')}</option>
-                <option value="YEARLY">{t('filters.yearly')}</option>
-              </select>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary" />
+                <Input
+                  id="search"
+                  type="text"
+                  placeholder={t('filters.searchPlaceholder')}
+                  {...textField('search')}
+                  className="pl-10 pr-10"
+                />
+                <RegexToggle
+                  enabled={!!draft.searchRegex}
+                  onChange={val => handleFilterChange('searchRegex', val || undefined)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2"
+                />
+              </div>
             </div>
 
-            {/* Status Filter */}
-            <div>
-              <label htmlFor="recurring-filter-status" className="block text-sm font-medium mb-2">
-                {t('filters.status')}
-              </label>
-              <select
-                id="recurring-filter-status"
-                className="w-full px-3 pr-8 py-2 bg-background border border-border rounded-md"
-                value={
-                  filters.isActive === undefined ? 'all' : filters.isActive ? 'active' : 'paused'
-                }
-                onChange={e =>
-                  handleFilterChange(
-                    'isActive',
-                    e.target.value === 'all' ? undefined : e.target.value === 'active'
-                  )
-                }
-              >
-                <option value="all">{t('filters.allStatus')}</option>
-                <option value="active">{t('filters.activeOnly')}</option>
-                <option value="paused">{t('filters.pausedOnly')}</option>
-              </select>
-            </div>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+              {/* Account Filter - using AccountSelector */}
+              <div>
+                <label
+                  htmlFor="recurring-filter-account"
+                  className="block text-sm font-medium text-text-primary mb-1.5"
+                >
+                  {t('filters.account')}
+                </label>
+                <AccountSelector
+                  id="recurring-filter-account"
+                  value={draft.accountId}
+                  onValueChange={val => handleFilterChange('accountId', val)}
+                  placeholder={t('filters.allAccounts')}
+                  noneLabel={t('filters.allAccounts')}
+                  allowNone={true}
+                />
+              </div>
 
-          <div className="mt-4 flex justify-end">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={clearFilters}
-              className="w-fit border-border text-text-secondary hover:border-border-strong hover:bg-surface-elevated"
-            >
-              {t('filters.clearFilters')}
-            </Button>
-          </div>
+              {/* Type Filter */}
+              <div>
+                <label
+                  htmlFor="recurring-filter-type"
+                  className="block text-sm font-medium text-text-primary mb-1.5"
+                >
+                  {t('filters.type')}
+                </label>
+                <select
+                  id="recurring-filter-type"
+                  className="w-full h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  value={draft.type || 'all'}
+                  onChange={e => handleFilterChange('type', e.target.value)}
+                >
+                  <option value="all">{t('filters.allTypes')}</option>
+                  <option value="INCOME">{t('filters.income')}</option>
+                  <option value="EXPENSE">{t('filters.expense')}</option>
+                  <option value="TRANSFER">{t('filters.transfer')}</option>
+                </select>
+              </div>
+
+              {/* Frequency Filter */}
+              <div>
+                <label
+                  htmlFor="recurring-filter-frequency"
+                  className="block text-sm font-medium text-text-primary mb-1.5"
+                >
+                  {t('filters.frequency')}
+                </label>
+                <select
+                  id="recurring-filter-frequency"
+                  className="w-full h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  value={draft.frequency || 'all'}
+                  onChange={e => handleFilterChange('frequency', e.target.value)}
+                >
+                  <option value="all">{t('filters.allFrequencies')}</option>
+                  <option value="DAILY">{t('filters.daily')}</option>
+                  <option value="WEEKLY">{t('filters.weekly')}</option>
+                  <option value="BIWEEKLY">{t('filters.biweekly')}</option>
+                  <option value="MONTHLY">{t('filters.monthly')}</option>
+                  <option value="QUARTERLY">{t('filters.quarterly')}</option>
+                  <option value="YEARLY">{t('filters.yearly')}</option>
+                </select>
+              </div>
+
+              {/* Status Filter */}
+              <div>
+                <label
+                  htmlFor="recurring-filter-status"
+                  className="block text-sm font-medium text-text-primary mb-1.5"
+                >
+                  {t('filters.status')}
+                </label>
+                <select
+                  id="recurring-filter-status"
+                  className="w-full h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  value={
+                    draft.isActive === undefined ? 'all' : draft.isActive ? 'active' : 'paused'
+                  }
+                  onChange={e =>
+                    handleFilterChange(
+                      'isActive',
+                      e.target.value === 'all' ? undefined : e.target.value === 'active'
+                    )
+                  }
+                >
+                  <option value="all">{t('filters.allStatus')}</option>
+                  <option value="active">{t('filters.activeOnly')}</option>
+                  <option value="paused">{t('filters.pausedOnly')}</option>
+                </select>
+              </div>
+            </div>
+          </FilterPanel>
         </div>
       )}
 
@@ -442,7 +407,9 @@ export default function RecurringTransactionsPage() {
       )}
 
       {/* Recurring Transactions List */}
-      {!isLoading && recurringTransactions.length === 0 ? (
+      {error ? (
+        <QueryError message={t('loadError')} onRetry={reads.retry} retrying={reads.retrying} />
+      ) : !isLoading && recurringTransactions.length === 0 ? (
         isFiltered ? (
           <EmptyState
             icon={Calendar}
@@ -473,8 +440,17 @@ export default function RecurringTransactionsPage() {
                 recurringTransaction={recurringTransaction}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
-                onPause={handlePause}
-                onResume={handleResume}
+                onPause={id => void pause.run(id)}
+                onResume={id => void resume.run(id)}
+                pending={
+                  pause.pendingId === recurringTransaction.id ||
+                  resume.pendingId === recurringTransaction.id
+                }
+                error={
+                  recurringTransaction.isActive
+                    ? pause.errorFor(recurringTransaction.id)
+                    : resume.errorFor(recurringTransaction.id)
+                }
                 onViewDetail={handleViewDetail}
                 isPausing={pauseMutation.isPending}
                 isResuming={resumeMutation.isPending}
@@ -519,7 +495,13 @@ export default function RecurringTransactionsPage() {
       {/* Delete Confirmation Dialog */}
       <ConfirmationDialog
         open={!!deletingTransaction}
-        onOpenChange={open => !open && setDeletingTransaction(null)}
+        onOpenChange={open => {
+          if (!open) {
+            deletion.clearError();
+            setDeletingTransaction(null);
+          }
+        }}
+        error={deletion.errorFor(deletingTransaction?.id)}
         title={t('dialogs.delete.title')}
         reversible
         description={t('dialogs.delete.description', {

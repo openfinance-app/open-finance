@@ -213,6 +213,25 @@ describe('ConvertedAmount', () => {
     expect(tooltip).toHaveTextContent('GBP');
   });
 
+  it('keeps a picker option as the only target for a converted balance', () => {
+    render(
+      <button type="button">
+        <ConvertedAmount
+          interactive={false}
+          amount={65000}
+          currency="XOF"
+          convertedAmount={100}
+          baseCurrency="USD"
+          exchangeRate={0.00162}
+          isConverted
+        />
+      </button>
+    );
+    expect(screen.getByRole('button')).toHaveTextContent(/\d/);
+    expect(screen.getByRole('button').querySelector('[tabindex]')).toBeNull();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
   it('shows exchange rate in tooltip', () => {
     render(
       <ConvertedAmount

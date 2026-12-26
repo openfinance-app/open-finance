@@ -77,7 +77,7 @@ export const YearNAnalysisCard: React.FC<YearNAnalysisCardProps> = ({ analysis, 
               <TableBody>
                 <TableRow>
                   <TableCell className="font-medium">{t('results.propertyValue')}</TableCell>
-                  <TableCell className="text-right text-green-600">
+                  <TableCell className="text-right text-success">
                     <ConvertedAmount
                       amount={decimalValue(analysis, 'propertyValue') ?? analysis.propertyValue}
                       currency={baseCurrency}
@@ -87,7 +87,7 @@ export const YearNAnalysisCard: React.FC<YearNAnalysisCardProps> = ({ analysis, 
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">{t('results.remainingCapital')}</TableCell>
-                  <TableCell className="text-right text-red-600">
+                  <TableCell className="text-right text-error">
                     <ConvertedAmount
                       amount={
                         decimalValue(analysis, 'remainingCapital') ?? analysis.remainingCapital
@@ -129,7 +129,7 @@ export const YearNAnalysisCard: React.FC<YearNAnalysisCardProps> = ({ analysis, 
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">{t('results.netExpense')}</TableCell>
-                  <TableCell className="text-right text-red-600">
+                  <TableCell className="text-right text-error">
                     <ConvertedAmount
                       amount={decimalValue(analysis, 'netExpenseBuy') ?? analysis.netExpenseBuy}
                       currency={baseCurrency}
@@ -208,7 +208,7 @@ export const YearNAnalysisCard: React.FC<YearNAnalysisCardProps> = ({ analysis, 
               <TableBody>
                 <TableRow>
                   <TableCell className="font-medium">{t('results.accumulatedSavings')}</TableCell>
-                  <TableCell className="text-right font-bold text-green-600">
+                  <TableCell className="text-right font-bold text-success">
                     <ConvertedAmount
                       amount={decimalValue(analysis, 'rentSavings') ?? analysis.rentSavings}
                       currency={baseCurrency}
@@ -238,7 +238,7 @@ export const YearNAnalysisCard: React.FC<YearNAnalysisCardProps> = ({ analysis, 
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">{t('results.netExpense')}</TableCell>
-                  <TableCell className="text-right text-red-600">
+                  <TableCell className="text-right text-error">
                     <ConvertedAmount
                       amount={decimalValue(analysis, 'netExpenseRent') ?? analysis.netExpenseRent}
                       currency={baseCurrency}

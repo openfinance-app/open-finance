@@ -140,7 +140,7 @@ export const RegimeComparisonGrid: React.FC<RegimeComparisonGridProps> = ({
             </div>
             <div>
               <p className="text-sm text-muted-foreground">{t('regimeGrid.bestCashFlow')}</p>
-              <p className="text-2xl font-bold text-green-600">
+              <p className="text-2xl font-bold text-success">
                 {bestCashFlow != null ? (
                   <ConvertedAmount amount={bestCashFlow} currency={baseCurrency} inline />
                 ) : (
@@ -218,12 +218,14 @@ export const RegimeComparisonGrid: React.FC<RegimeComparisonGridProps> = ({
         <CardContent className="p-6">
           <h3 className="text-lg font-semibold mb-4">{t('regimeGrid.comparisonTable')}</h3>
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="finance-table w-full">
               <thead>
                 <tr className="border-b">
-                  <th className="text-left py-2 px-4">{t('regimeGrid.criteria')}</th>
+                  <th scope="col" className="text-left px-4">
+                    {t('regimeGrid.criteria')}
+                  </th>
                   {regimes.map(regime => (
-                    <th key={regime} className="text-center py-2 px-4">
+                    <th scope="col" key={regime} className="text-center px-4">
                       {regime === 'micro_foncier'
                         ? t('regimeGrid.regimeNameMicroFoncier')
                         : regime === 'reel_foncier'
@@ -232,7 +234,7 @@ export const RegimeComparisonGrid: React.FC<RegimeComparisonGridProps> = ({
                             ? t('regimeGrid.regimeNameLmnpReel')
                             : t('regimeGrid.regimeNameMicroBic')}
                       {regime === recommendedRegime && (
-                        <span className="ml-2 text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                        <span className="ml-2 text-xs bg-success/10 text-success px-2 py-1 rounded">
                           {t('regimeCard.recommended')}
                         </span>
                       )}
@@ -246,9 +248,9 @@ export const RegimeComparisonGrid: React.FC<RegimeComparisonGridProps> = ({
                   {regimes.map(regime => (
                     <td key={regime} className="text-center py-2 px-4">
                       {isRegimeEligible(regime) ? (
-                        <span className="text-green-600">✓</span>
+                        <span className="text-success">✓</span>
                       ) : (
-                        <span className="text-red-600">✗</span>
+                        <span className="text-error">✗</span>
                       )}
                     </td>
                   ))}
@@ -294,7 +296,7 @@ export const RegimeComparisonGrid: React.FC<RegimeComparisonGridProps> = ({
                       <td
                         key={regime}
                         className={`text-center py-2 px-4 font-semibold ${
-                          regime === recommendedRegime ? 'text-green-600' : ''
+                          regime === recommendedRegime ? 'text-success' : ''
                         }`}
                       >
                         {result?.performance.netYield != null
@@ -330,7 +332,7 @@ export const RegimeComparisonGrid: React.FC<RegimeComparisonGridProps> = ({
                   {regimes.map(regime => {
                     const result = getRegimeResult(regime);
                     return (
-                      <td key={regime} className="text-center py-2 px-4 text-red-600">
+                      <td key={regime} className="text-center py-2 px-4 text-error">
                         {result?.taxation.totalTaxes != null ? (
                           <ConvertedAmount
                             amount={

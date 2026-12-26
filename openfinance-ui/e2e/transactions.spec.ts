@@ -16,7 +16,46 @@
 import { test, expect } from '@playwright/test';
 import { loginAs } from './helpers/auth';
 
-const RUN_ID = Date.now();
+import { createRecordSession } from './helpers/record-session';
+import { chooseRecord } from './helpers/record-picker';
+
+for (const [testId, type, amount] of [
+  ['core-020', 'INCOME', '1000'],
+  ['core-021', 'EXPENSE', '50.75'],
+] as const) {
+  test(`${testId}: create ${type.toLowerCase()} transaction with a pending tag`, async ({
+    page,
+  }) => {
+    const api = await createRecordSession(page, 'en', 'tx');
+    const account = await api('POST', '/accounts', {
+      name: 'Daily expenses',
+      type: 'CHECKING',
+      currency: 'EUR',
+      initialBalance: 0,
+      openingDate: '2020-01-01',
+    });
+    await page.goto('/transactions');
+    await page
+      .getByRole('button', { name: /add transaction/i })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('select[name="type"]').selectOption(type);
+    await chooseRecord(
+      dialog.getByRole('combobox', { name: 'Account', exact: true }),
+      /Daily expenses/
+    );
+    await dialog.locator('input#amount').fill(amount);
+    await dialog.getByText('Additional details', { exact: true }).click();
+    await dialog.getByRole('combobox', { name: 'Tags (Optional)' }).fill('Rail ticket');
+    await dialog.getByRole('button', { name: 'Create Transaction', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const { content } = await api('GET', `/transactions/search?accountId=${account.id}`);
+    expect(content).toHaveLength(1);
+    expect(content[0]).toMatchObject({ accountId: account.id, type, tags: 'Rail ticket' });
+    expect(Math.abs(content[0].amount)).toBe(Number(amount));
+  });
+}
 
 test.describe('Transaction Management', () => {
   test.beforeEach(async ({ page }) => {
@@ -30,95 +69,6 @@ test.describe('Transaction Management', () => {
   test('transactions page renders heading and Add Transaction button', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: /transactions/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /add transaction/i }).first()).toBeVisible();
-  });
-
-  // ─── Create transactions ────────────────────────────────────────────────────
-
-  test('core-020: create income transaction opens form and submits', async ({ page }) => {
-    await page
-      .getByRole('button', { name: /add transaction/i })
-      .first()
-      .click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-
-    // Select INCOME type
-    const typeSelect = page.locator('select[name="type"]').first();
-    if (await typeSelect.isVisible().catch(() => false)) {
-      await typeSelect.selectOption('INCOME');
-    } else {
-      // Try radio button or segmented control
-      const incomeBtn = page
-        .getByRole('button', { name: /^income$/i })
-        .or(page.getByText(/^income$/i).locator('..'));
-      if (await incomeBtn.isVisible().catch(() => false)) await incomeBtn.click();
-    }
-
-    // Select an account (required field) — Radix Select trigger
-    const accountTrigger = page.getByRole('dialog').locator('button[role="combobox"]').first();
-    await accountTrigger.click();
-    // Wait for the Radix portal to render options, then pick the first real account
-    const accountOption = page.locator('[role="listbox"] [role="option"]').first();
-    await accountOption.waitFor({ state: 'visible', timeout: 5_000 });
-    await accountOption.click();
-
-    // Amount
-    await page.locator('input#amount').fill('1000');
-
-    // Date - fill with today's date
-    const today = new Date().toLocaleDateString('en-US', {
-      month: '2-digit',
-      day: '2-digit',
-      year: 'numeric',
-    });
-    const dateInput = page.getByRole('dialog').locator('input#date');
-    await dateInput.fill(today);
-
-    // Submit
-    const submitBtn = page
-      .getByRole('dialog')
-      .getByRole('button', { name: /^create transaction$/i });
-    await submitBtn.click();
-
-    // Dialog should close (success)
-    await expect(page.getByRole('dialog')).not.toBeVisible({ timeout: 15_000 });
-  });
-
-  test('core-021: create expense transaction', async ({ page }) => {
-    await page
-      .getByRole('button', { name: /add transaction/i })
-      .first()
-      .click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-
-    const typeSelect = page.locator('select[name="type"]').first();
-    if (await typeSelect.isVisible().catch(() => false)) {
-      await typeSelect.selectOption('EXPENSE');
-    } else {
-      const expenseBtn = page.getByRole('button', { name: /^expense$/i });
-      if (await expenseBtn.isVisible().catch(() => false)) await expenseBtn.click();
-    }
-
-    // Select an account (required field) — Radix Select trigger
-    const accountTrigger2 = page.getByRole('dialog').locator('button[role="combobox"]').first();
-    await accountTrigger2.click();
-    const accountOption2 = page.locator('[role="listbox"] [role="option"]').first();
-    await accountOption2.waitFor({ state: 'visible', timeout: 5_000 });
-    await accountOption2.click();
-
-    await page.locator('input#amount').fill('50.75');
-
-    const today = new Date().toLocaleDateString('en-US', {
-      month: '2-digit',
-      day: '2-digit',
-      year: 'numeric',
-    });
-    await page.getByRole('dialog').locator('input#date').fill(today);
-
-    const submitBtn2 = page
-      .getByRole('dialog')
-      .getByRole('button', { name: /^create transaction$/i });
-    await submitBtn2.click();
-    await expect(page.getByRole('dialog')).not.toBeVisible({ timeout: 15_000 });
   });
 
   test('transaction form validates positive amount', async ({ page }) => {

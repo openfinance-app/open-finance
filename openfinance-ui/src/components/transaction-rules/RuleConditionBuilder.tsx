@@ -7,6 +7,8 @@
  *
  * Requirement: REQ-TR-6.4
  */
+import { useRowKeys } from '@/hooks/useRowKeys';
+import { validationProps } from '@/utils/validation-props';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -68,6 +70,7 @@ function defaultOperatorForField(field: RuleConditionField): RuleConditionOperat
 export type ConditionDraft = Omit<RuleCondition, 'id'>;
 
 interface RuleConditionBuilderProps {
+  error?: string;
   /** Current list of condition drafts */
   conditions: ConditionDraft[];
   /** Called whenever the conditions list changes */
@@ -82,7 +85,8 @@ interface RuleConditionBuilderProps {
  * Renders a dynamic list of condition rows for building rule conditions.
  * Requirement: REQ-TR-6.4
  */
-export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuilderProps) {
+export function RuleConditionBuilder({ conditions, onChange, error }: RuleConditionBuilderProps) {
+  const { keys, removeKey } = useRowKeys(conditions.length);
   const { t } = useTranslation('rules');
 
   const FIELD_LABELS: Record<RuleConditionField, string> = {
@@ -120,6 +124,7 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
   };
 
   const handleRemove = (index: number) => {
+    removeKey(index);
     const updated = conditions
       .filter((_, i) => i !== index)
       .map((c, i) => ({ ...c, sortOrder: i }));
@@ -154,13 +159,17 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
 
       {conditions.map((condition, index) => {
         const availableOperators = operatorsForField(condition.field);
+        const validation = validationProps(
+          'rule-conditions',
+          !condition.value.trim() ? error : undefined
+        );
         const isTypeField = condition.field === 'TRANSACTION_TYPE';
         const isAmountField = condition.field === 'AMOUNT';
         const isDescriptionField = condition.field === 'DESCRIPTION' || condition.field === 'PAYEE';
 
         return (
           <div
-            key={index}
+            key={keys[index]}
             className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-3 bg-surface rounded-lg border border-border"
           >
             {/* Field selector */}
@@ -168,7 +177,7 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
               value={condition.field}
               onChange={e => handleFieldChange(index, e.target.value as RuleConditionField)}
               className="flex-1 min-w-0 sm:min-w-[160px] h-9 rounded-md border border-border bg-background px-3 pr-8 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              aria-label="Condition field"
+              aria-label={t('conditionField')}
             >
               {(Object.keys(FIELD_LABELS) as RuleConditionField[]).map(field => (
                 <option key={field} value={field}>
@@ -182,7 +191,7 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
               value={condition.operator}
               onChange={e => handleOperatorChange(index, e.target.value as RuleConditionOperator)}
               className="flex-1 min-w-0 sm:min-w-[180px] h-9 rounded-md border border-border bg-background px-3 pr-8 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              aria-label="Condition operator"
+              aria-label={t('conditionOperator')}
             >
               {availableOperators.map(op => (
                 <option key={op} value={op}>
@@ -203,7 +212,8 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
                 }
                 onChange={e => handleValueChange(index, e.target.value)}
                 className="flex-1 h-9 rounded-md border border-border bg-background px-3 pr-8 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                aria-label="Condition value"
+                {...validation}
+                aria-label={t('conditionValue')}
               >
                 <option value="">{t('form.conditions.selectType')}</option>
                 {TRANSACTION_TYPE_VALUES.map(({ value, label }) => (
@@ -218,7 +228,9 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
                   value={condition.value}
                   onValueChange={value => handleValueChange(index, value)}
                   placeholder={t('form.conditions.enterValue')}
-                  ariaLabel="Condition value"
+                  {...validation}
+                  ariaLabel={t('conditionValue')}
+                  onInputChange={value => handleValueChange(index, value)}
                 />
               </div>
             ) : isAmountField ? (
@@ -228,7 +240,8 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
                 placeholder="0.00"
                 value={condition.value}
                 onChange={value => handleValueChange(index, value)}
-                aria-label="Condition value"
+                {...validation}
+                aria-label={t('conditionValue')}
               />
             ) : (
               <Input
@@ -236,7 +249,8 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
                 value={condition.value}
                 onChange={e => handleValueChange(index, e.target.value)}
                 className="flex-1"
-                aria-label="Condition value"
+                {...validation}
+                aria-label={t('conditionValue')}
               />
             )}
 
@@ -254,7 +268,13 @@ export function RuleConditionBuilder({ conditions, onChange }: RuleConditionBuil
         );
       })}
 
-      <Button type="button" variant="outline" size="sm" onClick={handleAdd}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={handleAdd}
+        {...validationProps('rule-conditions', !conditions.length ? error : undefined)}
+      >
         <Plus size={16} className="mr-1" />
         {t('form.addCondition')}
       </Button>

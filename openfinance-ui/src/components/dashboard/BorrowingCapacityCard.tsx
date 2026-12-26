@@ -63,13 +63,13 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
   const getHealthStatusStyle = (status: string) => {
     switch (status) {
       case 'EXCELLENT':
-        return { color: 'text-green-500', bgColor: 'bg-green-500/10', icon: TrendingUp };
+        return { color: 'text-success', bgColor: 'bg-green-500/10', icon: TrendingUp };
       case 'GOOD':
-        return { color: 'text-blue-500', bgColor: 'bg-blue-500/10', icon: Activity };
+        return { color: 'text-info', bgColor: 'bg-blue-500/10', icon: Activity };
       case 'FAIR':
-        return { color: 'text-yellow-500', bgColor: 'bg-yellow-500/10', icon: AlertCircle };
+        return { color: 'text-warning', bgColor: 'bg-yellow-500/10', icon: AlertCircle };
       case 'POOR':
-        return { color: 'text-red-500', bgColor: 'bg-red-500/10', icon: TrendingDown };
+        return { color: 'text-error', bgColor: 'bg-red-500/10', icon: TrendingDown };
       default:
         return { color: 'text-text-muted', bgColor: 'bg-surface-elevated', icon: Activity };
     }
@@ -197,7 +197,7 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
           <div className="space-y-1">
             <p className="text-xs text-text-secondary">{t('borrowingCapacity.monthlyIncome')}</p>
             <p
-              className={`text-lg font-semibold ${capacity.monthlyIncome > 0 ? 'text-green-500' : 'text-text-primary'}`}
+              className={`text-lg font-semibold ${capacity.monthlyIncome > 0 ? 'text-success' : 'text-text-primary'}`}
             >
               {displayAmount('monthlyIncome')}
             </p>
@@ -213,7 +213,7 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
           <div className="space-y-1">
             <p className="text-xs text-text-secondary">{t('borrowingCapacity.monthlyDebt')}</p>
             <p
-              className={`text-lg font-semibold ${capacity.monthlyDebtPayments > 0 ? 'text-red-500' : 'text-text-primary'}`}
+              className={`text-lg font-semibold ${capacity.monthlyDebtPayments > 0 ? 'text-error' : 'text-text-primary'}`}
             >
               {displayAmount('monthlyDebtPayments')}
             </p>
@@ -221,7 +221,7 @@ export default function BorrowingCapacityCard({ capacity }: BorrowingCapacityCar
 
           <div className="space-y-1">
             <p className="text-xs text-text-secondary">{t('borrowingCapacity.recommended')}</p>
-            <p className="text-lg font-semibold text-blue-500">
+            <p className="text-lg font-semibold text-info">
               {displayAmount('recommendedMaxBorrowing')}
             </p>
           </div>

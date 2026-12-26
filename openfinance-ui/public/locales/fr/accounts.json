@@ -1,4 +1,7 @@
 {
+  "historyUnavailable": "L’historique du solde est indisponible.",
+  "transactionsUnavailable": "Les transactions récentes sont indisponibles.",
+  "noEligible": "Aucun compte admissible.",
   "title": "Comptes",
   "description": "Gérez vos comptes financiers",
   "addAccount": "Ajouter un compte",

@@ -8,6 +8,7 @@
  * Requirement REQ-CAT-2.4: Payee-to-category auto-fill in TransactionForm
  * Requirement REQ-CAT-2.5: Allow override of auto-filled category
  */
+import { chooseOption } from '@/test/picker';
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { TransactionForm } from './TransactionForm';
@@ -107,23 +108,6 @@ vi.mock('@/components/attachments', () => ({
   AttachmentList: () => <div data-testid="attachment-list" />,
 }));
 
-vi.mock('./TagInput', () => ({
-  TagInput: ({ value, onChange }: { value: string[]; onChange: (tags: string[]) => void }) => (
-    <div data-testid="tag-input">
-      {value.map(tag => (
-        <button
-          type="button"
-          key={tag}
-          aria-label={`Remove tag ${tag}`}
-          onClick={() => onChange(value.filter(candidate => candidate !== tag))}
-        >
-          {tag}
-        </button>
-      ))}
-    </div>
-  ),
-}));
-
 vi.mock('@/components/ui/LiabilitySelector', () => ({
   LiabilitySelector: ({ id, value, onValueChange, disabled }: any) => (
     <select
@@ -215,7 +199,7 @@ vi.mock('@/hooks/usePayees', async importOriginal => {
 
 vi.mock('@/hooks/useTransactionTags', async importOriginal => {
   const actual = await importOriginal<typeof useTransactionTagsModule>();
-  return { ...actual, usePopularTags: vi.fn() };
+  return { ...actual, useTagSuggestions: vi.fn() };
 });
 
 // CategorySelect uses useCategoryTree internally (already mocked at component level,
@@ -250,7 +234,7 @@ vi.mock('@/hooks/useCurrency', async importOriginal => {
 // ── Typed mock references ─────────────────────────────────────────────────────
 
 const mockUseActivePayees = vi.mocked(usePayeesModule.useActivePayees);
-const mockUsePopularTags = vi.mocked(useTransactionTagsModule.usePopularTags);
+const mockTagSuggestions = vi.mocked(useTransactionTagsModule.useTagSuggestions);
 const mockUseCategoryTree = vi.mocked(useTransactionsModule.useCategoryTree);
 const mockUseLiabilities = vi.mocked(useLiabilitiesModule.useLiabilities);
 const mockUseRepaymentPreview = vi.mocked(useLiabilitiesModule.useRepaymentPreview);
@@ -376,18 +360,14 @@ describe('TransactionForm', () => {
       isSaved: false,
     } as ReturnType<typeof useInvestmentQuoteModule.useInvestmentQuote>);
 
-    // Default mock: payees loaded, no popular tags
+    // Default mock: payees loaded, no tag suggestions
     mockUseActivePayees.mockReturnValue({
       data: mockPayees,
       isLoading: false,
       isError: false,
     } as ReturnType<typeof usePayeesModule.useActivePayees>);
 
-    mockUsePopularTags.mockReturnValue({
-      data: [],
-      isLoading: false,
-      isError: false,
-    } as ReturnType<typeof useTransactionTagsModule.usePopularTags>);
+    mockTagSuggestions.mockReturnValue([]);
 
     mockUseCategoryTree.mockReturnValue({
       data: [],
@@ -464,7 +444,7 @@ describe('TransactionForm', () => {
 
     it('reveals the imported income link and exact units, and submits edited units', async () => {
       const { onSubmit } = renderForm({ transaction: imported });
-      expect(screen.getByLabelText('Linked holding')).toHaveValue('8');
+      expect(screen.getByLabelText('Linked holding')).toHaveTextContent('Bitcoin');
       expect(screen.getByLabelText('Operation')).toHaveValue('ADD');
       expect(screen.getByLabelText('Quantity (units)')).toHaveValue('0.004539150000000123');
       expect(screen.getByText('Linked operation').closest('details')).toHaveAttribute('open');
@@ -572,7 +552,7 @@ describe('TransactionForm', () => {
       });
       expect(screen.getByLabelText('Operation')).toHaveValue('LOAN_PAYMENT');
       fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'BUY' } });
-      fireEvent.change(screen.getByLabelText('Linked holding'), { target: { value: '8' } });
+      chooseOption(screen.getByLabelText('Linked holding'), /Bitcoin/);
       fireEvent.change(screen.getByLabelText('Quantity (units)'), { target: { value: '0.004' } });
       expect(screen.queryByTestId('liability-selector')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /update transaction/i }));
@@ -692,7 +672,7 @@ describe('TransactionForm', () => {
       });
       fireEvent.click(screen.getByText('Linked operation'));
       fireEvent.change(screen.getByLabelText('Funding source'), { target: { value: 'REMOVE' } });
-      fireEvent.change(screen.getByLabelText('Linked holding'), { target: { value: '8' } });
+      chooseOption(screen.getByLabelText('Linked holding'), /Bitcoin/);
       fireEvent.change(screen.getByLabelText('Quantity entry'), {
         target: { value: 'HISTORICAL' },
       });
@@ -749,7 +729,7 @@ describe('TransactionForm', () => {
       });
       fireEvent.click(screen.getByText('Linked operation'));
       fireEvent.change(screen.getByLabelText('Funding source'), { target: { value: 'REMOVE' } });
-      fireEvent.change(screen.getByLabelText('Linked holding'), { target: { value: '8' } });
+      chooseOption(screen.getByLabelText('Linked holding'), /Bitcoin/);
       fireEvent.change(screen.getByLabelText('Quantity entry'), {
         target: { value: 'HISTORICAL' },
       });
@@ -2379,7 +2359,7 @@ describe('TransactionForm', () => {
         },
       });
       expect(screen.getByLabelText(/^Operation$/i)).toBeVisible();
-      expect(screen.getByLabelText('Property or physical asset')).toHaveValue('asset:21');
+      expect(screen.getByLabelText('Property or physical asset')).toHaveTextContent('Family car');
       fireEvent.click(screen.getByText('Linked operation'));
       expect(screen.getByLabelText(/^Operation$/i)).not.toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: /update transaction/i }));
@@ -2437,15 +2417,10 @@ describe('TransactionForm', () => {
 
       await selectMovementType('CAPITAL_IMPROVEMENT');
 
-      const propertySelect = screen.getByLabelText(
-        'Property or physical asset'
-      ) as HTMLSelectElement;
-      const propertyOptions = Array.from(propertySelect.options).map(o => o.textContent);
-      expect(propertyOptions).toContain('Rue de la Paix apartment');
-      expect(propertyOptions).toContain('Lake cabin');
-
-      const assetSelect = screen.getByLabelText('Property or physical asset') as HTMLSelectElement;
-      const assetOptions = Array.from(assetSelect.options).map(o => o.textContent);
+      fireEvent.click(screen.getByLabelText('Property or physical asset'));
+      const assetOptions = screen.getByRole('listbox').textContent;
+      expect(assetOptions).toContain('Rue de la Paix apartment');
+      expect(assetOptions).toContain('Lake cabin');
       expect(assetOptions).toContain('Family car');
       expect(assetOptions).not.toContain('VTI ETF');
     });
@@ -2454,11 +2429,8 @@ describe('TransactionForm', () => {
       const { onSubmit } = renderForm();
 
       await selectMovementType('CAPITAL_IMPROVEMENT');
-      await act(async () => {
-        fireEvent.change(screen.getByLabelText('Property or physical asset'), {
-          target: { value: 'property:11' },
-        });
-      });
+      chooseOption(screen.getByLabelText('Property or physical asset'), 'Rue de la Paix apartment');
+
       await act(async () => {
         fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '1500' } });
         fireEvent.change(screen.getByLabelText(/^Date/i), { target: { value: '2024-06-15' } });
@@ -2480,11 +2452,8 @@ describe('TransactionForm', () => {
       const { onSubmit } = renderForm();
 
       await selectMovementType('MAINTENANCE');
-      await act(async () => {
-        fireEvent.change(screen.getByLabelText('Property or physical asset'), {
-          target: { value: 'asset:21' },
-        });
-      });
+      chooseOption(screen.getByLabelText('Property or physical asset'), 'Family car');
+
       await act(async () => {
         fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '120' } });
         fireEvent.change(screen.getByLabelText(/^Date/i), { target: { value: '2024-06-15' } });
@@ -2523,9 +2492,7 @@ describe('TransactionForm', () => {
       await waitFor(() => {
         expect(screen.getByText(/select the property or physical asset/i)).toBeVisible();
       });
-      fireEvent.change(screen.getByLabelText('Property or physical asset'), {
-        target: { value: 'property:11' },
-      });
+      chooseOption(screen.getByLabelText('Property or physical asset'), 'Rue de la Paix apartment');
       await waitFor(() => {
         expect(
           screen.queryByText(/select the property or physical asset/i)
@@ -2544,14 +2511,8 @@ describe('TransactionForm', () => {
       const { onSubmit } = renderForm();
 
       await selectMovementType('CAPITAL_IMPROVEMENT');
-      await act(async () => {
-        fireEvent.change(screen.getByLabelText('Property or physical asset'), {
-          target: { value: 'property:11' },
-        });
-        fireEvent.change(screen.getByLabelText('Property or physical asset'), {
-          target: { value: 'asset:21' },
-        });
-      });
+      chooseOption(screen.getByLabelText('Property or physical asset'), 'Rue de la Paix apartment');
+      chooseOption(screen.getByLabelText('Property or physical asset'), 'Family car');
 
       await act(async () => {
         fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '100' } });
@@ -2601,11 +2562,7 @@ describe('TransactionForm', () => {
         fireEvent.change(screen.getByTestId('liability-selector'), { target: { value: '1' } });
       });
       await selectMovementType('MAINTENANCE');
-      await act(async () => {
-        fireEvent.change(screen.getByLabelText('Property or physical asset'), {
-          target: { value: 'property:11' },
-        });
-      });
+      chooseOption(screen.getByLabelText('Property or physical asset'), 'Rue de la Paix apartment');
 
       await act(async () => {
         fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '100' } });
@@ -2871,6 +2828,29 @@ describe('TransactionForm', () => {
   // ── Form Submission ───────────────────────────────────────────────────────
 
   describe('Form Submission', () => {
+    it('saves pending multi-word tags without requiring Enter or blur', async () => {
+      const { onSubmit } = renderForm({
+        transaction: {
+          id: 99,
+          userId: 1,
+          accountId: 1,
+          type: 'EXPENSE',
+          amount: 50,
+          currency: 'EUR',
+          date: '2024-06-01',
+          isReconciled: false,
+          createdAt: '2024-06-01',
+          tags: ['Existing'],
+        },
+      });
+      fireEvent.change(screen.getByRole('combobox', { name: /tags/i }), {
+        target: { value: 'Round trip' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /update transaction/i }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(onSubmit.mock.calls[0][0].tags).toEqual(['Existing', 'Round trip']);
+    });
+
     it.each([
       { initial: ['holiday', 'work'], expected: ['work'] },
       { initial: ['holiday'], expected: [] },

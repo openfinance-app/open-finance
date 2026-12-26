@@ -1,3 +1,5 @@
+import { validationProps } from '@/utils/validation-props';
+import { FieldError } from '@/components/ui/ValidatedForm';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -183,6 +185,7 @@ export function RecurringTransactionForm({
     setValue,
     control,
   } = useForm<RecurringTransactionFormData>({
+    shouldFocusError: false,
     resolver: zodResolver(schema) as any,
     defaultValues: recurringTransaction
       ? {
@@ -316,6 +319,8 @@ export function RecurringTransactionForm({
             </label>
             <select
               id="type"
+              aria-required
+              {...validationProps('type', errors.type?.message)}
               {...register('type')}
               className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
@@ -325,7 +330,7 @@ export function RecurringTransactionForm({
                 </option>
               ))}
             </select>
-            {errors.type && <p className="mt-1 text-sm text-error">{errors.type.message}</p>}
+            <FieldError id="type" message={errors.type?.message} />
           </div>
 
           <div>
@@ -374,16 +379,15 @@ export function RecurringTransactionForm({
               render={({ field }) => (
                 <CurrencySelector
                   id="currency"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('currency', errors.currency?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                 />
               )}
             />
-            {errors.currency && (
-              <p role="alert" className="mt-1 text-sm text-error">
-                {errors.currency.message}
-              </p>
-            )}
+            <FieldError id="currency" message={errors.currency?.message} />
           </div>
         </div>
 
@@ -402,6 +406,9 @@ export function RecurringTransactionForm({
               render={({ field }) => (
                 <AccountSelector
                   id="accountId"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('accountId', errors.accountId?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.selectAccount')}
@@ -409,9 +416,7 @@ export function RecurringTransactionForm({
                 />
               )}
             />
-            {errors.accountId && (
-              <p className="mt-1 text-sm text-error">{errors.accountId.message}</p>
-            )}
+            <FieldError id="accountId" message={errors.accountId?.message} />
           </div>
 
           {selectedType === 'TRANSFER' ? (
@@ -428,6 +433,9 @@ export function RecurringTransactionForm({
                 render={({ field }) => (
                   <AccountSelector
                     id="toAccountId"
+                    ref={field.ref}
+                    aria-required
+                    {...validationProps('toAccountId', errors.toAccountId?.message)}
                     value={field.value}
                     onValueChange={field.onChange}
                     placeholder={t('form.selectAccount')}
@@ -435,9 +443,7 @@ export function RecurringTransactionForm({
                   />
                 )}
               />
-              {errors.toAccountId && (
-                <p className="mt-1 text-sm text-error">{errors.toAccountId.message}</p>
-              )}
+              <FieldError id="toAccountId" message={errors.toAccountId?.message} />
             </div>
           ) : (
             <div>
@@ -485,15 +491,14 @@ export function RecurringTransactionForm({
               </label>
               <CategorySelect
                 id="categoryId"
+                {...validationProps('categoryId', errors.categoryId?.message)}
                 value={watch('categoryId')}
                 onValueChange={value => setValue('categoryId', value, { shouldDirty: true })}
                 placeholder={t('form.selectCategory')}
                 allowNone={true}
                 allowCreateInline
               />
-              {errors.categoryId && (
-                <p className="mt-1 text-sm text-error">{errors.categoryId.message}</p>
-              )}
+              <FieldError id="categoryId" message={errors.categoryId?.message} />
             </div>
           )}
         </div>
@@ -510,6 +515,8 @@ export function RecurringTransactionForm({
             </label>
             <select
               id="frequency"
+              aria-required
+              {...validationProps('frequency', errors.frequency?.message)}
               {...register('frequency')}
               className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
@@ -519,9 +526,7 @@ export function RecurringTransactionForm({
                 </option>
               ))}
             </select>
-            {errors.frequency && (
-              <p className="mt-1 text-sm text-error">{errors.frequency.message}</p>
-            )}
+            <FieldError id="frequency" message={errors.frequency?.message} />
           </div>
 
           <div>
@@ -579,13 +584,14 @@ export function RecurringTransactionForm({
             </label>
             <textarea
               id="notes"
+              {...validationProps('notes', errors.notes?.message)}
               rows={2}
               {...register('notes')}
               className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150 resize-none"
               placeholder={t('form.notesPlaceholder')}
             />
             <FormFieldLinks control={control} name="notes" />
-            {errors.notes && <p className="mt-1 text-sm text-error">{errors.notes.message}</p>}
+            <FieldError id="notes" message={errors.notes?.message} />
           </div>
         </div>
       </OptionalDetails>

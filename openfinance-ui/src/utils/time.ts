@@ -66,7 +66,7 @@ export function isStalePrice(lastUpdated: string | Date | null | undefined): boo
  */
 export function getTimestampColor(lastUpdated: string | Date | null | undefined): string {
   if (isStalePrice(lastUpdated)) {
-    return 'text-yellow-500'; // Stale (>1 day)
+    return 'text-warning'; // Stale (>1 day)
   }
   return 'text-muted-foreground'; // Fresh
 }

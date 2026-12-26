@@ -1,4 +1,7 @@
 {
+  "historyUnavailable": "Balance history is unavailable.",
+  "transactionsUnavailable": "Recent transactions are unavailable.",
+  "noEligible": "No eligible accounts.",
   "title": "Accounts",
   "description": "Manage your financial accounts",
   "addAccount": "Add Account",

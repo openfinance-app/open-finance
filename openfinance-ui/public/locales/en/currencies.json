@@ -1,4 +1,5 @@
 {
+  "chooseCurrency": "Select currency",
   "allCurrencies": "All currencies",
   "noMatch": "No currencies match your search",
   "currency": {

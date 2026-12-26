@@ -4,7 +4,8 @@ import { searchMatchRanges } from '@/utils/searchMatch';
  * Search-related types for global search functionality
  */
 
-import type { TransactionType } from './transaction';
+import type { TransactionType } from '@/types/transaction';
+import type { RecurringFrequency } from '@/types/recurringTransaction';
 
 /**
  * Search result types matching backend SearchResultType enum
@@ -27,6 +28,8 @@ export interface SearchResult {
   id: number;
   title: string;
   subtitle?: string;
+  frequency?: RecurringFrequency;
+  transactionType?: TransactionType;
   amount?: number;
   currency?: string;
   amountInBaseCurrency?: number;
@@ -53,6 +56,7 @@ export interface SearchResult {
 export interface GlobalSearchResponse {
   query: string;
   totalResults: number;
+  incompleteTypes?: SearchResultType[];
   resultsByType: Record<string, SearchResult[]>;
   countsPerType: Record<string, number>;
   executionTimeMs: number;
@@ -105,9 +109,15 @@ export interface SavedSearch {
 }
 
 export function getResultSubtitle(
-  { resultType, subtitle }: SearchResult,
+  { resultType, subtitle, frequency, transactionType }: SearchResult,
   translate: (key: string, fallback: string) => string
 ): string | undefined {
+  if (resultType === 'RECURRING_TRANSACTION' && frequency && transactionType) {
+    return [
+      translate(`recurring:filters.${frequency.toLowerCase()}`, frequency),
+      translate(`transactions:form.types.${transactionType}`, transactionType),
+    ].join(' · ');
+  }
   if (!subtitle) return subtitle;
   switch (resultType) {
     case 'ACCOUNT':

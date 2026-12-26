@@ -101,8 +101,10 @@ export const PurchaseSection: React.FC<PurchaseSectionProps> = ({
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="isNewProperty">{t('purchaseSection.newPropertyExemption')}</Label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Label htmlFor="isNewProperty" className="flex-[1_1_10rem]">
+                    {t('purchaseSection.newPropertyExemption')}
+                  </Label>
                   <Switch
                     id="isNewProperty"
                     checked={inputs.isNewProperty}

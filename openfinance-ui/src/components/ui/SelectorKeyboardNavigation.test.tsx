@@ -103,9 +103,11 @@ describe('Popover selector keyboard navigation', () => {
         </DialogContent>
       </Dialog>
     );
-    const trigger = screen.getByRole('button', { name: 'Country' });
+    const trigger = screen.getByRole('combobox', { name: 'Country' });
     await user.click(trigger);
-    await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: /search country/i })).toHaveFocus()
+    );
     await user.keyboard('{ArrowDown}{Escape}');
 
     await waitFor(() => expect(trigger).toHaveFocus());
@@ -119,9 +121,9 @@ describe('Popover selector keyboard navigation', () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();
     renderWithProviders(<CountrySelector value="" onValueChange={onValueChange} />);
-    const trigger = screen.getByRole('button');
+    const trigger = screen.getByRole('combobox');
     await user.click(trigger);
-    const search = screen.getByRole('combobox');
+    const search = screen.getByRole('combobox', { name: /search country/i });
 
     await user.type(search, 'France');
     await user.keyboard('{ArrowDown}');
@@ -150,6 +152,23 @@ describe('Popover selector keyboard navigation', () => {
     await waitFor(() => expect(trigger).toHaveFocus());
     await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
     expect(onValueChange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('keeps the path for existing review choices and stages new paths without creating categories', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    renderWithProviders(<CategorySelect draftName="" onValueChange={onValueChange} />);
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.type(screen.getByRole('combobox', { name: /Search categories/ }), 'Food:groceries');
+    expect(screen.queryByRole('option', { name: /Use / })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Groceries Food/ }));
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(2, 'Food:Groceries');
+    await user.click(trigger);
+    await user.type(screen.getByRole('combobox', { name: /Search categories/ }), 'Travel:Rail');
+    await user.click(screen.getByRole('option', { name: /Use .*Travel:Rail/ }));
+    expect(onValueChange).toHaveBeenLastCalledWith(undefined, 'Travel:Rail');
+    expect(createCategory).not.toHaveBeenCalled();
   });
 
   it('creates a category from the filtered list using Enter', async () => {
@@ -223,7 +242,7 @@ describe.each([
         )
       );
       await user.click(screen.getByRole('combobox'));
-      const search = await screen.findByRole<HTMLInputElement>('textbox');
+      const search = await screen.findByRole<HTMLInputElement>('combobox', { name: /search/i });
       await user.type(search, 'Bta');
       expect(search).toHaveFocus();
       expect(search).toHaveValue('Bta');
@@ -232,7 +251,7 @@ describe.each([
       expect(search).toHaveValue('Beta');
       expect(search.selectionStart).toBe(2);
       expect(screen.queryByRole('option', { name: /Alpha/ })).not.toBeInTheDocument();
-      expect(screen.getAllByRole('option')).toHaveLength(allowNone ? 2 : 1);
+      expect(screen.getAllByRole('option')).toHaveLength(1);
       await user.keyboard('{ArrowUp}{Enter}');
       expect(onValueChange).toHaveBeenCalledExactlyOnceWith(expected);
     }
@@ -246,11 +265,15 @@ describe.each([
     trigger.focus();
     await user.keyboard('{ArrowDown}');
 
-    const search = await screen.findByRole('textbox');
+    const search = await screen.findByRole('combobox', { name: /search/i });
     await user.type(search, 'Beta');
     expect(search).toHaveFocus();
     await user.keyboard('{ArrowDown}');
-    await waitFor(() => expect(screen.getByRole('option', { name: /Beta/ })).toHaveFocus());
+    expect(search).toHaveFocus();
+    expect(search).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', { name: /Beta/ }).id
+    );
     await user.keyboard('{Enter}');
 
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith(expected);
@@ -262,17 +285,57 @@ describe.each([
     const onValueChange = vi.fn();
     renderWithProviders(<Component onValueChange={onValueChange} allowNone={false} />);
     await user.click(screen.getByRole('combobox'));
-    const search = await screen.findByRole('textbox');
+    const search = await screen.findByRole('combobox', { name: /search/i });
     await user.click(search);
     await user.keyboard('{ArrowUp}');
     const options = screen.getAllByRole('option');
-    await waitFor(() => expect(options.at(-1)).toHaveFocus());
+    expect(search).toHaveAttribute('aria-activedescendant', options.at(-1)?.id);
 
     await user.click(search);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     expect(onValueChange).not.toHaveBeenCalled();
   });
+});
+
+describe('Pickers inside a dialog', () => {
+  it.each([
+    { Component: CategorySelect, query: 'grocer', expected: 2 },
+    { Component: PayeeSelector, query: 'netfl', expected: 'Netflix' },
+    { Component: AccountSelector, query: 'holid', expected: 2 },
+    { Component: LiabilitySelector, query: 'beta', expected: 2 },
+    { Component: InstitutionSelector, query: 'bet', expected: '2' },
+  ])(
+    'accepts immediate typing and returns focus after Escape or selection for $query',
+    async ({ Component, query, expected }) => {
+      const user = userEvent.setup();
+      const change = vi.fn();
+      const close = vi.fn();
+      renderWithProviders(
+        <Dialog open onOpenChange={close}>
+          <DialogContent>
+            <DialogTitle>Editor</DialogTitle>
+            <Component onValueChange={change} aria-label="Record" />
+          </DialogContent>
+        </Dialog>
+      );
+      const trigger = screen.getByRole('combobox', { name: 'Record' });
+      await user.click(trigger);
+      await user.keyboard(query);
+      const input = screen.getByDisplayValue(query);
+      expect(input).toHaveFocus();
+      expect(screen.queryByRole('option', { name: 'None' })).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(change).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      await user.click(trigger);
+      await user.keyboard(query + '{Enter}');
+      expect(change).toHaveBeenCalledExactlyOnceWith(expected);
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(close).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('Search fields in financial selectors', () => {
@@ -286,7 +349,7 @@ describe('Search fields in financial selectors', () => {
     const onValueChange = vi.fn();
     renderWithProviders(<Component onValueChange={onValueChange} allowNone={false} />);
     await user.click(screen.getByRole('combobox'));
-    await user.type(await screen.findByRole('textbox'), query);
+    await user.type(await screen.findByRole('combobox', { name: /search/i }), query);
 
     expect(screen.queryByRole('option', { name: /Alpha/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: /Beta/ }));
@@ -305,6 +368,7 @@ describe('Import combobox keyboard navigation', () => {
 
     expect(search).toHaveFocus();
     expect(search).toHaveValue('Groceries');
+    await user.tab();
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith('Groceries', 2);
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });

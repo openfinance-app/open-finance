@@ -4,6 +4,7 @@
  *
  * Provides React Query hooks for account CRUD operations
  */
+import { usePortfolioTotals } from '@/hooks/usePortfolioTotals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/services/apiClient';
 import type {
@@ -53,12 +54,14 @@ export interface BalanceHistoryPoint {
  * Fetch all accounts for the current user
  * @param filter Optional filter: "all", "active", or "closed" (default: "active")
  */
-export function useAccounts(filter: 'all' | 'active' | 'closed' = 'active') {
+export function useAccounts(filter: 'all' | 'active' | 'closed' = 'active', enabled = true) {
   return useQuery<Account[]>({
     queryKey: ['accounts', filter],
-    queryFn: async () => {
+    enabled,
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<Account[]>('/accounts', {
         params: { filter },
+        signal,
         headers: buildEncryptionHeaders(),
       });
       return response.data;
@@ -67,34 +70,41 @@ export function useAccounts(filter: 'all' | 'active' | 'closed' = 'active') {
   });
 }
 
+function accountSearchParams(filters?: AccountFilters) {
+  const params = new URLSearchParams();
+  if (filters?.recordId) params.set('recordId', String(filters.recordId));
+  if (filters?.keyword) params.append('keyword', filters.keyword);
+  if (filters?.keyword && filters?.keywordRegex) params.append('keywordRegex', 'true');
+  if (filters?.type) params.append('type', filters.type);
+  if (filters?.currency) params.append('currency', filters.currency);
+  if (filters?.isActive !== undefined) params.append('isActive', filters.isActive.toString());
+  if (filters?.balanceMin !== undefined) params.append('balanceMin', filters.balanceMin.toString());
+  if (filters?.balanceMax !== undefined) params.append('balanceMax', filters.balanceMax.toString());
+  if (filters?.balanceExact !== undefined)
+    params.append('balanceExact', filters.balanceExact.toString());
+  if (filters?.amountCurrencyMode) params.append('amountCurrencyMode', filters.amountCurrencyMode);
+  if (filters?.institution) params.append('institution', filters.institution);
+  if (filters?.lowBalance) params.append('lowBalance', 'true');
+  if (filters?.capital) params.set('lockedCapital', String(filters.capital === 'locked'));
+  return params;
+}
+
+export function useAccountTotals(filters?: AccountFilters, enabled = true) {
+  return usePortfolioTotals('accounts', accountSearchParams(filters), enabled);
+}
+
 /**
  * Fetch accounts with filters and pagination
  * Uses the /accounts/search endpoint for proper pagination support
  */
-export function useAccountsSearch(filters?: AccountFilters, fetchAll = false) {
+export function useAccountsSearch(filters?: AccountFilters, fetchAll = false, enabled = true) {
   return useQuery<PaginatedResponse<Account>>({
+    enabled,
     queryKey: fetchAll
       ? ['accounts', 'search', filters, 'all-pages']
       : ['accounts', 'search', filters],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (filters?.recordId) params.set('recordId', String(filters.recordId));
-      if (filters?.keyword) params.append('keyword', filters.keyword);
-      if (filters?.keyword && filters?.keywordRegex) params.append('keywordRegex', 'true');
-      if (filters?.type) params.append('type', filters.type);
-      if (filters?.currency) params.append('currency', filters.currency);
-      if (filters?.isActive !== undefined) params.append('isActive', filters.isActive.toString());
-      if (filters?.balanceMin !== undefined)
-        params.append('balanceMin', filters.balanceMin.toString());
-      if (filters?.balanceMax !== undefined)
-        params.append('balanceMax', filters.balanceMax.toString());
-      if (filters?.balanceExact !== undefined)
-        params.append('balanceExact', filters.balanceExact.toString());
-      if (filters?.amountCurrencyMode)
-        params.append('amountCurrencyMode', filters.amountCurrencyMode);
-      if (filters?.institution) params.append('institution', filters.institution);
-      if (filters?.lowBalance) params.append('lowBalance', 'true');
-      if (filters?.capital) params.set('lockedCapital', String(filters.capital === 'locked'));
+    queryFn: async ({ signal }) => {
+      const params = accountSearchParams(filters);
       if (filters?.page !== undefined) params.append('page', filters.page.toString());
       if (fetchAll) params.set('page', '0');
       if (filters?.size) params.append('size', filters.size.toString());
@@ -109,6 +119,7 @@ export function useAccountsSearch(filters?: AccountFilters, fetchAll = false) {
         `/accounts/search?${params.toString()}`,
         {
           headers: buildEncryptionHeaders(),
+          signal,
         }
       );
       if (!fetchAll || response.data.totalPages <= 1) return response.data;
@@ -117,6 +128,7 @@ export function useAccountsSearch(filters?: AccountFilters, fetchAll = false) {
         params.set('page', String(page));
         const next = await apiClient.get<PaginatedResponse<Account>>(`/accounts/search?${params}`, {
           headers: buildEncryptionHeaders(),
+          signal,
         });
         content.push(...next.data.content);
       }

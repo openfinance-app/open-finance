@@ -8,10 +8,13 @@ import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -93,6 +96,24 @@ public class SearchService {
     private static final int DEFAULT_LIMIT = 50;
     private static final int MAX_LIMIT = 100;
 
+    /** One per request. Parallel readers can fail independently, including on a single record. */
+    private static final class SearchFailures {
+        private final Set<SearchResultType> incomplete = EnumSet.noneOf(SearchResultType.class);
+
+        synchronized void record(SearchResultType type, Exception error) {
+            if (incomplete.add(type)) {
+                log.warn(
+                        "Incomplete search results for {} ({})",
+                        type,
+                        error.getClass().getSimpleName());
+            }
+        }
+
+        synchronized List<SearchResultType> types() {
+            return List.copyOf(incomplete);
+        }
+    }
+
     /**
      * Performs a global search across all financial entities.
      *
@@ -121,7 +142,7 @@ public class SearchService {
         // Look ahead one match so an exactly full page does not imply more results.
         int fetchLimit = effectiveLimit + 1;
 
-        log.debug("Performing global search for user {} with query: {}", userId, query);
+        SearchFailures failures = new SearchFailures();
 
         // Capture encryption key from the request thread so async tasks can use it
         SecretKey encKey = org.openfinance.security.EncryptionContext.getKey();
@@ -136,42 +157,76 @@ public class SearchService {
                                         encKey,
                                         () ->
                                                 searchTransactions(
-                                                        userId, query, fetchLimit, regex)));
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
         CompletableFuture<List<SearchResultDto>> accountsFuture =
                 CompletableFuture.supplyAsync(
                         () ->
                                 withEncryptionKey(
                                         calendar,
                                         encKey,
-                                        () -> searchAccounts(userId, query, fetchLimit, regex)));
+                                        () ->
+                                                searchAccounts(
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
         CompletableFuture<List<SearchResultDto>> assetsFuture =
                 CompletableFuture.supplyAsync(
                         () ->
                                 withEncryptionKey(
                                         calendar,
                                         encKey,
-                                        () -> searchAssets(userId, query, fetchLimit, regex)));
+                                        () ->
+                                                searchAssets(
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
         CompletableFuture<List<SearchResultDto>> realEstateFuture =
                 CompletableFuture.supplyAsync(
                         () ->
                                 withEncryptionKey(
                                         calendar,
                                         encKey,
-                                        () -> searchRealEstate(userId, query, fetchLimit, regex)));
+                                        () ->
+                                                searchRealEstate(
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
         CompletableFuture<List<SearchResultDto>> liabilitiesFuture =
                 CompletableFuture.supplyAsync(
                         () ->
                                 withEncryptionKey(
                                         calendar,
                                         encKey,
-                                        () -> searchLiabilities(userId, query, fetchLimit, regex)));
+                                        () ->
+                                                searchLiabilities(
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
         CompletableFuture<List<SearchResultDto>> budgetsFuture =
                 CompletableFuture.supplyAsync(
                         () ->
                                 withEncryptionKey(
                                         calendar,
                                         encKey,
-                                        () -> searchBudgets(userId, query, fetchLimit, regex)));
+                                        () ->
+                                                searchBudgets(
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
         CompletableFuture<List<SearchResultDto>> recurringFuture =
                 CompletableFuture.supplyAsync(
                         () ->
@@ -180,14 +235,24 @@ public class SearchService {
                                         encKey,
                                         () ->
                                                 searchRecurringTransactions(
-                                                        userId, query, fetchLimit, regex)));
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
         CompletableFuture<List<SearchResultDto>> categoriesFuture =
                 CompletableFuture.supplyAsync(
                         () ->
                                 withEncryptionKey(
                                         calendar,
                                         encKey,
-                                        () -> searchCategories(userId, query, fetchLimit, regex)));
+                                        () ->
+                                                searchCategories(
+                                                        userId,
+                                                        query,
+                                                        fetchLimit,
+                                                        regex,
+                                                        failures)));
 
         // Wait for all to complete
         CompletableFuture.allOf(
@@ -203,20 +268,16 @@ public class SearchService {
 
         // Combine results
         List<SearchResultDto> allResults = new ArrayList<>();
-        try {
-            TransactionMatches transactions = transactionsFuture.get();
-            allResults.addAll(transactions.direct());
-            allResults.addAll(accountsFuture.get());
-            allResults.addAll(assetsFuture.get());
-            allResults.addAll(realEstateFuture.get());
-            allResults.addAll(liabilitiesFuture.get());
-            allResults.addAll(budgetsFuture.get());
-            allResults.addAll(recurringFuture.get());
-            allResults.addAll(categoriesFuture.get());
-            allResults.addAll(transactions.partial());
-        } catch (Exception e) {
-            log.error("Error gathering search results", e);
-        }
+        TransactionMatches transactions = transactionsFuture.join();
+        allResults.addAll(transactions.direct());
+        allResults.addAll(accountsFuture.join());
+        allResults.addAll(assetsFuture.join());
+        allResults.addAll(realEstateFuture.join());
+        allResults.addAll(liabilitiesFuture.join());
+        allResults.addAll(budgetsFuture.join());
+        allResults.addAll(recurringFuture.join());
+        allResults.addAll(categoriesFuture.join());
+        allResults.addAll(transactions.partial());
 
         boolean hasMore = allResults.size() > effectiveLimit;
         if (hasMore) {
@@ -253,6 +314,7 @@ public class SearchService {
                 .countsPerType(countsPerType)
                 .executionTimeMs(executionTime)
                 .hasMore(hasMore)
+                .incompleteTypes(failures.types())
                 .limit(effectiveLimit)
                 .build();
     }
@@ -295,11 +357,7 @@ public class SearchService {
                         : DEFAULT_LIMIT;
         int fetchLimit = effectiveLimit + 1;
 
-        log.debug(
-                "Performing advanced search for user {} with query: {} and filters: {}",
-                userId,
-                request.getQuery(),
-                request.hasAdvancedFilters());
+        SearchFailures failures = new SearchFailures();
 
         // Determine which entity types to search
         List<SearchResultType> entityTypesToSearch =
@@ -314,21 +372,21 @@ public class SearchService {
         // Search transactions with filters
         if (entityTypesToSearch.contains(SearchResultType.TRANSACTION)) {
             List<SearchResultDto> transactionResults =
-                    searchTransactionsWithFilters(userId, request, fetchLimit);
+                    searchTransactionsWithFilters(userId, request, fetchLimit, failures);
             allResults.addAll(transactionResults);
         }
 
         // Search accounts with filters
         if (entityTypesToSearch.contains(SearchResultType.ACCOUNT)) {
             List<SearchResultDto> accountResults =
-                    searchAccountsWithFilters(userId, request, fetchLimit);
+                    searchAccountsWithFilters(userId, request, fetchLimit, failures);
             allResults.addAll(accountResults);
         }
 
         // Search assets with filters
         if (entityTypesToSearch.contains(SearchResultType.ASSET)) {
             List<SearchResultDto> assetResults =
-                    searchAssetsWithFilters(userId, request, fetchLimit);
+                    searchAssetsWithFilters(userId, request, fetchLimit, failures);
             allResults.addAll(assetResults);
         }
 
@@ -342,7 +400,8 @@ public class SearchService {
                                     userId,
                                     request.getQuery(),
                                     request.hasAmountFilter() ? Integer.MAX_VALUE : fetchLimit,
-                                    regex),
+                                    regex,
+                                    failures),
                             fetchLimit);
             allResults.addAll(realEstateResults);
         }
@@ -357,7 +416,8 @@ public class SearchService {
                                     userId,
                                     request.getQuery(),
                                     request.hasAmountFilter() ? Integer.MAX_VALUE : fetchLimit,
-                                    regex),
+                                    regex,
+                                    failures),
                             fetchLimit);
             allResults.addAll(liabilityResults);
         }
@@ -372,7 +432,8 @@ public class SearchService {
                                     userId,
                                     request.getQuery(),
                                     request.hasAmountFilter() ? Integer.MAX_VALUE : fetchLimit,
-                                    regex),
+                                    regex,
+                                    failures),
                             fetchLimit);
             allResults.addAll(budgetResults);
         }
@@ -387,7 +448,8 @@ public class SearchService {
                                     userId,
                                     request.getQuery(),
                                     request.hasAmountFilter() ? Integer.MAX_VALUE : fetchLimit,
-                                    regex),
+                                    regex,
+                                    failures),
                             fetchLimit);
             allResults.addAll(recurringResults);
         }
@@ -397,7 +459,8 @@ public class SearchService {
             List<SearchResultDto> categoryResults =
                     request.hasAmountFilter()
                             ? List.of()
-                            : searchCategories(userId, request.getQuery(), fetchLimit, regex);
+                            : searchCategories(
+                                    userId, request.getQuery(), fetchLimit, regex, failures);
             allResults.addAll(categoryResults);
         }
 
@@ -433,13 +496,14 @@ public class SearchService {
                 .countsPerType(countsPerType)
                 .executionTimeMs(executionTime)
                 .hasMore(hasMore)
+                .incompleteTypes(failures.types())
                 .limit(effectiveLimit)
                 .build();
     }
 
     /** Searches transactions with advanced filters applied. */
     private List<SearchResultDto> searchTransactionsWithFilters(
-            Long userId, AdvancedSearchRequest request, int limit) {
+            Long userId, AdvancedSearchRequest request, int limit, SearchFailures failures) {
         try {
             // Encrypted fields prevent SQL-level FTS/LIKE search.
             // Fetch via JPA (which decrypts transparently) and filter in Java.
@@ -535,12 +599,12 @@ public class SearchService {
                                     request.getAmountCurrencyMode(),
                                     currencyConversionHelper))
                     .limit(limit)
-                    .map(t -> buildTransactionSearchResult(t, request.getQuery()))
+                    .map(t -> buildTransactionSearchResult(t, request.getQuery(), failures))
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
-            log.error("Error searching transactions with filters for user {}", userId, e);
+            failures.record(SearchResultType.TRANSACTION, e);
             return Collections.emptyList();
         }
     }
@@ -580,7 +644,7 @@ public class SearchService {
 
     /** Searches accounts with advanced filters applied. */
     private List<SearchResultDto> searchAccountsWithFilters(
-            Long userId, AdvancedSearchRequest request, int limit) {
+            Long userId, AdvancedSearchRequest request, int limit, SearchFailures failures) {
         try {
             // Get all accounts and filter programmatically (since we need to decrypt first)
             List<Account> accounts = accountRepository.findByUserIdAndIsActive(userId, true);
@@ -626,7 +690,7 @@ public class SearchService {
                                             .updatedAt(account.getUpdatedAt())
                                             .build();
                                 } catch (Exception e) {
-                                    log.error("Error processing account search result", e);
+                                    failures.record(SearchResultType.ACCOUNT, e);
                                     return null;
                                 }
                             })
@@ -636,14 +700,14 @@ public class SearchService {
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
-            log.error("Error searching accounts with filters for user {}", userId, e);
+            failures.record(SearchResultType.ACCOUNT, e);
             return Collections.emptyList();
         }
     }
 
     /** Searches assets with advanced filters applied. */
     private List<SearchResultDto> searchAssetsWithFilters(
-            Long userId, AdvancedSearchRequest request, int limit) {
+            Long userId, AdvancedSearchRequest request, int limit, SearchFailures failures) {
         try {
             // Get all assets and filter programmatically
             List<Asset> assets = assetRepository.findByUserId(userId);
@@ -709,7 +773,7 @@ public class SearchService {
                                             .updatedAt(asset.getUpdatedAt())
                                             .build();
                                 } catch (Exception e) {
-                                    log.error("Error processing asset search result", e);
+                                    failures.record(SearchResultType.ASSET, e);
                                     return null;
                                 }
                             })
@@ -719,7 +783,7 @@ public class SearchService {
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
-            log.error("Error searching assets with filters for user {}", userId, e);
+            failures.record(SearchResultType.ASSET, e);
             return Collections.emptyList();
         }
     }
@@ -728,7 +792,7 @@ public class SearchService {
             List<SearchResultDto> direct, List<SearchResultDto> partial) {}
 
     private TransactionMatches searchTransactions(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             Predicate<String> keyword = RegexSearchUtil.matcher(query, regex);
             List<Transaction> indexed = indexedTransactions(userId, query, limit, regex);
@@ -749,23 +813,23 @@ public class SearchService {
                                             t, splits.getOrDefault(t.getId(), List.of()), keyword))
                     .forEach(t -> matches.putIfAbsent(t.getId(), t));
             List<SearchResultDto> direct =
-                    transactionResults(matches.values().stream(), query, limit);
+                    transactionResults(matches.values().stream(), query, limit, failures);
             Stream<Transaction> partial =
                     indexed.stream().filter(t -> !matches.containsKey(t.getId()));
             return new TransactionMatches(
-                    direct, transactionResults(partial, query, limit - direct.size()));
+                    direct, transactionResults(partial, query, limit - direct.size(), failures));
 
         } catch (Exception e) {
-            log.error("Error searching transactions for user {}", userId, e);
+            failures.record(SearchResultType.TRANSACTION, e);
             return new TransactionMatches(List.of(), List.of());
         }
     }
 
     private List<SearchResultDto> transactionResults(
-            Stream<Transaction> transactions, String query, int limit) {
+            Stream<Transaction> transactions, String query, int limit, SearchFailures failures) {
         return transactions
                 .limit(limit)
-                .map(t -> buildTransactionSearchResult(t, query))
+                .map(t -> buildTransactionSearchResult(t, query, failures))
                 .filter(Objects::nonNull)
                 .toList();
     }
@@ -814,7 +878,7 @@ public class SearchService {
 
     /** Searches accounts by name, description, account number and institution. */
     private List<SearchResultDto> searchAccounts(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             List<Account> accounts = accountRepository.findByUserIdWithInstitution(userId);
 
@@ -842,7 +906,7 @@ public class SearchService {
                                     }
                                     return null;
                                 } catch (Exception e) {
-                                    log.error("Error decrypting account data", e);
+                                    failures.record(SearchResultType.ACCOUNT, e);
                                     return null;
                                 }
                             })
@@ -851,14 +915,14 @@ public class SearchService {
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
-            log.error("Error searching accounts for user {}", userId, e);
+            failures.record(SearchResultType.ACCOUNT, e);
             return Collections.emptyList();
         }
     }
 
     /** Searches assets by name, symbol, notes and physical identifiers. */
     private List<SearchResultDto> searchAssets(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             List<Asset> assets = assetRepository.findByUserId(userId);
 
@@ -891,7 +955,7 @@ public class SearchService {
                                     }
                                     return null;
                                 } catch (Exception e) {
-                                    log.error("Error decrypting asset data", e);
+                                    failures.record(SearchResultType.ASSET, e);
                                     return null;
                                 }
                             })
@@ -900,14 +964,14 @@ public class SearchService {
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
-            log.error("Error searching assets for user {}", userId, e);
+            failures.record(SearchResultType.ASSET, e);
             return Collections.emptyList();
         }
     }
 
     /** Searches real estate properties by name, address and notes. */
     private List<SearchResultDto> searchRealEstate(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             List<RealEstateProperty> properties = realEstateRepository.findByUserId(userId);
 
@@ -945,7 +1009,7 @@ public class SearchService {
                                     }
                                     return null;
                                 } catch (Exception e) {
-                                    log.error("Error decrypting real estate data", e);
+                                    failures.record(SearchResultType.REAL_ESTATE, e);
                                     return null;
                                 }
                             })
@@ -954,14 +1018,14 @@ public class SearchService {
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
-            log.error("Error searching real estate for user {}", userId, e);
+            failures.record(SearchResultType.REAL_ESTATE, e);
             return Collections.emptyList();
         }
     }
 
     /** Searches liabilities by name and notes. */
     private List<SearchResultDto> searchLiabilities(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             List<Liability> liabilities =
                     liabilityRepository.findByUserIdOrderByCreatedAtDesc(userId);
@@ -994,7 +1058,7 @@ public class SearchService {
                                     }
                                     return null;
                                 } catch (Exception e) {
-                                    log.error("Error decrypting liability data", e);
+                                    failures.record(SearchResultType.LIABILITY, e);
                                     return null;
                                 }
                             })
@@ -1003,14 +1067,14 @@ public class SearchService {
                     .collect(Collectors.toList());
 
         } catch (Exception e) {
-            log.error("Error searching liabilities for user {}", userId, e);
+            failures.record(SearchResultType.LIABILITY, e);
             return Collections.emptyList();
         }
     }
 
     /** Searches budgets by notes or category name. */
     private List<SearchResultDto> searchBudgets(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             List<Budget> budgets = budgetRepository.findByUserId(userId);
 
@@ -1028,7 +1092,7 @@ public class SearchService {
                                     if (RegexSearchUtil.matchesAny(
                                             query, regex, notes, categoryName, period)) {
 
-                                        BigDecimal amount = new BigDecimal(budget.getAmount());
+                                        BigDecimal amount = BudgetSchedule.amount(budget);
 
                                         return SearchResultDto.builder()
                                                 .resultType(SearchResultType.BUDGET)
@@ -1048,7 +1112,7 @@ public class SearchService {
                                     }
                                     return null;
                                 } catch (Exception e) {
-                                    log.error("Error decrypting budget data", e);
+                                    failures.record(SearchResultType.BUDGET, e);
                                     return null;
                                 }
                             })
@@ -1056,14 +1120,14 @@ public class SearchService {
                     .limit(limit)
                     .collect(Collectors.toList());
         } catch (Exception e) {
-            log.error("Error searching budgets for user {}", userId, e);
+            failures.record(SearchResultType.BUDGET, e);
             return Collections.emptyList();
         }
     }
 
     /** Searches recurring transactions by description, notes or payee. */
     private List<SearchResultDto> searchRecurringTransactions(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             List<RecurringTransaction> recurring =
                     recurringTransactionRepository.findByUserId(userId);
@@ -1082,10 +1146,8 @@ public class SearchService {
                                                 .resultType(SearchResultType.RECURRING_TRANSACTION)
                                                 .id(rt.getId())
                                                 .title(description)
-                                                .subtitle(
-                                                        rt.getFrequency().name()
-                                                                + " Recurring "
-                                                                + rt.getType().name())
+                                                .frequency(rt.getFrequency())
+                                                .transactionType(rt.getType())
                                                 .amount(rt.getAmount())
                                                 .currency(rt.getCurrency())
                                                 .date(rt.getNextOccurrence())
@@ -1103,7 +1165,7 @@ public class SearchService {
                                     }
                                     return null;
                                 } catch (Exception e) {
-                                    log.error("Error decrypting recurring transaction data", e);
+                                    failures.record(SearchResultType.RECURRING_TRANSACTION, e);
                                     return null;
                                 }
                             })
@@ -1111,30 +1173,46 @@ public class SearchService {
                     .limit(limit)
                     .collect(Collectors.toList());
         } catch (Exception e) {
-            log.error("Error searching recurring transactions for user {}", userId, e);
+            failures.record(SearchResultType.RECURRING_TRANSACTION, e);
             return Collections.emptyList();
         }
     }
 
+    /**
+     * Resolve only the user's own categories, including legacy trees with missing or cyclic
+     * parents.
+     */
+    private String categoryPath(Category category, Map<Long, Category> byId) {
+        List<String> names = new ArrayList<>();
+        Set<Long> visited = new HashSet<>();
+        Category node = category;
+        while (node != null && visited.add(node.getId())) {
+            names.add(node.getName());
+            node = node.getParentId() == null ? null : byId.get(node.getParentId());
+        }
+        return String.join(" / ", names.reversed());
+    }
+
     /** Searches categories by name. */
     private List<SearchResultDto> searchCategories(
-            Long userId, String query, int limit, boolean regex) {
+            Long userId, String query, int limit, boolean regex, SearchFailures failures) {
         try {
             List<Category> categories = categoryRepository.findByUserId(userId);
 
-            return categories.parallelStream()
+            Map<Long, Category> byId = new LinkedHashMap<>();
+            categories.forEach(category -> byId.put(category.getId(), category));
+
+            return categories.stream()
                     .map(
                             category -> {
                                 try {
-                                    String name;
-                                    name = category.getName();
+                                    String name = category.getName();
 
                                     if (RegexSearchUtil.matches(name, query, regex)) {
                                         return SearchResultDto.builder()
                                                 .resultType(SearchResultType.CATEGORY)
                                                 .id(category.getId())
-                                                .title(name)
-                                                .subtitle("")
+                                                .title(categoryPath(category, byId))
                                                 .icon(
                                                         category.getIcon() != null
                                                                 ? category.getIcon()
@@ -1146,7 +1224,7 @@ public class SearchService {
                                     }
                                     return null;
                                 } catch (Exception e) {
-                                    log.error("Error decrypting category data", e);
+                                    failures.record(SearchResultType.CATEGORY, e);
                                     return null;
                                 }
                             })
@@ -1154,7 +1232,7 @@ public class SearchService {
                     .limit(limit)
                     .collect(Collectors.toList());
         } catch (Exception e) {
-            log.error("Error searching categories for user {}", userId, e);
+            failures.record(SearchResultType.CATEGORY, e);
             return Collections.emptyList();
         }
     }
@@ -1188,7 +1266,8 @@ public class SearchService {
     }
 
     /** Builds a SearchResultDto from a Transaction entity. */
-    private SearchResultDto buildTransactionSearchResult(Transaction t, String query) {
+    private SearchResultDto buildTransactionSearchResult(
+            Transaction t, String query, SearchFailures failures) {
         try {
             String desc = t.getDescription() != null ? t.getDescription() : "No description";
             String notes = t.getNotes();
@@ -1213,7 +1292,7 @@ public class SearchService {
                     .updatedAt(t.getUpdatedAt())
                     .build();
         } catch (Exception e) {
-            log.error("Error building transaction search result", e);
+            failures.record(SearchResultType.TRANSACTION, e);
             return null;
         }
     }

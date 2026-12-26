@@ -200,12 +200,6 @@ public class TransactionService {
         if (request == null) {
             throw new IllegalArgumentException("Transaction request cannot be null");
         }
-        log.debug(
-                "Creating transaction for user {}: type={}, accountId={}, amount={}",
-                userId,
-                request.getType(),
-                request.getAccountId(),
-                request.getAmount());
 
         // Validate the transaction request
         validateTransactionRequest(userId, request);
@@ -453,13 +447,6 @@ public class TransactionService {
             throw new IllegalArgumentException("Transaction type must be TRANSFER");
         }
 
-        log.debug(
-                "Creating transfer for user {}: from account {} to account {}, amount={}",
-                userId,
-                request.getAccountId(),
-                request.getToAccountId(),
-                request.getAmount());
-
         // Validate the transfer request (checks accounts exist, are different, etc.)
         validateTransactionRequest(userId, request);
 
@@ -532,7 +519,6 @@ public class TransactionService {
         resolveAndLinkPayee(destinationTransaction, userId);
         resolveAndLinkCurrency(destinationTransaction);
 
-        log.debug("Tracing description in createTransfer: input='{}'", request.getDescription());
         encryptSensitiveFields(destinationTransaction, request);
         String destinationDescription = request.getImportedDestinationDescription();
         if (destinationDescription != null) {
@@ -543,9 +529,6 @@ public class TransactionService {
         if (destinationNotes != null) {
             destinationTransaction.setNotes(destinationNotes.isBlank() ? null : destinationNotes);
         }
-        log.debug(
-                "Tracing description after encryption in createTransfer: encrypted='{}'",
-                destinationTransaction.getDescription());
 
         // Save both transactions atomically
         applyInvestment(sourceTransaction, request, null);
@@ -603,13 +586,7 @@ public class TransactionService {
         accountRepository.save(destAccount);
         recalculateInvestment(null, savedSourceTransaction);
 
-        log.info(
-                "Transfer created successfully: transferId={}, userId={}, sourceId={}, destId={}, amount={}",
-                transferId,
-                userId,
-                savedSourceTransaction.getId(),
-                savedDestinationTransaction.getId(),
-                request.getAmount());
+        log.info("Created transfer {} for user {}", transferId, userId);
 
         // Invalidate snapshots affected by this transfer's date
         invalidateSnapshotsFor(userId, request.getDate());
@@ -699,13 +676,6 @@ public class TransactionService {
         if (request == null) {
             throw new IllegalArgumentException("Transfer update request cannot be null");
         }
-        log.debug(
-                "Updating transfer {} for user {}: from account {} to account {}, amount={}",
-                transferId,
-                userId,
-                request.getFromAccountId(),
-                request.getToAccountId(),
-                request.getAmount());
 
         // Find both transactions in the transfer
         List<Transaction> linkedTransactions = transactionRepository.findByTransferId(transferId);
@@ -921,13 +891,7 @@ public class TransactionService {
         accountRepository.save(newDestAccount);
         recalculateInvestment(previousInvestment, savedSourceTransaction);
 
-        log.info(
-                "Transfer updated successfully: transferId={}, userId={}, sourceId={}, destId={}, amount={}",
-                transferId,
-                userId,
-                savedSourceTransaction.getId(),
-                savedDestTransaction.getId(),
-                request.getAmount());
+        log.info("Updated transfer {} for user {}", transferId, userId);
 
         // Invalidate snapshots for the wider of old/new transfer dates
         LocalDate newTransferDate = request.getDate();
@@ -1863,14 +1827,6 @@ public class TransactionService {
         if (pageable == null) {
             throw new IllegalArgumentException("Pageable cannot be null");
         }
-        log.debug(
-                "Searching transactions for user {}: keyword={}, accountId={}, type={}, dateFrom={}, dateTo={}",
-                userId,
-                criteria.getKeyword(),
-                criteria.getAccountId(),
-                criteria.getType(),
-                criteria.getDateFrom(),
-                criteria.getDateTo());
 
         List<Long> matchedTransactionIds = findMatchingTransactionIds(userId, criteria);
         if (matchedTransactionIds != null && matchedTransactionIds.isEmpty()) {
@@ -2823,7 +2779,6 @@ public class TransactionService {
         if (tag == null || tag.isBlank()) {
             throw new IllegalArgumentException("Tag cannot be null or empty");
         }
-        log.debug("Fetching transactions with tag '{}' for user id={}", tag, userId);
 
         String normalizedTag = tag.trim().toLowerCase(java.util.Locale.ROOT);
 
@@ -3458,13 +3413,7 @@ public class TransactionService {
             liabilityTrancheService.reconcile(liability);
         }
         liabilityRepository.save(liability);
-        log.info(
-                "Liability {} balance adjusted by {} from {} to {} (reconcile={})",
-                liability.getId(),
-                delta,
-                previous.toPlainString(),
-                liability.getCurrentBalance(),
-                reconcileTranches);
+        log.info("Adjusted balance for liability {}", liability.getId());
     }
 
     /** Parses an encrypted BigDecimal amount string (null/blank resolves to zero). */

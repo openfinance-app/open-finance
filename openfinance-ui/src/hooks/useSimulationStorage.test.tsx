@@ -85,7 +85,7 @@ describe('useSimulationStorage', () => {
     });
 
     expect(result.current.simulations).toEqual([]);
-    expect(result.current.error).toBe('Could not load saved simulations.');
+    expect(result.current.loadError).toBe('Could not load saved simulations.');
   });
 
   it('keeps valid saves of both types available when legacy entries are malformed or incomplete', async () => {
@@ -107,11 +107,11 @@ describe('useSimulationStorage', () => {
     expect(result.current.getSimulationsByType('buy_rent')).toHaveLength(1);
     expect(result.current.getSimulationsByType('rental_investment')).toHaveLength(1);
     expect(result.current.loadSimulation('1')?.data).toEqual(DEFAULT_BUY_RENT_INPUTS);
-    expect(result.current.error).toBe(translations.storage.partiallyLoaded);
+    expect(result.current.loadError).toBe(translations.storage.partiallyLoaded);
     expect(mockedApiClient.delete).not.toHaveBeenCalled();
     mockedApiClient.get.mockResolvedValue({ data: [mockApiSimulation, mockApiSimulation2] });
     await act(async () => result.current.refreshSimulations());
-    expect(result.current.error).toBeNull();
+    expect(result.current.loadError).toBeNull();
   });
 
   it('should save a simulation', async () => {
@@ -368,6 +368,23 @@ describe('useSimulationStorage', () => {
     expect(mockedApiClient.delete).toHaveBeenCalledTimes(2); // two sims deleted
   });
 
+  it('retains the failed record after a partial deletion and retries only that record', async () => {
+    const { result } = renderHook(() => useSimulationStorage());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    mockedApiClient.delete.mockRejectedValueOnce(new Error('Sensitive server details'));
+    await act(async () => {
+      expect(await result.current.clearAll()).toBe(false);
+    });
+    expect(result.current.error).toContain('1 of 2');
+    expect(result.current.simulations.map(s => s.metadata.id)).toEqual(['1']);
+    mockedApiClient.delete.mockClear();
+    await act(async () => {
+      expect(await result.current.clearAll()).toBe(true);
+    });
+    expect(mockedApiClient.delete).toHaveBeenCalledTimes(1);
+    expect(mockedApiClient.delete).toHaveBeenCalledWith('/real-estate-simulations/1');
+  });
+
   it('should not clear when confirm is declined', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
 
@@ -399,6 +416,41 @@ describe('useSimulationStorage', () => {
 
     expect(parsed).toHaveLength(2);
     expect(parsed[0].metadata.name).toBe('Test Simulation');
+  });
+
+  it('rejects a mixed file before posting any simulations', async () => {
+    const { result } = renderHook(() => useSimulationStorage());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      expect(
+        await result.current.importAll(JSON.stringify([result.current.simulations[0], null]))
+      ).toBe(false);
+    });
+    expect(mockedApiClient.post).not.toHaveBeenCalled();
+    expect(result.current.error).toBe(translations.storage.importInvalid);
+  });
+
+  it('reports server failure separately from invalid JSON and refreshes the confirmed part of an import', async () => {
+    const { result } = renderHook(() => useSimulationStorage());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const file = JSON.parse(result.current.exportAll());
+    file[0].metadata.name = 'Confirmed';
+    file[1].metadata.name = 'Remaining';
+    mockedApiClient.post
+      .mockResolvedValueOnce({ data: {} })
+      .mockRejectedValueOnce(new Error('Network failed'));
+    mockedApiClient.get.mockResolvedValueOnce({
+      data: [
+        mockApiSimulation,
+        mockApiSimulation2,
+        { ...mockApiSimulation, id: 3, name: 'Confirmed' },
+      ],
+    });
+    await act(async () => {
+      expect(await result.current.importAll(JSON.stringify(file))).toBe(false);
+    });
+    expect(result.current.error).toContain('1 of 2');
+    expect(result.current.loadSimulation('3')?.metadata.name).toBe('Confirmed');
   });
 
   it('should import valid simulations', async () => {
@@ -460,7 +512,7 @@ describe('useSimulationStorage', () => {
     });
 
     expect(success).toBe(false);
-    expect(result.current.error).toBe('Format invalide : un tableau est attendu');
+    expect(result.current.error).toBe(translations.storage.importFile);
   });
 
   it('should reject import with no valid simulations', async () => {
@@ -478,7 +530,7 @@ describe('useSimulationStorage', () => {
     });
 
     expect(success).toBe(false);
-    expect(result.current.error).toBe('Aucune simulation valide trouvée dans le fichier');
+    expect(result.current.error).toBe(translations.storage.importInvalid);
   });
 
   it('should reject import when exceeding max simulations', async () => {

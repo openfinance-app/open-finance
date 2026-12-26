@@ -1,5 +1,6 @@
-import { render } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import type { BuyRentResults } from '@/types/realEstateTools';
 
 // Capture the options object handed to the chart so we can exercise its formatters.
@@ -13,14 +14,9 @@ vi.mock('react-chartjs-2', () => ({
 }));
 
 // Force a non-EUR base currency so a hardcoded 'EUR' is detectable.
-vi.mock('@/context/AuthContext', () => ({
+vi.mock('@/context/AuthContext', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/context/AuthContext')>()),
   useAuthContext: () => ({ baseCurrency: 'USD' }),
-}));
-vi.mock('@/context/NumberFormatContext', () => ({
-  useNumberFormat: () => ({ numberFormat: '1,234.56' }),
-}));
-vi.mock('@/context/DecimalPlacesContext', () => ({
-  useDecimalPlaces: () => ({ effectiveDecimals: null }),
 }));
 
 import { EvolutionChart } from './EvolutionChart';
@@ -36,12 +32,22 @@ const results = {
 } as unknown as BuyRentResults;
 
 describe('EvolutionChart', () => {
+  afterEach(() => localStorage.removeItem('open_finance_amounts_visible'));
+
   beforeEach(() => {
+    mockAuthentication();
     mocks.options = undefined;
   });
 
+  it('keeps projected balances out of the canvas and its tooltips in privacy mode', () => {
+    localStorage.setItem('open_finance_amounts_visible', 'false');
+    renderWithProviders(<EvolutionChart results={results} />);
+    expect(mocks.options).toBeUndefined();
+    expect(screen.getByText('Show amounts to view this chart.')).toBeInTheDocument();
+  });
+
   it('formats chart amounts with the user baseCurrency instead of a hardcoded EUR', () => {
-    render(<EvolutionChart results={results} />);
+    renderWithProviders(<EvolutionChart results={results} />);
 
     const label = mocks.options.plugins.tooltip.callbacks.label({
       dataset: { label: 'Patrimoine' },

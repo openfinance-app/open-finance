@@ -30,6 +30,7 @@ interface ConfirmationDialogProps extends Pick<
   cancelText?: string;
   variant?: 'danger' | 'warning' | 'info';
   loading?: boolean;
+  error?: string | null;
   confirmDisabled?: boolean;
   hideConfirm?: boolean;
   reversible?: boolean;
@@ -42,10 +43,11 @@ export function ConfirmationDialog({
   onConfirm,
   title,
   description,
-  confirmText = 'Confirm',
+  confirmText,
   cancelText,
   variant = 'danger',
   loading = false,
+  error,
   confirmDisabled = false,
   hideConfirm = false,
   reversible = false,
@@ -84,13 +86,13 @@ export function ConfirmationDialog({
         <DialogHeader className="px-0 text-start">
           <div className="flex items-center gap-3 pe-6 [overflow-wrap:anywhere]">
             {variant === 'danger' && (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/10">
-                <AlertTriangle className="h-5 w-5 text-red-500" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-error/10">
+                <AlertTriangle className="h-5 w-5 text-error" />
               </div>
             )}
             {variant === 'warning' && (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-500/10">
-                <AlertTriangle className="h-5 w-5 text-yellow-500" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-warning/10">
+                <AlertTriangle className="h-5 w-5 text-warning" />
               </div>
             )}
             <DialogTitle>{title}</DialogTitle>
@@ -104,6 +106,11 @@ export function ConfirmationDialog({
           </DialogDescription>
         </DialogHeader>
         {children}
+        {error && (
+          <p role="alert" className="text-sm text-error [overflow-wrap:anywhere]">
+            {error}
+          </p>
+        )}
         {reversible && (
           <p id={undoId} className="text-sm text-text-secondary">
             {t('confirmDialog.undoHint')}
@@ -124,7 +131,7 @@ export function ConfirmationDialog({
               onClick={handleConfirm}
               disabled={loading || confirmDisabled}
             >
-              {loading ? t('loading') : confirmText}
+              {loading ? t('loading') : (confirmText ?? t('confirm'))}
             </Button>
           )}
         </DialogFooter>

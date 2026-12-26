@@ -205,6 +205,37 @@ class GlobalExceptionHandlerDomainTest {
     }
 
     @Test
+    @DisplayName("HTTP error logs keep diagnostics without storing financial input")
+    void redactFinancialDetails() {
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> events = new ListAppender<>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            String privateValue = "Transfer 971.25 to private payee";
+            handler.handleGlobalException(new NumberFormatException(privateValue), request);
+            handler.handleClientAbort(new IOException(privateValue));
+
+            assertThat(events.list).hasSizeGreaterThanOrEqualTo(2);
+            assertThat(events.list)
+                    .anySatisfy(
+                            event ->
+                                    assertThat(event.getFormattedMessage())
+                                            .contains("NumberFormatException"));
+            assertThat(events.list)
+                    .allSatisfy(
+                            event -> {
+                                assertThat(event.getFormattedMessage())
+                                        .doesNotContain(privateValue);
+                                assertThat(event.getThrowableProxy()).isNull();
+                            });
+        } finally {
+            logger.detachAppender(events);
+            events.stop();
+        }
+    }
+
+    @Test
     @DisplayName("Client abort is swallowed (no response can be written to a closed socket)")
     void clientAbortReturnsNull() {
         assertThat(handler.handleClientAbort(new ClientAbortException("broken pipe"))).isNull();

@@ -23,9 +23,16 @@ const state = vi.hoisted(() => ({
   filterPatch: {} as LiabilityFilters,
 }));
 vi.mock('@/hooks/useLiabilities', () => ({
-  useLiabilitiesPaged: (filters: LiabilityFilters, all?: boolean, enabled?: boolean) => {
-    if (all && enabled === undefined) return { data: state.all };
-    if (all) return { data: state.matching };
+  useLiabilityTotals: (filters?: LiabilityFilters) => {
+    const source = filters ? state.matching : state.all;
+    return {
+      data: source && {
+        count: source.content.length,
+        totalBalance: source.content[0]?.currentBalance ?? 0,
+      },
+    };
+  },
+  useLiabilitiesPaged: (filters: LiabilityFilters) => {
     state.filters = filters;
     return state.page(filters);
   },
@@ -69,9 +76,9 @@ vi.mock('@/components/liabilities/LiabilitySummaryCards', () => ({
   ) => (
     <output aria-label="Summary inputs">
       {JSON.stringify({
-        all: props.liabilities.map(item => item.id),
-        matching: props.filteredLiabilities?.map(item => item.id),
-        active: props.isActiveFilter,
+        all: props.totals.totalBalance,
+        matching: props.filteredTotals?.totalBalance,
+        active: !!props.filteredTotals,
       })}
     </output>
   ),
@@ -204,8 +211,8 @@ describe('Liability page state transitions', () => {
       archiveStatus: 'active',
     });
     expect(JSON.parse(screen.getByLabelText('Summary inputs').textContent!)).toEqual({
-      all: [1],
-      matching: [],
+      all: 100,
+      matching: 0,
       active: true,
     });
   });

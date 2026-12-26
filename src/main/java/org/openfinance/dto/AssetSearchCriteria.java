@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.openfinance.entity.AssetType;
+import org.springframework.format.annotation.DateTimeFormat;
 
 /**
  * Data Transfer Object for asset search criteria.
@@ -94,6 +95,7 @@ public class AssetSearchCriteria {
      *
      * <p>If null, no lower date bound.
      */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate purchaseDateFrom;
 
     /**
@@ -101,6 +103,7 @@ public class AssetSearchCriteria {
      *
      * <p>If null, no upper date bound.
      */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate purchaseDateTo;
 
     /**

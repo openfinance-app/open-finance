@@ -1,3 +1,7 @@
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
+import { useRecordAction } from '@/hooks/useRecordAction';
+import { QueryError } from '@/components/ui/QueryError';
+import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { LogoUploadField } from '@/components/settings/LogoUploadField';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
@@ -18,7 +22,8 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { FormDialog, FormDismissButton } from '@/components/ui/FormDialog';
+import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import {
   useInstitutions,
@@ -34,7 +39,7 @@ const MAX_LOGO_SIZE = 500 * 1024; // 500KB
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
 export function InstitutionManagementSettings() {
-  const { data: institutions, isLoading, error } = useInstitutions();
+  const { data: institutions, isLoading, error, refetch, isFetching } = useInstitutions();
   const createInstitution = useCreateInstitution();
   const updateInstitution = useUpdateInstitution();
   const deleteInstitution = useDeleteInstitution();
@@ -153,6 +158,14 @@ export function InstitutionManagementSettings() {
     setIsFormOpen(true);
   };
 
+  const nameError = formError === t('form.nameRequired') ? formError : undefined;
+  const busy = createInstitution.isPending || updateInstitution.isPending;
+  const dirty =
+    formData.name !== (editingInstitution?.name ?? '') ||
+    (formData.logo ?? '') !== (editingInstitution?.logo ?? '') ||
+    formData.bic !== (editingInstitution?.bic ?? '') ||
+    formData.country !== (editingInstitution ? (editingInstitution.country ?? '') : 'FR');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -193,7 +206,6 @@ export function InstitutionManagementSettings() {
       setIsFormOpen(false);
       setEditingInstitution(null);
     } catch (error: any) {
-      console.error('Failed to save institution:', error);
       const responseData = error?.response?.data;
       // Show field-level validation errors when available
       if (responseData?.validationErrors) {
@@ -207,16 +219,10 @@ export function InstitutionManagementSettings() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deletingInstitution) return;
-
-    try {
-      await deleteInstitution.mutateAsync(deletingInstitution.id);
-      setDeletingInstitution(null);
-    } catch (error: any) {
-      console.error('Failed to delete institution:', error);
-      alert(error?.response?.data?.message || t('deleteDialog.error'));
-    }
+  const deletion = useRecordAction(deleteInstitution, t('deleteDialog.error'));
+  const handleDelete = () => {
+    if (deletingInstitution)
+      void deletion.run(deletingInstitution.id, () => setDeletingInstitution(null));
   };
 
   const header = (
@@ -233,28 +239,6 @@ export function InstitutionManagementSettings() {
       }
     />
   );
-
-  if (isLoading || error) {
-    return (
-      <div className="xl:p-8">
-        {header}
-        {error ? (
-          <div
-            role="alert"
-            className="p-4 bg-error/10 border border-error/20 rounded-lg text-error"
-          >
-            {t('loadError')}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <LoadingSkeleton className="h-12" />
-            <LoadingSkeleton className="h-24" />
-            <LoadingSkeleton className="h-24" />
-          </div>
-        )}
-      </div>
-    );
-  }
 
   const allCustomInstitutions = institutions?.filter(inst => !inst.isSystem) || [];
   const systemInstitutions = filteredInstitutions?.filter(inst => inst.isSystem) || [];
@@ -280,37 +264,108 @@ export function InstitutionManagementSettings() {
         />
       </div>
 
-      {/* Custom Institutions Section */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-medium text-text-primary">{t('custom.title')}</h2>
-        {customInstitutions.length === 0 ? (
-          allCustomInstitutions.length === 0 ? (
-            <Card className="p-6 text-center">
-              <InstitutionIcon
-                className="size-12 mx-auto text-text-muted mb-3"
-                aria-hidden="true"
-              />
-              <p className="text-text-secondary">{t('custom.empty')}</p>
-              <Button variant="secondary" className="mt-4" onClick={openCreateForm}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('custom.addFirst')}
-              </Button>
-            </Card>
-          ) : (
-            <Card className="p-6 text-center">
-              <InstitutionIcon
-                className="size-12 mx-auto text-text-muted mb-3"
-                aria-hidden="true"
-              />
-              <p className="text-text-secondary">{t('custom.noResults')}</p>
-            </Card>
-          )
-        ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
-            {customInstitutions.map(inst => (
-              <Card key={inst.id} className="record-item p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-[1_1_9rem] items-start gap-3">
+      {error ? (
+        <QueryError message={t('loadError')} onRetry={refetch} retrying={isFetching} />
+      ) : isLoading ? (
+        <div className="space-y-4">
+          <LoadingSkeleton className="h-12" />
+          <LoadingSkeleton className="h-24" />
+          <LoadingSkeleton className="h-24" />
+        </div>
+      ) : (
+        <>
+          {/* Custom Institutions Section */}
+          <div className="space-y-4">
+            <h2 className="text-lg font-medium text-text-primary">{t('custom.title')}</h2>
+            {customInstitutions.length === 0 ? (
+              allCustomInstitutions.length === 0 ? (
+                <Card className="p-6 text-center">
+                  <InstitutionIcon
+                    className="size-12 mx-auto text-text-muted mb-3"
+                    aria-hidden="true"
+                  />
+                  <p className="text-text-secondary">{t('custom.empty')}</p>
+                  <Button variant="secondary" className="mt-4" onClick={openCreateForm}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    {t('custom.addFirst')}
+                  </Button>
+                </Card>
+              ) : (
+                <Card className="p-6 text-center">
+                  <InstitutionIcon
+                    className="size-12 mx-auto text-text-muted mb-3"
+                    aria-hidden="true"
+                  />
+                  <p className="text-text-secondary">{t('custom.noResults')}</p>
+                </Card>
+              )
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
+                {customInstitutions.map(inst => (
+                  <Card key={inst.id} className="record-item p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-[1_1_9rem] items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                          {inst.logo ? (
+                            <img
+                              src={inst.logo}
+                              alt=""
+                              className="h-8 w-8 rounded object-contain bg-white"
+                            />
+                          ) : (
+                            <InstitutionIcon className="size-5 text-primary" aria-hidden="true" />
+                          )}
+                        </div>
+                        <div className="min-w-0 [overflow-wrap:anywhere]">
+                          <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary">
+                            {inst.name}
+                          </h3>
+                          {inst.bic && <p className="text-xs text-text-muted">{inst.bic}</p>}
+                          {inst.country && (
+                            <p className="text-xs text-text-muted">
+                              {ALL_COUNTRIES.find(c => c.code === inst.country)?.name ||
+                                inst.country}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="ml-auto flex shrink-0 gap-1">
+                        <RecordActionsMenu
+                          name={inst.name}
+                          actions={[
+                            {
+                              label: t('common:edit'),
+                              icon: Pencil,
+                              onSelect: () => openEditForm(inst),
+                            },
+                            {
+                              label: t('common:delete'),
+                              icon: Trash2,
+                              onSelect: () => setDeletingInstitution(inst),
+                              destructive: true,
+                            },
+                          ]}
+                        />
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* System Institutions Section */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-1">
+              <h2 className="text-lg font-medium text-text-primary">
+                {t('system.title', { count: systemInstitutions.length })}
+              </h2>
+              <HelpTooltip text={t('system.description')} />
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
+              {systemInstitutions.slice(0, showAllSystem ? undefined : 12).map(inst => (
+                <Card key={inst.id} className="p-4 opacity-75">
+                  <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                       {inst.logo ? (
                         <img
@@ -323,100 +378,45 @@ export function InstitutionManagementSettings() {
                       )}
                     </div>
                     <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary">
-                        {inst.name}
-                      </h3>
+                      <h3 className="font-medium text-text-primary">{inst.name}</h3>
                       {inst.bic && <p className="text-xs text-text-muted">{inst.bic}</p>}
-                      {inst.country && (
-                        <p className="text-xs text-text-muted">
-                          {ALL_COUNTRIES.find(c => c.code === inst.country)?.name || inst.country}
-                        </p>
-                      )}
                     </div>
                   </div>
-                  <div className="ml-auto flex shrink-0 gap-1">
-                    <RecordActionsMenu
-                      name={inst.name}
-                      actions={[
-                        {
-                          label: t('common:edit'),
-                          icon: Pencil,
-                          onSelect: () => openEditForm(inst),
-                        },
-                        {
-                          label: t('common:delete'),
-                          icon: Trash2,
-                          onSelect: () => setDeletingInstitution(inst),
-                          destructive: true,
-                        },
-                      ]}
-                    />
-                  </div>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              ))}
+            </div>
+            {systemInstitutions.length > 12 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full text-primary"
+                aria-expanded={showAllSystem}
+                type="button"
+                onClick={() => setShowAllSystem(prev => !prev)}
+              >
+                {showAllSystem
+                  ? t('system.showFewer')
+                  : t('system.andMore', { count: systemInstitutions.length - 12 })}
+              </Button>
+            )}
           </div>
-        )}
-      </div>
-
-      {/* System Institutions Section */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-1">
-          <h2 className="text-lg font-medium text-text-primary">
-            {t('system.title', { count: systemInstitutions.length })}
-          </h2>
-          <HelpTooltip text={t('system.description')} />
-        </div>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
-          {systemInstitutions.slice(0, showAllSystem ? undefined : 12).map(inst => (
-            <Card key={inst.id} className="p-4 opacity-75">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  {inst.logo ? (
-                    <img
-                      src={inst.logo}
-                      alt=""
-                      className="h-8 w-8 rounded object-contain bg-white"
-                    />
-                  ) : (
-                    <InstitutionIcon className="size-5 text-primary" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <h3 className="font-medium text-text-primary">{inst.name}</h3>
-                  {inst.bic && <p className="text-xs text-text-muted">{inst.bic}</p>}
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-        {systemInstitutions.length > 12 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full text-primary"
-            aria-expanded={showAllSystem}
-            type="button"
-            onClick={() => setShowAllSystem(prev => !prev)}
-          >
-            {showAllSystem
-              ? t('system.showFewer')
-              : t('system.andMore', { count: systemInstitutions.length - 12 })}
-          </Button>
-        )}
-      </div>
+        </>
+      )}
 
       {/* Create/Edit Form Dialog */}
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <FormDialog dirty={dirty} busy={busy} open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-[450px]">
           <DialogHeader>
             <DialogTitle>
               {editingInstitution ? t('form.editTitle') : t('form.addTitle')}
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {formError && (
-              <div className="p-3 bg-error/10 border border-error/20 rounded-lg text-sm text-error">
+          <ValidatedForm noValidate onSubmit={handleSubmit} className="space-y-4">
+            {formError && !nameError && (
+              <div
+                role="alert"
+                className="p-3 bg-error/10 border border-error/20 rounded-lg text-sm text-error"
+              >
                 {formError}
               </div>
             )}
@@ -429,6 +429,7 @@ export function InstitutionManagementSettings() {
               </label>
               <Input
                 id="institutionName"
+                error={nameError}
                 value={formData.name}
                 onChange={e => {
                   setFormData({ ...formData, name: e.target.value });
@@ -487,48 +488,43 @@ export function InstitutionManagementSettings() {
             />
 
             <div className="flex justify-end gap-3 pt-4">
-              <Button type="button" variant="ghost" onClick={() => setIsFormOpen(false)}>
+              <FormDismissButton
+                variant="ghost"
+                onDismiss={() => setIsFormOpen(false)}
+                disabled={busy}
+              >
                 {t('form.cancel')}
-              </Button>
+              </FormDismissButton>
               <Button
                 type="submit"
                 variant="primary"
-                isLoading={createInstitution.isPending || updateInstitution.isPending}
-                disabled={!formData.name.trim() || !!logoError || !!bicError}
+                isLoading={busy}
+                disabled={!!logoError || !!bicError}
               >
                 {editingInstitution ? t('form.update') : t('form.create')}
               </Button>
             </div>
-          </form>
+          </ValidatedForm>
         </DialogContent>
-      </Dialog>
+      </FormDialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog
+      <ConfirmationDialog
         open={!!deletingInstitution}
-        onOpenChange={open => !open && setDeletingInstitution(null)}
-      >
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle>{t('deleteDialog.title')}</DialogTitle>
-          </DialogHeader>
-          <p className="text-text-secondary">
-            {t('deleteDialog.description', { name: deletingInstitution?.name })}
-          </p>
-          <div className="flex justify-end gap-3 pt-4">
-            <Button variant="ghost" onClick={() => setDeletingInstitution(null)}>
-              {t('deleteDialog.cancel')}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              isLoading={deleteInstitution.isPending}
-            >
-              {t('deleteDialog.confirm')}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={open => {
+          if (!open) {
+            deletion.clearError();
+            setDeletingInstitution(null);
+          }
+        }}
+        error={deletion.errorFor(deletingInstitution?.id)}
+        title={t('deleteDialog.title')}
+        description={t('deleteDialog.description', { name: deletingInstitution?.name })}
+        confirmText={t('deleteDialog.confirm')}
+        cancelText={t('deleteDialog.cancel')}
+        onConfirm={handleDelete}
+        loading={deleteInstitution.isPending}
+      />
     </div>
   );
 }

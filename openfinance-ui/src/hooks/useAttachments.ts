@@ -164,9 +164,6 @@ export function useDownloadAttachment() {
       window.URL.revokeObjectURL(url);
 
       return true;
-    } catch (error) {
-      console.error('Download failed:', error);
-      throw error;
     } finally {
       setIsDownloading(false);
     }

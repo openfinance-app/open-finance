@@ -1,19 +1,14 @@
+import { FormDialog, FormDismissButton } from '@/components/ui/FormDialog';
 import { LinkedText } from '@/components/ui/LinkedText';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { CategoryCombobox } from '@/components/ui/CategorySelect';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/Dialog';
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { SplitTransactionForm } from '@/components/transactions/SplitTransactionForm';
 import { TagInput } from '@/components/transactions/TagInput';
-import { usePopularTags } from '@/hooks/useTransactionTags';
+import { useTagSuggestions } from '@/hooks/useTransactionTags';
 import type { ImportSplit, ImportTransactionDTO } from '@/types/import';
 import type { TransactionSplitRequest } from '@/types/transaction';
 import {
@@ -25,16 +20,14 @@ import { categoryPath, type CategoryPathNode } from '@/utils/category-path';
 import { decimalValue, ExactDecimal, exactSum } from '@/utils/exact-decimal';
 
 interface ReviewLine extends TransactionSplitRequest {
-  key?: number;
   source?: ImportSplit;
   categoryName?: string;
 }
 
-function lineFromSource(source: ImportSplit, key: number): ReviewLine {
+function lineFromSource(source: ImportSplit): ReviewLine {
   const amount = decimalValue(source, 'amount');
   return {
     source,
-    key,
     direction: source.direction ?? undefined,
     categoryName: source.category ?? '',
     amount: amount == null ? '' : new ExactDecimal(amount).abs().toFixed(),
@@ -77,13 +70,12 @@ interface Props {
 export function ImportReviewDetails({ transaction, currency, categories, onClose, onSave }: Props) {
   const { t } = useTranslation('import');
   const { t: tx } = useTranslation('transactions');
-  const { data: suggestions = [] } = usePopularTags();
+  const suggestions = useTagSuggestions();
   const [tags, setTags] = useState(transaction.tags ?? []);
   const [lines, setLines] = useState<ReviewLine[]>(() =>
     (transaction.splits ?? []).map(lineFromSource)
   );
   const [splitsEdited, setSplitsEdited] = useState(false);
-  const nextKey = useRef(lines.length);
   const amount = decimalValue(transaction, 'amount');
   const total = new ExactDecimal(amount ?? 0).abs();
   const label = transaction.payee || transaction.description;
@@ -109,7 +101,7 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
     tags.join(',').length > 500 || lines.some(line => (line.tags ?? []).join(',').length > 500);
 
   function changeLines(next: ReviewLine[]) {
-    setLines(next.map(line => (line.key == null ? { ...line, key: nextKey.current++ } : line)));
+    setLines(next);
     setSplitsEdited(true);
   }
 
@@ -139,7 +131,8 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
   }
 
   return (
-    <Dialog
+    <FormDialog
+      dirty={splitsEdited || JSON.stringify(tags) !== JSON.stringify(transaction.tags ?? [])}
       open
       onOpenChange={open => {
         if (!open) onClose();
@@ -185,7 +178,7 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
               value={tags}
               onChange={setTags}
               suggestions={suggestions}
-              commitOnBlur
+              maxTags={Infinity}
               aria-label={t('review.details.tags')}
               placeholder={t('review.details.tagPlaceholder')}
             />
@@ -227,8 +220,7 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
                   splits={lines}
                   onChange={changeLines}
                   tagSuggestions={suggestions}
-                  commitTagsOnBlur
-                  splitKey={index => lines[index].key!}
+                  maxTags={Infinity}
                   renderCategory={index =>
                     lines[index].source?.transferLine ? (
                       <span className="text-sm">
@@ -273,9 +265,9 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
           )}
         </form>
         <DialogFooter className="flex-row justify-end gap-2 border-t border-border pt-3 sm:space-x-0">
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <FormDismissButton variant="secondary" onDismiss={onClose}>
             {t('review.actions.cancel')}
-          </Button>
+          </FormDismissButton>
           <Button
             type="submit"
             form="import-review-details"
@@ -285,6 +277,6 @@ export function ImportReviewDetails({ transaction, currency, categories, onClose
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }

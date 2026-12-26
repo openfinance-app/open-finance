@@ -2,19 +2,18 @@
  * Custom hooks for global search functionality
  */
 
+import { useProfileList } from '@/hooks/useProfileList';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import apiClient from '@/services/apiClient';
 import { buildEncryptionHeaders } from '@/utils/encryption';
 import { SEARCH_DEBOUNCE_MS } from '@/constants/timing';
-import type { GlobalSearchResponse, AdvancedSearchRequest, SavedSearch } from '../types/search';
+import type { GlobalSearchResponse, AdvancedSearchRequest, SavedSearch } from '@/types/search';
 
 const SEARCH_KEYS = {
   all: ['search'] as const,
   global: (query: string, limit: number, regex: boolean) =>
     [...SEARCH_KEYS.all, 'global', query, limit, regex] as const,
-  advanced: (request: AdvancedSearchRequest) => [...SEARCH_KEYS.all, 'advanced', request] as const,
-  saved: () => [...SEARCH_KEYS.all, 'saved'] as const,
 };
 
 /**
@@ -28,8 +27,9 @@ export const useGlobalSearch = (
 ) => {
   return useQuery({
     queryKey: SEARCH_KEYS.global(query, limit, regex),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<GlobalSearchResponse>('/search', {
+        signal,
         params: { q: query, limit, regex },
         headers: buildEncryptionHeaders(),
       });
@@ -57,130 +57,102 @@ export const useAdvancedSearch = () => {
   });
 };
 
-/**
- * Hook for managing saved searches (localStorage)
- */
-export const useSavedSearches = () => {
-  const STORAGE_KEY = 'saved-searches';
+function isSearchTerm(value: unknown): value is string {
+  return typeof value === 'string';
+}
 
-  const getSavedSearches = useCallback((): SavedSearch[] => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch (error) {
-      console.error('Failed to load saved searches:', error);
-      return [];
-    }
-  }, []);
+function isSavedSearch(value: unknown): value is SavedSearch {
+  if (!value || typeof value !== 'object') return false;
+  const { id, name, createdAt, lastUsed, filters } = value as Partial<SavedSearch>;
+  const validDate = (date: unknown) =>
+    typeof date === 'string' && Number.isFinite(Date.parse(date));
+  const validList = (items: unknown, type: 'number' | 'string') =>
+    items === undefined || (Array.isArray(items) && items.every(item => typeof item === type));
+  return (
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    validDate(createdAt) &&
+    (lastUsed === undefined || validDate(lastUsed)) &&
+    typeof filters?.query === 'string' &&
+    validList(filters.tags, 'string') &&
+    validList(filters.entityTypes, 'string') &&
+    validList(filters.accountIds, 'number') &&
+    validList(filters.categoryIds, 'number')
+  );
+}
 
-  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>(getSavedSearches);
+export function useSavedSearches() {
+  const {
+    items: savedSearches,
+    update,
+    unavailable: storageUnavailable,
+  } = useProfileList('saved-searches', isSavedSearch);
 
   const saveSearch = useCallback(
-    (name: string, filters: AdvancedSearchRequest): SavedSearch => {
-      const newSearch: SavedSearch = {
-        id: Date.now().toString(),
-        name,
-        filters,
-        createdAt: new Date().toISOString(),
-      };
-
-      const updated = [...savedSearches, newSearch];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      setSavedSearches(updated);
-
-      return newSearch;
+    (name: string, filters: AdvancedSearchRequest): SavedSearch | false => {
+      const next = { id: crypto.randomUUID(), name, filters, createdAt: new Date().toISOString() };
+      return update(current => [...current, next]) && next;
     },
-    [savedSearches]
+    [update]
   );
 
   const deleteSearch = useCallback(
-    (id: string) => {
-      const updated = savedSearches.filter(s => s.id !== id);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      setSavedSearches(updated);
-    },
-    [savedSearches]
+    (id: string) => update(current => current.filter(search => search.id !== id)),
+    [update]
   );
 
   const updateLastUsed = useCallback(
-    (id: string) => {
-      const updated = savedSearches.map(s =>
-        s.id === id ? { ...s, lastUsed: new Date().toISOString() } : s
-      );
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      setSavedSearches(updated);
-    },
-    [savedSearches]
+    (id: string) =>
+      update(current =>
+        current.map(search =>
+          search.id === id ? { ...search, lastUsed: new Date().toISOString() } : search
+        )
+      ),
+    [update]
   );
 
-  return {
-    savedSearches,
-    saveSearch,
-    deleteSearch,
-    updateLastUsed,
-  };
-};
+  return { savedSearches, saveSearch, deleteSearch, updateLastUsed, storageUnavailable };
+}
 
-/**
- * Hook for search with debounce and recent searches
- */
-export const useSearchWithDebounce = (initialQuery: string = '') => {
+export function useSearchWithDebounce(initialQuery = '', enabled = true) {
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
-  const [isDebouncing, setIsDebouncing] = useState(false);
   const [isRegex, setIsRegex] = useState(false);
+  const {
+    items,
+    update,
+    unavailable: recentUnavailable,
+  } = useProfileList('recent-searches', isSearchTerm);
+  const isDebouncing = query !== debouncedQuery;
 
-  // Debounce query changes
-  const updateQuery = useCallback((newQuery: string) => {
-    setQuery(newQuery);
-    setIsDebouncing(true);
-
-    const timer = setTimeout(() => {
-      setDebouncedQuery(newQuery);
-      setIsDebouncing(false);
-    }, SEARCH_DEBOUNCE_MS); // search debounce
-
+  useEffect(() => {
+    if (!isDebouncing) return;
+    const timer = setTimeout(() => setDebouncedQuery(query), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
+  }, [query, isDebouncing]);
+
+  const updateQuery = useCallback((next: string) => {
+    setQuery(next);
+    if (next.trim().length < 2) setDebouncedQuery(next);
   }, []);
 
-  // Search with debounced query
   const searchResult = useGlobalSearch(
     debouncedQuery.trim(),
     50,
-    debouncedQuery.trim().length >= 2,
+    enabled && !isDebouncing,
     isRegex
   );
 
-  // Save recent searches to localStorage
-  const saveRecentSearch = useCallback((searchQuery: string) => {
-    if (!searchQuery || searchQuery.length < 2) return;
+  const saveRecentSearch = useCallback(
+    (value: string) => {
+      const term = value.trim();
+      if (term.length < 2) return;
+      update(current => [term, ...current.filter(q => q !== term)].slice(0, 10));
+    },
+    [update]
+  );
 
-    try {
-      const RECENT_KEY = 'recent-searches';
-      const stored = localStorage.getItem(RECENT_KEY);
-      const recent: string[] = stored ? JSON.parse(stored) : [];
-
-      // Add to front, remove duplicates, limit to 10
-      const updated = [searchQuery, ...recent.filter(q => q !== searchQuery)].slice(0, 10);
-
-      localStorage.setItem(RECENT_KEY, JSON.stringify(updated));
-    } catch (error) {
-      console.error('Failed to save recent search:', error);
-    }
-  }, []);
-
-  // Get recent searches from localStorage
-  const getRecentSearches = useCallback((): string[] => {
-    try {
-      const RECENT_KEY = 'recent-searches';
-      const stored = localStorage.getItem(RECENT_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch (error) {
-      console.error('Failed to load recent searches:', error);
-      return [];
-    }
-  }, []);
-
+  const getRecentSearches = useCallback(() => items, [items]);
   return {
     query,
     debouncedQuery,
@@ -191,5 +163,6 @@ export const useSearchWithDebounce = (initialQuery: string = '') => {
     searchResult,
     saveRecentSearch,
     getRecentSearches,
+    recentUnavailable,
   };
-};
+}

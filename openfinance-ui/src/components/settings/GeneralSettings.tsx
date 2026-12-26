@@ -1,7 +1,7 @@
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Label } from '@/components/ui/Label';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
-import { filterCurrencies, getCurrencyDisplayName } from '@/utils/currency';
 /**
  * GeneralSettings - General user settings component
  *
@@ -25,149 +25,8 @@ import { useCurrencyDisplay } from '@/context/CurrencyDisplayContext';
 import { DEFAULT_CURRENCY } from '@/utils/currency';
 import { SETTINGS_SUCCESS_MESSAGE_DURATION_MS } from '@/constants/timing';
 import { CurrencySelector } from '@/components/ui/CurrencySelector';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/Select';
-import { useCurrencies } from '@/hooks/useCurrency';
-import { Loader2, Check, Search, Globe } from 'lucide-react';
-import type { Currency } from '@/types/currency';
+import { Check, Globe } from 'lucide-react';
 import { CountrySelector } from '@/components/common/CountrySelector';
-import { handleSelectSearchKeyDown } from '@/utils/select-keyboard';
-
-// ---------------------------------------------------------------------------
-// SecondaryCurrencySelector
-// A Select-based wrapper that prepends a "None" option before the currency list.
-// This lets the user clear the secondary currency (REQ-15.3) while reusing the
-// same CurrencySelector-style UI (search, symbol + code + name).
-// ---------------------------------------------------------------------------
-
-interface SecondaryCurrencySelectorProps {
-  value: string;
-  onValueChange: (value: string) => void;
-  disabled?: boolean;
-  className?: string;
-}
-
-function SecondaryCurrencySelector({
-  value,
-  onValueChange,
-  disabled = false,
-  className,
-}: SecondaryCurrencySelectorProps) {
-  const { t } = useTranslation('settings');
-  const { t: tCurrency } = useTranslation('currencies');
-  const { data: currencies, isLoading, isError } = useCurrencies();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isOpen, setIsOpen] = useState(false);
-
-  if (isLoading) {
-    return (
-      <div className="flex h-10 w-full items-center justify-center rounded-lg border border-border bg-surface px-3 py-2">
-        <Loader2 className="h-4 w-4 animate-spin text-text-muted" />
-        <span className="ml-2 text-sm text-text-muted">
-          {t('general.currencies.loadingCurrencies')}
-        </span>
-      </div>
-    );
-  }
-
-  if (isError || !currencies) {
-    return (
-      <div className="flex h-10 w-full items-center justify-center rounded-lg border border-error bg-surface px-3 py-2">
-        <span className="text-sm text-error">{t('general.currencies.loadError')}</span>
-      </div>
-    );
-  }
-
-  const activeCurrencies = currencies.filter((c: Currency) => c.isActive);
-  const visibleCurrencies = filterCurrencies(activeCurrencies, searchQuery, tCurrency);
-  const visibleCodes = new Set(visibleCurrencies.map(currency => currency.code));
-
-  const selectedCurrency =
-    value && value !== '__none__' ? currencies.find((c: Currency) => c.code === value) : undefined;
-
-  return (
-    <Select
-      value={value || '__none__'}
-      onValueChange={onValueChange}
-      disabled={disabled}
-      onOpenChange={open => {
-        setIsOpen(open);
-        if (!open) setSearchQuery('');
-      }}
-    >
-      <SelectTrigger
-        id="settings-secondaryCurrency"
-        aria-describedby="settings-secondaryCurrency-help"
-        className={className}
-        aria-label={t('general.currencies.secondaryCurrency')}
-      >
-        <SelectValue placeholder={t('general.currencies.none')}>
-          {selectedCurrency ? (
-            <span className="flex items-center gap-2">
-              <span className="font-semibold text-primary">{selectedCurrency.symbol}</span>
-              <span>{value}</span>
-              <span className="text-text-muted">- {selectedCurrency.name}</span>
-            </span>
-          ) : (
-            t('general.currencies.none')
-          )}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent
-        className="p-0 flex flex-col"
-        viewportClassName="p-1"
-        headerSlot={
-          <div className="shrink-0 border-b border-border bg-surface p-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                onKeyDown={handleSelectSearchKeyDown}
-                placeholder={t('general.currencies.searchPlaceholder')}
-                className="h-9 w-full rounded-md border border-border bg-background pl-8 pr-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary"
-                autoFocus={isOpen}
-              />
-            </div>
-          </div>
-        }
-      >
-        {/* "None" option — always shown, clears secondary currency (REQ-15.3) */}
-        <SelectItem value="__none__">
-          <span className="text-text-muted italic">{t('general.currencies.none')}</span>
-        </SelectItem>
-        {visibleCurrencies.length === 0 && (
-          <div className="p-2 text-center text-sm text-text-muted">
-            {t('general.currencies.noMatch')}
-          </div>
-        )}
-        {/* Retain the selected item while searching to preserve the search cursor. */}
-        {activeCurrencies.map((currency: Currency) => {
-          const translatedName = getCurrencyDisplayName(currency, tCurrency);
-          return (
-            <SelectItem
-              key={currency.code}
-              value={currency.code}
-              hidden={!visibleCodes.has(currency.code)}
-            >
-              <span className="flex items-center gap-2">
-                <span className="w-8 font-semibold text-primary">{currency.symbol}</span>
-                <span className="w-12 font-mono">{currency.code}</span>
-                <span className="text-text-muted">{translatedName}</span>
-              </span>
-            </SelectItem>
-          );
-        })}
-      </SelectContent>
-    </Select>
-  );
-}
 
 /**
  * General settings component with base currency and secondary currency selection
@@ -189,7 +48,7 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
   // Country setting
   const [selectedCountry, setSelectedCountry] = useState<string>('FR');
   const [countrySaveSuccess, setCountrySaveSuccess] = useState(false);
-  const [secondarySaveSuccess, setSecondarySaveSuccess] = useState(false);
+  const [secondarySaveSuccess, setSecondarySaveSuccess] = useState<string>();
   const [secondarySaveError, setSecondarySaveError] = useState(false);
 
   // Update selected currency when user changes (e.g., after successful update)
@@ -207,23 +66,27 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
   }, [settings?.country]);
 
   const handleSave = async () => {
+    setShowSuccess(false);
     try {
       await updateBaseCurrency.mutateAsync(selectedCurrency);
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), SETTINGS_SUCCESS_MESSAGE_DURATION_MS);
-    } catch (error) {
+    } catch {
       // Error is handled by the mutation hook and can be accessed via updateBaseCurrency.error
-      console.error('Failed to update base currency:', error);
     }
   };
 
-  const handleSecondaryCurrencyChange = async (value: string) => {
+  const handleSecondaryCurrencyChange = async (value?: string) => {
     setSecondarySaveError(false);
-    setSecondarySaveSuccess(false);
+    setSecondarySaveSuccess(undefined);
     try {
-      await setSecondaryCurrency(value === '__none__' ? null : value || null);
-      setSecondarySaveSuccess(true);
-      setTimeout(() => setSecondarySaveSuccess(false), SETTINGS_SUCCESS_MESSAGE_DURATION_MS);
+      await setSecondaryCurrency(value || null);
+      setSecondarySaveSuccess(
+        value
+          ? t('general.currencies.secondaryUpdateSuccess', { currency: value })
+          : t('general.currencies.secondaryUpdateSuccessNone')
+      );
+      setTimeout(() => setSecondarySaveSuccess(undefined), SETTINGS_SUCCESS_MESSAGE_DURATION_MS);
     } catch {
       setSecondarySaveError(true);
     }
@@ -345,7 +208,16 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
           </Label>
 
           {/* CurrencySelector with prepended "None" option — REQ-15.1, REQ-15.3 */}
-          <SecondaryCurrencySelector
+          <CurrencySelector
+            id="settings-secondaryCurrency"
+            aria-describedby="settings-secondaryCurrency-help"
+            aria-label={t('general.currencies.secondaryCurrency')}
+            allowNone
+            noneLabel={t('general.currencies.none')}
+            loadingLabel={t('general.currencies.loadingCurrencies')}
+            loadErrorLabel={t('general.currencies.loadError')}
+            searchPlaceholder={t('general.currencies.searchPlaceholder')}
+            noMatchText={t('general.currencies.noMatch')}
             value={secondaryCurrency ?? ''}
             onValueChange={handleSecondaryCurrencyChange}
             disabled={updateSettings.isPending}
@@ -363,11 +235,9 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
             </p>
           )}
           {secondarySaveSuccess && (
-            <div className="mt-3 flex items-center gap-2 text-sm text-success">
-              <Check className="h-4 w-4" />
-              {secondaryCurrency
-                ? t('general.currencies.secondaryUpdateSuccess', { currency: secondaryCurrency })
-                : t('general.currencies.secondaryUpdateSuccessNone')}
+            <div role="status" className="mt-3 flex items-center gap-2 text-sm text-success">
+              <Check className="size-4" aria-hidden />
+              {secondarySaveSuccess}
             </div>
           )}
         </div>
@@ -377,14 +247,17 @@ export function GeneralSettings({ onHasChanges }: { onHasChanges?: (dirty: boole
 
         {/* Error Message */}
         {updateBaseCurrency.isError && (
-          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
-            <p className="text-sm text-error">{t('general.currencies.updateError')}</p>
-          </div>
+          <Alert variant="error" className="mb-4 text-sm">
+            {t('general.currencies.updateError')}
+          </Alert>
         )}
 
         {/* Success Message */}
         {showSuccess && (
-          <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 rounded-lg flex items-center gap-2">
+          <div
+            role="status"
+            className="mb-4 p-3 bg-success/10 border border-success/20 rounded-lg flex items-center gap-2"
+          >
             <Check className="h-4 w-4 text-success" />
             <p className="text-sm text-success">
               {t('general.currencies.updateSuccess', { currency: selectedCurrency })}

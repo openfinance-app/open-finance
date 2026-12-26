@@ -62,7 +62,7 @@ function FeedItem({ item, onClick, onDiscard }: FeedItemProps) {
                   onDiscard(item.link);
                 }
               }}
-              className="relative z-10 -mr-1 text-text-secondary hover:text-error"
+              className="relative z-10 text-text-secondary hover:text-error"
               aria-label={t('cards.rssFeed.discard')}
               title={t('cards.rssFeed.discard')}
             >
@@ -76,7 +76,7 @@ function FeedItem({ item, onClick, onDiscard }: FeedItemProps) {
             <Badge
               variant="info"
               size="sm"
-              className="min-w-0 max-w-full opacity-70 text-[10px] uppercase"
+              className="min-w-0 max-w-full text-xs uppercase"
               title={item.source}
             >
               <span className="truncate">{item.source}</span>
@@ -143,8 +143,8 @@ export default function RssFeedCard() {
         </CardHeader>
         <CardContent className="flex-1 overflow-y-auto scrollbar-thin min-h-0 pr-2">
           <div className="text-center py-8">
-            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-3" />
-            <p className="text-red-500 font-semibold mb-4">{t('cards.rssFeed.loadError')}</p>
+            <AlertCircle className="h-12 w-12 text-error mx-auto mb-3" />
+            <p className="text-error font-semibold mb-4">{t('cards.rssFeed.loadError')}</p>
             <Button onClick={handleRetry} variant="secondary" size="sm">
               <RefreshCw className="h-4 w-4 mr-2" />
               {t('insightsCard.retry')}

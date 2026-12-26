@@ -18,8 +18,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -59,8 +61,7 @@ public class UserService {
     private final MasterPasswordService masterPasswordService;
     private final EncryptionProperties encryptionProperties;
     private final UserMapper userMapper;
-    private final CategorySeeder categorySeeder;
-    private final PayeeSeeder payeeSeeder;
+    private final UserRegistrationWriter registrationWriter;
     private final DefaultCurrencyProvider defaultCurrencyProvider;
     private final org.openfinance.repository.CurrencyRepository currencyRepository;
     private final SessionRevocationService sessionRevocationService;
@@ -103,21 +104,11 @@ public class UserService {
      * @throws IllegalArgumentException if validation fails
      * @throws IllegalStateException if password hashing or salt generation fails
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public UserResponse registerUser(UserRegistrationRequest request) {
-        log.info("Registering new user with username: {}", request.getUsername());
-
-        // 1. Validate username uniqueness
-        if (userRepository.existsByUsername(request.getUsername())) {
-            log.warn("Registration failed: username '{}' already exists", request.getUsername());
-            throw new DuplicateUserException("Username already exists: " + request.getUsername());
-        }
-
-        // 2. Validate email uniqueness
-        if (userRepository.existsByEmail(request.getEmail())) {
-            log.warn("Registration failed: email '{}' already exists", request.getEmail());
-            throw new DuplicateUserException("Email already exists: " + request.getEmail());
-        }
+        // Preparing the credentials can take longer than a concurrent snapshot write. Keep
+        // uniqueness reads outside the transaction that creates the user and its default records.
+        checkRegistrationAvailable(request);
 
         boolean encryptionEnabled = encryptionProperties.isEnabled();
         if (encryptionEnabled
@@ -157,50 +148,25 @@ public class UserService {
                     masterPasswordService.createVerifier(request.getMasterPassword(), saltBase64));
         }
 
-        // 6. Persist to database
-        User savedUser = userRepository.save(user);
-
-        log.info(
-                "Successfully registered user with ID: {} and username: {}",
-                savedUser.getId(),
-                savedUser.getUsername());
-
-        // 7. Seed default categories for the new user (unless skipped)
-        if (!request.isSkipSeeding()) {
-            try {
-                int categoriesCreated = categorySeeder.seedDefaultCategories(savedUser.getId());
-                log.info(
-                        "Seeded {} default categories for user: {}",
-                        categoriesCreated,
-                        savedUser.getUsername());
-            } catch (Exception e) {
-                log.error(
-                        "Failed to seed default categories for user: {}",
-                        savedUser.getUsername(),
-                        e);
-                // Don't fail registration if category seeding fails - user can create
-                // categories manually
-            }
-        } else {
-            log.info("Skipping default category seeding for user: {}", savedUser.getUsername());
+        try {
+            UserResponse created = registrationWriter.insert(user, request.isSkipSeeding());
+            log.info("Registered user {}", created.getId());
+            return created;
+        } catch (DataIntegrityViolationException conflict) {
+            // The unique constraints decide a concurrent registration race. Translate only
+            // confirmed username/email conflicts after the failed transaction has rolled back.
+            checkRegistrationAvailable(request);
+            throw conflict;
         }
+    }
 
-        // 8. Seed default payees for the new user (unless skipped)
-        if (!request.isSkipSeeding()) {
-            try {
-                payeeSeeder.seedDefaultPayees(savedUser.getId());
-                log.info("Seeded default payees for user: {}", savedUser.getUsername());
-            } catch (Exception e) {
-                log.error("Failed to seed default payees for user: {}", savedUser.getUsername(), e);
-                // Don't fail registration if payee seeding fails - user can create payees
-                // manually
-            }
-        } else {
-            log.info("Skipping default payee seeding for user: {}", savedUser.getUsername());
+    private void checkRegistrationAvailable(UserRegistrationRequest request) {
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new DuplicateUserException("Username already exists: " + request.getUsername());
         }
-
-        // 9. Convert to response DTO (excludes sensitive fields)
-        return userMapper.toResponse(savedUser);
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new DuplicateUserException("Email already exists: " + request.getEmail());
+        }
     }
 
     /**
@@ -248,9 +214,7 @@ public class UserService {
         // 2. Validate current password
         if (!passwordService.validatePassword(
                 request.getCurrentPassword(), user.getPasswordHash())) {
-            log.warn(
-                    "Profile update failed for user {}: invalid current password",
-                    user.getUsername());
+            log.warn("Profile update failed for user {}: invalid current password", user.getId());
             throw new BadCredentialsException("Invalid current password");
         }
 
@@ -260,15 +224,12 @@ public class UserService {
         if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
             // Check email uniqueness
             if (userRepository.existsByEmail(request.getEmail())) {
-                log.warn(
-                        "Profile update failed for user {}: email '{}' already exists",
-                        user.getUsername(),
-                        request.getEmail());
+                log.warn("Profile update failed for user {}: duplicate email", user.getId());
                 throw new DuplicateUserException("Email already exists: " + request.getEmail());
             }
             user.setEmail(request.getEmail());
             updated = true;
-            log.info("Updated email for user {}", user.getUsername());
+            log.info("Updated email for user {}", user.getId());
         }
 
         // 4. Update password if new password provided
@@ -277,15 +238,15 @@ public class UserService {
             user.setPasswordHash(newPasswordHash);
             sessionRevocationService.revokeAllSessions(user);
             updated = true;
-            log.info("Updated password for user {}", user.getUsername());
+            log.info("Updated password for user {}", user.getId());
         }
 
         // 5. Persist changes if any updates were made
         if (updated) {
             user = userRepository.save(user);
-            log.info("Successfully updated profile for user {}", user.getUsername());
+            log.info("Successfully updated profile for user {}", user.getId());
         } else {
-            log.info("No changes made to profile for user {}", user.getUsername());
+            log.info("No changes made to profile for user {}", user.getId());
         }
 
         return userMapper.toResponse(user);
@@ -416,7 +377,7 @@ public class UserService {
 
         log.info(
                 "Successfully updated base currency for user {} from {} to {}",
-                user.getUsername(),
+                user.getId(),
                 oldCurrency,
                 baseCurrency);
 
@@ -494,9 +455,7 @@ public class UserService {
 
         // 2. Verify current password
         if (!passwordService.validatePassword(currentPassword, user.getPasswordHash())) {
-            log.warn(
-                    "Password update failed for user {}: invalid current password",
-                    user.getUsername());
+            log.warn("Password update failed for user {}: invalid current password", user.getId());
             throw new org.openfinance.exception.InvalidCurrentPasswordException();
         }
 
@@ -508,7 +467,7 @@ public class UserService {
         sessionRevocationService.revokeAllSessions(user);
         userRepository.save(user);
 
-        log.info("Successfully updated password for user {}", user.getUsername());
+        log.info("Successfully updated password for user {}", user.getId());
     }
 
     /**
@@ -617,7 +576,7 @@ public class UserService {
         user.setProfileImage(dataUrl);
         User saved = userRepository.save(user);
 
-        log.info("Profile image uploaded successfully for user {}", user.getUsername());
+        log.info("Profile image uploaded successfully for user {}", user.getId());
         return userMapper.toResponse(saved);
     }
 
@@ -642,7 +601,7 @@ public class UserService {
         user.setProfileImage(null);
         User saved = userRepository.save(user);
 
-        log.info("Profile image deleted for user {}", user.getUsername());
+        log.info("Profile image deleted for user {}", user.getId());
         return userMapper.toResponse(saved);
     }
 }

@@ -38,6 +38,7 @@ import org.openfinance.entity.Category;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionSplit;
 import org.openfinance.entity.TransactionType;
+import org.openfinance.exception.BudgetDataException;
 import org.openfinance.exception.BudgetNotFoundException;
 import org.openfinance.exception.CategoryNotFoundException;
 import org.openfinance.mapper.BudgetMapper;
@@ -490,6 +491,40 @@ class BudgetServiceTest {
     }
 
     // ========== GET BUDGET TESTS ==========
+
+    @Test
+    @DisplayName(
+            "Unreadable amounts are unavailable in lists and cannot become edit or undo snapshots")
+    void unreadableBudgetAmountNeverBecomesZero() {
+        testBudget.setAmount("unreadable-amount");
+        when(budgetRepository.findByUserId(1L)).thenReturn(List.of(testBudget));
+        when(budgetRepository.findByIdAndUserId(1L, 1L)).thenReturn(Optional.of(testBudget));
+        when(categoryRepository.findByIdAndUserId(1L, 1L)).thenReturn(Optional.of(testCategory));
+        when(budgetMapper.toResponse(testBudget)).thenReturn(testResponse);
+
+        assertThat(budgetService.getBudgetsByUser(1L))
+                .singleElement()
+                .extracting(BudgetResponse::getAmount)
+                .isNull();
+        assertThatThrownBy(() -> budgetService.getBudgetById(1L, 1L))
+                .isInstanceOf(BudgetDataException.class)
+                .hasMessageNotContaining("unreadable-amount");
+        assertThatThrownBy(() -> budgetService.deleteBudget(1L, 1L))
+                .isInstanceOf(BudgetDataException.class)
+                .hasMessageNotContaining("unreadable-amount");
+        verify(budgetRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("An absent or invalid allowance cannot be used for a budget total")
+    void invalidAllowanceDoesNotDiscloseStoredData() {
+        for (String value : Arrays.asList(null, "", " ", "sensitive-number")) {
+            testBudget.setAmount(value);
+            assertThatThrownBy(() -> BudgetSchedule.windows(testBudget))
+                    .isInstanceOf(BudgetDataException.class)
+                    .hasMessageNotContaining("sensitive-number");
+        }
+    }
 
     @Test
     @DisplayName("Should get budget by ID with decryption")

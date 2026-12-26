@@ -1,4 +1,8 @@
 {
+  "selectInstitution": "Sélectionner un établissement",
+  "loadingInstitutions": "Chargement des établissements…",
+  "noMatch": "Aucun établissement ne correspond à la recherche",
+  "noInstitutions": "Aucun établissement disponible",
   "title": "Institutions",
   "description": "Gérez vos institutions financières. Les institutions européennes par défaut ne peuvent pas être modifiées.",
   "addInstitution": "Ajouter une institution",

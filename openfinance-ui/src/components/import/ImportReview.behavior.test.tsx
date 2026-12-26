@@ -13,7 +13,7 @@ import i18n from '@/test/i18n-test';
 const categories = vi.hoisted(() => ({
   data: [] as Array<{ id: number; name: string; parentId?: number }>,
 }));
-vi.mock('@/hooks/useTransactionTags', () => ({ usePopularTags: () => ({ data: [] }) }));
+vi.mock('@/hooks/useTransactionTags', () => ({ useTagSuggestions: () => ['Train ticket'] }));
 vi.mock('@/hooks/useCategories', () => ({ useCategories: () => categories }));
 vi.mock('@/hooks/useUserSettings', async original => ({
   ...(await original<typeof import('@/hooks/useUserSettings')>()),
@@ -24,17 +24,27 @@ vi.mock('@/components/ui/CategorySelect', () => ({
   CategorySelect: ({
     value,
     onValueChange,
-  }: ComponentProps<typeof import('@/components/ui/CategorySelect').CategorySelect>) => (
-    <select
-      aria-label="Category mapping"
-      value={value ?? ''}
-      onChange={event => onValueChange(event.target.value ? Number(event.target.value) : undefined)}
-    >
-      <option value="">Unmapped</option>
-      <option value="2">Home insurance</option>
-      <option value="4">Car insurance</option>
-    </select>
-  ),
+    draftName,
+  }: ComponentProps<typeof import('@/components/ui/CategorySelect').CategorySelect>) =>
+    draftName !== undefined ? (
+      <input
+        aria-label="Category name"
+        value={draftName}
+        onChange={event => onValueChange(undefined, event.target.value)}
+      />
+    ) : (
+      <select
+        aria-label="Category mapping"
+        value={value ?? ''}
+        onChange={event =>
+          onValueChange(event.target.value ? Number(event.target.value) : undefined)
+        }
+      >
+        <option value="">Unmapped</option>
+        <option value="2">Home insurance</option>
+        <option value="4">Car insurance</option>
+      </select>
+    ),
   CategoryCombobox: ({
     value,
     onValueChange,
@@ -50,6 +60,16 @@ vi.mock('@/components/ui/CategorySelect', () => ({
   ),
 }));
 vi.mock('@/components/ui/PayeeSelector', () => ({
+  PayeeSelector: ({
+    value,
+    onValueChange,
+  }: ComponentProps<typeof import('@/components/ui/PayeeSelector').PayeeSelector>) => (
+    <input
+      aria-label="Payee name"
+      value={value ?? ''}
+      onChange={event => onValueChange(event.target.value)}
+    />
+  ),
   PayeeCombobox: ({
     value,
     onValueChange,
@@ -128,6 +148,7 @@ describe('Import review decisions and selected-row edits', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthentication();
+    Element.prototype.scrollIntoView = vi.fn();
     categories.data = [
       { id: 1, name: 'Home' },
       { id: 2, name: 'Insurance', parentId: 1 },
@@ -662,7 +683,7 @@ describe('Import review decisions and selected-row edits', () => {
     ]);
     await userEvent.click(screen.getAllByRole('button', { name: text('review.details.title') })[0]);
     const dialog = within(screen.getByRole('dialog'));
-    const tag = dialog.getByRole('textbox', { name: text('review.details.tags') });
+    const tag = dialog.getByRole('combobox', { name: text('review.details.tags') });
     fireEvent.change(tag, { target: { value: 'Work trip' } });
     fireEvent.blur(tag);
     fireEvent.click(dialog.getByRole('button', { name: 'Split transaction' }));
@@ -687,7 +708,7 @@ describe('Import review decisions and selected-row edits', () => {
     fireEvent.change(dialog.getByRole('textbox', { name: 'Split 1 description' }), {
       target: { value: 'Fare' },
     });
-    const splitTag = dialog.getByRole('textbox', { name: 'Split 1 tags' });
+    const splitTag = dialog.getByRole('combobox', { name: 'Split 1 tags' });
     fireEvent.change(splitTag, { target: { value: 'Reimbursable' } });
     fireEvent.keyDown(splitTag, { key: 'Enter' });
     fireEvent.click(save);
@@ -732,7 +753,15 @@ describe('Import review decisions and selected-row edits', () => {
     fireEvent.click(details);
     fireEvent.click(dialog.getByRole('button', { name: 'Remove tag Old' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Remove split', exact: true }));
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.click(dialog.getByRole('button', { name: text('review.actions.cancel') }));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    confirm.mockRestore();
     expect(reviewed()[0]).toEqual(original);
     dialog = await open();
     fireEvent.click(dialog.getByRole('button', { name: 'Notes and tags for split 1' }));
@@ -760,13 +789,18 @@ describe('Import review decisions and selected-row edits', () => {
     expect(dialog.getByText('Old')).toBeInTheDocument();
     fireEvent.click(dialog.getByRole('button', { name: text('review.actions.cancel') }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Select transaction 1/i }));
-    const input = screen.getByRole('textbox', { name: text('review.bulkAction.addTags') });
+    const input = screen.getByRole('combobox', { name: text('review.bulkAction.addTags') });
     const apply = screen.getByRole('button', { name: /Apply to 1/i });
+    await userEvent.click(input);
     fireEvent.change(input, { target: { value: 'x'.repeat(51) } });
     expect(apply).toBeDisabled();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.change(input, { target: { value: 'ticket' } });
+    await userEvent.click(screen.getByRole('option', { name: 'Train ticket' }));
+    expect(screen.getByRole('button', { name: 'Remove tag Train ticket' })).toBeVisible();
     fireEvent.change(input, { target: { value: 'Old, New tag, New tag' } });
     fireEvent.click(apply);
-    expect(reviewed()).toEqual([{ ...first, tags: ['Old', 'New tag'] }, row]);
+    expect(reviewed()).toEqual([{ ...first, tags: ['Old', 'Train ticket', 'New tag'] }, row]);
   });
 
   it('deselects individual rows and the complete set without changing imported data', () => {

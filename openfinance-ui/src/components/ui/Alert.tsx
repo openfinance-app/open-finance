@@ -12,10 +12,10 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       default: 'bg-background text-foreground border-border',
       destructive:
         'border-destructive/50 text-destructive border-destructive [&>svg]:text-destructive',
-      error: 'border-red-500/50 text-red-500 border-red-500 [&>svg]:text-red-500',
-      success: 'border-green-500/50 text-green-600 border-green-500 [&>svg]:text-green-600',
-      warning: 'border-yellow-500/50 text-yellow-600 border-yellow-500 [&>svg]:text-yellow-600',
-      info: 'border-blue-500/50 text-blue-500 border-blue-500 [&>svg]:text-blue-500',
+      error: 'border-error/30 bg-error/10 text-error [&>svg]:text-error',
+      success: 'border-success/30 bg-success/10 text-success [&>svg]:text-success',
+      warning: 'border-warning/30 bg-warning/10 text-warning [&>svg]:text-warning',
+      info: 'border-info/30 bg-info/10 text-info [&>svg]:text-info',
     };
 
     return (

@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.openfinance.dto.RecurringTransactionCounts;
 import org.openfinance.dto.RecurringTransactionRequest;
 import org.openfinance.dto.RecurringTransactionResponse;
 import org.openfinance.entity.Account;
@@ -141,13 +142,6 @@ public class RecurringTransactionService {
         if (request == null) {
             throw new IllegalArgumentException("Recurring transaction request cannot be null");
         }
-        log.debug(
-                "Creating recurring transaction for user {}: type={}, accountId={}, frequency={}, amount={}",
-                userId,
-                request.getType(),
-                request.getAccountId(),
-                request.getFrequency(),
-                request.getAmount());
 
         // Validate the recurring transaction request
         validateRecurringTransactionRequest(userId, request, null);
@@ -435,56 +429,65 @@ public class RecurringTransactionService {
         if (pageable == null) {
             throw new IllegalArgumentException("Pageable cannot be null");
         }
-        log.debug(
-                "Retrieving recurring transactions for user {} with filters: type={}, frequency={}, isActive={}, accountId={}, search={}, page={}, size={}",
-                userId,
-                type,
-                frequency,
-                isActive,
-                accountId,
-                search,
-                pageable.getPageNumber(),
-                pageable.getPageSize());
 
+        List<RecurringTransaction> schedules =
+                matchingSchedules(
+                        userId, type, frequency, isActive, accountId, search, searchRegex);
+        // Load labels only for the visible page, never for a counts request.
+        List<RecurringTransactionResponse> page =
+                schedules.stream()
+                        .skip(pageable.getOffset())
+                        .limit(pageable.getPageSize())
+                        .map(this::toResponseWithDecryption)
+                        .toList();
+        return new PageImpl<>(page, pageable, schedules.size());
+    }
+
+    @Transactional(readOnly = true)
+    public RecurringTransactionCounts getCounts(
+            Long userId,
+            TransactionType type,
+            RecurringFrequency frequency,
+            Boolean isActive,
+            Long accountId,
+            String search,
+            boolean searchRegex) {
+        return RecurringTransactionCounts.from(
+                matchingSchedules(
+                        userId, type, frequency, isActive, accountId, search, searchRegex));
+    }
+
+    private List<RecurringTransaction> matchingSchedules(
+            Long userId,
+            TransactionType type,
+            RecurringFrequency frequency,
+            Boolean isActive,
+            Long accountId,
+            String search,
+            boolean searchRegex) {
+        if (userId == null) {
+            throw new IllegalArgumentException("User ID cannot be null");
+        }
         // Fetch matching records (without search due to encryption)
         List<RecurringTransaction> allMatching =
                 recurringTransactionRepository.findByUserIdWithFilters(
                         userId, type, frequency, isActive, accountId);
 
         // Decrypt and filter by search term in memory (Requirement REQ-2.3.5)
-        List<RecurringTransactionResponse> filteredResponses =
-                allMatching.stream()
-                        .map(rt -> toResponseWithDecryption(rt))
-                        .filter(
-                                resp -> {
-                                    if (search == null || search.trim().isEmpty()) {
-                                        return true;
-                                    }
-                                    return org.openfinance.util.RegexSearchUtil.matchesAny(
-                                            search,
-                                            searchRegex,
-                                            resp.getDescription(),
-                                            resp.getNotes(),
-                                            resp.getPayee());
-                                })
-                        .collect(Collectors.toList());
-
-        // Perform manual pagination
-        int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), filteredResponses.size());
-
-        List<RecurringTransactionResponse> pagedList = new ArrayList<>();
-        if (start < filteredResponses.size()) {
-            pagedList = filteredResponses.subList(start, end);
-        }
-
-        log.debug(
-                "Found {} recurring transactions matching search, returning page {} of {}",
-                filteredResponses.size(),
-                pageable.getPageNumber() + 1,
-                (int) Math.ceil((double) filteredResponses.size() / pageable.getPageSize()));
-
-        return new PageImpl<>(pagedList, pageable, filteredResponses.size());
+        return allMatching.stream()
+                .filter(
+                        resp -> {
+                            if (search == null || search.trim().isEmpty()) {
+                                return true;
+                            }
+                            return org.openfinance.util.RegexSearchUtil.matchesAny(
+                                    search,
+                                    searchRegex,
+                                    resp.getDescription(),
+                                    resp.getNotes(),
+                                    resp.getPayee());
+                        })
+                .toList();
     }
 
     /**

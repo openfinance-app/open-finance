@@ -2,7 +2,7 @@ import { Label } from '@/components/ui/Label';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { ACCOUNT_TYPES } from '@/types/account';
 import { useId } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { BulkReferenceSelect } from '@/components/bulk/BulkReferenceSelect';
+import { hasOverlongTag } from '@/utils/transaction-tags';
 import {
   BULK_FIELDS,
   type BulkField,
@@ -85,6 +86,12 @@ export function BulkEditDialog({
             path: ['changes', field.name, 'value'],
             message: t('bulk.valueRequired'),
           });
+        } else if (field.kind === 'tags' && hasOverlongTag(change.value)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['changes', field.name, 'value'],
+            message: tt('tagInput.tooLong'),
+          });
         } else if (field.maxLength && change.value.length > field.maxLength) {
           context.addIssue({
             code: 'custom',
@@ -114,7 +121,7 @@ export function BulkEditDialog({
     for (const field of fields) {
       const change = values.changes[field.name];
       if (!change || change.mode === 'unchanged') continue;
-      const textField = field.kind === 'text' || field.kind === 'textarea';
+      const textField = ['text', 'textarea', 'payee', 'tags'].includes(field.kind);
       patch[field.name] =
         change.mode === 'clear'
           ? textField
@@ -168,23 +175,32 @@ export function BulkEditDialog({
         <form onSubmit={handleSubmit(submit)} className="space-y-5">
           <fieldset disabled={busy} className="min-w-0 space-y-4">
             {fields.map(field => {
+              const { kind } = field;
               const label = t(`bulk.fields.${field.name}`);
               const id = `${formId}-${field.name}`;
               const error = errors.changes?.[field.name]?.value?.message;
               const help =
                 field.name === 'tags'
                   ? t('bulk.tagsHint')
-                  : field.kind === 'category' && resource === 'transactions'
+                  : kind === 'category' && resource === 'transactions'
                     ? t('bulk.transactionHint')
-                    : field.kind === 'category' && resource === 'payees'
+                    : kind === 'category' && resource === 'payees'
                       ? t('bulk.payeeHint')
                       : undefined;
               const changingCategory =
-                field.kind === 'category' && changes[field.name]?.mode !== 'unchanged';
+                kind === 'category' && changes[field.name]?.mode !== 'unchanged';
               const helpId =
                 help && (field.name === 'tags' || changingCategory) ? id + '-help' : undefined;
               const valueDescription =
                 field.name === 'tags' ? id + '-help ' + id + '-warning' : helpId;
+              const controlProps = {
+                id,
+                className: controlClass,
+                'aria-label': label,
+                'aria-invalid': !!error,
+                'aria-describedby': error ? `${id}-error` : valueDescription,
+              };
+              const valuePath = `changes.${field.name}.value` as const;
               return (
                 <div key={field.name} className="space-y-2">
                   <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_12rem]">
@@ -215,51 +231,40 @@ export function BulkEditDialog({
                   )}
                   {changes[field.name]?.mode === 'set' && (
                     <>
-                      {field.kind === 'textarea' ? (
+                      {kind === 'textarea' ? (
                         <textarea
-                          id={id}
-                          aria-label={label}
-                          aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : valueDescription}
+                          {...controlProps}
                           rows={3}
-                          className={controlClass}
                           maxLength={field.maxLength}
-                          {...register(`changes.${field.name}.value`)}
+                          {...register(valuePath)}
                         />
-                      ) : field.kind === 'text' ? (
+                      ) : kind === 'text' ? (
                         <input
-                          id={id}
-                          aria-label={label}
-                          aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : valueDescription}
-                          className={controlClass}
+                          {...controlProps}
                           maxLength={field.maxLength}
-                          {...register(`changes.${field.name}.value`)}
+                          {...register(valuePath)}
                         />
-                      ) : field.kind === 'account' ||
-                        field.kind === 'institution' ||
-                        field.kind === 'category' ? (
-                        <BulkReferenceSelect
-                          kind={field.kind}
-                          id={id}
-                          aria-label={label}
-                          aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : valueDescription}
-                          className={controlClass}
-                          {...register(`changes.${field.name}.value`)}
-                        />
-                      ) : (
-                        <select
-                          id={id}
-                          aria-label={label}
-                          aria-invalid={!!error}
-                          aria-describedby={error ? `${id}-error` : valueDescription}
-                          className={controlClass}
-                          {...register(`changes.${field.name}.value`)}
-                        >
+                      ) : kind === 'boolean' ||
+                        kind === 'accountType' ||
+                        kind === 'paymentMethod' ? (
+                        <select {...controlProps} {...register(valuePath)}>
                           <option value="">{t('bulk.chooseValue')}</option>
                           {options(field)}
                         </select>
+                      ) : (
+                        <Controller
+                          name={valuePath}
+                          control={control}
+                          render={({ field: input }) => (
+                            <BulkReferenceSelect
+                              {...controlProps}
+                              kind={kind}
+                              value={input.value}
+                              onChange={input.onChange}
+                              disabled={busy}
+                            />
+                          )}
+                        />
                       )}
                       {field.name === 'tags' && (
                         <p id={id + '-warning'} className="text-xs text-warning">

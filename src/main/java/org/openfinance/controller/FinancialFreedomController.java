@@ -56,12 +56,6 @@ public class FinancialFreedomController {
     public ResponseEntity<FreedomCalculatorResponse> calculateTimeline(
             @Valid @RequestBody FreedomCalculatorRequest request) {
 
-        log.info(
-                "Received financial freedom calculation request: savings={}, expenses={}, return={}%",
-                request.getCurrentSavings(),
-                request.getMonthlyExpenses(),
-                request.getExpectedAnnualReturn());
-
         FreedomCalculatorResponse response =
                 financialFreedomService.calculateTimeToFreedom(request);
 
@@ -89,12 +83,6 @@ public class FinancialFreedomController {
     @PostMapping("/longevity")
     public ResponseEntity<SavingsLongevityResult> calculateLongevity(
             @Valid @RequestBody FreedomCalculatorRequest request) {
-
-        log.info(
-                "Received savings longevity calculation request: savings={}, expenses={}, return={}%",
-                request.getCurrentSavings(),
-                request.getMonthlyExpenses(),
-                request.getExpectedAnnualReturn());
 
         SavingsLongevityResult result =
                 financialFreedomService.calculateSavingsLongevity(

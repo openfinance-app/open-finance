@@ -1,4 +1,5 @@
 {
+  "chooseCurrency": "Choisir une devise",
   "allCurrencies": "Toutes les devises",
   "noMatch": "Aucune devise ne correspond à votre recherche",
   "currency": {

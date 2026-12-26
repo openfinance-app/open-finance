@@ -1568,11 +1568,6 @@ public class ImportService {
                                     "AUTO-MATCH: Category suggested based on past"
                                             + " transaction history (Confidence: %.0f%%)",
                                     prediction.confidenceScore() * 100));
-                    log.debug(
-                            "Auto-matched transaction: category='{}', payee='{}', confidence={}",
-                            prediction.suggestedCategoryName(),
-                            prediction.suggestedPayee(),
-                            prediction.confidenceScore());
                     continue; // Move to next transaction
                 }
 
@@ -1591,8 +1586,6 @@ public class ImportService {
                 Category matched = categoryMapExact.get(normalizedCategory);
                 String displayName = resolveDisplayName(matched, locale);
                 tx.setCategory(displayName); // Store translated category name
-                log.debug(
-                        "Exact match: '{}' ΓåÆ category ID {}", importedCategory, matched.getId());
                 continue;
             }
 
@@ -1618,16 +1611,13 @@ public class ImportService {
                         String.format(
                                 "CATEGORY_SUGGESTION: Imported category '%s' matched to '%s' (%.0f%% similarity)",
                                 importedCategory, displayName, bestSimilarity * 100));
-                log.debug(
-                        "Fuzzy match: '{}' ΓåÆ '{}' ({:.0f}%)",
-                        importedCategory, displayName, bestSimilarity * 100);
             } else {
                 // No match found - mark for user review/creation
                 tx.addValidationError(
                         String.format(
                                 "CATEGORY_UNKNOWN: Category '%s' not found. Will be created during import.",
                                 importedCategory));
-                log.debug("Unknown category: '{}' - will be created", importedCategory);
+                log.debug("Will create a new category for the import");
             }
         }
 
@@ -1682,12 +1672,6 @@ public class ImportService {
         }
         name = name.trim();
 
-        log.info(
-                "Auto-creating account '{}' for import session {} (user {})",
-                name,
-                session.getId(),
-                userId);
-
         AccountRequest accountRequest =
                 AccountRequest.builder()
                         .name(name.trim())
@@ -1698,11 +1682,7 @@ public class ImportService {
                         .build();
 
         AccountResponse created = accountService.createAccount(userId, accountRequest);
-        log.info(
-                "Auto-created account id={} name='{}' for import session {}",
-                created.getId(),
-                name,
-                session.getId());
+        log.info("Created account {} for import session {}", created.getId(), session.getId());
         return created.getId();
     }
 
@@ -3273,10 +3253,6 @@ public class ImportService {
             }
 
             if (categoryId != null) {
-                log.debug(
-                        "Mapping category '{}' using provided mapping to ID {}",
-                        categoryName,
-                        categoryId);
                 categoryRepository
                         .findByIdAndUserId(categoryId, userId)
                         .orElseThrow(() -> new IllegalArgumentException("Invalid import category"));
@@ -3296,7 +3272,6 @@ public class ImportService {
         if (importedTx.getTags() != null && !importedTx.getTags().isEmpty()) {
             String tagsStr = String.join(",", importedTx.getTags());
             builder.tags(tagsStr);
-            log.debug("Mapped {} tag(s) from import: {}", importedTx.getTags().size(), tagsStr);
         }
 
         return builder.build();

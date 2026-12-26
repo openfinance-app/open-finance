@@ -26,9 +26,11 @@ function WebLink({ href, children }: { href: string; children: string }) {
 export function LinkedText({
   text,
   linksOnly = false,
+  renderPlainText,
 }: {
   text?: string | null;
   linksOnly?: boolean;
+  renderPlainText?: (text: string) => ReactNode;
 }) {
   if (!text) return null;
   const matches = find(text, 'url', { defaultProtocol: 'https' }).filter(link => {
@@ -39,7 +41,7 @@ export function LinkedText({
       return false;
     }
   });
-  if (!matches.length) return linksOnly ? null : text;
+  if (!matches.length) return linksOnly ? null : (renderPlainText?.(text) ?? text);
 
   const parts: ReactNode[] = [];
   let offset = 0;

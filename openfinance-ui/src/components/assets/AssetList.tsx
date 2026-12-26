@@ -1,4 +1,5 @@
 import { SortableColumn } from '@/components/ui/SortButton';
+import { activateRecord } from '@/utils/activate-record';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import { Link } from 'react-router';
@@ -163,7 +164,7 @@ export function AssetList({
       {physicalAssets.length > 0 && (
         <div className="mb-8">
           <h3 className="plate-label  mb-4">{t('table.physicalAssets')}</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 @xl/workspace:grid-cols-2 @4xl/workspace:grid-cols-3 gap-4">
             {physicalAssets.map(asset => (
               <div
                 key={asset.id}
@@ -189,7 +190,7 @@ export function AssetList({
       {propertyAssets.length > 0 && (
         <section className="mb-8">
           <h3 className="plate-label mb-4">{t('table.properties')}</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 @xl/workspace:grid-cols-2 @4xl/workspace:grid-cols-3 gap-4">
             {propertyAssets.map(asset => (
               <PropertyAssetCard
                 onCompletePurchase={onCompletePurchase}
@@ -210,25 +211,25 @@ export function AssetList({
           )}
 
           {/* Desktop Table View */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full">
+          <div className="hidden @3xl/workspace:block overflow-x-auto">
+            <table className="finance-table w-full">
               <thead>
                 <tr className="border-b border-border">
                   {sortColumn('name', t('table.name'))}
                   {sortColumn('type', t('table.type'))}
-                  <th className="text-left py-3 px-4 text-sm font-medium text-text-secondary">
+                  <th scope="col" className="text-left px-4">
                     {t('table.symbol')}
                   </th>
-                  <th className="text-right py-3 px-4 text-sm font-medium text-text-secondary">
+                  <th scope="col" className="text-right px-4">
                     {t('table.quantity')}
                   </th>
                   {sortColumn('totalValue', t('table.currentValue'), 'right')}
                   {sortColumn('totalCost', t('table.costBasis'), 'right')}
                   {sortColumn('gainPercentage', t('table.gainLoss'), 'right')}
-                  <th className="text-left py-3 px-4 text-sm font-medium text-text-secondary">
+                  <th scope="col" className="text-left px-4">
                     {t('table.account')}
                   </th>
-                  <th className="text-right py-3 px-4 text-sm font-medium text-text-secondary">
+                  <th scope="col" className="text-right px-4">
                     {t('table.actions')}
                   </th>
                 </tr>
@@ -245,7 +246,9 @@ export function AssetList({
                         'selection-item border-b border-border hover:bg-surface-elevated transition-all duration-300 cursor-pointer',
                         highlightedId === asset.id && 'bg-primary/10 border-primary shadow-sm'
                       )}
-                      onClick={() => onView?.(asset)}
+                      onClick={
+                        onView ? event => activateRecord(event, () => onView(asset)) : undefined
+                      }
                     >
                       <td className="py-3 px-4 text-sm font-medium text-text-primary">
                         <div className="flex items-center gap-3">
@@ -361,7 +364,7 @@ export function AssetList({
           </div>
 
           {/* Mobile Card View */}
-          <div className="md:hidden space-y-4">
+          <div className="@3xl/workspace:hidden space-y-4">
             {financialAssets.map(asset => {
               const color = getGainLossColor(asset.unrealizedGain);
 
@@ -370,11 +373,11 @@ export function AssetList({
                   key={asset.id}
                   id={`asset-${asset.id}`}
                   className={cn(
-                    'selection-item bg-surface border border-border rounded-[var(--radius-card)] shadow-plate p-4 space-y-3 cursor-pointer hover:bg-surface-elevated transition-all duration-300',
+                    'selection-item record-card bg-surface border border-border rounded-[var(--radius-card)] shadow-plate p-4 space-y-3 cursor-pointer hover:bg-surface-elevated transition-all duration-300',
                     highlightedId === asset.id &&
                       'ring-2 ring-primary ring-offset-2 bg-primary/5 shadow-lg scale-[1.02] z-30'
                   )}
-                  onClick={() => onView?.(asset)}
+                  onClick={onView ? event => activateRecord(event, () => onView(asset)) : undefined}
                 >
                   {/* Header */}
                   <div className="flex items-start justify-between gap-2">
@@ -426,7 +429,7 @@ export function AssetList({
 
                   {/* Values */}
                   <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
+                    <div className="record-value text-sm">
                       <span className="text-text-secondary">{t('table.currentValue')}:</span>
                       <span className="text-text-primary font-mono font-medium">
                         {/* REQ-2.2: Show converted base-currency value when available */}
@@ -448,7 +451,7 @@ export function AssetList({
                         />
                       </span>
                     </div>
-                    <div className="flex justify-between text-sm">
+                    <div className="record-value text-sm">
                       <span className="text-text-secondary">{t('table.costBasis')}:</span>
                       <span className="text-text-secondary font-mono">
                         {/* Show totalCost in base currency when conversion is available */}
@@ -471,20 +474,20 @@ export function AssetList({
                         />
                       </span>
                     </div>
-                    <div className="flex justify-between text-sm">
+                    <div className="record-value text-sm">
                       <span className="text-text-secondary">{t('table.gainLoss')}:</span>
                       <span className={`font-mono font-medium ${color}`}>
                         <AssetReturn asset={asset} />
                       </span>
                     </div>
-                    <div className="flex justify-between text-sm">
+                    <div className="record-value text-sm">
                       <span className="text-text-secondary">{t('table.quantity')}:</span>
                       <span className="text-text-primary font-mono">
                         {formatExactNumber(decimalValue(asset, 'quantity') ?? asset.quantity)}
                       </span>
                     </div>
                     {asset.accountName && (
-                      <div className="flex justify-between text-sm">
+                      <div className="record-value text-sm">
                         <span className="text-text-secondary">{t('table.account')}:</span>
                         {asset.accountId ? (
                           <Link

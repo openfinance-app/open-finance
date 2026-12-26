@@ -253,7 +253,7 @@ describe('DashboardPage Integration Tests', () => {
 
       // Verify it has positive/success styling (implementation-dependent)
       const parent = changeElement.closest(
-        '.text-success, .text-green-500, .text-green-600, .text-green-400'
+        '.text-success, .text-success, .text-success, .text-success'
       );
       // If we can't find a direct class match, at least we know it renders
       if (parent) {

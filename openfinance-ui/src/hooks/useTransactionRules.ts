@@ -88,9 +88,7 @@ export function useDeleteRule() {
 
   return useMutation({
     mutationFn: (id: number) => deleteRule(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: RULES_KEY });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: RULES_KEY }),
   });
 }
 
@@ -104,8 +102,6 @@ export function useToggleRule() {
 
   return useMutation({
     mutationFn: (id: number) => toggleRule(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: RULES_KEY });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: RULES_KEY }),
   });
 }

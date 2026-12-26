@@ -7,6 +7,7 @@
  * - ROI analysis
  */
 
+import { usePortfolioTotals } from '@/hooks/usePortfolioTotals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { refreshPropertyValues } from '@/hooks/use-property-market';
@@ -115,19 +116,7 @@ async function fetchProperties(
   return response.data;
 }
 
-/**
- * Fetch properties with filters and pagination using the search endpoint
- */
-async function fetchPropertiesSearch(
-  filters: PropertySearchFilters | undefined,
-  encryptionEnabled: boolean
-): Promise<{
-  content: RealEstateProperty[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
-}> {
+function propertySearchParams(filters?: PropertySearchFilters) {
   const params = new URLSearchParams();
   if (filters?.keyword) params.append('keyword', filters.keyword);
   if (filters?.keyword && filters?.keywordRegex) params.append('keywordRegex', 'true');
@@ -146,6 +135,35 @@ async function fetchPropertiesSearch(
   if (filters?.priceMax !== undefined) params.append('priceMax', filters.priceMax.toString());
   if (filters?.rentalIncomeMin !== undefined)
     params.append('rentalIncomeMin', filters.rentalIncomeMin.toString());
+  return params;
+}
+
+export function usePropertyTotals(filters?: PropertySearchFilters, enabled = true) {
+  const securityConfig = useSecurityConfig();
+  const encryptionEnabled = resolveEncryptionEnabled(securityConfig.data, securityConfig.isError);
+  return usePortfolioTotals(
+    'realEstate',
+    propertySearchParams(filters),
+    enabled,
+    encryptionEnabled
+  );
+}
+
+/**
+ * Fetch properties with filters and pagination using the search endpoint
+ */
+async function fetchPropertiesSearch(
+  filters: PropertySearchFilters | undefined,
+  encryptionEnabled: boolean,
+  signal: AbortSignal
+): Promise<{
+  content: RealEstateProperty[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}> {
+  const params = propertySearchParams(filters);
   if (filters?.page !== undefined) params.append('page', filters.page.toString());
   if (filters?.size) params.append('size', filters.size.toString());
   // Add sorting (default to name ascending)
@@ -162,6 +180,7 @@ async function fetchPropertiesSearch(
     number: number;
     size: number;
   }>(`${API_BASE_URL}/search?${params.toString()}`, {
+    signal,
     headers: buildEncryptionHeaders(encryptionEnabled),
   });
 
@@ -307,15 +326,16 @@ export function usePropertiesSearch(
   return useQuery({
     queryKey: [...realEstateKeys.searchList(filters), baseCurrency, encryptionEnabled, fetchAll],
     enabled,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const first = await fetchPropertiesSearch(
         fetchAll ? { ...filters, page: 0 } : filters,
-        encryptionEnabled
+        encryptionEnabled,
+        signal
       );
       if (!fetchAll || first.totalPages <= 1) return first;
       const content = [...first.content];
       for (let page = 1; page < first.totalPages; page++) {
-        const next = await fetchPropertiesSearch({ ...filters, page }, encryptionEnabled);
+        const next = await fetchPropertiesSearch({ ...filters, page }, encryptionEnabled, signal);
         content.push(...next.content);
       }
       return { ...first, content };

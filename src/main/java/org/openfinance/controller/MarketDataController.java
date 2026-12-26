@@ -181,15 +181,12 @@ public class MarketDataController {
             @RequestParam("q") @NotBlank(message = "Query is required") String query,
             Authentication authentication) {
 
-        log.info("User {} searching symbols for query: {}", authentication.getName(), query);
-
         try {
             List<SymbolSearchResult> results = marketDataService.searchSymbol(query);
-            log.debug("Found {} symbols matching query: {}", results.size(), query);
             return ResponseEntity.ok(results);
 
         } catch (MarketDataException e) {
-            log.error("Failed to search symbols for {}: {}", query, e.getMessage());
+            log.error("Symbol search failed ({})", e.getClass().getSimpleName());
             throw e;
         }
     }
@@ -378,11 +375,11 @@ public class MarketDataController {
     @PostMapping("/assets/refresh-all")
     public ResponseEntity<RefreshAllResponse> refreshAllAssetPrices(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        log.info("User {} refreshing all asset prices", user.getUsername());
+        log.info("User {} refreshing all asset prices", user.getId());
 
         int updated = marketDataService.updateAssetPrices(user.getId());
 
-        log.info("Refreshed {} asset prices for user {}", updated, user.getUsername());
+        log.info("Refreshed {} asset prices for user {}", updated, user.getId());
         return ResponseEntity.ok(new RefreshAllResponse("Asset prices refreshed", updated));
     }
 

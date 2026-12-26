@@ -93,7 +93,7 @@ async function checkCalculatorHelp(page: Page, language: 'en' | 'fr'): Promise<v
   const bounds = await reset.boundingBox();
   const chat = await page.getByRole('button', { name: openChat }).boundingBox();
   expect(bounds!.height).toBeGreaterThanOrEqual(44);
-  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(chat!.y);
+  expect(chat!.y + chat!.height).toBeLessThanOrEqual(bounds!.y);
   await calculate.click();
   const balance = page.getByText(compoundInterest.results.finalBalance, { exact: true });
   await expect(balance).toBeVisible();

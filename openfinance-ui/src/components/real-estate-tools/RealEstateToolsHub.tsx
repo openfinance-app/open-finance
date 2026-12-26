@@ -67,7 +67,7 @@ export const RealEstateToolsHub: React.FC = () => {
         {tools.map(tool => (
           <Card
             key={tool.id}
-            className={`relative flex min-w-0 flex-col overflow-hidden ${tool.locked ? 'border-border bg-surface' : tool.color}`}
+            className={`record-card relative flex min-w-0 flex-col overflow-hidden ${tool.locked ? 'border-border bg-surface' : tool.color}`}
           >
             {/* France-only lock overlay */}
             {tool.locked && (

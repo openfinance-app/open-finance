@@ -35,12 +35,6 @@ public class RealEstateSimulationService {
     public RealEstateSimulationResponse createSimulation(
             Long userId, RealEstateSimulationRequest request) {
 
-        log.info(
-                "Creating simulation for user {}: type={}, name={}",
-                userId,
-                request.getSimulationType(),
-                request.getName());
-
         simulationValidator.validate(request.getSimulationType(), request.getData());
 
         // Check for duplicate name

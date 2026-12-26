@@ -254,10 +254,10 @@ export function getPropertyTypeIcon(type: PropertyType): string {
  */
 export function getPropertyTypeBadgeColor(type: PropertyType): string {
   const colors: Record<PropertyType, string> = {
-    [PropertyType.RESIDENTIAL]: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+    [PropertyType.RESIDENTIAL]: 'bg-blue-500/10 text-info border-blue-500/20',
     [PropertyType.COMMERCIAL]: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
-    [PropertyType.LAND]: 'bg-green-500/10 text-green-500 border-green-500/20',
-    [PropertyType.MIXED_USE]: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20',
+    [PropertyType.LAND]: 'bg-green-500/10 text-success border-green-500/20',
+    [PropertyType.MIXED_USE]: 'bg-yellow-500/10 text-warning border-yellow-500/20',
     [PropertyType.INDUSTRIAL]: 'bg-orange-500/10 text-orange-500 border-orange-500/20',
     [PropertyType.OTHER]: 'bg-surface-elevated text-text-muted border-border',
   };
@@ -283,7 +283,7 @@ export function formatAppreciation(
   }
 
   const sign = appreciation >= 0 ? '+' : '';
-  const color = appreciation >= 0 ? 'text-green-400' : 'text-red-400';
+  const color = appreciation >= 0 ? 'text-success' : 'text-error';
   const formattedAmount = formatCurrency(Math.abs(appreciation), currency);
   const text = `${sign}${formattedAmount} (${sign}${percentage.toFixed(2)}%)`;
 

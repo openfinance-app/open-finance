@@ -1,6 +1,7 @@
+import { activateRecord } from '@/utils/activate-record';
+import { LinkedRecordTitle } from '@/components/RecordTitleButton';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
-import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
 /**
@@ -16,6 +17,7 @@ import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import {
   Edit2,
+  Eye,
   Trash2,
   ArrowUpRight,
   ArrowDownLeft,
@@ -47,7 +49,6 @@ import { useUserSettings } from '@/hooks/useUserSettings';
 import { cn } from '@/lib/utils';
 import { SplitDetail } from './SplitDetail';
 import { SplitPaymentLink } from './SplitPaymentLink';
-import { wasSelectJustClosed } from '@/utils/selectClickGuard';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -316,18 +317,14 @@ function TransactionItem({
     <div
       id={`transaction-${transaction.id}`}
       className={cn(
-        'selection-item grid grid-cols-[auto_minmax(0,1fr)] min-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 p-4 bg-surface rounded-[10px] border border-border hover:bg-surface-elevated hover:border-border-strong transition-all duration-300 group relative',
+        'selection-item record-card grid grid-cols-[auto_minmax(0,1fr)] min-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 p-4 bg-surface rounded-[10px] border border-border hover:bg-surface-elevated hover:border-border-strong transition-all duration-300 group relative',
         transaction.bankReviewPending && 'bg-primary/5 border-primary/30',
         isHighlighted &&
           'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/5 shadow-plate-lift scale-[1.02] z-30',
         onViewDetail && 'cursor-pointer'
       )}
       onClick={e => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        // Prevent spurious click-through when a Radix Select dropdown closes
-        // (the portal is removed before the click fires, causing it to land on the card)
-        if (wasSelectJustClosed()) return;
-        onViewDetail?.(transaction);
+        if (onViewDetail) activateRecord(e, () => onViewDetail(transaction));
       }}
     >
       {/* Join the avatar dots across the row gap; mobile actions sit below the content. */}
@@ -385,7 +382,10 @@ function TransactionItem({
         {/* Primary line: description */}
         <div className="flex items-center gap-2 flex-wrap">
           <p className="font-medium text-text-primary truncate">
-            <LinkedText text={transaction.description || transaction.payee || t('noDescription')} />
+            <LinkedRecordTitle
+              text={transaction.description || transaction.payee || t('noDescription')}
+              onActivate={onViewDetail ? () => onViewDetail(transaction) : undefined}
+            />
           </p>
           {transaction.bankReviewPending && <BankSyncBadge />}
           {isFutureDate(transaction.date, today) && (
@@ -427,7 +427,7 @@ function TransactionItem({
         {/* Secondary line: payee name • category pill • payment method (replaces account name) */}
         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
           {showPayeeInMeta && (
-            <span className="text-sm text-text-secondary font-medium truncate max-w-[12rem]">
+            <span className="text-sm text-text-secondary font-medium truncate max-w-[min(100%,12rem)]">
               {transaction.payee}
             </span>
           )}
@@ -569,6 +569,11 @@ function TransactionItem({
         <RecordActionsMenu
           name={transaction.description || transaction.payee || t('noDescription')}
           actions={[
+            onViewDetail && {
+              label: t('view'),
+              icon: Eye,
+              onSelect: () => onViewDetail(transaction),
+            },
             {
               label:
                 transaction.splitParentId != null

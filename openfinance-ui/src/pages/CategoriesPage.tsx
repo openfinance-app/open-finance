@@ -1,3 +1,7 @@
+import { Alert } from '@/components/ui/Alert';
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
+import { QueryError } from '@/components/ui/QueryError';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useViewState } from '@/hooks/useViewState';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
@@ -20,7 +24,6 @@ import {
   FolderOpen,
   Edit2,
   Trash2,
-  Tag,
   Search,
   ListFilter,
 } from 'lucide-react';
@@ -29,7 +32,8 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_COLOR_FALLBACK } from '@/constants/colors';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { FormDialog, FormDismissButton } from '@/components/ui/FormDialog';
+import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
@@ -70,15 +74,15 @@ function CategoryTree({
   const { t } = useTranslation('categories');
 
   return (
-    <div className="pb-2">
-      <div className="grid grid-cols-1 gap-x-5 border-b border-border px-3 py-2 text-xs font-medium text-text-secondary lg:grid-cols-[minmax(0,1fr)_8rem_11rem_6rem] lg:px-5">
-        <span className="flex items-center gap-1.5 lg:pl-19">
+    <div className="@container pb-2 [overflow-wrap:anywhere]">
+      <div className="grid grid-cols-1 gap-x-5 border-b border-border px-3 py-2 text-xs font-medium text-text-secondary @3xl:grid-cols-[minmax(0,1fr)_8rem_11rem_6rem] @3xl:px-5">
+        <span className="flex items-center gap-1.5 @3xl:pl-19">
           {t('table.name')}
           <HelpTooltip text={t('list.amountHint')} />
         </span>
-        <span className="hidden text-right lg:block">{t('summary.totalTransactions')}</span>
-        <span className="hidden text-right lg:block">{t('table.amount')}</span>
-        <span className="hidden lg:block" />
+        <span className="hidden text-right @3xl:block">{t('summary.totalTransactions')}</span>
+        <span className="hidden text-right @3xl:block">{t('table.amount')}</span>
+        <span className="hidden @3xl:block" />
       </div>
       <ul id="category-tree" className="divide-y divide-border">
         {categories.map(category => (
@@ -129,10 +133,10 @@ function TreeNode({
 
   return (
     <li>
-      <div className="selection-item grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 hover:bg-surface-elevated/60 lg:grid-cols-[minmax(0,1fr)_8rem_11rem_6rem] lg:gap-x-5 lg:px-5">
+      <div className="selection-item grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 @max-[20rem]:gap-x-1 @max-[20rem]:px-2 hover:bg-surface-elevated/60 @3xl:grid-cols-[minmax(0,1fr)_8rem_11rem_6rem] @3xl:gap-x-5 @3xl:px-5">
         <div
-          className="col-start-1 row-start-1 flex min-w-0 items-center gap-2"
-          style={{ paddingInlineStart: Math.min(depth, 4) * 12 }}
+          className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 @max-[20rem]:col-span-full @max-[20rem]:gap-1"
+          style={{ paddingInlineStart: `min(${Math.min(depth, 4) * 12}px, 12%)` }}
         >
           {canExpand ? (
             <Button
@@ -140,17 +144,17 @@ function TreeNode({
               size="icon"
               type="button"
               onClick={() => onToggle(node.id, !isExpanded)}
-              className="text-text-secondary lg:size-8"
+              className="text-text-secondary @max-[14rem]:size-[44px] @3xl:size-8"
               aria-label={`${t(isExpanded ? 'badges.collapse' : 'badges.expand')} ${node.name}`}
               aria-expanded={isExpanded}
             >
               {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             </Button>
           ) : (
-            <span className="w-11 shrink-0 lg:w-7" aria-hidden="true" />
+            <span className="w-11 shrink-0 @max-[14rem]:hidden @3xl:w-7" aria-hidden="true" />
           )}
           <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm text-white @max-[14rem]:hidden"
             style={{ backgroundColor: node.color || CATEGORY_COLOR_FALLBACK }}
             aria-hidden="true"
           >
@@ -159,7 +163,7 @@ function TreeNode({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span
-                className={`break-words text-sm text-text-primary ${hasChildren ? 'font-semibold' : 'font-medium'}`}
+                className={`min-w-0 max-w-full [overflow-wrap:anywhere] text-sm text-text-primary ${hasChildren ? 'font-semibold' : 'font-medium'}`}
               >
                 {node.name || t('unknownCategory')}
               </span>
@@ -170,7 +174,7 @@ function TreeNode({
               )}
             </div>
             {(parentName || node.mccCode) && (
-              <p className="mt-0.5 break-words text-xs text-text-secondary">
+              <p className="mt-0.5 [overflow-wrap:anywhere] text-xs text-text-secondary">
                 {parentName}
                 {parentName && node.mccCode && ' · '}
                 {node.mccCode && `MCC: ${node.mccCode}`}
@@ -179,13 +183,13 @@ function TreeNode({
           </div>
         </div>
 
-        <div className="col-start-1 row-start-2 text-xs text-text-secondary tabular-nums lg:col-start-2 lg:row-start-1 lg:text-right lg:text-sm">
+        <div className="col-start-1 row-start-2 min-w-0 text-xs text-text-secondary tabular-nums @3xl:col-start-2 @3xl:row-start-1 @3xl:text-right @3xl:text-sm">
           <CategoryTransactionCount node={node} />
         </div>
-        <div className="col-start-2 row-start-2 text-right text-sm font-semibold lg:col-start-3 lg:row-start-1">
+        <div className="col-start-2 row-start-2 min-w-0 text-right text-sm font-semibold @max-[20rem]:col-start-1 @max-[20rem]:row-start-3 @max-[20rem]:text-left @3xl:col-start-3 @3xl:row-start-1">
           <CategoryAmount node={node} />
         </div>
-        <div className="selection-actions col-start-2 row-start-1 flex items-center justify-end gap-1 justify-self-end lg:col-start-4">
+        <div className="selection-actions col-start-2 row-start-1 flex items-center justify-end gap-1 justify-self-end @max-[20rem]:row-start-2 @max-[20rem]:row-span-2 @max-[14rem]:flex-col @max-[14rem]:[&>button]:size-[44px] @3xl:col-start-4">
           <SelectionCheckbox id={node.id} />
           <RecordActionsMenu
             name={node.name}
@@ -207,10 +211,10 @@ function TreeNode({
         </div>
 
         {hasDirectActivity && (
-          <div className="col-span-full grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-xs text-text-secondary lg:grid-cols-subgrid lg:gap-x-5">
-            <div className="flex flex-wrap items-center gap-x-2 lg:contents">
-              <span className="lg:pl-19">{t('list.directActivity')}</span>
-              <span className="tabular-nums lg:text-right">
+          <div className="col-span-full grid grid-cols-[minmax(0,1fr)_auto] @max-[20rem]:grid-cols-1 @max-[20rem]:mt-2 items-center gap-x-3 text-xs text-text-secondary @3xl:grid-cols-subgrid @3xl:gap-x-5">
+            <div className="flex flex-wrap items-center gap-x-2 @3xl:contents">
+              <span className="@3xl:pl-19">{t('list.directActivity')}</span>
+              <span className="tabular-nums @3xl:text-right">
                 <CategoryTransactionCount node={node} scope="direct" />
               </span>
             </div>
@@ -282,7 +286,11 @@ const ICONS = [
   '💼',
 ];
 
-export function CategoryFormDialog({
+export function CategoryFormDialog(props: CategoryFormDialogProps) {
+  return props.open ? <CategoryEditor key={props.category?.id ?? 'new'} {...props} /> : null;
+}
+
+function CategoryEditor({
   open,
   onOpenChange,
   category,
@@ -291,52 +299,37 @@ export function CategoryFormDialog({
   error,
 }: CategoryFormDialogProps) {
   const { t } = useTranslation('categories');
-  const [formData, setFormData] = useState<CategoryFormData>({
-    name: '',
-    parentId: undefined,
-    icon: '📁',
-    color: CATEGORY_COLOR_FALLBACK,
-  });
-
-  // Bug #4 fix: reset form whenever the dialog opens (watch both `open` and `category`)
-  useEffect(() => {
-    if (!open) return;
-    if (category) {
-      setFormData({
-        name: category.name,
-        parentId: category.parentId || undefined,
-        icon: category.icon || '📁',
-        color: category.color || CATEGORY_COLOR_FALLBACK,
-      });
-    } else {
-      setFormData({
-        name: '',
-        parentId: undefined,
-        icon: '📁',
-        color: CATEGORY_COLOR_FALLBACK,
-      });
-    }
-  }, [category, open]);
+  // Keep the draft and its baseline together for the lifetime of this edit.
+  const [initial] = useState<CategoryFormData>(() => ({
+    name: category?.name ?? '',
+    parentId: category?.parentId || undefined,
+    icon: category?.icon || '📁',
+    color: category?.color || CATEGORY_COLOR_FALLBACK,
+  }));
+  const [formData, setFormData] = useState(initial);
+  const [submitted, setSubmitted] = useState(false);
+  const nameError = submitted && !formData.name.trim() ? t('nameRequired') : undefined;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData);
+    setSubmitted(true);
+    if (formData.name.trim()) onSubmit({ ...formData, name: formData.name.trim() });
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      dirty={JSON.stringify(initial) !== JSON.stringify(formData)}
+      busy={isLoading}
+    >
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{category ? t('form.editTitle') : t('form.addTitle')}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Bug #1 fix: display API error */}
-          {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">
-              {error}
-            </div>
-          )}
+        <ValidatedForm noValidate onSubmit={handleSubmit} className="space-y-4">
+          {error && !nameError && <Alert variant="error">{error}</Alert>}
 
           {/* Name */}
           <div className="space-y-2">
@@ -346,13 +339,14 @@ export function CategoryFormDialog({
               </label>
               {/* Bug #6 fix: character counter */}
               <span
-                className={`text-xs ${formData.name.length > 90 ? 'text-red-500' : 'text-text-secondary'}`}
+                className={`text-xs ${formData.name.length > 90 ? 'text-warning' : 'text-text-secondary'}`}
               >
                 {formData.name.length}/100
               </span>
             </div>
             <Input
               id="category-name"
+              error={nameError}
               value={formData.name}
               onChange={e => setFormData(previous => ({ ...previous, name: e.target.value }))}
               placeholder={t('form.name')}
@@ -427,16 +421,20 @@ export function CategoryFormDialog({
 
           {/* Actions */}
           <div className="flex flex-wrap justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <FormDismissButton
+              variant="outline"
+              onDismiss={() => onOpenChange(false)}
+              disabled={isLoading}
+            >
               {t('form.cancel')}
-            </Button>
+            </FormDismissButton>
             <Button type="submit" disabled={isLoading}>
               {isLoading ? t('form.saving') : category ? t('form.update') : t('form.create')}
             </Button>
           </div>
-        </form>
+        </ValidatedForm>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -460,7 +458,7 @@ export default function CategoriesPage() {
     () => new Map()
   );
 
-  const { data: categories = [], isLoading, error } = useCategoryTree();
+  const { data: categories = [], isLoading, error, refetch, isFetching } = useCategoryTree();
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
 
@@ -568,7 +566,6 @@ export default function CategoriesPage() {
       setIsFormOpen(false);
       setEditingCategory(null);
     } catch (err: unknown) {
-      console.error('Failed to save category:', err);
       // Bug #1 fix: extract and display the API error message
       const axiosErr = err as { response?: { data?: { message?: string } } };
       const message = axiosErr?.response?.data?.message ?? t('form.saveError');
@@ -681,9 +678,9 @@ export default function CategoriesPage() {
 
       <section
         aria-label={t('list.label')}
-        className="min-w-0 rounded-xl border border-border bg-surface shadow-plate"
+        className="@container min-w-0 rounded-xl border border-border bg-surface shadow-plate [overflow-wrap:anywhere]"
       >
-        <div className="grid gap-3 border-b border-border p-3 lg:grid-cols-[minmax(0,1fr)_10.5rem_9rem_auto] lg:items-end lg:p-4 xl:grid-cols-[minmax(0,1fr)_12rem_9rem_auto]">
+        <div className="grid min-w-0 grid-cols-1 gap-3 border-b border-border p-3 @3xl:grid-cols-[minmax(0,1fr)_10.5rem_9rem_auto] @3xl:items-end @3xl:p-4 @5xl:grid-cols-[minmax(0,1fr)_12rem_9rem_auto]">
           <div className="relative">
             <label htmlFor="category-search" className="sr-only">
               {t('search.placeholder')}
@@ -713,31 +710,32 @@ export default function CategoriesPage() {
               className="absolute right-2 top-1/2 -translate-y-1/2"
             />
           </div>
-          <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] gap-3 lg:contents">
+          <div className="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] gap-3 @max-[19rem]:grid-cols-1 @3xl:contents">
             <label className="min-w-0 text-xs text-text-secondary">
               <span className="mb-1.5 block">{t('list.group')}</span>
-              <select
-                value={selectedRoot}
-                onChange={e => {
-                  setSelectedRoot(e.target.value === 'all' ? 'all' : Number(e.target.value));
+              <SearchableSelect
+                aria-label={t('list.group')}
+                value={String(selectedRoot)}
+                onValueChange={value => {
+                  setSelectedRoot(value === 'all' ? 'all' : Number(value));
                   setExpandedNodes(new Map());
                 }}
-                className="h-11 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-primary lg:px-3"
-              >
-                <option value="all">{t('list.allGroups')}</option>
-                {sortedTree.map(root => (
-                  <option key={root.id} value={root.id}>
-                    {root.name || t('unknownCategory')}
-                  </option>
-                ))}
-              </select>
+                className="md:h-11"
+                options={[
+                  { value: 'all', label: t('list.allGroups') },
+                  ...sortedTree.map(root => ({
+                    value: String(root.id),
+                    label: root.name || t('unknownCategory'),
+                  })),
+                ]}
+              />
             </label>
             <label className="min-w-0 text-xs text-text-secondary">
               <span className="mb-1.5 block">{t('sort.label')}</span>
               <select
                 value={sortBy}
                 onChange={e => setSortBy(e.target.value as SortOption)}
-                className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-primary lg:px-3"
+                className="h-11 w-full rounded-lg border border-border bg-background px-2 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-primary @3xl:px-3"
               >
                 {sortOptions.map(option => (
                   <option key={option.value} value={option.value}>
@@ -747,7 +745,7 @@ export default function CategoriesPage() {
               </select>
             </label>
           </div>
-          <div className="flex items-center justify-self-end gap-1">
+          <div className="flex max-w-full items-center justify-self-end gap-1">
             <HelpTooltip text={t('list.hideEmptyHint')}>
               <Button
                 type="button"
@@ -765,7 +763,7 @@ export default function CategoriesPage() {
             {!isLoading && !error && expandableIds.length > 0 && (
               <Button
                 variant="ghost"
-                className="min-h-11 shrink-0 justify-self-end gap-2 text-sm text-text-secondary md:min-h-11"
+                className="min-h-11 min-w-0 justify-self-end gap-2 text-sm text-text-secondary md:min-h-11"
                 aria-expanded={allExpanded}
                 aria-controls="category-tree"
                 onClick={() =>
@@ -792,11 +790,7 @@ export default function CategoriesPage() {
             ))}
           </div>
         ) : error ? (
-          <EmptyState
-            icon={Tag}
-            title={t('loadError.title')}
-            description={t('loadError.description')}
-          />
+          <QueryError message={t('loadError.title')} onRetry={refetch} retrying={isFetching} />
         ) : isSearching && searchResults.length === 0 ? (
           <EmptyState
             icon={FolderOpen}

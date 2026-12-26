@@ -1,3 +1,6 @@
+import { Alert } from '@/components/ui/Alert';
+import { listQueries } from '@/utils/query-group';
+import { QueryError } from '@/components/ui/QueryError';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { CreationOption } from '@/components/assets/CreationOption';
 import { getAssetFilterCounts } from '@/utils/filter-utils';
@@ -14,7 +17,7 @@ import { BulkSelection, BulkToolbar } from '@/components/bulk/BulkSelection';
  *
  * Main page for managing user investment assets with filters and pagination
  */
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { isAxiosError } from 'axios';
 import {
@@ -48,23 +51,16 @@ import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { useAuthContext } from '@/context/AuthContext';
 import {
   useAssetsSearch,
-  useAssets,
+  useAssetTotals,
   useAsset,
   useCreateAsset,
   useUpdateAsset,
   useDeleteAsset,
 } from '@/hooks/useAssets';
 import { useUpdateAllAssetPrices } from '@/hooks/useMarketData';
-import {
-  calculatePortfolioMetrics,
-  getTopPerformers,
-  formatPercentage,
-  getGainLossColor,
-} from '@/utils/portfolio';
-import { computeAssetSummary } from '@/utils/asset-summary';
-import { canRefreshAssetPrice } from '@/utils/asset-symbol';
+import { formatPercentage, getGainLossColor } from '@/utils/portfolio';
 import type { Asset, AssetRequest, AssetType, AssetFilters as Filters } from '@/types/asset';
-import { DEFAULT_PAGE_SIZE, FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination';
 
 const ASSET_TYPE_VALUES = [
   'STOCK',
@@ -143,8 +139,9 @@ export default function AssetsPage() {
     null,
     Boolean(highlightId)
   );
-  const { data: fetchedViewingAsset } = useAsset(viewingAssetId);
+  const detail = useAsset(highlightId ?? viewingAssetId);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   // BUG-ASSETS-20: Escape key closes the filter panel
   useEffect(() => {
@@ -178,6 +175,7 @@ export default function AssetsPage() {
   const isFiltered = !!(
     (filters.ownershipStatus && filters.ownershipStatus !== 'OWNED') ||
     filters.keyword ||
+    filters.accountId ||
     filters.type ||
     filters.currency ||
     filters.symbol ||
@@ -188,26 +186,18 @@ export default function AssetsPage() {
     filters.valueExact !== undefined
   );
 
-  const { data: assetsPage, isLoading, error } = useAssetsSearch(filters);
-  // Fetch all assets (unfiltered) for global totals in summary cards
-  const { data: allAssetsPage } = useAssetsSearch(
-    {
-      page: 0,
-      size: FETCH_ALL_PAGE_SIZE,
-      group: filters.group,
-      sort: 'name,asc',
-    },
-    true
-  );
-  const { data: matchingAssetsPage } = useAssetsSearch(
-    { ...filters, page: 0, size: FETCH_ALL_PAGE_SIZE },
-    true,
-    isFiltered
-  );
-  // Also use the flat assets list for portfolio metrics
-  const { data: allAssetsList } = useAssets();
-  const viewingAsset =
-    allAssetsList?.find(asset => asset.id === viewingAssetId) ?? fetchedViewingAsset;
+  const listQuery = useAssetsSearch(filters);
+  const { data: assetsPage, isLoading, error } = listQuery;
+  const totalsQuery = useAssetTotals({ group: filters.group });
+  const matchingQuery = useAssetTotals(filters, isFiltered);
+  const globalSummary = totalsQuery.data;
+  const filteredSummary = isFiltered ? matchingQuery.data : globalSummary;
+  const reads = listQueries(listQuery, totalsQuery, isFiltered && matchingQuery);
+  const assets = assetsPage?.content ?? [];
+  const selected =
+    detail.data ?? assets.find(asset => asset.id === (highlightId ?? viewingAssetId));
+  const viewingAsset = selected?.id === viewingAssetId ? selected : undefined;
+  const prices = !totalsQuery.error ? globalSummary?.priceUpdates : undefined;
   const createAsset = useCreateAsset();
   const updateAsset = useUpdateAsset();
   const deleteAsset = useDeleteAsset();
@@ -223,48 +213,23 @@ export default function AssetsPage() {
     setFilters(current => ({ ...current, page: Math.max(0, assetsPage.totalPages - 1) }));
   }
 
-  const assets = assetsPage?.content || [];
-  const allAssets = allAssetsPage?.content || [];
-  const matchingAssets = matchingAssetsPage?.content || [];
-
-  const refreshableAssets = allAssetsList?.filter(canRefreshAssetPrice) ?? [];
-
-  const globalSummary = useMemo(
-    () => computeAssetSummary(allAssets, baseCurrency),
-    [allAssets, baseCurrency]
-  );
-  const filteredSummary = useMemo(
-    () => computeAssetSummary(matchingAssets, baseCurrency),
-    [matchingAssets, baseCurrency]
-  );
-
   const {
     convert: convertNumber,
     convertExact: convert = convertNumber,
     secondaryCurrency: secCurrency,
     secondaryExchangeRate,
-  } = useSecondaryConversion(globalSummary.currency);
-
-  // Portfolio metrics from the flat all-assets list
-  const metrics = useMemo(
-    () => (allAssets.length ? calculatePortfolioMetrics(allAssets) : null),
-    [allAssets]
-  );
-
-  // Best performer — use filtered assets when filters are active, otherwise global
-  const { best } = useMemo(() => {
-    const sourceList = isFiltered ? matchingAssets : allAssets;
-    return sourceList.length > 0 ? getTopPerformers(sourceList) : { best: [] };
-  }, [isFiltered, matchingAssets, allAssets]);
+  } = useSecondaryConversion(globalSummary?.currency ?? baseCurrency);
 
   const handleRefreshPrices = async () => {
-    if (refreshableAssets.length === 0) return;
+    if (!prices?.count || isRefreshing) return;
     setIsRefreshing(true);
+    setRefreshError(null);
     try {
-      const assetIds = refreshableAssets.map(a => a.id);
-      await updateAllPrices.mutateAsync(assetIds);
-    } catch (err) {
-      console.error('Failed to refresh prices:', err);
+      const result = await updateAllPrices.mutateAsync(prices.count);
+      if (result.failed > 0)
+        setRefreshError(t('pricesIncomplete', { updated: result.updated, count: prices.count }));
+    } catch {
+      setRefreshError(t('pricesFailed'));
     } finally {
       setIsRefreshing(false);
     }
@@ -308,9 +273,8 @@ export default function AssetsPage() {
   };
 
   useEffect(() => {
-    if (!highlightId || !allAssetsList) return;
-    const asset = allAssetsList.find(item => item.id === highlightId);
-    if (!asset) return;
+    if (!highlightId || selected?.id !== highlightId) return;
+    const asset = selected;
     if (asset.type === 'REAL_ESTATE') navigate(`/real-estate?asset=${asset.id}`, { replace: true });
     else {
       setViewingAssetId(asset.id);
@@ -318,7 +282,7 @@ export default function AssetsPage() {
       next.delete('highlight');
       setSearchParams(next, { replace: true });
     }
-  }, [highlightId, allAssetsList, navigate, searchParams, setSearchParams, setViewingAssetId]);
+  }, [highlightId, selected, navigate, searchParams, setSearchParams, setViewingAssetId]);
 
   const handleDelete = async (assetId: number) => {
     await deleteAsset.mutateAsync(assetId);
@@ -349,17 +313,6 @@ export default function AssetsPage() {
     setEditingAsset(null);
   };
 
-  if (error) {
-    return (
-      <div className="xl:p-8">
-        <PageHeader title={t('title')} />
-        <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-          {t('loadError')}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <BulkSelection
       resource="assets"
@@ -373,47 +326,47 @@ export default function AssetsPage() {
           ),
         }))}
       scopeKey={JSON.stringify(filters)}
-      className="xl:p-8"
+      className="@min-[60rem]/workspace:p-8"
     >
       {/* Header */}
       <div className="flex flex-col gap-4 mb-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <PageHeader
-            title={t(filters.group === 'PHYSICAL' ? 'groups.PHYSICAL' : 'title')}
-            description={t(filters.group === 'PHYSICAL' ? 'physicalDescription' : 'description')}
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            {filters.group !== 'PHYSICAL' && (
-              <>
-                {/* Refresh Prices button */}
+        <PageHeader
+          className="mb-0"
+          title={t(filters.group === 'PHYSICAL' ? 'groups.PHYSICAL' : 'title')}
+          description={t(filters.group === 'PHYSICAL' ? 'physicalDescription' : 'description')}
+          actions={
+            <>
+              {filters.group !== 'PHYSICAL' && (
                 <Button
                   variant="secondary"
                   onClick={handleRefreshPrices}
-                  disabled={isRefreshing || refreshableAssets.length === 0}
+                  disabled={isRefreshing || !prices?.count}
                 >
                   <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
                   {isRefreshing ? t('refreshing') : t('refreshPrices')}
                 </Button>
-              </>
-            )}
-            {/* Filter Toggle Button */}
-            <FilterToggle
-              label={t('filters')}
-              expanded={showFilters}
-              active={getAssetFilterCounts(filters).activeCount > 0}
-              panelId="asset-filters"
-              onToggle={() => setShowFilters(!showFilters)}
-            />
-            <Button variant="primary" onClick={handleCreate}>
-              <Plus className="h-4 w-4 mr-2" />
-              {t('addAsset')}
-            </Button>
-          </div>
-        </div>
+              )}
+              <FilterToggle
+                label={t('filters')}
+                expanded={showFilters}
+                active={getAssetFilterCounts(filters).activeCount > 0}
+                panelId="asset-filters"
+                onToggle={() => setShowFilters(!showFilters)}
+              />
+              <Button variant="primary" onClick={handleCreate}>
+                <Plus className="h-4 w-4 mr-2" />
+                {t('addAsset')}
+              </Button>
+            </>
+          }
+        />
 
         {/* Stale price indicator */}
         {filters.group !== 'PHYSICAL' && (
-          <BatchUpdateIndicator assets={refreshableAssets} size="md" />
+          <>
+            <BatchUpdateIndicator updates={prices} size="md" />
+            {refreshError && <Alert variant="error">{refreshError}</Alert>}
+          </>
         )}
       </div>
 
@@ -442,7 +395,14 @@ export default function AssetsPage() {
         </div>
       )}
 
-      {globalSummary.missingCurrencies.length > 0 && (
+      {detail.error && (
+        <QueryError
+          message={t('loadError')}
+          onRetry={detail.refetch}
+          retrying={detail.isFetching}
+        />
+      )}
+      {reads.totalsReady && globalSummary && globalSummary.missingCurrencies.length > 0 && (
         <p
           role="status"
           className="mb-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm"
@@ -454,9 +414,16 @@ export default function AssetsPage() {
         </p>
       )}
       {/* Summary Cards — Portfolio-style */}
-      {!isLoading && allAssets.length > 0 && (
+      {!error && reads.totalsFailed && (
+        <QueryError
+          message={t('common:totalsUnavailable')}
+          onRetry={reads.retry}
+          retrying={reads.retrying}
+        />
+      )}
+      {reads.totalsReady && globalSummary && filteredSummary && globalSummary.count > 0 && (
         <div
-          className={`grid grid-cols-1 md:grid-cols-2 ${filters.group === 'PHYSICAL' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4 mb-6`}
+          className={`grid grid-cols-1 @lg/workspace:grid-cols-2 ${filters.group === 'PHYSICAL' ? '@3xl/workspace:grid-cols-3' : '@min-[60rem]/workspace:grid-cols-4'} gap-4 mb-6`}
         >
           {/* Total Portfolio Value */}
           <div
@@ -490,7 +457,7 @@ export default function AssetsPage() {
               className="text-2xl font-bold text-foreground"
             />
             <p className="plate-label mt-1">
-              {t('assetCount', { count: metrics?.assetCount ?? allAssets.length })}
+              {t('assetCount', { count: globalSummary.assetCount })}
             </p>
             {isFiltered && (
               <p className="text-xs font-mono text-text-tertiary mt-1">
@@ -589,7 +556,7 @@ export default function AssetsPage() {
             ) : (
               <p className="text-2xl text-text-muted">{t('notApplicable')}</p>
             )}
-            <p className={`text-xs mt-1 ${getGainLossColor(globalSummary.gainPct)}`}>
+            <p className={`text-xs mt-1 ${getGainLossColor(globalSummary.gainPct ?? null)}`}>
               {globalSummary.gainPct == null
                 ? t('notApplicable')
                 : formatPercentage(globalSummary.gainPct)}
@@ -627,13 +594,13 @@ export default function AssetsPage() {
                     <TrendingUp className="h-4 w-4 text-success" />
                   </span>
                 </div>
-                {best.length > 0 ? (
+                {filteredSummary.bestName && filteredSummary.bestGainPercentage != null ? (
                   <>
                     <p className="text-lg font-bold text-foreground truncate">
-                      {best[0].asset.name}
+                      {filteredSummary.bestName}
                     </p>
-                    <PrivateAmount inline className="text-sm text-green-500">
-                      {formatPercentage(best[0].gainPercentage * 100)}
+                    <PrivateAmount inline className="text-sm text-success">
+                      {formatPercentage(filteredSummary.bestGainPercentage * 100)}
                     </PrivateAmount>
                   </>
                 ) : (
@@ -647,6 +614,9 @@ export default function AssetsPage() {
 
       <BulkToolbar />
 
+      {error && (
+        <QueryError message={t('loadError')} onRetry={reads.retry} retrying={reads.retrying} />
+      )}
       {/* Loading State */}
       {isLoading && (
         <div className="space-y-4">
@@ -657,17 +627,17 @@ export default function AssetsPage() {
       )}
 
       {/* Empty State */}
-      {!isLoading && assets && assets.length === 0 && (
+      {!error && !isLoading && assets && assets.length === 0 && (
         <EmptyState
           title={t('empty.noResults')}
           description={
-            isFiltered || allAssets.length > 0 ? t('empty.noMatch') : t('empty.noAssets')
+            isFiltered || !!globalSummary?.count ? t('empty.noMatch') : t('empty.noAssets')
           }
         />
       )}
 
       {/* Assets List */}
-      {!isLoading && assets && assets.length > 0 && (
+      {!error && !isLoading && assets && assets.length > 0 && (
         <>
           <AssetList
             assets={assets}
@@ -703,7 +673,7 @@ export default function AssetsPage() {
       {viewingAsset && (
         <AssetDetailModal
           key={viewingAsset.id}
-          asset={allAssetsList?.find(asset => asset.id === viewingAsset.id) ?? viewingAsset}
+          asset={viewingAsset}
           onClose={() => setViewingAssetId(null)}
           onEdit={handleEdit}
           onDelete={handleDelete}

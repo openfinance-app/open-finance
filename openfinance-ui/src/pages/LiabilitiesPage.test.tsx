@@ -75,7 +75,11 @@ vi.mock('@/hooks/useLiabilities', () => ({
     isPending: false,
   }),
   useAmortizationSchedule: () => ({ data: null, isLoading: false }),
-  useLiabilityTotals: () => ({ data: null, isLoading: false }),
+  useLiabilityTotals: () => ({
+    data: { count: mockPagedResponse?.totalElements ?? 0 },
+    isLoading: mockIsLoading,
+    error: mockError,
+  }),
   useLiabilityBreakdown: () => ({ data: null, isLoading: false }),
   useLiabilityTransactions: () => ({ data: [], isLoading: false }),
   getLiabilityTypeName: (type: string) => type,

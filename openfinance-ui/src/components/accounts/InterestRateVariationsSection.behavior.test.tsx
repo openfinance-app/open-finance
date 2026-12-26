@@ -122,10 +122,19 @@ describe('Interest history boundaries', () => {
   it.each([false, true])(
     'requires confirmation before deleting a saved rate: accepted=%s',
     async accepted => {
-      vi.spyOn(window, 'confirm').mockReturnValue(accepted);
       renderSection();
       await chooseRecordAction('Delete rate');
-      if (accepted) expect(state.remove).toHaveBeenCalledWith({ accountId: 12, variationId: 7 });
+      expect(state.remove).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: accepted ? 'Delete' : 'Cancel',
+        })
+      );
+      if (accepted)
+        expect(state.remove).toHaveBeenCalledWith(
+          { accountId: 12, variationId: 7 },
+          expect.any(Object)
+        );
       else expect(state.remove).not.toHaveBeenCalled();
     }
   );

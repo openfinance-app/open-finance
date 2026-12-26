@@ -38,6 +38,18 @@ describe('ChatInput', () => {
       expect(defaultProps.onSubmit).toHaveBeenCalledTimes(calls);
     }
   );
+  it('keeps focus while waiting for an answer and does not send during text composition', () => {
+    const { rerender } = render(<ChatInput {...defaultProps} value="hello" />);
+    const input = screen.getByRole('textbox');
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+    rerender(<ChatInput {...defaultProps} value="" isLoading />);
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('readonly');
+    rerender(<ChatInput {...defaultProps} value="" />);
+    expect(input).toHaveFocus();
+    expect(input).not.toHaveAttribute('readonly');
+  });
   it('sends by button and relinquishes focus without changing the draft', () => {
     render(<ChatInput {...defaultProps} value="hello" />);
     expect(screen.getByRole('textbox')).toHaveFocus();

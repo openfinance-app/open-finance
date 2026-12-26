@@ -1,3 +1,4 @@
+import { MonetaryChart } from '@/components/ui/MonetaryChart';
 import { useReportingCalendar } from '@/hooks/useReportingCalendar';
 import { decimalValue, decimalField } from '@/utils/exact-decimal';
 import { formatDecimal } from '@/utils/format';
@@ -282,6 +283,9 @@ function CalculatorInputForm({
             placeholder="7"
           />
           <Slider
+            aria-label={t('financialFreedom.calculator.fields.expectedReturn.label')}
+            aria-describedby="expectedReturn-help"
+            aria-valuetext={`${formatDecimal(input.expectedAnnualReturn, 1)}%`}
             value={[input.expectedAnnualReturn]}
             onValueChange={([value]) => onChange('expectedAnnualReturn', value)}
             min={-10}
@@ -336,6 +340,9 @@ function CalculatorInputForm({
             placeholder="4"
           />
           <Slider
+            aria-label={t('financialFreedom.calculator.fields.withdrawalRate.label')}
+            aria-describedby="withdrawalRate-help"
+            aria-valuetext={`${formatDecimal(input.withdrawalRate ?? 4, 1)}%`}
             value={[input.withdrawalRate ?? 4]}
             onValueChange={([value]) => onChange('withdrawalRate', value)}
             min={2}
@@ -438,12 +445,12 @@ function FreedomResults({
               </p>
               <p className="text-5xl font-bold text-primary">{timeToFreedomDisplay}</p>
               {result.isAchievable ? (
-                <div className="flex items-center justify-center gap-2 mt-2 text-green-600">
+                <div className="flex items-center justify-center gap-2 mt-2 text-success">
                   <CheckCircle className="h-4 w-4" />
                   <span className="text-sm">{t('financialFreedom.results.achievable')}</span>
                 </div>
               ) : (
-                <div className="flex items-center justify-center gap-2 mt-2 text-amber-600">
+                <div className="flex items-center justify-center gap-2 mt-2 text-warning">
                   <AlertCircle className="h-4 w-4" />
                   <span className="text-sm">{t('financialFreedom.results.notAchievable')}</span>
                 </div>
@@ -461,7 +468,7 @@ function FreedomResults({
                 </p>
                 {longevityResult.isInfinite ? (
                   <>
-                    <p className="text-5xl font-bold text-green-600">
+                    <p className="text-5xl font-bold text-success">
                       {t('financialFreedom.results.forever')}
                     </p>
                     <p className="text-sm text-muted-foreground mt-2">
@@ -510,26 +517,29 @@ function FreedomResults({
         )}
       </div>
 
-      {/* Progress Chart */}
-      {result.yearlyProjections.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">{t('financialFreedom.results.pathToFreedom')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ProgressChart
-              data={result.yearlyProjections}
-              currentSavings={decimalValue(result, 'currentProgress') ?? result.currentProgress}
-              targetAmount={
-                decimalValue(result, 'targetSavingsAmount') ?? result.targetSavingsAmount
-              }
-              currency={currency}
-              yearsToFreedom={result.isAchievable ? yearsToFreedom : undefined}
-            />
-          </CardContent>
-        </Card>
-      )}
-
+      <MonetaryChart>
+        {/* Progress Chart */}
+        {result.yearlyProjections.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">
+                {t('financialFreedom.results.pathToFreedom')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ProgressChart
+                data={result.yearlyProjections}
+                currentSavings={decimalValue(result, 'currentProgress') ?? result.currentProgress}
+                targetAmount={
+                  decimalValue(result, 'targetSavingsAmount') ?? result.targetSavingsAmount
+                }
+                currency={currency}
+                yearsToFreedom={result.isAchievable ? yearsToFreedom : undefined}
+              />
+            </CardContent>
+          </Card>
+        )}
+      </MonetaryChart>
       {/* Timeline Projection Table */}
       {result.yearlyProjections.length > 0 && (
         <Card>

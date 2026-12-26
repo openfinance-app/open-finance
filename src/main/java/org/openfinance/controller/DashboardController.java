@@ -319,13 +319,6 @@ public class DashboardController {
             cashFlow = dashboardService.getCashFlow(userId, period);
         }
 
-        log.debug(
-                "Cash flow for user {}: income={}, expenses={}, net={}",
-                userId,
-                cashFlow.get("income"),
-                cashFlow.get("expenses"),
-                cashFlow.get("netCashFlow"));
-
         return ResponseEntity.ok(
                 new org.openfinance.dto.CashFlowResponse(
                         cashFlow.get("income"),

@@ -25,6 +25,7 @@ import org.openfinance.dto.LiabilitySearchCriteria;
 import org.openfinance.dto.LiabilityTrancheRequest;
 import org.openfinance.dto.LiabilityTrancheResponse;
 import org.openfinance.dto.MetadataUpdateRequest;
+import org.openfinance.dto.PortfolioTotals;
 import org.openfinance.dto.RepaymentPreviewResponse;
 import org.openfinance.dto.TransactionRequest;
 import org.openfinance.entity.Account;
@@ -841,13 +842,6 @@ public class LiabilityService {
         if (pageable == null) {
             throw new IllegalArgumentException("Pageable cannot be null");
         }
-        log.debug(
-                "Retrieving liabilities for user {} with filters: type={}, search={}, page={}, size={}",
-                userId,
-                type,
-                search,
-                pageable.getPageNumber(),
-                pageable.getPageSize());
 
         boolean hasSearch = search != null && !search.isBlank();
         boolean sortOnEncrypted =
@@ -906,6 +900,8 @@ public class LiabilityService {
                                                     criteria.getBalanceExact()))
                             .collect(Collectors.toList());
 
+            if (pageable.isUnpaged()) return new PageImpl<>(responses);
+
             // Sort in memory
             Sort sort = pageable.getSort();
             if (sort.isSorted()) {
@@ -952,6 +948,20 @@ public class LiabilityService {
                 userId);
 
         return liabilitiesPage.map(liability -> toResponseWithDecryption(liability));
+    }
+
+    @Transactional(readOnly = true)
+    public PortfolioTotals.Liabilities totals(
+            Long userId,
+            LiabilityType type,
+            String search,
+            boolean searchRegex,
+            LiabilitySearchCriteria criteria) {
+        return PortfolioTotalsCalculator.liabilities(
+                getLiabilitiesWithFilters(
+                                userId, type, search, searchRegex, criteria, Pageable.unpaged())
+                        .getContent(),
+                defaultCurrencyProvider.resolveForUser(userId));
     }
 
     /**
@@ -1048,7 +1058,6 @@ public class LiabilityService {
                                                                 liability.getCurrentBalance()),
                                                 BigDecimal::add)));
 
-        log.info("Total liabilities for user {}: {}", userId, totalsByCurrency);
         return totalsByCurrency;
     }
 
@@ -1168,11 +1177,7 @@ public class LiabilityService {
                 monthlyInterest(inputs.balance(), inputs.annualPercentage(), inputs.moneyScale());
         if (!window.activeOn(firstPaymentDate)
                 && inputs.minimumPayment().compareTo(firstMonthInterest) <= 0) {
-            log.warn(
-                    "Cannot calculate amortization schedule: minimum payment ({}) does not cover"
-                            + " first month interest ({})",
-                    inputs.minimumPayment(),
-                    firstMonthInterest);
+            log.warn("Cannot calculate a schedule because payments do not cover interest");
             return new ArrayList<>();
         }
         return generateScheduleRows(liability, inputs, monthlyInsurance, window, firstPaymentDate);
@@ -1344,13 +1349,7 @@ public class LiabilityService {
                                         org.openfinance.util.MoneyPrecision.scale(
                                                 liability.getCurrency()),
                                         RoundingMode.HALF_UP);
-                log.info(
-                        "Calculated missing minimum payment for liability {}: {} over {} total"
-                                + " months using principal {}",
-                        liabilityId,
-                        minimumPayment,
-                        totalMonths,
-                        principal);
+                log.debug("Calculated missing minimum payment for liability {}", liabilityId);
                 return minimumPayment;
             } catch (ArithmeticException e) {
                 log.warn("Error calculating minimum payment: {}", e.getMessage());
@@ -1405,11 +1404,8 @@ public class LiabilityService {
 
                 if (principalPortion.compareTo(BigDecimal.ZERO) <= 0) {
                     log.warn(
-                            "Stopping amortization schedule at payment {}: minimum payment ({})"
-                                    + " does not cover interest ({})",
-                            paymentNumber,
-                            inputs.minimumPayment(),
-                            interestPortion);
+                            "Stopping schedule at payment {} because it does not cover interest",
+                            paymentNumber);
                     break;
                 }
 
@@ -1483,7 +1479,6 @@ public class LiabilityService {
                         .map(AmortizationScheduleEntry::getInterestPortion)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        log.info("Total interest for liability {}: {}", liabilityId, totalInterest);
         return totalInterest;
     }
 
@@ -1587,13 +1582,6 @@ public class LiabilityService {
         // --- Linked transactions summary (Requirement REQ-LIA-4) ---
         int linkedTransactionCount = payments.count();
         BigDecimal linkedTransactionsTotalAmount = payments.amount();
-
-        log.info(
-                "Liability breakdown computed for liability {}: principalPaid={}, projectedInterest={}, linkedTxCount={}",
-                liabilityId,
-                principalPaid,
-                projectedInterest,
-                linkedTransactionCount);
 
         return LiabilityBreakdownResponse.builder()
                 .liabilityId(liabilityId)
@@ -1887,12 +1875,7 @@ public class LiabilityService {
         String finalBalance = liability.getCurrentBalance();
 
         // Financing changes debt, never the independently recorded valuation.
-        log.info(
-                "Direct disbursement of {} applied to liability {} for asset {}: balance {}",
-                request.getAmount(),
-                liability.getId(),
-                assetId,
-                finalBalance);
+        log.info("Applied disbursement to liability {} for asset {}", liability.getId(), assetId);
     }
 
     private Long directFundingAsset(Long userId, DisbursementRequest request, String currency) {
@@ -2010,12 +1993,7 @@ public class LiabilityService {
                         .currency(liability.getCurrency())
                         .build();
         LiabilityTranche saved = liabilityTrancheRepository.save(tranche);
-        log.info(
-                "Created tranche T{} ({}) on liability {} for user {}",
-                saved.getTrancheNo(),
-                saved.getPlannedAmount(),
-                liabilityId,
-                userId);
+        log.info("Created tranche {} for liability {}", saved.getTrancheNo(), liabilityId);
         return toTrancheResponse(saved);
     }
 
@@ -2286,13 +2264,6 @@ public class LiabilityService {
     @Transactional(readOnly = true)
     public RepaymentPreviewResponse getRepaymentPreview(
             Long userId, Long liabilityId, BigDecimal total, LocalDate date, String inputCurrency) {
-        log.debug(
-                "Previewing repayment for liability {}: userId={}, total={}, date={}, inputCurrency={}",
-                liabilityId,
-                userId,
-                total,
-                date,
-                inputCurrency);
 
         Liability liability =
                 liabilityRepository
@@ -2329,13 +2300,7 @@ public class LiabilityService {
                 throw InvalidTransactionException.exchangeRateUnavailable(
                         inputCurrency.toUpperCase(), liability.getCurrency());
             }
-            log.debug(
-                    "FX repayment preview: converted {} {} to {} {} for liability {}",
-                    total,
-                    inputCurrency,
-                    effectiveTotal,
-                    liability.getCurrency(),
-                    liabilityId);
+            log.debug("Converted payment for liability {}", liabilityId);
         }
 
         BigDecimal balance = netWorthService.getLiabilityBalanceAt(liability, date);

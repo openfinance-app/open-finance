@@ -24,7 +24,7 @@ describe('Institution selection and clearing', () => {
     Element.prototype.releasePointerCapture = vi.fn();
   });
   it.each([
-    ['1', 'Alpine Bank', '(CH)', '/alpine.png'],
+    ['1', 'Alpine Bank', '(Switzerland)', '/alpine.png'],
     ['2', 'French Bank', '(France)', undefined],
     ['3', 'Local Credit', undefined, undefined],
   ])(
@@ -56,13 +56,15 @@ describe('Institution selection and clearing', () => {
     const changed = vi.fn();
     renderWithProviders(<InstitutionSelector onValueChange={changed} />);
     await userEvent.click(screen.getByRole('combobox'));
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '  frbank  ' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /search/i }), {
+      target: { value: '  frbank  ' },
+    });
     expect(screen.queryByRole('option', { name: /Alpine/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('option', { name: /French Bank/ }));
     expect(changed).toHaveBeenCalledWith('2');
     await userEvent.click(screen.getByRole('combobox'));
-    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: /search/i })).toHaveValue('');
     expect(screen.getByRole('option', { name: /Alpine/ })).toBeVisible();
-    expect(within(screen.getByRole('listbox')).getByText('OTHER')).toBeVisible();
+    expect(within(screen.getByRole('listbox')).getByText('Other')).toBeVisible();
   });
 });

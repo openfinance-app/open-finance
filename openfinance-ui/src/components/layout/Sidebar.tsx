@@ -1,3 +1,4 @@
+import { Dialog, DialogTrigger, DialogContent, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router';
@@ -18,7 +19,6 @@ import {
   ChevronRight,
   ChevronDown,
   Menu,
-  X,
   Upload,
   Calendar,
   Target,
@@ -103,71 +103,9 @@ const BASE_NAV_ITEMS: NavItem[] = [
  */
 export function Sidebar() {
   const { isCollapsed, toggleCollapsed } = useSidebar();
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
   const showDrawer = !useIsDesktop();
-  const { t } = useTranslation('navigation');
-
   const sidebarWidth = isCollapsed ? 'w-[72px]' : 'w-[240px]';
-
-  // Lock body scroll when mobile sidebar is open
-  useEffect(() => {
-    if (showDrawer && isMobileOpen) {
-      // Save original overflow style
-      const originalOverflow = document.body.style.overflow;
-
-      // Lock scroll
-      document.body.style.overflow = 'hidden';
-
-      // Restore original overflow when sidebar closes or component unmounts
-      return () => {
-        document.body.style.overflow = originalOverflow;
-      };
-    }
-  }, [showDrawer, isMobileOpen]);
-
-  // Mobile overlay
-  if (showDrawer) {
-    return (
-      <>
-        {/* Mobile menu button */}
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={() => setIsMobileOpen(true)}
-          className="fixed top-2.5 left-4 z-40 bg-surface hover:bg-surface-elevated md:size-11 lg:hidden"
-          aria-label={t('openMenu')}
-        >
-          <Menu size={20} className="text-text-primary" />
-        </Button>
-
-        {/* Mobile overlay backdrop */}
-        {isMobileOpen && (
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40"
-            onClick={() => setIsMobileOpen(false)}
-          />
-        )}
-
-        {/* Mobile sidebar */}
-        <aside
-          inert={!isMobileOpen}
-          className={cn(
-            'fixed top-0 left-0 bottom-0 z-50',
-            'w-[240px] bg-background border-r border-border',
-            'transform transition-transform duration-200',
-            isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-          )}
-        >
-          <SidebarContent
-            isCollapsed={false}
-            onClose={() => setIsMobileOpen(false)}
-            showCloseButton
-          />
-        </aside>
-      </>
-    );
-  }
+  if (showDrawer) return <MobileSidebar />;
 
   // Desktop sidebar
   return (
@@ -184,11 +122,49 @@ export function Sidebar() {
   );
 }
 
+function MobileSidebar() {
+  const { t } = useTranslation('navigation');
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="fixed top-[10px] left-[12px] sm:left-4 z-40 bg-surface hover:bg-surface-elevated size-[44px] md:size-[44px] lg:hidden"
+          aria-label={t('openMenu')}
+        >
+          <Menu size={20} className="text-text-primary" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        placement="left"
+        closeLabel={t('closeMenu')}
+        onOpenAutoFocus={event => {
+          const menu = event.target as HTMLElement;
+          const link =
+            menu.querySelector<HTMLElement>('a[aria-current="page"]') ??
+            menu.querySelector<HTMLElement>('nav a');
+          if (link) {
+            event.preventDefault();
+            link.focus();
+          }
+        }}
+      >
+        <DialogTitle className="sr-only">{t('mainMenu')}</DialogTitle>
+        <aside className="h-full">
+          <SidebarContent isCollapsed={false} onClose={() => setOpen(false)} />
+        </aside>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 interface SidebarContentProps {
   isCollapsed: boolean;
   onToggle?: () => void;
   onClose?: () => void;
-  showCloseButton?: boolean;
 }
 
 function activeGroup(item: NavItem, pathname: string) {
@@ -198,7 +174,7 @@ function activeGroup(item: NavItem, pathname: string) {
   );
 }
 
-function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: SidebarContentProps) {
+function SidebarContent({ isCollapsed, onToggle, onClose }: SidebarContentProps) {
   const { t } = useTranslation('navigation');
   const { pathname } = useLocation();
 
@@ -249,7 +225,8 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
     const hasChildren = Boolean(item.children?.length);
     const label = t(item.labelKey);
     const baseClasses = cn(
-      'flex items-center gap-3 px-3 rounded-lg',
+      'flex items-center gap-[12px] px-[12px] rounded-lg',
+      hasChildren && !isCollapsed && 'pr-[44px]',
       'text-text-secondary hover:text-text-primary',
       'hover:bg-surface transition-all duration-150',
       'relative group',
@@ -258,7 +235,10 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
       isSubItem ? 'py-2' : 'py-3'
     );
 
-    const labelClasses = cn('text-sm font-medium', isSubItem && 'text-xs');
+    const labelClasses = cn(
+      'min-w-0 text-sm font-medium [overflow-wrap:anywhere]',
+      isSubItem && 'text-xs'
+    );
 
     const content = (
       <>
@@ -308,7 +288,7 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
         <button
           type="button"
           onClick={() => toggleExpanded(item.labelKey)}
-          className="absolute right-0 top-1/2 -translate-y-1/2 size-11 grid place-items-center rounded-lg hover:bg-surface-elevated text-text-secondary"
+          className="absolute right-0 top-1/2 -translate-y-1/2 size-[44px] grid place-items-center rounded-lg hover:bg-surface-elevated text-text-secondary"
           aria-expanded={!!expandedItems[item.labelKey]}
           aria-label={t(expandedItems[item.labelKey] ? 'collapseItem' : 'expandItem', {
             item: label,
@@ -340,7 +320,7 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
         <div key={item.labelKey} className="space-y-1">
           {renderNavItem(item, isSubItem)}
           {hasChildren && isExpanded && (
-            <div className="ml-4 pl-2 border-l border-border/50 space-y-1">
+            <div className="ml-[16px] pl-[8px] border-l border-border/50 space-y-1">
               {renderNavItems(item.children || [], true)}
             </div>
           )}
@@ -349,29 +329,18 @@ function SidebarContent({ isCollapsed, onToggle, onClose, showCloseButton }: Sid
     });
 
   return (
-    <div className="flex flex-col h-full py-6">
-      {/* Logo */}
-      <div className="flex items-center justify-between px-6 mb-8">
-        <AppLogo showText={!isCollapsed} className={isCollapsed ? 'mx-auto' : ''} />
-
-        {/* Close button (mobile) */}
-        {showCloseButton && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            className="md:size-11"
-            aria-label={t('closeMenu')}
-          >
-            <X size={20} className="text-text-secondary" />
-          </Button>
+    <div className={cn('flex flex-col h-full', onClose ? 'pb-[12px]' : 'py-[24px]')}>
+      <div
+        className={cn(
+          'flex shrink-0 items-center',
+          onClose ? 'min-h-[64px] pl-[16px] pr-[56px] mb-[12px]' : 'px-[24px] mb-[32px]',
+          isCollapsed && 'px-[12px]'
         )}
+      >
+        <AppLogo showText={!isCollapsed} className={isCollapsed ? 'mx-auto' : 'gap-[10px]'} />
       </div>
-
-      {/* Navigation */}
       <TooltipProvider delayDuration={150}>
-        <nav className="flex-1 px-3 space-y-1 scrollbar-hide overflow-y-auto min-h-0">
+        <nav className="flex-1 px-[12px] space-y-1 scrollbar-hide overflow-y-auto min-h-0">
           {renderNavItems(navItems)}
         </nav>
       </TooltipProvider>

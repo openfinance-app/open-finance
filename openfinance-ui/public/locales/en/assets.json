@@ -1,4 +1,10 @@
 {
+  "noAllocation": "No allocation data available",
+  "allocationValue": "Value: {{value}}",
+  "allocationShare": "Percentage: {{value}}",
+  "allocationAssets": "Assets: {{value}}",
+  "pricesIncomplete": "Updated {{updated}} of {{count}} prices. The remaining assets kept their previous prices. Try refreshing again.",
+  "pricesFailed": "Couldn’t refresh prices. Try again.",
   "title": "Assets",
   "description": "Track your investments, belongings and properties",
   "addAsset": "Add Asset",

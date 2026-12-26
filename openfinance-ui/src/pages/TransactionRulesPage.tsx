@@ -1,3 +1,5 @@
+import { useRecordAction } from '@/hooks/useRecordAction';
+import { QueryError } from '@/components/ui/QueryError';
 import { BulkSelection, BulkToolbar } from '@/components/bulk/BulkSelection';
 /**
  * TransactionRulesPage
@@ -38,7 +40,7 @@ export default function TransactionRulesPage() {
   // ---------------------------------------------------------------------------
   // Remote state
   // ---------------------------------------------------------------------------
-  const { data: rules = [], isLoading, error } = useTransactionRules();
+  const { data: rules = [], isLoading, error, refetch, isFetching } = useTransactionRules();
   const createRule = useCreateRule();
   const updateRule = useUpdateRule();
   const deleteRule = useDeleteRule();
@@ -80,7 +82,6 @@ export default function TransactionRulesPage() {
       setIsFormOpen(false);
       setEditingRule(null);
     } catch (err: unknown) {
-      console.error('Failed to save rule:', err);
       const message =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         t('form.errors.saveFailed');
@@ -92,23 +93,12 @@ export default function TransactionRulesPage() {
     setDeletingRule(rule);
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deletingRule) return;
-    try {
-      await deleteRule.mutateAsync(deletingRule.id);
-      setDeletingRule(null);
-    } catch (err) {
-      console.error('Failed to delete rule:', err);
-    }
+  const deletion = useRecordAction(deleteRule, t('common:errors.deleteFailed'));
+  const handleDeleteConfirm = () => {
+    if (deletingRule) void deletion.run(deletingRule.id, () => setDeletingRule(null));
   };
 
-  const handleToggle = async (rule: TransactionRule) => {
-    try {
-      await toggleRule.mutateAsync(rule.id);
-    } catch (err) {
-      console.error('Failed to toggle rule:', err);
-    }
-  };
+  const toggle = useRecordAction(toggleRule, t('toggleError'));
 
   // ---------------------------------------------------------------------------
   // Render
@@ -133,24 +123,26 @@ export default function TransactionRulesPage() {
       />
 
       {/* Stats bar */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-surface rounded-xl p-4 border border-border">
-          <div className="text-2xl font-bold text-text-primary">{rules.length}</div>
-          <div className="text-sm text-text-secondary">{t('summary.totalRules')}</div>
-        </div>
-        <div className="bg-surface rounded-xl p-4 border border-border">
-          <div className="text-2xl font-bold text-green-600">
-            {rules.filter(r => r.isEnabled).length}
+      {!isLoading && !error && (
+        <div className="grid grid-cols-1 @lg/workspace:grid-cols-3 gap-4">
+          <div className="bg-surface rounded-xl p-4 border border-border">
+            <div className="text-2xl font-bold text-text-primary">{rules.length}</div>
+            <div className="text-sm text-text-secondary">{t('summary.totalRules')}</div>
           </div>
-          <div className="text-sm text-text-secondary">{t('summary.activeRules')}</div>
-        </div>
-        <div className="bg-surface rounded-xl p-4 border border-border">
-          <div className="text-2xl font-bold text-text-secondary">
-            {rules.filter(r => !r.isEnabled).length}
+          <div className="bg-surface rounded-xl p-4 border border-border">
+            <div className="text-2xl font-bold text-success">
+              {rules.filter(r => r.isEnabled).length}
+            </div>
+            <div className="text-sm text-text-secondary">{t('summary.activeRules')}</div>
           </div>
-          <div className="text-sm text-text-secondary">{t('summary.inactiveRules')}</div>
+          <div className="bg-surface rounded-xl p-4 border border-border">
+            <div className="text-2xl font-bold text-text-secondary">
+              {rules.filter(r => !r.isEnabled).length}
+            </div>
+            <div className="text-sm text-text-secondary">{t('summary.inactiveRules')}</div>
+          </div>
         </div>
-      </div>
+      )}
 
       <BulkToolbar />
 
@@ -158,15 +150,15 @@ export default function TransactionRulesPage() {
       {isLoading ? (
         <LoadingSkeleton className="h-64" />
       ) : error ? (
-        <div className="bg-surface rounded-xl border border-border p-8 text-center">
-          <p className="text-text-secondary">{t('loadError')}</p>
-        </div>
+        <QueryError message={t('loadError')} onRetry={refetch} retrying={isFetching} />
       ) : (
         <RuleList
           rules={rules}
           onEdit={handleEdit}
           onDelete={handleDeleteRequest}
-          onToggle={handleToggle}
+          onToggle={rule => void toggle.run(rule.id)}
+          pendingId={toggle.pendingId}
+          errorFor={toggle.errorFor}
           onCreateFirst={handleCreate}
           isMutating={isMutating}
         />
@@ -192,12 +184,19 @@ export default function TransactionRulesPage() {
       {/* Delete confirmation */}
       <ConfirmationDialog
         open={!!deletingRule}
-        onOpenChange={open => !open && setDeletingRule(null)}
+        onOpenChange={open => {
+          if (!open) {
+            deletion.clearError();
+            setDeletingRule(null);
+          }
+        }}
+        error={deletion.errorFor(deletingRule?.id)}
         title={t('dialogs.delete.title')}
         reversible
         description={t('dialogs.delete.description', { name: deletingRule?.name })}
         confirmText={t('dialogs.delete.confirmText')}
         onConfirm={handleDeleteConfirm}
+        loading={deleteRule.isPending}
         variant="danger"
       />
     </BulkSelection>

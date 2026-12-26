@@ -19,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
-import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { useTranslation } from 'react-i18next';
 import type {
   InvestmentPropertyInputs,
@@ -33,6 +32,7 @@ export interface PropertySectionProps {
   inputs: InvestmentPropertyInputs;
   errors: ValidationError[];
   onUpdate: (field: keyof InvestmentPropertyInputs, value: string | number) => void;
+  onPriceBlur?: () => void;
   isOpen: boolean;
   onToggle: () => void;
 }
@@ -41,6 +41,7 @@ export const PropertySection: React.FC<PropertySectionProps> = ({
   inputs,
   errors,
   onUpdate,
+  onPriceBlur,
   isOpen,
   onToggle,
 }) => {
@@ -50,6 +51,7 @@ export const PropertySection: React.FC<PropertySectionProps> = ({
   const getFieldError = (field: string) =>
     errors.find(e => e.field === `property.${field}`)?.message;
 
+  const showPriceHelp = inputs.totalPrice === 0 && !getFieldError('totalPrice');
   const furnishingOptions: { value: FurnishingType; label: string; price: number }[] = [
     { value: 'unfurnished', label: t('propertySection.unfurnished'), price: 0 },
     { value: 'basic', label: t('propertySection.basic'), price: 5000 },
@@ -72,16 +74,17 @@ export const PropertySection: React.FC<PropertySectionProps> = ({
             <NumberInput
               calculable
               id="totalPrice"
+              onBlur={onPriceBlur}
+              aria-describedby={showPriceHelp ? 'rental-price-help' : undefined}
+              error={getFieldError('totalPrice')}
               value={String(inputs.totalPrice)}
               onChange={value => onUpdate('totalPrice', parseFloat(value) || 0)}
               min={0}
             />
-            {getFieldError('totalPrice') && (
-              <Alert variant="error" className="py-2">
-                <AlertDescription className="text-xs">
-                  {getFieldError('totalPrice')}
-                </AlertDescription>
-              </Alert>
+            {showPriceHelp && (
+              <p id="rental-price-help" className="text-sm text-text-secondary">
+                {t('rentalPriceHelp')}
+              </p>
             )}
           </div>
 
@@ -120,6 +123,7 @@ export const PropertySection: React.FC<PropertySectionProps> = ({
             <NumberInput
               calculable
               id="furnitureValue"
+              error={getFieldError('furnitureValue')}
               aria-describedby="furnitureValue-help"
               value={String(inputs.furnitureValue)}
               onChange={value => onUpdate('furnitureValue', parseFloat(value) || 0)}

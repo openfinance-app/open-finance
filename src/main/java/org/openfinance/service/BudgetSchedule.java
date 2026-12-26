@@ -7,8 +7,10 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.openfinance.entity.Budget;
 import org.openfinance.entity.BudgetPeriod;
+import org.openfinance.exception.BudgetDataException;
 import org.openfinance.util.ReportingClock;
 
 /** Anchored, inclusive budget periods. Carry never creates another allowance. */
@@ -17,8 +19,27 @@ public final class BudgetSchedule {
 
     public record Window(LocalDate start, LocalDate end, BigDecimal allowance) {}
 
+    /**
+     * The native list can show a missing amount. Neither calculations nor history snapshots can.
+     */
+    static Optional<BigDecimal> readAmount(Budget budget) {
+        String value = budget.getAmount();
+        if (value == null || value.isBlank()) return Optional.empty();
+        try {
+            return Optional.of(new BigDecimal(value));
+        } catch (NumberFormatException ignored) {
+            // The parser exception can contain the stored value.
+            return Optional.empty();
+        }
+    }
+
+    static BigDecimal amount(Budget budget) {
+        return readAmount(budget)
+                .orElseThrow(() -> new BudgetDataException("Budget amount unavailable"));
+    }
+
     public static List<Window> windows(Budget budget) {
-        BigDecimal amount = new BigDecimal(budget.getAmount());
+        BigDecimal amount = amount(budget);
         if (Boolean.FALSE.equals(budget.getRecurring())) {
             return List.of(new Window(budget.getStartDate(), budget.getEndDate(), amount));
         }

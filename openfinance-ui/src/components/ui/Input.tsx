@@ -53,7 +53,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               className="block text-text-primary"
             >
               {label}
-              {required && <span aria-label="required"> *</span>}
+              {required && <span aria-hidden="true"> *</span>}
             </Label>
           </div>
         )}

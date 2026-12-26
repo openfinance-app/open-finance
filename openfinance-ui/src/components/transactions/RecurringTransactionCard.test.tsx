@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { chooseRecordAction } from '@/test/record-actions';
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
@@ -49,6 +50,18 @@ describe('RecurringTransactionCard', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
+  it.each(['{Enter}', ' '])('allows opening the record by title using %s', async key => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    const item = makeRecurring();
+    renderWithProviders(
+      <RecurringTransactionCard recurringTransaction={item} onViewDetail={open} />
+    );
+    const title = screen.getByRole('button', { name: 'Monthly subscription' });
+    title.focus();
+    await user.keyboard(key);
+    expect(open).toHaveBeenCalledExactlyOnceWith(item);
+  });
   it('uses calendar days even late in the day', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 19, 23, 45));

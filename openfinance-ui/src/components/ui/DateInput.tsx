@@ -11,6 +11,7 @@ interface DateInputProps {
   id?: string;
   form?: string;
   required?: boolean;
+  requiredMessage?: string;
   /** Current value as ISO date (yyyy-MM-dd). */
   value?: string;
   /** Called with the ISO date (yyyy-MM-dd) or '' when cleared. */
@@ -23,6 +24,8 @@ interface DateInputProps {
   error?: string;
   className?: string;
   disabled?: boolean;
+  readOnly?: boolean;
+  'aria-describedby'?: string;
 }
 
 /**
@@ -34,6 +37,7 @@ export function DateInput({
   id,
   form,
   required,
+  requiredMessage,
   value,
   onChange,
   onBlur,
@@ -42,6 +46,8 @@ export function DateInput({
   error,
   className,
   disabled,
+  readOnly,
+  'aria-describedby': describedBy,
 }: DateInputProps) {
   const { t } = useTranslation('common');
   const { dateFormat } = useDateFormatter();
@@ -68,7 +74,7 @@ export function DateInput({
   const invalidMessage =
     display.trim() === ''
       ? required
-        ? t('input.required')
+        ? (requiredMessage ?? t('input.required'))
         : undefined
       : !parsed
         ? t('input.invalidDate', { format: dateFormat })
@@ -82,7 +88,7 @@ export function DateInput({
     reveal,
     validationError,
   } = useInputValidation(
-    disabled ? undefined : invalidMessage,
+    disabled || readOnly ? undefined : invalidMessage,
     display !== (value ? formatIsoToDisplay(value, dateFormat) : '')
   );
   const displayedError = validationError || error;
@@ -122,17 +128,20 @@ export function DateInput({
         inputMode="numeric"
         autoComplete="off"
         disabled={disabled}
+        readOnly={readOnly}
         value={display}
         placeholder={dateFormat}
         aria-invalid={displayedError ? 'true' : 'false'}
-        aria-describedby={displayedError ? errorId : undefined}
+        aria-describedby={
+          [describedBy, displayedError ? errorId : undefined].filter(Boolean).join(' ') || undefined
+        }
         onChange={e => {
           setDisplay(e.target.value);
           commit(e.target.value);
         }}
         onBlur={handleBlur}
         className={cn(
-          'flex h-10 w-full rounded-lg border bg-surface py-2 pl-3 pr-10 text-sm text-text-primary',
+          'flex h-11 md:h-10 w-full min-w-0 rounded-lg border bg-surface py-2 pl-3 pr-11 md:pr-10 text-sm text-text-primary',
           'placeholder:text-text-muted',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           'disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-150',
@@ -147,9 +156,9 @@ export function DateInput({
         size="icon"
         type="button"
         onClick={openPicker}
-        disabled={disabled}
+        disabled={disabled || readOnly}
         aria-label={t('dateRange.openPicker')}
-        className="absolute right-0 top-0 size-10 text-text-secondary hover:text-primary"
+        className="absolute right-0 top-0 size-11 md:size-10 text-text-secondary hover:text-primary"
       >
         <CalendarDays className="h-4 w-4" />
       </Button>
@@ -163,13 +172,12 @@ export function DateInput({
         min={min}
         max={max}
         value={value ?? ''}
-        disabled={disabled}
+        disabled={disabled || readOnly}
         onChange={e => {
           setDisplay(formatIsoToDisplay(e.target.value, dateFormat));
-          emittedValue.current = e.target.value;
-          onChange(e.target.value);
+          commit(e.target.value);
         }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-10 w-full opacity-0"
+        className="pointer-events-none absolute inset-x-0 top-0 h-11 md:h-10 w-full opacity-0"
       />
       {displayedError && (
         <p id={errorId} role="alert" className="mt-1 text-sm text-error">

@@ -1,6 +1,7 @@
 /**
  * Hook for fetching transaction tags
  */
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import apiClient from '@/services/apiClient';
 
@@ -23,9 +24,13 @@ export function useTransactionTags() {
   });
 }
 
-/**
- * Fetches popular tags for autocomplete
- */
+/** Search all existing tags, including infrequent tags used only on splits. */
+export function useTagSuggestions(): string[] {
+  const { data } = useTransactionTags();
+  return useMemo(() => data?.map(item => item.tag) ?? [], [data]);
+}
+
+/** Fetches popular tags for autocomplete. */
 export function usePopularTags(limit: number = 20) {
   return useQuery<string[]>({
     queryKey: ['transaction-tags-popular', limit],

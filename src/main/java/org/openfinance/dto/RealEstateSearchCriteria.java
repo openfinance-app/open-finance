@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.openfinance.entity.PropertyType;
+import org.springframework.format.annotation.DateTimeFormat;
 
 /**
  * Data Transfer Object for real estate property search criteria.
@@ -100,6 +101,7 @@ public class RealEstateSearchCriteria {
      *
      * <p>If null, no lower date bound.
      */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate purchaseDateFrom;
 
     /**
@@ -107,6 +109,7 @@ public class RealEstateSearchCriteria {
      *
      * <p>If null, no upper date bound.
      */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate purchaseDateTo;
 
     /**

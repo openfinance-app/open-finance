@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -75,7 +77,6 @@ export function RecordLoanPayment({
     });
   const {
     control,
-    register,
     handleSubmit,
     reset,
     formState: { errors },
@@ -128,18 +129,32 @@ export function RecordLoanPayment({
           <label className="block" htmlFor={`${id}-account`}>
             {t('recordPayment.account')}
           </label>
-          <select
-            id={`${id}-account`}
-            {...register('accountId')}
-            className="h-11 w-full rounded-lg border border-border bg-background p-2 text-base md:h-10 md:text-sm"
-          >
-            <option value="">{t('recordPayment.chooseAccount')}</option>
-            {eligible.map(account => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </select>
+          <Controller
+            name="accountId"
+            control={control}
+            render={({ field }) => (
+              <AccountPicker
+                id={`${id}-account`}
+                accounts={eligible}
+                value={field.value}
+                onValueChange={field.onChange}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                placeholder={t('recordPayment.chooseAccount')}
+                aria-required
+                aria-invalid={!!errors.accountId}
+                aria-describedby={errors.accountId ? `${id}-accountId-error` : undefined}
+                disabled={accounts.isLoading || accounts.isError}
+              />
+            )}
+          />
+          {accounts.isError && (
+            <QueryError
+              message={t('accounts:loadError')}
+              onRetry={accounts.refetch}
+              retrying={accounts.isFetching}
+            />
+          )}
         </div>
         <div>
           <label htmlFor={`${id}-date`} className="mb-1 block text-sm">
@@ -181,7 +196,7 @@ export function RecordLoanPayment({
         ))}
       </fieldset>
       {Object.entries(errors).map(([key, error]) => (
-        <p key={key} role="alert" className="text-sm text-error">
+        <p key={key} id={`${id}-${key}-error`} role="alert" className="text-sm text-error">
           {error.message}
         </p>
       ))}
@@ -223,7 +238,11 @@ export function RecordLoanPayment({
         >
           {t('recordPayment.cancel')}
         </Button>
-        <Button type="submit" isLoading={create.isPending}>
+        <Button
+          type="submit"
+          disabled={accounts.isLoading || accounts.isError}
+          isLoading={create.isPending}
+        >
           {t('recordPayment.confirm')}
         </Button>
       </div>

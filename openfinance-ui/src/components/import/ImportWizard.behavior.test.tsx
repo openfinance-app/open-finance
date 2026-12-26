@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,14 +175,18 @@ describe('Import wizard failures and destination choices', () => {
         { uploadId: 'upload-2', accountId: null, originalFileName: 'savings.qif' },
       ],
     });
-    expect(screen.getByRole('combobox', { name: 'Account for statement.csv' })).toHaveValue('7');
-    expect(screen.getByRole('combobox', { name: 'Account for savings.qif' })).toHaveValue('8');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Account for statement.csv' }), {
-      target: { value: '8' },
-    });
+    expect(screen.getByRole('combobox', { name: 'Account for statement.csv' })).toHaveTextContent(
+      'Checking'
+    );
+    expect(screen.getByRole('combobox', { name: 'Account for savings.qif' })).toHaveTextContent(
+      'Savings'
+    );
+    chooseOption(screen.getByRole('combobox', { name: 'Account for statement.csv' }), /Savings/);
     rendered.rerender(<div />);
     rendered.rerender(<ImportWizard />);
-    expect(screen.getByRole('combobox', { name: 'Account for statement.csv' })).toHaveValue('8');
+    expect(screen.getByRole('combobox', { name: 'Account for statement.csv' })).toHaveTextContent(
+      'Savings'
+    );
     next();
     await screen.findByText('2 review rows');
     expect(state.apply).toHaveBeenCalledExactlyOnceWith({
@@ -253,7 +258,7 @@ describe('Import wizard failures and destination choices', () => {
     async account => {
       mount();
       await upload();
-      fireEvent.change(screen.getByRole('combobox'), { target: { value: account } });
+      chooseOption(screen.getByRole('combobox'), account ? /Savings/ : /Auto-create|Leave blank/i);
       next();
       await screen.findByLabelText('Review rows');
       expect(state.apply).toHaveBeenCalledWith({ sessionId: 42, accountId: account ? 8 : null });
@@ -266,7 +271,7 @@ describe('Import wizard failures and destination choices', () => {
     await upload();
     next();
     await screen.findByText(i18n.t('import:errors.account'));
-    expect(screen.getByRole('combobox')).toHaveValue('7');
+    expect(screen.getByRole('combobox')).toHaveTextContent('Checking');
     next();
     await screen.findByLabelText('Review rows');
     expect(state.apply).toHaveBeenCalledTimes(2);

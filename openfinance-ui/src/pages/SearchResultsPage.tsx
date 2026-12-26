@@ -1,3 +1,4 @@
+import { SearchFailure } from '@/components/search/SearchFailure';
 import { Button } from '@/components/ui/Button';
 import { useViewState } from '@/hooks/useViewState';
 /**
@@ -7,10 +8,10 @@ import { useViewState } from '@/hooks/useViewState';
  *
  * Display search results with advanced filters and result grouping
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Search, ChevronDown, ChevronUp, ExternalLink, AlertCircle } from 'lucide-react';
+import { Search, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
@@ -27,7 +28,6 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
   type SearchResult,
   type AdvancedSearchRequest,
-  type GlobalSearchResponse,
   type SavedSearch,
   getResultTypeDisplayName,
   getResultTypeIcon,
@@ -36,10 +36,18 @@ import {
   highlightMatch,
 } from '@/types/search';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
-import * as Icons from 'lucide-react';
+import { Icon } from '@/components/icons/Icon';
 
 export default function SearchResultsPage() {
-  const { t } = useTranslation(['errors', 'common', 'transactions', 'budgets', 'accounts']);
+  const { t } = useTranslation([
+    'errors',
+    'common',
+    'navigation',
+    'transactions',
+    'budgets',
+    'accounts',
+    'recurring',
+  ]);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryParam = searchParams.get('q') || '';
@@ -47,12 +55,12 @@ export default function SearchResultsPage() {
   useDocumentTitle(queryParam ? `${t('common:search')}: ${queryParam}` : t('common:search'));
 
   // State
-  const [query, setQuery] = useViewState('query', queryParam);
   const [filters, setFilters] = useViewState<AdvancedSearchRequest>('filters', {
     query: queryParam,
     limit: 100,
     regex: searchParams.get('regex') === 'true' || undefined,
   });
+  const query = filters.query;
   const [expandedTypes, setExpandedTypes] = useViewState<Set<string> | null>(
     'expandedTypes',
     null,
@@ -63,11 +71,13 @@ export default function SearchResultsPage() {
     null
   );
   const hasAppliedFilters = appliedFilters?.query === queryParam;
-  const [searchResults, setSearchResults] = useState<GlobalSearchResponse | null>(null);
+  const queryInput = useRef<HTMLInputElement>(null);
+  const [invalidQuery, setInvalidQuery] = useViewState('invalidQuery', false, true);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
 
   // Saved searches
-  const { savedSearches, saveSearch, deleteSearch, updateLastUsed } = useSavedSearches();
+  const { savedSearches, saveSearch, deleteSearch, updateLastUsed, storageUnavailable } =
+    useSavedSearches();
 
   // Use simple search for initial load from URL, advanced search for filtered results
   const simpleSearch = useGlobalSearch(
@@ -87,37 +97,29 @@ export default function SearchResultsPage() {
   // Update query from URL param
   useEffect(() => {
     const q = searchParams.get('q') || '';
-    setQuery(q);
     setFilters(prev => ({
       ...prev,
       query: q,
       regex: searchParams.get('regex') === 'true' || undefined,
     }));
-  }, [searchParams, setQuery, setFilters]);
+  }, [searchParams, setFilters]);
 
-  // Set initial results from simple search
-  useEffect(() => {
-    if (!hasAppliedFilters && simpleSearch.data) {
-      setSearchResults(simpleSearch.data);
-      // Expand all result types by default
-      const types = Object.keys(simpleSearch.data.resultsByType);
-      if (expandedTypes === null) setExpandedTypes(new Set(types));
-    }
-  }, [simpleSearch.data, hasAppliedFilters, expandedTypes, setExpandedTypes]);
+  const isLoading = hasAppliedFilters ? advancedSearch.isPending : simpleSearch.isLoading;
+  const error = hasAppliedFilters ? advancedSearch.error : simpleSearch.error;
+  const searchResults =
+    isLoading || error ? undefined : hasAppliedFilters ? advancedSearch.data : simpleSearch.data;
 
-  // Handle advanced search results
+  const incomplete = !!searchResults?.incompleteTypes?.length;
   useEffect(() => {
-    if (hasAppliedFilters && advancedSearch.data) {
-      setSearchResults(advancedSearch.data);
-      // Expand all result types by default
-      const types = Object.keys(advancedSearch.data.resultsByType);
-      if (expandedTypes === null) setExpandedTypes(new Set(types));
+    if (expandedTypes === null && searchResults && searchResults.totalResults > 0) {
+      setExpandedTypes(new Set(Object.keys(searchResults.resultsByType)));
     }
-  }, [advancedSearch.data, hasAppliedFilters, expandedTypes, setExpandedTypes]);
+  }, [searchResults, expandedTypes, setExpandedTypes]);
 
   // Handlers
   const handleQueryChange = (newQuery: string) => {
-    setQuery(newQuery);
+    setFilters(prev => ({ ...prev, query: newQuery }));
+    setInvalidQuery(false);
   };
 
   const handleQuerySubmit = (e: React.FormEvent) => {
@@ -132,29 +134,44 @@ export default function SearchResultsPage() {
 
   const handleFiltersChange = (newFilters: AdvancedSearchRequest) => {
     setFilters(newFilters);
+    setInvalidQuery(false);
   };
 
   const handleApplyFilters = (override?: AdvancedSearchRequest) => {
-    const toSearch = override ?? filters;
-    if (toSearch.query && toSearch.query.length >= 2) {
-      setExpandedTypes(null);
-      setAppliedFilters({ ...toSearch });
+    if (!validateQuery()) return;
+    const toSearch = { ...(override ?? filters), query: query.trim() };
+    setFilters(toSearch);
+    setExpandedTypes(null);
+    setAppliedFilters(toSearch);
+    if (
+      toSearch.query !== queryParam ||
+      !!toSearch.regex !== (searchParams.get('regex') === 'true')
+    ) {
+      setSearchParams({ q: toSearch.query, ...(toSearch.regex ? { regex: 'true' } : {}) });
     }
   };
 
+  function validateQuery() {
+    if (query.trim().length >= 2) return true;
+    setInvalidQuery(true);
+    queryInput.current?.focus();
+    return false;
+  }
+
   const handleSaveSearch = () => {
-    setIsSaveDialogOpen(true);
+    if (validateQuery()) setIsSaveDialogOpen(true);
   };
 
   const handleSaveSearchConfirm = (name: string) => {
-    saveSearch(name, filters);
+    if (saveSearch(name, { ...filters, query: query.trim() }) === false) return false;
     setIsSaveDialogOpen(false);
+    return true;
   };
 
   const handleLoadSavedSearch = (search: SavedSearch) => {
     // Update filters with saved search
     setFilters(search.filters);
-    setQuery(search.filters.query);
+    setInvalidQuery(false);
 
     // Update URL if query changed
     if (search.filters.query) {
@@ -172,10 +189,6 @@ export default function SearchResultsPage() {
     updateLastUsed(search.id);
   };
 
-  const handleDeleteSavedSearch = (id: string) => {
-    deleteSearch(id);
-  };
-
   const toggleTypeExpanded = (type: string) => {
     const newExpanded = new Set(expandedTypes);
     if (newExpanded.has(type)) {
@@ -191,23 +204,13 @@ export default function SearchResultsPage() {
     navigate(route);
   };
 
-  // Loading state
-  const isLoading = hasAppliedFilters ? advancedSearch.isPending : simpleSearch.isLoading;
-  const error = hasAppliedFilters ? advancedSearch.error : simpleSearch.error;
-
-  // Get icon component dynamically
-  const getIcon = (iconName: string) => {
-    const IconComponent = (Icons as any)[iconName] || Icons.Search;
-    return IconComponent;
-  };
-
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <PageHeader
           title={t('common:search')}
           description={
-            searchResults
+            searchResults && !incomplete
               ? t('errors:search.found', { count: searchResults.totalResults })
               : t('errors:search.placeholder')
           }
@@ -218,18 +221,28 @@ export default function SearchResultsPage() {
           <SavedSearchesDropdown
             savedSearches={savedSearches}
             onLoad={handleLoadSavedSearch}
-            onDelete={handleDeleteSavedSearch}
+            onDelete={deleteSearch}
           />
         )}
       </div>
 
+      {storageUnavailable && !isSaveDialogOpen && (
+        <p role="status" className="text-sm text-text-secondary">
+          {t('common:searchStorageError')}
+        </p>
+      )}
       {/* Search Bar */}
       <Card className="p-4">
-        <form onSubmit={handleQuerySubmit} className="flex gap-2">
-          <div className="flex-1 relative">
+        <form onSubmit={handleQuerySubmit} className="flex flex-wrap gap-2">
+          <div className="min-w-0 flex-[1_1_12rem] relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-tertiary" />
             <Input
               type="text"
+              ref={queryInput}
+              maxLength={200}
+              aria-label={t('common:search')}
+              aria-invalid={invalidQuery}
+              aria-describedby={invalidQuery ? 'query-error' : undefined}
               placeholder={t('errors:search.placeholder')}
               value={query}
               onChange={e => handleQueryChange(e.target.value)}
@@ -246,6 +259,11 @@ export default function SearchResultsPage() {
             {t('common:search')}
           </Button>
         </form>
+        {invalidQuery && (
+          <p id="query-error" role="alert" className="mt-1 text-sm text-error">
+            {t('navigation:search.typeMinChars')}
+          </p>
+        )}
       </Card>
 
       {/* Advanced Filters */}
@@ -268,27 +286,29 @@ export default function SearchResultsPage() {
           </div>
         )}
 
-        {/* Error State */}
-        {error && (
-          <Card className="p-6">
-            <div className="flex items-center gap-3 text-error">
-              <AlertCircle className="h-5 w-5 flex-shrink-0" />
-              <div>
-                <h3 className="font-semibold">{t('errors:search.failed')}</h3>
-                <p className="text-sm text-text-secondary mt-1">{t('errors:search.error')}</p>
-              </div>
-            </div>
-          </Card>
+        {(error || incomplete) && (
+          <SearchFailure
+            incompleteTypes={searchResults?.incompleteTypes}
+            retrying={isLoading || simpleSearch.isFetching}
+            onRetry={() => {
+              if (hasAppliedFilters && appliedFilters) runAdvancedSearch(appliedFilters);
+              else void simpleSearch.refetch();
+            }}
+          />
         )}
 
         {/* Empty State */}
-        {!isLoading && !error && searchResults && searchResults.totalResults === 0 && (
-          <EmptyState
-            icon={Search}
-            title={t('errors:search.noResults')}
-            description={t('errors:search.noResultsDescription', { query })}
-          />
-        )}
+        {!isLoading &&
+          !error &&
+          !incomplete &&
+          searchResults &&
+          searchResults.totalResults === 0 && (
+            <EmptyState
+              icon={Search}
+              title={t('errors:search.noResults')}
+              description={t('errors:search.noResultsDescription', { query })}
+            />
+          )}
 
         {/* Results by Type */}
         {!isLoading &&
@@ -299,22 +319,23 @@ export default function SearchResultsPage() {
             if (results.length === 0) return null;
 
             const isExpanded = expandedTypes?.has(type);
-            const Icon = getIcon(getResultTypeIcon(type as any));
-            const displayName = getResultTypeDisplayName(type as any, key => t(`errors:${key}`));
+            const resultType = results[0].resultType;
+            const displayName = getResultTypeDisplayName(resultType, key => t(`errors:${key}`));
             const count = searchResults.countsPerType[type] || results.length;
 
             return (
-              <Card key={type} className="overflow-hidden">
+              <Card key={type} padding="none" className="record-card @container overflow-hidden">
                 {/* Type Header */}
                 <button
+                  aria-expanded={!!isExpanded}
                   onClick={() => toggleTypeExpanded(type)}
-                  className="w-full px-6 py-4 flex items-center justify-between bg-surface-elevated hover:bg-surface-elevated/80 transition-colors"
+                  className="w-full px-3 sm:px-6 py-4 flex items-center gap-2 justify-between bg-surface-elevated hover:bg-surface-elevated/80 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Icon className="h-5 w-5 text-primary" />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="size-10 shrink-0 @max-[13rem]:hidden rounded-full bg-primary/10 flex items-center justify-center">
+                      <Icon name={getResultTypeIcon(resultType)} className="text-primary" />
                     </div>
-                    <div className="text-left">
+                    <div className="min-w-0 text-left">
                       <h3 className="font-semibold text-text-primary">{displayName}</h3>
                       <p className="text-sm text-text-secondary">
                         {t('errors:search.found', { count })}
@@ -322,9 +343,9 @@ export default function SearchResultsPage() {
                     </div>
                   </div>
                   {isExpanded ? (
-                    <ChevronUp className="h-5 w-5 text-text-tertiary" />
+                    <ChevronUp className="h-5 w-5 shrink-0 text-text-tertiary" />
                   ) : (
-                    <ChevronDown className="h-5 w-5 text-text-tertiary" />
+                    <ChevronDown className="h-5 w-5 shrink-0 text-text-tertiary" />
                   )}
                 </button>
 
@@ -372,32 +393,30 @@ interface ResultCardProps {
 function ResultCard({ result, query, isRegex, onClick, localizeSubtitle }: ResultCardProps) {
   const { date: formatDate } = useDateFormatter();
 
-  const getIcon = (iconName: string) => {
-    const IconComponent = (Icons as any)[iconName] || Icons.Search;
-    return IconComponent;
-  };
-
-  const Icon = result.icon ? getIcon(result.icon) : getIcon(getResultTypeIcon(result.resultType));
+  const subtitle = localizeSubtitle(result);
 
   return (
     <button
       onClick={onClick}
-      className="w-full px-6 py-4 flex items-center gap-4 hover:bg-surface-elevated transition-colors text-left group"
+      className="w-full min-w-0 px-3 py-4 flex items-center gap-2 sm:px-6 sm:gap-4 hover:bg-surface-elevated transition-colors text-left group"
     >
       {/* Icon */}
       <div
-        className="flex-shrink-0 h-12 w-12 rounded-lg flex items-center justify-center"
+        className="shrink-0 size-9 sm:size-12 @max-[13rem]:hidden rounded-lg flex items-center justify-center"
         style={{
-          backgroundColor: result.color ? `${result.color}20` : 'rgba(59, 130, 246, 0.1)',
+          backgroundColor: result.color
+            ? `${result.color}20`
+            : 'color-mix(in srgb, var(--color-info) 10%, transparent)',
+          color: result.color || 'var(--color-info)',
         }}
       >
-        <Icon className="h-6 w-6" style={{ color: result.color || '#3b82f6' }} />
+        <Icon name={result.icon || getResultTypeIcon(result.resultType)} size={24} />
       </div>
 
       {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex flex-col items-stretch gap-1 mb-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
-          <h4 className="min-w-0 font-semibold text-text-primary truncate group-hover:text-primary transition-colors">
+          <h4 className="min-w-0 font-semibold text-text-primary [overflow-wrap:anywhere] group-hover:text-primary transition-colors">
             {highlightMatch(result.title, query, isRegex)}
           </h4>
           {result.amount !== undefined && result.amount !== null && (
@@ -407,14 +426,14 @@ function ResultCard({ result, query, isRegex, onClick, localizeSubtitle }: Resul
           )}
         </div>
 
-        {result.subtitle && (
-          <div className="text-sm text-text-secondary truncate mb-1">
-            {highlightMatch(localizeSubtitle(result) ?? '', query, isRegex)}
+        {subtitle && (
+          <div className="text-sm text-text-secondary [overflow-wrap:anywhere] mb-1">
+            {highlightMatch(subtitle, query, isRegex)}
           </div>
         )}
 
         {result.snippet && (
-          <div className="text-sm text-text-tertiary truncate mb-2">
+          <div className="text-sm text-text-tertiary [overflow-wrap:anywhere] line-clamp-2 mb-2">
             {highlightMatch(result.snippet, query, isRegex)}
           </div>
         )}
@@ -424,9 +443,13 @@ function ResultCard({ result, query, isRegex, onClick, localizeSubtitle }: Resul
             <span className="text-xs text-text-tertiary">{formatDate(result.date)}</span>
           )}
           {result.tags && result.tags.length > 0 && (
-            <div className="flex gap-1 flex-wrap">
+            <div className="flex min-w-0 max-w-full gap-1 flex-wrap">
               {result.tags.slice(0, 3).map(tag => (
-                <Badge key={tag} variant="default" className="text-xs">
+                <Badge
+                  key={tag}
+                  variant="default"
+                  className="max-w-full whitespace-normal text-xs [overflow-wrap:anywhere]"
+                >
                   {tag}
                 </Badge>
               ))}
@@ -441,7 +464,7 @@ function ResultCard({ result, query, isRegex, onClick, localizeSubtitle }: Resul
       </div>
 
       {/* External link icon */}
-      <ExternalLink className="h-4 w-4 text-text-tertiary opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+      <ExternalLink className="hidden sm:block h-4 w-4 text-text-tertiary opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
     </button>
   );
 }

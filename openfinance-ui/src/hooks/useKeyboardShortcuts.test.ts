@@ -53,6 +53,30 @@ describe('useKeyboardShortcuts', () => {
     document.body.removeChild(input);
   });
 
+  it('does not run app shortcuts behind a modal drawer', () => {
+    const onFocusSearch = vi.fn();
+    renderHook(() => useKeyboardShortcuts({ onFocusSearch }));
+    const drawer = document.createElement('div');
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
+    drawer.setAttribute('data-state', 'open');
+    document.body.appendChild(drawer);
+    try {
+      drawer.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: '1' }));
+      drawer.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: 'k', ctrlKey: true })
+      );
+      drawer.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, key: 'b', ctrlKey: true })
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(onFocusSearch).not.toHaveBeenCalled();
+      expect(mockToggleCollapsed).not.toHaveBeenCalled();
+    } finally {
+      drawer.remove();
+    }
+  });
+
   it('does not navigate on unrecognized key', () => {
     renderHook(() => useKeyboardShortcuts());
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '0' }));

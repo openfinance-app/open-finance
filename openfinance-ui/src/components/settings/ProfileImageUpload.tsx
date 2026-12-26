@@ -159,7 +159,7 @@ export function ProfileImageUpload({ currentImage, username }: ProfileImageUploa
   return (
     <div className="space-y-4">
       {/* ── Avatar + controls row ──────────────────────────────────────────── */}
-      <div className="flex items-center gap-5">
+      <div className="flex flex-wrap items-center gap-5">
         {/* Avatar with camera badge */}
         <div className="relative flex-shrink-0">
           <div
@@ -208,7 +208,7 @@ export function ProfileImageUpload({ currentImage, username }: ProfileImageUploa
         </div>
 
         {/* Right-side info + action buttons */}
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-[1_1_12rem]">
           <div className="text-sm font-medium text-text-primary">{t('profile.photoSection')}</div>
           <p id="profile-photo-requirements" className="mt-1 mb-2 text-xs text-text-secondary">
             {t('profile.uploadHint')}

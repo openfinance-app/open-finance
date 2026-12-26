@@ -324,11 +324,6 @@ public class CurrencyController {
     @PostMapping("/convert")
     public ResponseEntity<ConvertResponse> convertCurrency(
             @Valid @RequestBody ConvertRequest request) {
-        log.debug(
-                "Converting {} {} to {}",
-                request.amount(),
-                request.fromCurrency(),
-                request.toCurrency());
 
         // Use current date if not specified
         LocalDate conversionDate =
@@ -368,15 +363,6 @@ public class CurrencyController {
                         .exchangeRate(exchangeRate)
                         .date(conversionDate)
                         .build();
-
-        log.info(
-                "Converted {} {} to {} {} (rate: {}) on {}",
-                request.amount(),
-                request.fromCurrency(),
-                convertedAmount,
-                request.toCurrency(),
-                exchangeRate,
-                conversionDate);
 
         return ResponseEntity.ok(response);
     }

@@ -1291,13 +1291,14 @@ test('Enable Banking uses the saved country with a localized picker on mobile', 
   await page.goto('/bank-connections');
   await page.getByRole('button', { name: 'Connexion manuelle' }).click();
   await page.getByRole('button', { name: /Enable Banking/ }).click();
-  const country = page.getByRole('button', { name: 'Pays de la banque' });
+  const country = page.getByRole('combobox', { name: 'Pays de la banque' });
   await expect(country).toContainText('Allemagne');
   await country.click();
   const filter = page.getByRole('combobox', { name: /Rechercher un pays/ });
   await expect(page.getByRole('listbox')).toBeInViewport({ ratio: 1 });
   await capture(page, info, 'country-list');
-  await filter.fill('Sweden');
+  await expect(filter).toBeFocused();
+  await page.keyboard.type('Sweden');
   await expect(page.getByRole('option', { name: 'Suède' })).toBeVisible();
   await filter.fill('SE');
   await expect(page.getByRole('option', { name: 'Suède' })).toBeVisible();
@@ -1424,7 +1425,7 @@ for (const provider of ['ENABLE_BANKING', 'SOPHTRON'] as const) {
       .getByLabel(enable ? 'Application ID' : 'Sophtron user ID')
       .fill(credentials.clientId);
     await page.getByLabel(enable ? 'Private key' : 'Sophtron access key').fill(credentials.secret);
-    await expect(page.getByRole('button', { name: 'Bank country' })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Bank country' })).toHaveCount(0);
     await expect(page.getByLabel('Bank name')).toHaveCount(0);
     await capture(page, info, 'credentials');
     await page.getByRole('button', { name: 'Verify bank' }).click();
@@ -2013,7 +2014,7 @@ for (const width of [1280, 390]) {
       await page.getByLabel(/identifiant.*Sophtron/i).fill('user-id');
       await page.getByLabel(/clé d’accès Sophtron/i).fill('sample-key');
     } else {
-      await expect(page.getByRole('button', { name: 'Bank country' })).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: 'Bank country' })).toHaveCount(0);
       await page.getByLabel('Application ID').fill('app-id');
       await page.getByLabel('Private key').fill('sample-key');
     }

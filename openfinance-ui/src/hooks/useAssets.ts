@@ -4,6 +4,7 @@
  *
  * Provides React Query hooks for asset CRUD operations
  */
+import { usePortfolioTotals } from '@/hooks/usePortfolioTotals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/services/apiClient';
 import { refreshAfterDeletion } from '@/hooks/useOwnershipRemoval';
@@ -43,6 +44,29 @@ export function useAssets(filters?: AssetFilters) {
   });
 }
 
+function assetSearchParams(filters?: AssetFilters) {
+  const params = new URLSearchParams();
+  if (filters?.keyword) params.append('keyword', filters.keyword);
+  if (filters?.keyword && filters?.keywordRegex) params.append('keywordRegex', 'true');
+  if (filters?.group) params.append('group', filters.group);
+  if (filters?.ownershipStatus) params.append('ownershipStatus', filters.ownershipStatus);
+  if (filters?.type) params.append('type', filters.type);
+  if (filters?.accountId) params.append('accountId', filters.accountId.toString());
+  if (filters?.currency) params.append('currency', filters.currency);
+  if (filters?.symbol) params.append('symbol', filters.symbol);
+  if (filters?.purchaseDateFrom) params.append('purchaseDateFrom', filters.purchaseDateFrom);
+  if (filters?.purchaseDateTo) params.append('purchaseDateTo', filters.purchaseDateTo);
+  if (filters?.valueMin !== undefined) params.append('valueMin', filters.valueMin.toString());
+  if (filters?.valueMax !== undefined) params.append('valueMax', filters.valueMax.toString());
+  if (filters?.valueExact !== undefined) params.append('valueExact', filters.valueExact.toString());
+  if (filters?.amountCurrencyMode) params.append('amountCurrencyMode', filters.amountCurrencyMode);
+  return params;
+}
+
+export function useAssetTotals(filters?: AssetFilters, enabled = true) {
+  return usePortfolioTotals('assets', assetSearchParams(filters), enabled);
+}
+
 /**
  * Fetch assets with filters and pagination
  * Uses the /assets/search endpoint for proper pagination support
@@ -52,24 +76,8 @@ export function useAssetsSearch(filters?: AssetFilters, fetchAll = false, enable
     refetchInterval: 60 * 1000,
     queryKey: fetchAll ? ['assets', 'search', filters, 'all-pages'] : ['assets', 'search', filters],
     enabled,
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (filters?.keyword) params.append('keyword', filters.keyword);
-      if (filters?.keyword && filters?.keywordRegex) params.append('keywordRegex', 'true');
-      if (filters?.group) params.append('group', filters.group);
-      if (filters?.ownershipStatus) params.append('ownershipStatus', filters.ownershipStatus);
-      if (filters?.type) params.append('type', filters.type);
-      if (filters?.accountId) params.append('accountId', filters.accountId.toString());
-      if (filters?.currency) params.append('currency', filters.currency);
-      if (filters?.symbol) params.append('symbol', filters.symbol);
-      if (filters?.purchaseDateFrom) params.append('purchaseDateFrom', filters.purchaseDateFrom);
-      if (filters?.purchaseDateTo) params.append('purchaseDateTo', filters.purchaseDateTo);
-      if (filters?.valueMin !== undefined) params.append('valueMin', filters.valueMin.toString());
-      if (filters?.valueMax !== undefined) params.append('valueMax', filters.valueMax.toString());
-      if (filters?.valueExact !== undefined)
-        params.append('valueExact', filters.valueExact.toString());
-      if (filters?.amountCurrencyMode)
-        params.append('amountCurrencyMode', filters.amountCurrencyMode);
+    queryFn: async ({ signal }) => {
+      const params = assetSearchParams(filters);
       if (filters?.page !== undefined) params.append('page', filters.page.toString());
       if (fetchAll) params.set('page', '0');
       if (filters?.size) params.append('size', filters.size.toString());
@@ -84,6 +92,7 @@ export function useAssetsSearch(filters?: AssetFilters, fetchAll = false, enable
         `/assets/search?${params.toString()}`,
         {
           headers: buildEncryptionHeaders(),
+          signal,
         }
       );
       if (!fetchAll || response.data.totalPages <= 1) return response.data;
@@ -92,6 +101,7 @@ export function useAssetsSearch(filters?: AssetFilters, fetchAll = false, enable
         params.set('page', String(page));
         const next = await apiClient.get<PaginatedResponse<Asset>>(`/assets/search?${params}`, {
           headers: buildEncryptionHeaders(),
+          signal,
         });
         content.push(...next.data.content);
       }
@@ -198,7 +208,7 @@ export const formatGainLoss = (
 ) => {
   const sign = unrealizedGain >= 0 ? '+' : '';
   const color =
-    unrealizedGain > 0 ? 'text-green-500' : unrealizedGain < 0 ? 'text-red-500' : 'text-text-muted';
+    unrealizedGain > 0 ? 'text-success' : unrealizedGain < 0 ? 'text-error' : 'text-text-muted';
 
   const formatted = `${sign}${formatCurrency(Math.abs(unrealizedGain), currency)} (${sign}${gainPercentage.toFixed(2)}%)`;
 

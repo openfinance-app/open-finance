@@ -450,6 +450,8 @@
     "selectedTransaction": "Opération sélectionnée"
   },
   "tagInput": {
+    "placeholder": "Ajoutez des étiquettes avec Entrée ou une virgule",
+    "totalLength": "Utilisez au maximum 500 caractères pour les étiquettes, virgules comprises.",
     "tooLong": "Utilisez au maximum 50 caractères par étiquette.",
     "remove": "Supprimer l’étiquette {{tag}}",
     "limit": "Limite de {{count}} étiquettes atteinte"

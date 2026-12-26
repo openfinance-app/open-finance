@@ -252,9 +252,9 @@ export default function BudgetProgressCard() {
 
   // ── render ─────────────────────────────────────────────────────────────────
   return (
-    <Card className="h-full flex flex-col overflow-hidden">
+    <Card className="h-full flex flex-col overflow-y-auto">
       <CardHeader className="pb-3 shrink-0">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Target className="h-4 w-4 text-primary shrink-0" />
             {t('cards.budgetCard.title')}
@@ -270,7 +270,7 @@ export default function BudgetProgressCard() {
       <CardContent className="flex-1 flex flex-col gap-4 pt-0 min-h-0">
         {/* ── Global aggregate bar ──────────────────────────────────────────── */}
         <div className="shrink-0 rounded-lg bg-surface-elevated/50 border border-border p-3 space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-text-secondary">
               {t('cards.budgetCard.overall')}
             </span>
@@ -299,7 +299,7 @@ export default function BudgetProgressCard() {
           </div>
 
           {/* Aggregate numbers */}
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
             <span className="font-mono text-text-secondary">
               <ConvertedAmount
                 amount={decimalValue(summary, 'totalSpent') ?? summary.totalSpent}
@@ -363,7 +363,7 @@ export default function BudgetProgressCard() {
         </div>
 
         {/* ── Footer stats ──────────────────────────────────────────────────── */}
-        <div className="shrink-0 flex items-center justify-between pt-3 border-t border-border text-xs text-text-tertiary">
+        <div className="shrink-0 flex flex-wrap gap-1 items-center justify-between pt-3 border-t border-border text-xs text-text-tertiary">
           <span>{t('cards.budgetCard.active', { count: summary.activeBudgets })}</span>
           <span
             className={cn(

@@ -185,11 +185,9 @@ public class AsyncConfig implements AsyncConfigurer {
 
     private static void handleUncaughtException(Throwable ex, Method method, Object... params) {
         log.error(
-                "!!! UNCAUGHT ASYNC EXCEPTION !!! in method '{}' with parameters {}: {}",
+                "Uncaught async failure in {} ({})",
                 method.getName(),
-                params,
-                ex.getMessage(),
-                ex);
+                ex.getClass().getSimpleName());
 
         // Log additional context for import operations
         if ("parseFileAsync".equals(method.getName()) && params.length > 0) {

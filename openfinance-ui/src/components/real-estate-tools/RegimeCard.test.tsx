@@ -147,6 +147,6 @@ describe('Rental regime result states', () => {
         onToggle={vi.fn()}
       />
     );
-    expect(screen.getByText('-€200.00').closest('p')).toHaveClass('text-red-600');
+    expect(screen.getByText('-€200.00').closest('p')).toHaveClass('text-error');
   });
 });

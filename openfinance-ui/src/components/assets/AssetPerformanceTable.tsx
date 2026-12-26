@@ -107,7 +107,7 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
   return (
     <div className="overflow-x-auto">
       {/* Desktop Table */}
-      <table className="hidden md:table w-full">
+      <table className="finance-table hidden md:table w-full">
         <thead className="border-b border-border">
           <tr>
             {sortColumn('name', t('table.name'))}
@@ -150,7 +150,7 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
                   {getAssetTypeLabel(asset.type)}
                 </span>
               </td>
-              <td className="py-3 px-4 text-right">
+              <td className="py-3 px-4 numeric-cell">
                 <p className="text-sm text-foreground">
                   <ConvertedAmount
                     amount={decimalValue(asset, 'totalCost') ?? asset.totalCost}
@@ -189,7 +189,7 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
                   />
                 </p>
               </td>
-              <td className="py-3 px-4 text-right">
+              <td className="py-3 px-4 numeric-cell">
                 <p className="text-sm font-medium text-foreground">
                   {/* REQ-2.2: Display current value with base-currency conversion when available */}
                   <ConvertedAmount
@@ -230,19 +230,19 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
                   />
                 </p>
               </td>
-              <td className="py-3 px-4 text-right">
+              <td className="py-3 px-4 numeric-cell">
                 <div className="flex items-center justify-end gap-1">
                   {(asset.unrealizedGain ?? 0) > 0 ? (
-                    <TrendingUp className="h-4 w-4 text-green-600" />
+                    <TrendingUp className="h-4 w-4 text-success" />
                   ) : (asset.unrealizedGain ?? 0) < 0 ? (
-                    <TrendingDown className="h-4 w-4 text-red-600" />
+                    <TrendingDown className="h-4 w-4 text-error" />
                   ) : null}
                   <p className={`text-sm font-medium ${getGainLossColor(asset.unrealizedGain)}`}>
                     <AssetReturn asset={asset} mode="amount" />
                   </p>
                 </div>
               </td>
-              <td className="py-3 px-4 text-right">
+              <td className="py-3 px-4 numeric-cell">
                 <p className={`text-sm font-medium ${getGainLossColor(asset.unrealizedGain)}`}>
                   <AssetReturn asset={asset} mode="percentage" />
                 </p>
@@ -305,9 +305,9 @@ export function AssetPerformanceTable({ assets }: AssetPerformanceTableProps) {
                 <p className="text-xs text-muted-foreground mb-1">{t('table.gainLoss')}</p>
                 <div className="flex items-center justify-end gap-1">
                   {(asset.unrealizedGain ?? 0) > 0 ? (
-                    <TrendingUp className="h-3 w-3 text-green-600" />
+                    <TrendingUp className="h-3 w-3 text-success" />
                   ) : (asset.unrealizedGain ?? 0) < 0 ? (
-                    <TrendingDown className="h-3 w-3 text-red-600" />
+                    <TrendingDown className="h-3 w-3 text-error" />
                   ) : null}
                   <p className={`font-medium ${getGainLossColor(asset.unrealizedGain)}`}>
                     <AssetReturn asset={asset} mode="percentage" />

@@ -8,15 +8,17 @@
 
 The AI Assistant is a conversational interface for asking natural language questions about your finances. It uses your actual financial data — accounts, transactions, budgets, assets — as context, so answers are specific to your situation.
 
-![AI Assistant](screenshots/ai-assistant.png)
+Select **Open AI Assistant** (the speech bubble in the top bar) to open the **AI Financial Advisor**. On a wide screen, you can browse your records and chat side by side. On smaller screens the panel slides over the page.
 
-**Go to:** the floating assistant button (bottom-right) on any page.
+![AI Financial Advisor beside a dashboard with example data](screenshots/ai-assistant.png)
 
 ---
 
 ## Getting Started
 
-Navigate to **AI Assistant** in the main menu. You can start a new conversation or pick up where you left off in a previous one.
+Type your question or select a suggested question to edit it before sending. Press **Enter** to send or **Shift+Enter** for a new line. Choose **Close chat** or press **Escape** while working in the panel. You can reopen it on another page and continue your draft.
+
+**Hide amounts** in the top bar also hides conversation titles, messages and the draft. Select **Show amounts** to reveal them again.
 
 Example questions you can ask:
 
@@ -44,9 +46,11 @@ The active provider is configured by your administrator. See [Security Features]
 
 Each chat session is stored as a separate conversation. You can maintain multiple independent conversations — for example, one for retirement planning and another for monthly budget analysis.
 
-- **Create a new conversation:** click **New Conversation** and give it a title.
-- **Switch conversations:** select one from the conversation list on the left.
-- **Delete a conversation:** open it and click the delete icon.
+- Select **New Conversation** (+) to start fresh.
+- Choose a saved conversation from **Conversation history** at the top of the panel.
+- To delete a conversation, select it and choose **Delete conversation** (the trash icon).
+
+If the assistant is offline, you can still read saved conversations. Choose **Retry Connection** to check whether the service is available again.
 
 ---
 

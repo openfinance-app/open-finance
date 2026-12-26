@@ -4,6 +4,7 @@
  *
  * Modal for managing shared transaction categories
  */
+import { QueryError } from '@/components/ui/QueryError';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Plus, Trash2, FolderOpen } from 'lucide-react';
@@ -25,21 +26,23 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
 
-  const { data: allCategories = [] } = useCategories();
+  const [createFailed, setCreateFailed] = useState(false);
+  const { data: allCategories = [], isError, isFetching, refetch } = useCategories();
   const createCategory = useCreateCategory();
 
   const filteredCategories = allCategories;
 
   const handleCreateCategory = async () => {
-    if (!newCategoryName.trim()) return;
+    if (!newCategoryName.trim() || createCategory.isPending) return;
+    setCreateFailed(false);
 
     try {
       await createCategory.mutateAsync({
         name: newCategoryName.trim(),
       });
       setNewCategoryName('');
-    } catch (error) {
-      console.error('Failed to create category:', error);
+    } catch {
+      setCreateFailed(true);
     }
   };
 
@@ -58,9 +61,15 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
                 placeholder={t('select.createNew')}
                 aria-label={t('form.name')}
                 value={newCategoryName}
-                onChange={e => setNewCategoryName(e.target.value)}
+                error={createFailed ? t('form.saveError') : undefined}
+                disabled={createCategory.isPending}
+                onChange={e => {
+                  setCreateFailed(false);
+                  setNewCategoryName(e.target.value);
+                }}
                 onKeyDown={e => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
                     handleCreateCategory();
                   }
                 }}
@@ -79,7 +88,14 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
 
             {/* Category list */}
             <div className="space-y-2 max-h-[400px] overflow-y-auto">
-              {filteredCategories.length === 0 && (
+              {isError && (
+                <QueryError
+                  message={t('loadError.title')}
+                  onRetry={refetch}
+                  retrying={isFetching}
+                />
+              )}
+              {!isError && !isFetching && filteredCategories.length === 0 && (
                 <div className="text-center py-8 text-text-secondary">
                   <FolderOpen className="h-12 w-12 mx-auto mb-2 opacity-50" />
                   <p>{t('empty.noCategories')}</p>

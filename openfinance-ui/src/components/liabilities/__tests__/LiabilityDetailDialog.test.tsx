@@ -5,6 +5,7 @@
  * Requirement 2.1: Test total cost hero card and cost breakdown
  * Requirement 3.2: Test linked payments tab
  */
+import { chooseOption } from '@/test/picker';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { act } from '@testing-library/react';
@@ -141,7 +142,8 @@ vi.mock('../AmortizationSchedule', () => ({
 }));
 
 // Mock UI components with simple implementations
-vi.mock('@/components/ui/Dialog', () => ({
+vi.mock('@/components/ui/Dialog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/components/ui/Dialog')>()),
   Dialog: ({ children, open }: any) => (open ? <div data-testid="dialog">{children}</div> : null),
   DialogContent: ({ children }: any) => <div data-testid="dialog-content">{children}</div>,
   DialogHeader: ({ children }: any) => <div data-testid="dialog-header">{children}</div>,
@@ -319,8 +321,8 @@ describe('LiabilityDetailDialog', () => {
       await act(async () => {
         fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '12000' } });
         fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2025-06-15' } });
-        fireEvent.change(screen.getByLabelText(/account/i), { target: { value: '3' } });
       });
+      chooseOption(screen.getByLabelText(/account/i), /Checking/);
       await act(async () => {
         screen.getByRole('button', { name: /confirm disbursement/i }).click();
       });

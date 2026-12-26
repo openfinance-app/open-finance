@@ -1,4 +1,7 @@
 {
+  "countsUnavailable": "Recurring transaction counts are unavailable.",
+  "pauseError": "Couldn’t pause this recurring transaction. Try again.",
+  "resumeError": "Couldn’t resume this recurring transaction. Try again.",
   "title": "Recurring Transactions",
   "description": "Manage automated transactions that repeat on a schedule",
   "addRecurring": "Add Recurring Transaction",

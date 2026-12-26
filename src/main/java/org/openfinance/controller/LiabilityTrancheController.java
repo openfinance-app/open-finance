@@ -79,10 +79,6 @@ public class LiabilityTrancheController {
                     LiabilityTrancheRequest request,
             Authentication authentication) {
 
-        log.info(
-                "Creating tranche on liability {}: plannedAmount={}",
-                liabilityId,
-                request.getPlannedAmount());
         User user = (User) authentication.getPrincipal();
         LiabilityTrancheResponse response =
                 liabilityService.createTranche(user.getId(), liabilityId, request);

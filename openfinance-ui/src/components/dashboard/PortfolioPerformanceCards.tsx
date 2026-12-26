@@ -81,12 +81,12 @@ function PerformanceCard({ performance, t }: { performance: IPortfolioPerformanc
         <div className="flex items-center gap-2 mb-3">
           <TrendIcon
             className={`h-4 w-4 ${
-              isPositive ? 'text-green-500' : isNeutral ? 'text-text-muted' : 'text-red-500'
+              isPositive ? 'text-success' : isNeutral ? 'text-text-muted' : 'text-error'
             }`}
           />
           <span
             className={`text-sm font-semibold ${
-              isPositive ? 'text-green-500' : isNeutral ? 'text-text-muted' : 'text-red-500'
+              isPositive ? 'text-success' : isNeutral ? 'text-text-muted' : 'text-error'
             }`}
           >
             {isPositive && '+'}
@@ -102,7 +102,7 @@ function PerformanceCard({ performance, t }: { performance: IPortfolioPerformanc
           </span>
           <span
             className={`text-xs ${
-              isPositive ? 'text-green-500' : isNeutral ? 'text-text-muted' : 'text-red-500'
+              isPositive ? 'text-success' : isNeutral ? 'text-text-muted' : 'text-error'
             }`}
           >
             ({isPositive && '+'}
@@ -176,7 +176,7 @@ export default function PortfolioPerformanceCards({
       </div>
 
       {/* Performance Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4">
         {performances.map((performance, index) => (
           <PerformanceCard key={`${performance.label}-${index}`} performance={performance} t={t} />
         ))}

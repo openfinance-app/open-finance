@@ -97,7 +97,7 @@ describe('BackupPage', () => {
   it('shows error state', () => {
     mockError = new Error('fail');
     renderWithProviders(<BackupPage />);
-    expect(screen.getByText(/error|failed|load/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/failed to load backups/i);
   });
 
   it('renders backups table with data', () => {
@@ -239,7 +239,8 @@ describe('BackupPage', () => {
     Object.defineProperty(fileInput, 'files', { value: [badFile], writable: false });
     fireEvent.change(fileInput);
 
-    expect(alertSpy).toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/invalid file type/i);
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 
   it('rejects file too large in upload', async () => {
@@ -256,7 +257,8 @@ describe('BackupPage', () => {
     Object.defineProperty(fileInput, 'files', { value: [bigFile], writable: false });
     fireEvent.change(fileInput);
 
-    expect(alertSpy).toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/too large/i);
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 
   it('accepts valid .ofbak file and enables upload button', async () => {
@@ -275,7 +277,7 @@ describe('BackupPage', () => {
     expect(screen.getByText('test.ofbak')).toBeInTheDocument();
   });
 
-  it('calls restoreBackup on confirm and shows alert', async () => {
+  it('confirms restoration in the page', async () => {
     const user = userEvent.setup();
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     mockData = mockBackups;
@@ -285,10 +287,8 @@ describe('BackupPage', () => {
     await user.click(screen.getByText('Confirm'));
 
     expect(mockRestoreBackup).toHaveBeenCalledWith({ backupId: 1, masterPassword: undefined });
-    // Wait for the alert to fire
-    await vi.waitFor(() => {
-      expect(alertSpy).toHaveBeenCalled();
-    });
+    expect(await screen.findByText(/your data (has been|was) restored/i)).toBeInTheDocument();
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 
   it.each(['stored', 'uploaded'])(
@@ -354,7 +354,6 @@ describe('BackupPage', () => {
 
   it('handles createBackup error gracefully', async () => {
     mockCreateBackup.mockRejectedValueOnce(new Error('Create failed'));
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const user = userEvent.setup();
     renderWithProviders(<BackupPage />);
 
@@ -363,8 +362,7 @@ describe('BackupPage', () => {
     const allCreateButtons = screen.getAllByRole('button', { name: /create backup/i });
     await user.click(allCreateButtons[allCreateButtons.length - 1]);
 
-    await vi.waitFor(() => {
-      expect(consoleSpy).toHaveBeenCalled();
-    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t create/i);
+    expect(mockCreateBackup).toHaveBeenCalledTimes(1);
   });
 });

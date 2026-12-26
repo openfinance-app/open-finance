@@ -96,7 +96,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // token validation failures. Do not block the request - let SecurityConfig
             // handle
             // authorization for protected endpoints.
-            log.debug("Error during JWT authentication", e);
+            log.debug("Error during JWT authentication");
         }
 
         // Continue filter chain regardless of authentication result
@@ -156,7 +156,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // Username extraction failures are expected for malformed/invalid tokens; log
             // at debug
             // to avoid alarming log noise and to prevent leaking token internals.
-            log.debug("Failed to extract username from token", e);
+            log.debug("Failed to extract username from token");
             return;
         }
 
@@ -170,7 +170,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     // token;
                                     // log at debug to avoid exposing user enumeration attempts in
                                     // logs.
-                                    log.debug("User not found for username: {}", username);
+                                    log.debug("Authentication failed for an unknown user");
                                     return new UsernameNotFoundException(
                                             "User not found: " + username);
                                 });
@@ -204,7 +204,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Logout and credential changes still revoke this token's session/version.
         response.setHeader(RENEWED_TOKEN_HEADER, renewedToken);
 
-        // Log at debug to avoid writing usernames at info level in production logs.
-        log.debug("Successfully authenticated user: {}", username);
+        log.debug("Successfully authenticated user {}", user.getId());
     }
 }

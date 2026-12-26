@@ -57,9 +57,7 @@ test('form preview, saved account and dashboard share calendar compounding', asy
   await page.getByLabel('Account Type', { exact: false }).selectOption('SAVINGS');
   const currency = page
     .getByRole('dialog', { name: 'Create Account' })
-    .getByText('Currency *', { exact: true })
-    .locator('..')
-    .getByRole('button');
+    .getByRole('combobox', { name: 'Currency *', exact: true });
   if (!(await currency.textContent())?.includes('EUR')) {
     await currency.click();
     await page.getByRole('option', { name: 'EUR Euro', exact: true }).click();

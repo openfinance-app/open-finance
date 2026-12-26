@@ -634,8 +634,8 @@ class BudgetControllerTest {
     }
 
     @Test
-    @DisplayName("GET /budgets/{id}/progress - should return 400 when encryption key missing")
-    void shouldReturn400WhenEncryptionKeyMissingForProgress() throws Exception {
+    @DisplayName("GET /budgets/{id}/progress - returns a server error for a missing service result")
+    void shouldRejectUnavailableProgress() throws Exception {
         // When & Then
         mockMvc.perform(
                         get("/api/v1/budgets/{id}/progress", BUDGET_ID)
@@ -840,8 +840,8 @@ class BudgetControllerTest {
     }
 
     @Test
-    @DisplayName("GET /budgets/summary - should return 400 when encryption key missing")
-    void shouldReturn400WhenEncryptionKeyMissingForSummary() throws Exception {
+    @DisplayName("GET /budgets/summary - returns a server error for a missing service result")
+    void shouldRejectUnavailableSummary() throws Exception {
         // When & Then
         mockMvc.perform(
                         get("/api/v1/budgets/summary")

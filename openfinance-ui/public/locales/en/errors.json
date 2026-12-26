@@ -5,6 +5,7 @@
     "retry": "Try Again"
   },
   "search": {
+    "partial": "Some results may be missing for {{types}}.",
     "failed": "Search Failed",
     "error": "Check your connection and try searching again.",
     "noResults": "No results found",

@@ -10,8 +10,9 @@ import type { AccountForm } from '@/components/accounts/AccountForm';
 import type { AccountDetailModal } from '@/components/accounts/AccountDetailModal';
 import type { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { useViewStateStore } from '@/stores/viewState';
-import { useAccountsSearch } from '@/hooks/useAccounts';
-import { FETCH_ALL_PAGE_SIZE } from '@/constants/pagination';
+import { useAccountTotals, useAccountsSearch } from '@/hooks/useAccounts';
+import type { AccountTotals } from '@/types/portfolio-totals';
+import { accountBalanceTotal } from '@/utils/account-summary';
 
 const close = vi.fn();
 const reopen = vi.fn();
@@ -26,10 +27,14 @@ let totalElements: number;
 let filteredElements: number;
 let searchError: unknown;
 let filteredLoading: boolean;
+let filteredError: Error | null;
+const retryFiltered = vi.fn();
+const retryRows = vi.fn();
 let closePending: boolean;
 
 vi.mock('@/hooks/useAccounts', () => ({
   useAccountsSearch: vi.fn(),
+  useAccountTotals: vi.fn(),
   useCreateAccount: () => ({ mutateAsync: create, isPending: false }),
   useUpdateAccount: () => ({ mutateAsync: update, isPending: false }),
   useCloseAccount: () => ({ mutateAsync: close, isPending: closePending }),
@@ -164,22 +169,47 @@ beforeEach(() => {
   filteredElements = 1;
   searchError = null;
   filteredLoading = false;
+  filteredError = null;
   closePending = false;
-  vi.mocked(useAccountsSearch).mockImplementation((filters, all) => {
-    const hasFilter = Object.entries(filters ?? {}).some(
-      ([key, value]) => !['page', 'size', 'sort'].includes(key) && value !== undefined
-    );
+  vi.mocked(useAccountsSearch).mockImplementation(
+    (filters, all) =>
+      ({
+        data: {
+          content: all ? accounts : accounts.slice(0, 1),
+          totalElements,
+          totalPages: all ? 1 : totalPages,
+          number: filters?.page ?? 0,
+          size: filters?.size ?? 20,
+        },
+        error: all ? null : searchError,
+        refetch: retryRows,
+        isLoading: false,
+      }) as ReturnType<typeof useAccountsSearch>
+  );
+  vi.mocked(useAccountTotals).mockImplementation(filters => {
+    const source = filters ? filtered : accounts;
+    const count = filters ? filteredElements : totalElements;
+    const total = source.length === count ? accountBalanceTotal(source, 'EUR') : null;
+    const data: AccountTotals = {
+      count,
+      currency: 'EUR',
+      totalBalance: total == null ? null : Number(total),
+      byCurrency: {},
+    };
+    for (const currency of new Set(source.map(item => item.currency))) {
+      const group = source.filter(item => item.currency === currency);
+      const converted = accountBalanceTotal(group, 'EUR');
+      data.byCurrency[currency] = {
+        nativeTotal: Number(accountBalanceTotal(group, currency)),
+        baseCurrencyTotal: converted == null ? null : Number(converted),
+      };
+    }
     return {
-      data: {
-        content: all ? (hasFilter ? filtered : accounts) : accounts.slice(0, 1),
-        totalElements: all && hasFilter ? filteredElements : totalElements,
-        totalPages: all ? 1 : totalPages,
-        number: filters?.page ?? 0,
-        size: filters?.size ?? 20,
-      },
-      error: all ? null : searchError,
-      isLoading: Boolean(all && hasFilter && filteredLoading),
-    } as ReturnType<typeof useAccountsSearch>;
+      data,
+      error: filters ? filteredError : null,
+      refetch: retryFiltered,
+      isLoading: !!filters && filteredLoading,
+    } as ReturnType<typeof useAccountTotals>;
   });
 });
 
@@ -211,6 +241,12 @@ describe('account page decisions', () => {
     }
   );
 
+  it('shows one total when every balance is in the reporting currency', () => {
+    renderWithProviders(<AccountsPage />);
+    expect(screen.getByText('All accounts · EUR')).toBeVisible();
+    expect(screen.getAllByText(/200\.00/)).toHaveLength(1);
+  });
+
   it('sums complete foreign conversions independently from native currency balances', () => {
     accounts = [
       account(1, {
@@ -239,18 +275,15 @@ describe('account page decisions', () => {
     expect(screen.getAllByText(/90\.00/)).toHaveLength(2);
   });
 
-  it.each(['global', 'filtered'])(
-    'withholds a %s total if the all-records response was truncated',
-    scope => {
-      seedFilters({ currency: 'EUR' });
-      if (scope === 'global') totalElements = 10;
-      else filteredElements = 5;
-      renderWithProviders(<AccountsPage />);
-      expect(
-        screen.getByText(/Total unavailable: some balances could not be converted/)
-      ).toBeInTheDocument();
-    }
-  );
+  it.each(['global', 'filtered'])('withholds a %s total if the balance is unavailable', scope => {
+    seedFilters({ currency: 'EUR' });
+    if (scope === 'global') totalElements = 10;
+    else filteredElements = 5;
+    renderWithProviders(<AccountsPage />);
+    expect(
+      screen.getByText(/Total unavailable: some balances could not be converted/)
+    ).toBeInTheDocument();
+  });
 
   it.each<AccountFilters>([
     { isActive: false },
@@ -316,24 +349,60 @@ describe('account page decisions', () => {
     }
   );
 
+  it('keeps a failed list distinct from an empty search and retries with the current filter', async () => {
+    seedFilters({ currency: 'EUR' });
+    searchError = new Error('offline');
+    const view = renderWithProviders(<AccountsPage />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/accounts/i);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryRows).toHaveBeenCalledTimes(1);
+    expect(retryFiltered).not.toHaveBeenCalled();
+    searchError = null;
+    view.rerender(<AccountsPage />);
+    expect(screen.getByRole('article')).toBeInTheDocument();
+    expect(currentFilters()?.currency).toBe('EUR');
+  });
+
+  it('recovers the rows and missing totals with a single retry after a shared outage', async () => {
+    seedFilters({ currency: 'EUR' });
+    filteredError = searchError = new Error('offline');
+    renderWithProviders(<AccountsPage />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/accounts/i);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryRows).toHaveBeenCalledTimes(1);
+    expect(retryFiltered).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps rows usable and retries only the unavailable filtered totals', async () => {
+    seedFilters({ currency: 'EUR' });
+    filteredError = new Error('offline');
+    renderWithProviders(<AccountsPage />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Totals are unavailable');
+    expect(screen.getByRole('article')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryFiltered).toHaveBeenCalledTimes(1);
+    expect(retryRows).not.toHaveBeenCalled();
+  });
+
   it('uses every matching account for subtotals instead of the visible page', () => {
     seedFilters({ currency: 'EUR' });
     filtered = [account(1, { balance: 12 }), account(2, { balance: 23 })];
     filteredElements = 2;
     renderWithProviders(<AccountsPage />);
     expect(screen.getAllByText(/35\.00/).length).toBeGreaterThan(0);
-    expect(useAccountsSearch).toHaveBeenCalledWith(
-      expect.objectContaining({ currency: 'EUR', page: 0, size: FETCH_ALL_PAGE_SIZE }),
+    expect(useAccountTotals).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'EUR' }),
       true
     );
+    expect(useAccountsSearch).not.toHaveBeenCalledWith(expect.anything(), true, true);
   });
 
-  it('does not display incomplete totals while the filtered query is loading', () => {
+  it('keeps records accessible without incomplete totals while filtering', () => {
     seedFilters({ isActive: false });
     filteredLoading = true;
     renderWithProviders(<AccountsPage />);
     expect(screen.queryByText('Total Balance')).not.toBeInTheDocument();
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByRole('article')).toBeInTheDocument();
   });
 
   it.each(['close', 'reopen', 'delete'] as const)(

@@ -1,3 +1,5 @@
+import { SimpleSelect } from '@/components/ui/SimpleSelect';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { decimalValue } from '@/utils/exact-decimal';
 import { formatDecimal } from '@/utils/format';
@@ -58,7 +60,7 @@ const CustomTooltip = ({
         {data.variationPercentage != null && (
           <p
             className={`text-xs mt-1 font-semibold ${
-              data.variationPercentage >= 0 ? 'text-green-500' : 'text-red-500'
+              data.variationPercentage >= 0 ? 'text-success' : 'text-error'
             }`}
           >
             {data.variationPercentage >= 0 ? '+' : ''}
@@ -162,57 +164,52 @@ export default function BalanceVariationCard({
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
         {/* Single grouped selector: Net Worth / Accounts / Institutions */}
-        <select
+        <SearchableSelect
+          aria-label={t('variationScope')}
           value={selection}
-          onChange={e => setSelection(e.target.value)}
-          className="bg-surface-elevated text-text-primary text-sm rounded-lg px-3 pr-8 py-1.5 border border-border focus:outline-none focus:ring-1 focus:ring-primary max-w-64 truncate"
-        >
-          <option value="netWorth">{t('balanceVariation.viewNetWorth')}</option>
-          {yearlyData.accounts.length > 0 && (
-            <optgroup label={t('balanceVariation.viewAccounts')}>
-              {yearlyData.accounts.map(a => (
-                <option key={`account:${a.id}`} value={`account:${a.id}`}>
-                  {a.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {yearlyData.institutions.length > 0 && (
-            <optgroup label={t('balanceVariation.viewInstitutions')}>
-              {yearlyData.institutions.map(i => (
-                <option key={`institution:${i.id}`} value={`institution:${i.id}`}>
-                  {i.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+          onValueChange={setSelection}
+          className="max-w-64 bg-surface-elevated"
+          options={[
+            { value: 'netWorth', label: t('balanceVariation.viewNetWorth') },
+            ...yearlyData.accounts.map(account => ({
+              value: `account:${account.id}`,
+              label: account.name,
+              group: t('balanceVariation.viewAccounts'),
+            })),
+            ...yearlyData.institutions.map(institution => ({
+              value: `institution:${institution.id}`,
+              label: institution.name,
+              group: t('balanceVariation.viewInstitutions'),
+            })),
+          ]}
+        />
 
         {/* Chart type selector */}
-        <select
+        <SimpleSelect
+          aria-label={t('variationChart')}
           value={chartType}
-          onChange={e => setChartType(e.target.value as ChartType)}
-          className="bg-surface-elevated text-text-primary text-sm rounded-lg px-3 pr-8 py-1.5 border border-border focus:outline-none focus:ring-1 focus:ring-primary"
+          onChange={event => setChartType(event.target.value as ChartType)}
+          className="w-auto max-w-full bg-surface-elevated"
         >
           <option value="bar">{t('balanceVariation.chartBar')}</option>
           <option value="line">{t('balanceVariation.chartLine')}</option>
-        </select>
+        </SimpleSelect>
       </div>
 
       {/* Average increase summary */}
       {averageIncrease != null && (
-        <div className="mb-4 p-3 bg-surface-elevated rounded-lg flex items-center gap-2">
+        <div className="mb-4 p-3 bg-surface-elevated rounded-lg flex flex-wrap items-center gap-x-2 gap-y-1">
           {averageIncrease >= 0 ? (
-            <TrendingUp className="h-4 w-4 text-green-500" />
+            <TrendingUp className="h-4 w-4 text-success" />
           ) : (
-            <TrendingDown className="h-4 w-4 text-red-500" />
+            <TrendingDown className="h-4 w-4 text-error" />
           )}
           <span className="text-sm text-text-secondary">
             {t('balanceVariation.averageIncrease')}:
           </span>
           <span
             className={`text-sm font-semibold ${
-              averageIncrease >= 0 ? 'text-green-500' : 'text-red-500'
+              averageIncrease >= 0 ? 'text-success' : 'text-error'
             }`}
           >
             {averageIncrease >= 0 ? '+' : ''}
@@ -222,29 +219,35 @@ export default function BalanceVariationCard({
       )}
 
       {/* Chart */}
-      <div className="flex-1 min-h-70">
+      <div className="flex-1 min-h-70" aria-hidden={!isAmountsVisible}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
           {chartType === 'bar' ? (
-            <BarChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} />
+            <BarChart
+              accessibilityLayer={isAmountsVisible}
+              data={chartData}
+              margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
               <XAxis
                 dataKey="year"
-                stroke="#9ca3af"
-                tick={{ fill: '#9ca3af', fontSize: 12 }}
+                stroke="var(--color-text-secondary)"
+                tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }}
                 tickFormatter={(v: number) => String(v)}
               />
               <YAxis
-                stroke="#9ca3af"
-                tick={{ fill: '#9ca3af', fontSize: 12 }}
+                stroke="var(--color-text-secondary)"
+                tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }}
                 tickFormatter={(value: number) => {
                   if (!isAmountsVisible) return '••••';
                   return formatCompact(value, effectiveCurrency, { showSymbol: false });
                 }}
               />
-              <Tooltip
-                content={<CustomTooltip currency={effectiveCurrency} />}
-                cursor={{ fill: '#374151', opacity: 0.2 }}
-              />
+              {isAmountsVisible && (
+                <Tooltip
+                  content={<CustomTooltip currency={effectiveCurrency} />}
+                  cursor={{ fill: 'var(--color-text-primary)', opacity: 0.08 }}
+                />
+              )}
               <Bar dataKey="amount" radius={[8, 8, 0, 0]} maxBarSize={60}>
                 {chartData.map(
                   (
@@ -266,26 +269,32 @@ export default function BalanceVariationCard({
               </Bar>
             </BarChart>
           ) : (
-            <LineChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.3} />
+            <LineChart
+              accessibilityLayer={isAmountsVisible}
+              data={chartData}
+              margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
               <XAxis
                 dataKey="year"
-                stroke="#9ca3af"
-                tick={{ fill: '#9ca3af', fontSize: 12 }}
+                stroke="var(--color-text-secondary)"
+                tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }}
                 tickFormatter={(v: number) => String(v)}
               />
               <YAxis
-                stroke="#9ca3af"
-                tick={{ fill: '#9ca3af', fontSize: 12 }}
+                stroke="var(--color-text-secondary)"
+                tick={{ fill: 'var(--color-text-secondary)', fontSize: 12 }}
                 tickFormatter={(value: number) => {
                   if (!isAmountsVisible) return '••••';
                   return formatCompact(value, effectiveCurrency, { showSymbol: false });
                 }}
               />
-              <Tooltip
-                content={<CustomTooltip currency={effectiveCurrency} />}
-                cursor={{ stroke: '#374151', strokeDasharray: '3 3' }}
-              />
+              {isAmountsVisible && (
+                <Tooltip
+                  content={<CustomTooltip currency={effectiveCurrency} />}
+                  cursor={{ stroke: '#374151', strokeDasharray: '3 3' }}
+                />
+              )}
               <Line
                 type="monotone"
                 dataKey="amount"
@@ -300,12 +309,12 @@ export default function BalanceVariationCard({
       </div>
 
       {/* Year-by-year breakdown below chart */}
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 text-xs">
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 text-xs">
         {chartData.map(
           (d: { year: number; amount: number; variationPercentage: number | null }) => (
             <div key={d.year} className="bg-surface-elevated rounded-md p-2 text-center">
               <div className="text-text-secondary font-medium">{d.year}</div>
-              <div className="text-text-primary font-mono font-semibold truncate">
+              <div className="text-text-primary font-mono font-semibold">
                 <ConvertedAmount
                   amount={decimalValue(d, 'amount') ?? d.amount}
                   currency={effectiveCurrency}
@@ -315,7 +324,7 @@ export default function BalanceVariationCard({
               {d.variationPercentage != null && (
                 <div
                   className={`font-semibold ${
-                    d.variationPercentage >= 0 ? 'text-green-500' : 'text-red-500'
+                    d.variationPercentage >= 0 ? 'text-success' : 'text-error'
                   }`}
                 >
                   {d.variationPercentage >= 0 ? '+' : ''}

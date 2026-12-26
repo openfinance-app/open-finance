@@ -18,7 +18,7 @@ import { COPY_FEEDBACK_RESET_MS } from '@/constants/timing';
 import { ChatMarkdown } from '@/components/ai/ChatMarkdown';
 import { ChatActivity } from '@/components/ai/ChatActivity';
 import { Bot, User, Copy, Check } from 'lucide-react';
-import type { Message, SearchDecision } from '@/types/ai';
+import type { Message, SearchDecision, SearchReview } from '@/types/ai';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { displayedChatMarkdown } from '@/components/ai/chat-amounts';
 
@@ -26,6 +26,7 @@ interface ChatMessageProps {
   message: Message;
   isStreaming?: boolean;
   onSearchDecision?: (decision: SearchDecision) => void;
+  onSearchEdit?: (review: SearchReview) => void;
   busy?: boolean;
 }
 
@@ -36,6 +37,7 @@ export const ChatMessage = React.memo(function ChatMessage({
   message,
   isStreaming = false,
   onSearchDecision,
+  onSearchEdit,
   busy = false,
 }: ChatMessageProps) {
   const [copied, setCopied] = React.useState(false);
@@ -60,7 +62,7 @@ export const ChatMessage = React.memo(function ChatMessage({
     <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
       {/* Avatar */}
       <div
-        className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+        className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center @max-[22rem]/advisor:hidden ${
           isUser ? 'bg-primary' : 'bg-surface-elevated'
         }`}
       >
@@ -105,6 +107,7 @@ export const ChatMessage = React.memo(function ChatMessage({
                   key={message.search_review.id}
                   review={message.search_review}
                   onDecision={onSearchDecision}
+                  onEdit={onSearchEdit}
                 />
               )}
 
@@ -120,33 +123,30 @@ export const ChatMessage = React.memo(function ChatMessage({
           )}
 
           {/* Timestamp and actions */}
-          <div className="flex items-center gap-2 mt-2 text-xs text-text-secondary">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-text-secondary">
             <span>{formattedTime}</span>
 
             {isAmountsVisible && !isUser && !isStreaming && !message.search_review && (
-              <>
-                <span className="text-text-muted">•</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleCopy}
-                  className="gap-1 px-2 text-xs text-text-secondary"
-                  title={t('copyTitle')}
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-3 h-3" />
-                      <span>{t('copied')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3" />
-                      <span>{t('copy')}</span>
-                    </>
-                  )}
-                </Button>
-              </>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleCopy}
+                className="gap-1 px-2 text-xs text-text-secondary"
+                title={t('copyTitle')}
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3 h-3" />
+                    <span>{t('copied')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" />
+                    <span>{t('copy')}</span>
+                  </>
+                )}
+              </Button>
             )}
           </div>
         </div>
@@ -158,12 +158,15 @@ export const ChatMessage = React.memo(function ChatMessage({
 function SearchReviewForm({
   review,
   onDecision,
+  onEdit,
 }: {
-  review: NonNullable<Message['search_review']>;
+  review: SearchReview;
   onDecision: (decision: SearchDecision) => void;
+  onEdit?: (review: SearchReview) => void;
 }) {
   const { t } = useTranslation('ai');
-  const [terms, setTerms] = React.useState(review.query);
+  const [localTerms, setLocalTerms] = React.useState(review.query);
+  const terms = onEdit ? review.query : localTerms;
   const query = terms.trim();
   return (
     <form
@@ -178,7 +181,10 @@ function SearchReviewForm({
         <textarea
           className="mt-1 block w-full rounded border border-border bg-background p-2"
           value={terms}
-          onChange={event => setTerms(event.target.value)}
+          onChange={event => {
+            if (onEdit) onEdit({ ...review, query: event.target.value });
+            else setLocalTerms(event.target.value);
+          }}
           maxLength={2000}
           rows={2}
           required

@@ -10,26 +10,31 @@
  * and does not support async operations during selection.
  */
 
-import { useState, useMemo, useEffect } from 'react';
-import { DROPDOWN_CLOSE_DELAY_MS } from '@/constants/timing';
+import { useState, useMemo } from 'react';
+import { TextCombobox } from '@/components/ui/TextCombobox';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
+import { PickerContent } from '@/components/ui/PickerContent';
+import { QueryError } from '@/components/ui/QueryError';
+import { Popover, PopoverTrigger } from '@/components/ui/Popover';
 import { markSelectInteraction } from '@/utils/selectClickGuard';
 import { createSearchMatcher, normalizeSearchText } from '@/utils/searchMatch';
 import { useCategoryTree, useCreateCategory } from '@/hooks/useTransactions';
 import { useComboboxNavigation } from '@/hooks/useComboboxNavigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Loader2, Search, FolderOpen, Plus, ChevronRight, ChevronDown, Check } from 'lucide-react';
+import { Loader2, FolderOpen, Plus, ChevronRight, ChevronDown, Check } from 'lucide-react';
 import type { CategoryTreeNode } from '@/types/transaction';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 
 interface CategorySelectProps {
   id?: string;
+  ref?: React.Ref<HTMLButtonElement>;
+  'aria-required'?: boolean;
   'aria-label'?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   value?: number;
-  onValueChange: (value: number | undefined) => void;
+  onValueChange: (value: number | undefined, displayPath?: string) => void;
   placeholder?: string;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -38,6 +43,9 @@ interface CategorySelectProps {
    * Show "None" option at the top
    */
   allowNone?: boolean;
+  noneLabel?: string;
+  /** In review, return the full path with the ID and stage new names until confirmation. */
+  draftName?: string;
   /**
    * Enable option to create new category
    */
@@ -57,28 +65,20 @@ interface CategorySelectProps {
   allowCreateInline?: boolean;
 }
 
-/**
- * Flatten tree into sorted list with depth information
- */
+interface CategoryOption {
+  category: CategoryTreeNode;
+  path: string[];
+}
+
 function flattenCategories(
   categories: CategoryTreeNode[],
-  depth: number = 0,
-  parentPath: string = ''
-): Array<{ category: CategoryTreeNode; depth: number; path: string }> {
-  const result: Array<{ category: CategoryTreeNode; depth: number; path: string }> = [];
-
+  parents: string[] = []
+): CategoryOption[] {
   const sorted = [...categories].sort((a, b) => a.name.localeCompare(b.name));
-
-  for (const category of sorted) {
-    const currentPath = parentPath ? `${parentPath} / ${category.name}` : category.name;
-    result.push({ category, depth, path: currentPath });
-
-    if (category.subcategories && category.subcategories.length > 0) {
-      result.push(...flattenCategories(category.subcategories, depth + 1, currentPath));
-    }
-  }
-
-  return result;
+  return sorted.flatMap(category => {
+    const path = [...parents, category.name];
+    return [{ category, path }, ...flattenCategories(category.subcategories ?? [], path)];
+  });
 }
 
 /**
@@ -87,60 +87,87 @@ function flattenCategories(
  */
 export function shouldShowCreateInline(
   query: string,
-  flatItems: Array<{ category: CategoryTreeNode }>,
+  flatItems: Array<{ category: CategoryTreeNode; path?: string[] }>,
   allowCreateInline: boolean
 ): boolean {
   if (!allowCreateInline) return false;
   const normalized = normalizeSearchText(query);
   return (
     !!normalized &&
-    !flatItems.some(({ category }) => normalizeSearchText(category.name) === normalized)
+    !flatItems.some(({ category, path }) =>
+      [category.name, path?.join(':'), path?.join(' / ')].some(
+        name => !!name && normalizeSearchText(name) === normalized
+      )
+    )
   );
 }
 
 export function CategorySelect({
   id,
+  ref,
+  'aria-required': required,
   'aria-label': ariaLabel,
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
   value,
   onValueChange,
-  placeholder = 'Select category',
+  placeholder: suppliedPlaceholder,
   disabled = false,
   autoFocus = false,
   className,
   allowNone = true,
+  noneLabel,
+  draftName,
   allowCreateNew = false,
   onCreateNew,
   searchPlaceholder,
   allowCreateInline = false,
 }: CategorySelectProps) {
   const { t } = useTranslation('categories');
-  const { data: categories = [], isLoading, isError } = useCategoryTree();
+  const { data: categories = [], isLoading, isError, refetch, isFetching } = useCategoryTree();
   const { mutateAsync: createCategoryAsync, isPending: isCreating } = useCreateCategory();
   const queryClient = useQueryClient();
+  const placeholder = suppliedPlaceholder ?? t('chooseCategory');
   const [searchQuery, setSearchQuery] = useState('');
+  const [createError, setCreateError] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const flatList = useMemo(() => flattenCategories(categories), [categories]);
   const flatCategories = useMemo(() => {
     if (!searchQuery.trim()) return flatList;
     const matches = createSearchMatcher(searchQuery);
     // The full path includes the category itself as well as all of its ancestors.
-    return flatList.filter(({ category, path }) => matches(path, category.mccCode));
+    return flatList.filter(({ category, path }) =>
+      matches(path.join(' / '), path.join(':'), category.mccCode)
+    );
   }, [flatList, searchQuery]);
 
-  const selectedCategory = useMemo(
-    () => flatList.find(({ category }) => category.id === value)?.category,
+  const selected = useMemo(
+    () => flatList.find(({ category }) => category.id === value),
     [flatList, value]
   );
+  const selectedCategory = selected?.category;
+  const selectionLabel = draftName || selected?.path.join(' / ');
 
-  const selectItem = (categoryId: number | undefined) => {
-    onValueChange(categoryId);
+  const inReview = draftName !== undefined;
+  const selectItem = (categoryId: number | undefined, newName?: string) => {
+    if (inReview) {
+      const match = flatList.find(item => item.category.id === categoryId);
+      onValueChange(categoryId, match?.path.join(':') ?? newName ?? '');
+    } else {
+      onValueChange(categoryId);
+    }
     setIsOpen(false);
     setSearchQuery('');
     markSelectInteraction();
   };
 
   const handleCreateInline = async () => {
-    if (!searchQuery.trim()) return;
+    if (!searchQuery.trim() || isCreating) return;
+    setCreateError(null);
+    if (inReview) {
+      selectItem(undefined, searchQuery.trim());
+      return;
+    }
     try {
       const newCategory = await createCategoryAsync({
         name: searchQuery.trim(),
@@ -160,29 +187,36 @@ export function CategorySelect({
           });
           await queryClient.setQueryData(['categories', 'tree'], res.data);
           const flat = flattenCategories(res.data);
-          const match = flat.find(
+          const matches = flat.filter(
             ({ category }) => category.name.toLowerCase() === searchQuery.trim().toLowerCase()
           );
-          if (match) {
-            onValueChange(match.category.id);
+          if (matches.length === 1) {
+            onValueChange(matches[0].category.id);
             setIsOpen(false);
             setSearchQuery('');
           } else {
-            console.error('Category already exists but could not be found. Please refresh.');
+            setCreateError(t('duplicateSelection'));
           }
         } catch {
-          console.error('Failed to resolve duplicate category. Please try again.');
+          setCreateError(t('loadError.title'));
         }
       } else {
-        console.error('Failed to create category. Please try again.');
+        setCreateError(t('form.saveError'));
       }
     }
   };
 
-  const showCreateInline = shouldShowCreateInline(searchQuery, flatCategories, allowCreateInline);
+  const showCreateInline = shouldShowCreateInline(
+    searchQuery,
+    flatCategories,
+    (allowCreateInline && !isError) || inReview
+  );
+  const hasDraft = !!draftName && value === undefined;
+  const showNone = allowNone && !searchQuery.trim();
   const navigation = useComboboxNavigation({
     open: isOpen,
     onOpenChange: open => {
+      setCreateError(null);
       setIsOpen(open);
       if (!open) {
         markSelectInteraction();
@@ -192,11 +226,12 @@ export function CategorySelect({
     options: isLoading
       ? []
       : [
-          ...(allowNone ? ['__none__'] : []),
+          ...(showNone ? ['__none__'] : []),
           ...flatCategories.map(({ category }) => String(category.id)),
           ...(showCreateInline && !isCreating ? ['__create__'] : []),
         ],
-    selectedValue: value === undefined ? '__none__' : String(value),
+    firstMatch: flatCategories.length ? String(flatCategories[0].category.id) : undefined,
+    selectedValue: hasDraft ? undefined : value === undefined ? '__none__' : String(value),
     onSelect: id => {
       if (id === '__create__') void handleCreateInline();
       else selectItem(id === '__none__' ? undefined : Number(id));
@@ -206,7 +241,7 @@ export function CategorySelect({
   });
 
   const itemClass =
-    'relative flex w-full cursor-default select-none items-center rounded-md py-1.5 pl-8 pr-2 text-sm outline-none hover:bg-surface-elevated focus:bg-surface-elevated data-highlighted:bg-primary/10 data-highlighted:ring-1 data-highlighted:ring-inset data-highlighted:ring-primary transition-colors duration-150';
+    'relative flex min-h-11 md:min-h-9 w-full cursor-default select-none items-center rounded-md py-1.5 pl-8 pr-2 text-sm outline-none hover:bg-surface-elevated focus:bg-surface-elevated data-highlighted:bg-primary/10 data-highlighted:ring-1 data-highlighted:ring-inset data-highlighted:ring-primary transition-colors duration-150';
 
   return (
     <Popover open={isOpen} onOpenChange={navigation.onOpenChange}>
@@ -217,12 +252,16 @@ export function CategorySelect({
             type="button"
             role="combobox"
             id={id}
+            ref={ref}
+            aria-required={required}
             autoFocus={autoFocus}
             aria-label={ariaLabel}
+            aria-describedby={describedBy}
+            aria-invalid={invalid}
             aria-expanded={isOpen}
             disabled={disabled}
             className={cn(
-              'flex h-10 w-full items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary',
+              'flex h-11 md:h-10 w-full min-w-0 items-center justify-between rounded-lg border border-border bg-background/60 px-3 py-2 text-sm text-text-primary shadow-slot aria-invalid:border-error',
               'placeholder:text-text-muted',
               'focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background',
               'disabled:cursor-not-allowed disabled:opacity-50',
@@ -239,8 +278,8 @@ export function CategorySelect({
                   >
                     {selectedCategory.icon || <FolderOpen size={12} />}
                   </span>
-                  <span className="truncate" title={selectedCategory.name}>
-                    {selectedCategory.name}
+                  <span className="truncate" title={selectionLabel}>
+                    {selectionLabel}
                   </span>
                   <span className="hidden shrink-0 text-xs text-text-tertiary @xs:inline">
                     (
@@ -250,8 +289,12 @@ export function CategorySelect({
                     )
                   </span>
                 </span>
+              ) : hasDraft ? (
+                draftName
               ) : (
-                <span className="text-text-muted">{placeholder}</span>
+                <span className="text-text-muted">
+                  {allowNone && noneLabel ? noneLabel : placeholder}
+                </span>
               )}
             </span>
             <ChevronDown className="ml-1 size-4 shrink-0 opacity-50" />
@@ -259,179 +302,165 @@ export function CategorySelect({
         </PopoverTrigger>
         {/* Pointer-blocking overlay while creating */}
         {isCreating && <div className="absolute inset-0 z-10 cursor-wait" aria-hidden="true" />}
-        {/* sr-only test trigger — allows tests to invoke creation path */}
-        {allowCreateInline && (
-          <button
-            type="button"
-            data-testid="create-inline-trigger"
-            className="sr-only"
-            tabIndex={-1}
-            onClick={() => handleCreateInline()}
-            aria-hidden="true"
-          />
-        )}
       </div>
 
-      <PopoverContent
-        className="max-h-[400px] flex flex-col p-0 w-(--radix-popover-trigger-width)"
-        onOpenAutoFocus={e => e.preventDefault()}
-        onEscapeKeyDown={e => e.stopPropagation()}
-      >
-        {/* Search header */}
-        <div className="p-2 border-b border-border bg-surface shrink-0">
-          <div className="relative">
-            <Search
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary"
-            />
-            <Input
-              {...navigation.inputProps}
-              aria-label={searchPlaceholder ?? t('search.placeholder')}
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={searchPlaceholder ?? t('search.placeholder')}
-              className="pl-9 h-9"
-              onClick={e => e.stopPropagation()}
-              autoFocus
-            />
-          </div>
-        </div>
-
-        {/* Scrollable list */}
-        {/* Stop wheel/touch bubbling so the Radix Dialog's react-remove-scroll
-            lock doesn't cancel scrolling inside this portaled popover. */}
-        <div
-          {...navigation.listProps}
-          aria-label={placeholder}
-          className="max-h-72 overflow-y-auto p-1"
-          onWheel={e => e.stopPropagation()}
-          onTouchMove={e => e.stopPropagation()}
-        >
-          {/* Loading State */}
-          {isLoading && (
-            <div className="flex items-center justify-center p-4">
-              <Loader2 size={20} className="animate-spin text-text-tertiary" />
+      <PickerContent
+        navigation={navigation}
+        search={searchQuery}
+        onSearch={query => {
+          setCreateError(null);
+          setSearchQuery(query);
+        }}
+        searchLabel={searchPlaceholder ?? t('search.placeholder')}
+        listLabel={placeholder}
+        feedback={
+          isError ? (
+            <QueryError message={t('loadError.title')} onRetry={refetch} retrying={isFetching} />
+          ) : (
+            createError && (
+              <p role="alert" className="p-2 text-sm text-error">
+                {createError}
+              </p>
+            )
+          )
+        }
+        footer={
+          allowCreateNew &&
+          !allowCreateInline &&
+          !isLoading &&
+          !isError && (
+            <div className="border-t border-border p-2 bg-surface shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-primary"
+                onClick={e => {
+                  e.stopPropagation();
+                  navigation.onOpenChange(false);
+                  onCreateNew?.();
+                }}
+              >
+                <Plus size={16} className="mr-2" />
+                {t('select.createNew')}
+              </Button>
             </div>
-          )}
+          )
+        }
+      >
+        {/* Loading State */}
+        {isLoading && (
+          <div className="flex items-center justify-center p-4">
+            <Loader2 size={20} className="animate-spin text-text-tertiary" />
+          </div>
+        )}
 
-          {/* Error State */}
-          {isError && (
-            <div className="p-4 text-center text-sm text-error">{t('loadError.title')}</div>
-          )}
+        {/* None Option */}
+        {showNone && !isLoading && (
+          <button
+            {...navigation.getOptionProps('__none__')}
+            type="button"
+            className={itemClass}
+            onClick={() => selectItem(undefined)}
+          >
+            {value === undefined && !hasDraft && (
+              <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+                <Check className="h-4 w-4 text-primary" />
+              </span>
+            )}
+            <span className="text-text-tertiary">{noneLabel ?? t('select.noCategory')}</span>
+          </button>
+        )}
 
-          {/* None Option */}
-          {allowNone && !isLoading && (
+        {/* Category List */}
+        {!isLoading &&
+          flatCategories.map(({ category, path }) => (
             <button
-              {...navigation.getOptionProps('__none__')}
+              {...navigation.getOptionProps(String(category.id))}
+              key={category.id}
               type="button"
-              className={itemClass}
-              onClick={() => selectItem(undefined)}
+              className={cn(itemClass, 'cursor-pointer')}
+              onClick={() => selectItem(category.id)}
             >
-              {value === undefined && (
+              {value === category.id && (
                 <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
                   <Check className="h-4 w-4 text-primary" />
                 </span>
               )}
-              <span className="text-text-tertiary">{t('select.noCategory')}</span>
-            </button>
-          )}
-
-          {/* Category List */}
-          {!isLoading &&
-            flatCategories.map(({ category, depth }) => (
-              <button
-                {...navigation.getOptionProps(String(category.id))}
-                key={category.id}
-                type="button"
-                className={cn(itemClass, 'cursor-pointer')}
-                onClick={() => selectItem(category.id)}
+              <div
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                style={{
+                  paddingInlineStart: searchQuery.trim()
+                    ? 0
+                    : `${Math.min(path.length - 1, 4) * 16}px`,
+                }}
               >
-                {value === category.id && (
-                  <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-                    <Check className="h-4 w-4 text-primary" />
-                  </span>
-                )}
-                <div className="flex items-center gap-2" style={{ paddingLeft: `${depth * 16}px` }}>
-                  {/* Expand indicator for subcategories */}
-                  {depth > 0 && <ChevronRight size={14} className="text-text-tertiary" />}
+                {/* Expand indicator for subcategories */}
+                {path.length > 1 && <ChevronRight size={14} className="text-text-tertiary" />}
 
-                  {/* Icon */}
-                  <div
-                    className="w-6 h-6 rounded flex items-center justify-center text-white text-xs shrink-0"
-                    style={{ backgroundColor: category.color || '#6B7280' }}
-                  >
-                    {category.icon ? (
-                      <span className="text-[10px]">{category.icon}</span>
-                    ) : (
-                      <FolderOpen size={12} />
-                    )}
-                  </div>
-
-                  {/* Name */}
-                  <div className="flex-1 min-w-0">
-                    <div className="truncate">{category.name}</div>
-                    {category.mccCode && (
-                      <div className="text-xs text-text-tertiary">MCC: {category.mccCode}</div>
-                    )}
-                  </div>
-
-                  {/* Transaction count */}
-                  <span className="text-xs text-text-tertiary">
-                    {category.transactionCount || 0}
-                  </span>
+                {/* Icon */}
+                <div
+                  aria-hidden="true"
+                  className="w-6 h-6 rounded flex items-center justify-center text-white text-xs shrink-0"
+                  style={{ backgroundColor: category.color || '#6B7280' }}
+                >
+                  {category.icon ? (
+                    <span className="text-[10px]">{category.icon}</span>
+                  ) : (
+                    <FolderOpen size={12} />
+                  )}
                 </div>
-              </button>
-            ))}
 
-          {/* Empty State */}
-          {!isLoading && flatCategories.length === 0 && !showCreateInline && (
-            <div className="p-4 text-center text-sm text-text-tertiary">
-              {t(searchQuery.trim() ? 'empty.noMatch' : 'empty.noCategories')}
-            </div>
-          )}
+                {/* Name */}
+                <div className="flex-1 min-w-0">
+                  <div className="[overflow-wrap:anywhere]">{category.name}</div>
+                  {searchQuery.trim() && path.length > 1 && (
+                    <div className="text-xs text-text-secondary [overflow-wrap:anywhere]">
+                      {path.slice(0, -1).join(' / ')}
+                    </div>
+                  )}
+                  {category.mccCode && (
+                    <div className="text-xs text-text-tertiary">MCC: {category.mccCode}</div>
+                  )}
+                </div>
 
-          {/* Inline create item */}
-          {!isLoading && showCreateInline && (
-            <button
-              {...navigation.getOptionProps('__create__')}
-              disabled={isCreating}
-              type="button"
-              className={cn(itemClass, 'cursor-pointer border-t border-border mt-1 pt-1')}
-              onClick={() => handleCreateInline()}
-            >
-              <div className="flex items-center gap-2 text-primary">
-                <span>✨</span>
-                <span>Create &ldquo;{searchQuery.trim()}&rdquo;</span>
+                {/* Transaction count */}
+                <span className="text-xs text-text-tertiary">{category.transactionCount || 0}</span>
               </div>
             </button>
-          )}
-        </div>
+          ))}
 
-        {/* Footer — "Create new category" button */}
-        {allowCreateNew && !allowCreateInline && !isLoading && flatCategories.length > 0 && (
-          <div className="border-t border-border p-2 bg-surface shrink-0">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start text-primary"
-              onClick={e => {
-                e.stopPropagation();
-                onCreateNew?.();
-              }}
-            >
-              <Plus size={16} className="mr-2" />
-              {t('select.createNew')}
-            </Button>
+        {/* Empty State */}
+        {!isLoading && !isError && flatCategories.length === 0 && !showCreateInline && (
+          <div className="p-4 text-center text-sm text-text-tertiary">
+            {t(searchQuery.trim() ? 'empty.noMatch' : 'empty.noCategories')}
           </div>
         )}
-      </PopoverContent>
+
+        {/* Inline create item */}
+        {!isLoading && showCreateInline && (
+          <button
+            {...navigation.getOptionProps('__create__')}
+            disabled={isCreating}
+            type="button"
+            className={cn(itemClass, 'cursor-pointer border-t border-border mt-1 pt-1')}
+            onClick={() => handleCreateInline()}
+          >
+            <div className="min-w-0 text-primary [overflow-wrap:anywhere]">
+              {inReview
+                ? t('common:bulk.useName', { name: searchQuery.trim() })
+                : t('select.createNamed', { name: searchQuery.trim() })}
+            </div>
+          </button>
+        )}
+      </PickerContent>
     </Popover>
   );
 }
 
 // ---------------------------------------------------------------------------
 // CategoryCombobox — free-text input with dropdown suggestions (no creation)
-// Used in import review for inline and bulk category editing.
+// Used when editing individual rows and splits in review.
 // ---------------------------------------------------------------------------
 
 export interface CategoryComboboxProps {
@@ -448,91 +477,46 @@ export function CategoryCombobox({
   value,
   onValueChange,
   onInputChange,
-  placeholder = 'Type category...',
+  placeholder: suppliedPlaceholder,
   disabled = false,
   className,
 }: CategoryComboboxProps) {
+  const { t } = useTranslation('categories');
+  const placeholder = suppliedPlaceholder ?? t('typeCategory');
   const { data: categories = [] } = useCategoryTree();
-  const [isOpen, setIsOpen] = useState(false);
-  const [inputValue, setInputValue] = useState(value);
-
-  // Sync when value changes externally (e.g. bulk clear)
-  useEffect(() => {
-    setInputValue(value);
-  }, [value]);
-
-  const flatList = useMemo(() => flattenCategories(categories), [categories]);
-
-  const filtered = useMemo(() => {
-    if (!inputValue.trim()) return flatList.slice(0, 30);
-    const matches = createSearchMatcher(inputValue);
-    return flatList.filter(({ path }) => matches(path));
-  }, [flatList, inputValue]);
-
-  const selectCategory = (id: string): void => {
-    const match = filtered.find(({ category }) => String(category.id) === id);
-    if (!match) return;
-    onValueChange(match.category.name, match.category.id);
-    setInputValue(match.category.name);
-    setIsOpen(false);
-  };
-  const navigation = useComboboxNavigation({
-    open: isOpen && filtered.length > 0,
-    onOpenChange: setIsOpen,
-    options: filtered.map(({ category }) => String(category.id)),
-    onSelect: selectCategory,
-    searchQuery: inputValue,
-    disabled,
-  });
-
+  const options = useMemo(
+    () =>
+      flattenCategories(categories).map(({ category, path }) => ({
+        id: category.id,
+        name: category.name,
+        parents: path.slice(0, -1),
+        searchPaths: [path.join(' / '), path.join(':')],
+      })),
+    [categories]
+  );
   return (
-    <div className="relative">
-      <input
-        {...navigation.inputProps}
-        aria-label={placeholder}
-        type="text"
-        value={inputValue}
-        onChange={e => {
-          setInputValue(e.target.value);
-          onInputChange?.(e.target.value);
-          setIsOpen(true);
-        }}
-        onBlur={() => {
-          // Commit to parent on blur
-          setTimeout(() => setIsOpen(false), DROPDOWN_CLOSE_DELAY_MS);
-          onValueChange(inputValue);
-        }}
-        onFocus={() => navigation.onOpenChange(true)}
-        placeholder={placeholder}
-        disabled={disabled}
-        className={cn(
-          'w-full px-2 py-1 bg-surface border border-border rounded text-sm focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-text-tertiary',
-          className
-        )}
-      />
-      {isOpen && filtered.length > 0 && (
-        <div
-          {...navigation.listProps}
-          aria-label={placeholder}
-          className="absolute top-full left-0 right-0 z-50 max-h-48 overflow-auto bg-surface border border-border rounded-b shadow-lg"
+    <TextCombobox
+      value={value}
+      onValueChange={onValueChange}
+      onInputChange={onInputChange}
+      placeholder={placeholder}
+      disabled={disabled}
+      className={className}
+      options={options}
+      initialLimit={30}
+      renderOption={(item, filtering) => (
+        <span
+          className="min-w-0"
+          style={{
+            paddingInlineStart: filtering ? 0 : `${Math.min(item.parents.length, 4) * 12}px`,
+          }}
         >
-          {filtered.map(({ category, depth }) => (
-            <button
-              {...navigation.getOptionProps(String(category.id))}
-              key={category.id}
-              type="button"
-              onMouseDown={e => {
-                e.preventDefault();
-                selectCategory(String(category.id));
-              }}
-              className="w-full text-left px-3 py-1.5 text-sm hover:bg-surface-elevated data-highlighted:bg-primary/10 data-highlighted:ring-1 data-highlighted:ring-inset data-highlighted:ring-primary text-text-primary"
-              style={{ paddingLeft: `${8 + depth * 16}px` }}
-            >
-              {category.name}
-            </button>
-          ))}
-        </div>
+          {item.name}
+          {filtering && item.parents.length > 0 && (
+            <span className="block text-xs text-text-secondary">{item.parents.join(' / ')}</span>
+          )}
+        </span>
       )}
-    </div>
+    />
   );
 }

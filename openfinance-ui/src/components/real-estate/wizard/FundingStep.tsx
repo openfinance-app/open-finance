@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/DateInput';
 import { Label } from '@/components/ui/Label';
 import { PurchasePaymentSelector } from '@/components/assets/PurchasePaymentSelector';
 /**
@@ -183,13 +184,12 @@ export function FundingStep({
               <label htmlFor="wizard-end" className="mb-1.5 block">
                 {t('wizard.endDate')}
               </label>
-              <Input
+              <DateInput
                 id="wizard-end"
-                type="date"
                 min={paymentDate}
-                className="h-11 text-base md:h-10 md:text-sm"
+                className="text-base md:text-sm"
                 value={funding.endDate ?? ''}
-                onChange={event => onChange({ endDate: event.target.value })}
+                onChange={endDate => onChange({ endDate })}
               />
             </div>
           </div>

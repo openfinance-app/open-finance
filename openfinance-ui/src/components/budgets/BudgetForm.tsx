@@ -1,3 +1,6 @@
+import { validationProps } from '@/utils/validation-props';
+import { FieldError } from '@/components/ui/ValidatedForm';
+import { useFormDraft } from '@/hooks/useFormDraft';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -71,6 +74,7 @@ interface BudgetFormProps {
   onSubmit: (data: BudgetRequest) => void;
   onCancel: () => void;
   isLoading?: boolean;
+  saveDisabled?: boolean;
   serverError?: string | null;
   serverFieldErrors?: Record<string, string>;
 }
@@ -80,6 +84,7 @@ export function BudgetForm({
   onSubmit,
   onCancel,
   isLoading,
+  saveDisabled,
   serverError,
   serverFieldErrors,
 }: BudgetFormProps) {
@@ -98,11 +103,13 @@ export function BudgetForm({
     watch,
     setValue,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<BudgetFormData>({
+    shouldFocusError: false,
     resolver: zodResolver(budgetSchema),
     reValidateMode: 'onChange',
-    values: budget
+    // The parent keys each editor by ID. Refreshes must not replace an in-progress draft.
+    defaultValues: budget
       ? {
           categoryId: budget.categoryId,
           amount: decimalField(budget, 'amount'),
@@ -121,7 +128,7 @@ export function BudgetForm({
           currency: baseCurrency,
           period: 'MONTHLY',
           startDate: today,
-          endDate: '',
+          endDate: budgetPeriodEnd(today, 'MONTHLY') ?? '',
           rollover: false,
           recurring: true,
           rolloverOverspending: false,
@@ -157,6 +164,7 @@ export function BudgetForm({
     if (endDate) setValue('endDate', endDate, { shouldValidate: true });
   }, [watchedPeriod, watchedStartDate, isEditing, setValue]);
 
+  const cancel = useFormDraft(isDirty, !!isLoading, onCancel);
   const handleFormSubmit = handleSubmit((data: BudgetFormData) => {
     onSubmit({
       categoryId: data.categoryId,
@@ -178,10 +186,10 @@ export function BudgetForm({
       error={serverError}
       actions={
         <>
-          <Button variant="ghost" type="button" onClick={onCancel} disabled={isLoading}>
+          <Button variant="ghost" type="button" onClick={cancel} disabled={isLoading}>
             {t('form.cancel')}
           </Button>
-          <Button variant="primary" type="submit" isLoading={isLoading}>
+          <Button variant="primary" type="submit" isLoading={isLoading} disabled={saveDisabled}>
             {isEditing ? t('form.updateBudget') : t('form.createBudget')}
           </Button>
         </>
@@ -204,6 +212,9 @@ export function BudgetForm({
               render={({ field }) => (
                 <CategorySelect
                   id="categoryId"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('categoryId', errors.categoryId?.message)}
                   autoFocus
                   value={field.value || undefined}
                   onValueChange={value => field.onChange(value ?? 0)}
@@ -214,9 +225,7 @@ export function BudgetForm({
                 />
               )}
             />
-            {errors.categoryId && (
-              <p className="mt-1 text-sm text-error">{errors.categoryId.message}</p>
-            )}
+            <FieldError id="categoryId" message={errors.categoryId?.message} />
           </div>
 
           {/* Period */}
@@ -226,6 +235,8 @@ export function BudgetForm({
             </label>
             <select
               id="period"
+              aria-required
+              {...validationProps('period', errors.period?.message)}
               {...register('period')}
               className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
@@ -235,7 +246,7 @@ export function BudgetForm({
                 </option>
               ))}
             </select>
-            {errors.period && <p className="mt-1 text-sm text-error">{errors.period.message}</p>}
+            <FieldError id="period" message={errors.period?.message} />
           </div>
         </div>
 
@@ -278,6 +289,9 @@ export function BudgetForm({
               render={({ field }) => (
                 <CurrencySelector
                   id="currency"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('currency', errors.currency?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.currency')}
@@ -285,9 +299,7 @@ export function BudgetForm({
                 />
               )}
             />
-            {errors.currency && (
-              <p className="mt-1 text-sm text-error">{errors.currency.message}</p>
-            )}
+            <FieldError id="currency" message={errors.currency?.message} />
           </div>
         </div>
       </FormSection>
@@ -372,13 +384,14 @@ export function BudgetForm({
           </label>
           <textarea
             id="notes"
+            {...validationProps('notes', errors.notes?.message)}
             {...register('notes')}
             rows={3}
             placeholder={t('form.notesPlaceholder')}
             className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-text-primary placeholder:text-text-muted text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150 resize-none"
           />
           <FormFieldLinks control={control} name="notes" />
-          {errors.notes && <p className="mt-1 text-sm text-error">{errors.notes.message}</p>}
+          <FieldError id="notes" message={errors.notes?.message} />
         </div>
       </OptionalDetails>
     </FinanceForm>

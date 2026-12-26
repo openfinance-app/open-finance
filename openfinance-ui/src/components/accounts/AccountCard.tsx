@@ -1,3 +1,4 @@
+import { activateRecord } from '@/utils/activate-record';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
@@ -85,23 +86,16 @@ export function AccountCard({
 
   const { data: interestData } = useInterestEstimate(account.isInterestEnabled ? account.id : null);
 
-  const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    // Menu items render in a portal, but their clicks bubble through the React card.
-    const target = e.target as Element;
-    if (!e.currentTarget.contains(target) || target.closest('button, a, label, input')) {
-      return;
-    }
-    onViewDetail?.(account);
-  };
-
   return (
     <Card
       className={cn(
-        'selection-item group grid min-w-0 cursor-pointer p-4 transition-colors duration-200 hover:bg-surface-elevated sm:p-6',
+        'selection-item record-card @container group grid grid-cols-1 min-w-0 cursor-pointer p-4 transition-colors duration-200 hover:bg-surface-elevated sm:p-6',
         className
       )}
       style={style}
-      onClick={handleCardClick}
+      onClick={
+        onViewDetail ? event => activateRecord(event, () => onViewDetail(account)) : undefined
+      }
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] content-start items-start gap-x-2 pb-4 sm:gap-x-4">
         {/* Box-door tile — machined slot with brass mechanism */}
@@ -117,7 +111,7 @@ export function AccountCard({
           )}
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0 @max-[13rem]:col-span-full @max-[13rem]:mt-2">
           <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary [overflow-wrap:anywhere]">
             {onViewDetail ? (
               <RecordTitleButton
@@ -133,7 +127,7 @@ export function AccountCard({
           <p className="plate-label mt-1">{t(`form.types.${account.type}`)}</p>
         </div>
 
-        <div className="flex items-start gap-1">
+        <div className="flex items-start gap-1 @max-[13rem]:col-start-3 @max-[13rem]:row-start-1">
           <SelectionCheckbox id={account.id} className="size-11" />
           <RecordActionsMenu
             name={account.name}
@@ -169,7 +163,7 @@ export function AccountCard({
           />
         </div>
         {(account.institution || bankStatus) && (
-          <div className="col-start-2 col-end-4 mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="col-start-2 col-end-4 @max-[13rem]:col-span-full mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {account.institution && (
               <p className="truncate text-sm text-text-tertiary">{account.institution.name}</p>
             )}
@@ -177,7 +171,7 @@ export function AccountCard({
           </div>
         )}
         {account.description && (
-          <p className="col-start-2 col-end-4 mt-2 line-clamp-2 whitespace-pre-line text-sm text-text-tertiary">
+          <p className="col-start-2 col-end-4 @max-[13rem]:col-span-full mt-2 line-clamp-2 whitespace-pre-line text-sm text-text-tertiary">
             <LinkedText text={account.description} />
           </p>
         )}
@@ -192,7 +186,7 @@ export function AccountCard({
             </p>
             <div
               className={cn(
-                'text-2xl font-bold font-mono',
+                'text-2xl @max-[13rem]:text-xl font-bold font-mono',
                 isNegative ? 'text-error' : 'text-text-primary'
               )}
             >

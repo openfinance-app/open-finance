@@ -42,7 +42,7 @@ interface ProtectedRouteProps {
 export const ProtectedRoute = React.memo(function ProtectedRoute({
   children,
 }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading } = useAuthContext();
+  const { isAuthenticated, isLoading, user } = useAuthContext();
   const location = useLocation();
   const settings = useUserSettings();
   const { t } = useTranslation('common');
@@ -83,5 +83,6 @@ export const ProtectedRoute = React.memo(function ProtectedRoute({
   }
 
   // Render protected content wrapped in app layout
-  return <AppLayout>{children}</AppLayout>;
+  // Discard local form and search state when another tab switches profiles.
+  return <AppLayout key={user?.id}>{children}</AppLayout>;
 });

@@ -117,7 +117,7 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
                 <div className="bg-muted/50 p-3 rounded">
                   <p className="text-xs text-muted-foreground mb-1">{t('regimeCard.cashFlow')}</p>
                   <p
-                    className={`text-lg font-bold ${(result.performance.monthlyCashFlow ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}
+                    className={`text-lg font-bold ${(result.performance.monthlyCashFlow ?? 0) >= 0 ? 'text-success' : 'text-error'}`}
                   >
                     <ConvertedAmount
                       amount={
@@ -220,7 +220,7 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
                     </TableRow>
                     <TableRow>
                       <TableCell className="py-1 text-sm">{t('regimeCard.deduction')}</TableCell>
-                      <TableCell className="py-1 text-right text-red-600">
+                      <TableCell className="py-1 text-right text-error">
                         -
                         <ConvertedAmount
                           amount={new ExactDecimal(
@@ -335,7 +335,7 @@ export const RegimeCard: React.FC<RegimeCardProps> = ({
                       <TableCell className="py-1 text-sm font-medium">
                         {t('regimeCard.totalTaxes')}
                       </TableCell>
-                      <TableCell className="py-1 text-right font-medium text-red-600">
+                      <TableCell className="py-1 text-right font-medium text-error">
                         <ConvertedAmount
                           amount={
                             decimalValue(result.taxation, 'totalTaxes') ??

@@ -41,6 +41,20 @@ function SessionDetails() {
   );
 }
 
+function saveDraft() {
+  useImportDraftStore.getState().save(1, {
+    selectedStep: 'review',
+    uploadId: 'upload',
+    fileName: 'draft.csv',
+    accountOverride: 1,
+    sessionId: 2,
+    categoryMappings: {},
+    newCategoryNames: [],
+    skipDuplicates: true,
+    editedTransactions: [],
+  });
+}
+
 describe('sliding authentication sessions', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -75,17 +89,7 @@ describe('sliding authentication sessions', () => {
       await screen.findByText(initial);
       client.setQueryData(['accounts'], ['Private account']);
       useViewStateStore.getState().save('entry', '/accounts', 'filter', 'Private filter');
-      useImportDraftStore.getState().save(1, {
-        selectedStep: 'review',
-        uploadId: 'upload',
-        fileName: 'draft.csv',
-        accountOverride: 1,
-        sessionId: 2,
-        categoryMappings: {},
-        newCategoryNames: [],
-        skipDuplicates: true,
-        editedTransactions: [],
-      });
+      saveDraft();
 
       await act(async () => {
         await apiClient.get('/users/me/settings', { adapter: responseAdapter(renewed) });
@@ -134,6 +138,7 @@ describe('sliding authentication sessions', () => {
     renderWithProviders(<SessionDetails />, { queryClient: client });
     await screen.findByText(initial);
     client.setQueryData(['accounts'], ['Private account']);
+    saveDraft();
     const different = token(200, 'another-login');
     act(() => {
       localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, different);
@@ -147,6 +152,7 @@ describe('sliding authentication sessions', () => {
     });
     await screen.findByText(different);
     expect(client.getQueryData(['accounts'])).toBeUndefined();
+    expect(useImportDraftStore.getState().draft).toBeNull();
     expect(sessionStorage.getItem(STORAGE_KEYS.ENCRYPTION_SESSION)).toBeNull();
   });
 

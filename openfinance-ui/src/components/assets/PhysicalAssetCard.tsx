@@ -1,3 +1,4 @@
+import { activateRecord } from '@/utils/activate-record';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { decimalValue, ExactDecimal } from '@/utils/exact-decimal';
 import type { RecordAction } from '@/components/ui/RecordActionsMenu';
@@ -64,8 +65,8 @@ export function PhysicalAssetCard({
 
   return (
     <Card
-      onClick={onClick}
-      className="selection-item cursor-pointer hover:shadow-lg transition-shadow duration-200 p-5 space-y-4"
+      onClick={onClick ? event => activateRecord(event, onClick) : undefined}
+      className="selection-item record-card @container cursor-pointer hover:shadow-lg transition-shadow duration-200 p-5 space-y-4"
     >
       {/* Header: Type Badge and Condition */}
       <div>
@@ -76,7 +77,7 @@ export function PhysicalAssetCard({
               {t(`types.${asset.type}`)}
             </Badge>
           </div>
-          <div className="selection-actions ml-auto flex items-center gap-2">
+          <div className="selection-actions ml-auto flex flex-wrap items-center justify-end gap-2">
             {asset.condition && (
               <Badge variant={getConditionBadgeVariant(asset.condition)} size="md">
                 {t(`form.conditions.${asset.condition}`)}
@@ -166,7 +167,7 @@ export function PhysicalAssetCard({
               </span>
             </div>
             <span
-              className={`whitespace-nowrap text-xs font-medium ${valueLoss.gt(0) ? 'text-red-500' : 'text-green-500'}`}
+              className={`whitespace-nowrap text-xs font-medium ${valueLoss.gt(0) ? 'text-error' : 'text-success'}`}
             >
               {valueLoss.gt(0) ? '-' : '+'}
               {formatDecimal(Math.abs(lossPercent), 0)}% ({valueLoss.gt(0) ? '-' : '+'}
@@ -207,7 +208,7 @@ export function PhysicalAssetCard({
                 />
               </span>
               {valueLoss.gt(0) && retainedPercent < 85 && (
-                <span className="min-w-0 flex-1 text-right text-red-600 dark:text-red-400 drop-shadow-sm">
+                <span className="min-w-0 flex-1 text-right text-error drop-shadow-sm">
                   <CurrencyAmount
                     amount={decimalValue(asset, 'totalCost') ?? asset.totalCost}
                     currency={asset.currency}
@@ -239,7 +240,7 @@ export function PhysicalAssetCard({
 
       {/* Value Summary */}
       <div
-        className={`grid ${isPlanned || isClosed ? 'grid-cols-1' : 'grid-cols-2'} gap-3 pt-2 border-t border-border`}
+        className={`grid ${isPlanned || isClosed ? 'grid-cols-1' : 'grid-cols-2 @max-[14rem]:grid-cols-1'} gap-3 pt-2 border-t border-border`}
       >
         {!isPlanned && !isClosed && (
           <div>

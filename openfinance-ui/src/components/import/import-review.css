@@ -59,11 +59,8 @@
 }
 
 .review-ledger th {
-  padding: 0.65rem 0.4rem;
+  padding-inline: 0.4rem;
   text-align: start;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--color-text-secondary);
 }
 
 .review-row > td {

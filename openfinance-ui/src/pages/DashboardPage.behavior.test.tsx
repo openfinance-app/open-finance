@@ -126,7 +126,10 @@ describe('dashboard request and presentation boundaries', () => {
     expect(screen.queryByRole('button', { name: 'Logout and Try Again' })).not.toBeInTheDocument();
   });
 
-  it('clears credentials when recovering from a decryption failure', () => {
+  it('clears only credentials when recovering from a decryption failure', () => {
+    localStorage.setItem('open_finance_amounts_visible', 'false');
+    localStorage.setItem('saved-searches:1', '[]');
+    sessionStorage.setItem('unrelated', 'preserve');
     state.queries.summary = {
       isLoading: false,
       error: {
@@ -137,7 +140,11 @@ describe('dashboard request and presentation boundaries', () => {
     renderWithProviders(<DashboardPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Logout and Try Again' }));
     expect(localStorage.getItem('auth_token')).toBeNull();
-    expect(sessionStorage.getItem('encryption_key')).toBeNull();
+    expect(sessionStorage.getItem('encryption_session')).toBeNull();
+    expect(localStorage.getItem('auth_user')).toBeNull();
+    expect(localStorage.getItem('open_finance_amounts_visible')).toBe('false');
+    expect(localStorage.getItem('saved-searches:1')).toBe('[]');
+    expect(sessionStorage.getItem('unrelated')).toBe('preserve');
   });
 
   it.each([

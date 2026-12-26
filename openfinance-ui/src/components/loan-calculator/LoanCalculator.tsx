@@ -1,3 +1,4 @@
+import { MonetaryChart } from '@/components/ui/MonetaryChart';
 import { decimalValue, exactSum } from '@/utils/exact-decimal';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -221,66 +222,71 @@ export function LoanCalculator({ className }: LoanCalculatorProps) {
             </Card>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('loanCalculator.results.chartTitle', 'Balance Over Time')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[400px] w-full mt-4">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <AreaChart
-                    data={result.amortizationSchedule.filter(
-                      (_, i) => i % 12 === 0 || i === result.amortizationSchedule.length - 1
-                    )}
-                    margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
-                  >
-                    <defs>
-                      <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <XAxis
-                      dataKey="paymentNumber"
-                      tickFormatter={val => `Year ${Math.round(val / 12)}`}
-                      stroke="#888888"
-                      fontSize={12}
-                    />
-                    <YAxis
-                      tickFormatter={val =>
-                        formatCurrency(val, baseCurrency, { compact: true, showSymbol: false })
-                      }
-                      stroke="#888888"
-                      fontSize={12}
-                    />
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                    <Tooltip
-                      formatter={(value, _name, item) => [
-                        formatCurrency(
-                          decimalValue(item.payload, 'remainingBalance') ?? (value as number),
-                          baseCurrency
-                        ),
-                        'Balance',
-                      ]}
-                      labelFormatter={label =>
-                        `Payment ${label} (Year ${(Number(label) / 12).toFixed(1)})`
-                      }
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="remainingBalance"
-                      stroke="#3b82f6"
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#colorBalance)"
-                      name="Remaining Balance"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
+          <MonetaryChart>
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('loanCalculator.results.chartTitle', 'Balance Over Time')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[400px] w-full mt-4">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <AreaChart
+                      data={result.amortizationSchedule.filter(
+                        (_, i) => i % 12 === 0 || i === result.amortizationSchedule.length - 1
+                      )}
+                      margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+                    >
+                      <defs>
+                        <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <XAxis
+                        dataKey="paymentNumber"
+                        tickFormatter={val => `Year ${Math.round(val / 12)}`}
+                        stroke="var(--color-text-secondary)"
+                        fontSize={12}
+                      />
+                      <YAxis
+                        tickFormatter={val =>
+                          formatCurrency(val, baseCurrency, { compact: true, showSymbol: false })
+                        }
+                        stroke="var(--color-text-secondary)"
+                        fontSize={12}
+                      />
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="var(--color-border)"
+                      />
+                      <Tooltip
+                        formatter={(value, _name, item) => [
+                          formatCurrency(
+                            decimalValue(item.payload, 'remainingBalance') ?? (value as number),
+                            baseCurrency
+                          ),
+                          'Balance',
+                        ]}
+                        labelFormatter={label =>
+                          `Payment ${label} (Year ${(Number(label) / 12).toFixed(1)})`
+                        }
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="remainingBalance"
+                        stroke="#3b82f6"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#colorBalance)"
+                        name="Remaining Balance"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </MonetaryChart>
           <Card>
             <CardHeader>
               <CardTitle>
@@ -289,22 +295,22 @@ export function LoanCalculator({ className }: LoanCalculatorProps) {
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
+                <table className="finance-table w-full text-sm text-left">
                   <thead className="bg-muted text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3 font-medium rounded-tl-lg">
+                      <th scope="col" className="px-4 rounded-tl-lg">
                         {t('loanCalculator.results.table.year', 'Year')}
                       </th>
-                      <th className="px-4 py-3 font-medium text-right">
+                      <th scope="col" className="px-4 numeric-cell">
                         {t('loanCalculator.results.table.payment', 'Total Payment')}
                       </th>
-                      <th className="px-4 py-3 font-medium text-right">
+                      <th scope="col" className="px-4 numeric-cell">
                         {t('loanCalculator.results.table.principal', 'Principal Paid')}
                       </th>
-                      <th className="px-4 py-3 font-medium text-right">
+                      <th scope="col" className="px-4 numeric-cell">
                         {t('loanCalculator.results.table.interest', 'Interest Paid')}
                       </th>
-                      <th className="px-4 py-3 font-medium text-right rounded-tr-lg">
+                      <th scope="col" className="px-4 numeric-cell rounded-tr-lg">
                         {t('loanCalculator.results.table.balance', 'Remaining Balance')}
                       </th>
                     </tr>
@@ -356,28 +362,28 @@ export function LoanCalculator({ className }: LoanCalculatorProps) {
                       return yearlyStats.map(stat => (
                         <tr key={stat.year} className="hover:bg-muted/50 transition-colors">
                           <td className="px-4 py-3 font-medium text-foreground">{stat.year}</td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 numeric-cell">
                             <ConvertedAmount
                               amount={decimalValue(stat, 'payment') ?? stat.payment}
                               currency={baseCurrency}
                               inline
                             />
                           </td>
-                          <td className="px-4 py-3 text-right text-muted-foreground">
+                          <td className="px-4 py-3 numeric-cell text-muted-foreground">
                             <ConvertedAmount
                               amount={decimalValue(stat, 'principal') ?? stat.principal}
                               currency={baseCurrency}
                               inline
                             />
                           </td>
-                          <td className="px-4 py-3 text-right text-red-600 dark:text-red-400">
+                          <td className="px-4 py-3 numeric-cell text-error">
                             <ConvertedAmount
                               amount={decimalValue(stat, 'interest') ?? stat.interest}
                               currency={baseCurrency}
                               inline
                             />
                           </td>
-                          <td className="px-4 py-3 text-right font-medium text-foreground">
+                          <td className="px-4 py-3 numeric-cell font-medium text-foreground">
                             <ConvertedAmount
                               amount={decimalValue(stat, 'balance') ?? stat.balance}
                               currency={baseCurrency}

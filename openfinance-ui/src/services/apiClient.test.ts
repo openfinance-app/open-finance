@@ -135,6 +135,29 @@ describe('apiClient', () => {
     expect(localStorage.getItem('auth_token')).toBe('keep-me');
   });
 
+  it('does not log financial data or session headers in a production build', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('MODE', 'production');
+    try {
+      const client = (await import('./apiClient')).default;
+      const interceptor = (
+        client.interceptors.response as unknown as {
+          handlers: Array<{ rejected: (error: unknown) => Promise<never> }>;
+        }
+      ).handlers[0];
+      for (const error of [
+        { response: { status: 500, data: { balance: '101.01' } } },
+        { request: { headers: { 'X-Encryption-Session': 'private' } } },
+        { message: 'personal account details' },
+      ])
+        await expect(interceptor.rejected(error)).rejects.toBe(error);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      log.mockRestore();
+    }
+  });
+
   it('response interceptor handles 403 forbidden', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const apiClient = (await import('./apiClient')).default;
@@ -146,7 +169,6 @@ describe('apiClient', () => {
     };
 
     await expect(interceptor.rejected(error)).rejects.toEqual(error);
-    // In test mode apiClient suppresses console.error to keep vitest output minimal
     expect(consoleSpy).not.toHaveBeenCalled();
     consoleSpy.mockRestore();
   });

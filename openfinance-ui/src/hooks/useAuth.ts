@@ -1,6 +1,7 @@
 /**
  * Authentication hooks using React Query
  */
+import { useViewStateStore } from '@/stores/viewState';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router';
@@ -21,27 +22,27 @@ import { clearStoredEncryptionEnabled, setStoredEncryptionEnabled } from '@/util
 import { DEFAULT_CURRENCY } from '@/utils/currency';
 import { STORAGE_KEYS } from '@/constants/storage';
 
+// Authentication boundaries clear the view state. Ignore late writes from the previous session.
+function currentSessionGuard() {
+  const generation = useViewStateStore.getState().generation;
+  return () => generation === useViewStateStore.getState().generation;
+}
+
 interface SanitizedAuthErrorLog {
   status?: number;
   code?: string;
-  message?: string;
 }
 
 function sanitizeAuthErrorForLog(error: unknown): SanitizedAuthErrorLog {
   const axiosError = error as AxiosError | undefined;
-  const errorWithMessage = error as { message?: unknown } | undefined;
   const logDetails: SanitizedAuthErrorLog = {};
 
   if (typeof axiosError?.response?.status === 'number') {
     logDetails.status = axiosError.response.status;
   }
 
-  if (typeof axiosError?.code === 'string') {
+  if (typeof axiosError?.code === 'string' && /^ERR_[A-Z_]{1,48}$/.test(axiosError.code)) {
     logDetails.code = axiosError.code;
-  }
-
-  if (typeof errorWithMessage?.message === 'string') {
-    logDetails.message = errorWithMessage.message;
   }
 
   return logDetails;
@@ -210,8 +211,9 @@ export function useGetProfile() {
  * @returns React Query mutation for profile update
  */
 export function useUpdateProfile() {
+  const sameSession = currentSessionGuard();
   const queryClient = useQueryClient();
-  const { setAuth, clearAuth, user: currentUser } = useAuthContext();
+  const { updateUser, clearAuth, user: currentUser } = useAuthContext();
 
   return useMutation<User, AxiosError, UpdateProfileRequest>({
     mutationFn: async (data: UpdateProfileRequest): Promise<User> => {
@@ -219,26 +221,17 @@ export function useUpdateProfile() {
       return response.data;
     },
     onSuccess: (updatedUser: User, request: UpdateProfileRequest) => {
+      if (!currentUser || currentUser.id !== updatedUser.id || !sameSession()) return;
       if (request.newPassword) {
         clearAuth();
         return;
       }
-      // Update the profile cache
+      // An ordinary profile edit must preserve the session, cached views and import draft.
       queryClient.setQueryData(['profile'], updatedUser);
-
-      // Update auth context with new user data (preserves token and storage preference)
-      if (currentUser) {
-        // Check which storage has the token to preserve the "remember me" preference
-        const token =
-          localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN) ||
-          sessionStorage.getItem(STORAGE_KEYS.AUTH_TOKEN) ||
-          '';
-        const rememberMe = !!localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN); // true if in localStorage
-        setAuth(updatedUser, token, rememberMe);
-      }
+      updateUser(updatedUser);
     },
     onError: error => {
-      console.error('Profile update failed:', error?.message ?? error);
+      console.error('Profile update failed:', sanitizeAuthErrorForLog(error));
     },
   });
 }
@@ -248,6 +241,7 @@ export function useUpdateProfile() {
  * Sends the file as multipart/form-data to POST /api/v1/users/me/profile-image.
  */
 export function useUploadProfileImage() {
+  const sameSession = currentSessionGuard();
   const queryClient = useQueryClient();
   const { updateUser } = useAuthContext();
 
@@ -261,12 +255,13 @@ export function useUploadProfileImage() {
       return response.data;
     },
     onSuccess: (updatedUser: User) => {
+      if (!sameSession()) return;
       queryClient.setQueryData(['profile'], updatedUser);
       // Keep auth context in sync so the avatar updates everywhere immediately
       updateUser({ profileImage: updatedUser.profileImage });
     },
     onError: error => {
-      console.error('Profile image upload failed:', error?.message ?? error);
+      console.error('Profile image upload failed:', sanitizeAuthErrorForLog(error));
     },
   });
 }
@@ -276,6 +271,7 @@ export function useUploadProfileImage() {
  * Calls DELETE /api/v1/users/me/profile-image.
  */
 export function useDeleteProfileImage() {
+  const sameSession = currentSessionGuard();
   const queryClient = useQueryClient();
   const { updateUser } = useAuthContext();
 
@@ -285,11 +281,12 @@ export function useDeleteProfileImage() {
       return response.data;
     },
     onSuccess: (updatedUser: User) => {
+      if (!sameSession()) return;
       queryClient.setQueryData(['profile'], updatedUser);
       updateUser({ profileImage: null });
     },
     onError: error => {
-      console.error('Profile image deletion failed:', error?.message ?? error);
+      console.error('Profile image deletion failed:', sanitizeAuthErrorForLog(error));
     },
   });
 }
@@ -299,6 +296,7 @@ export function useDeleteProfileImage() {
  * Calls POST /api/v1/users/me/onboarding and redirects to /dashboard on success.
  */
 export function useCompleteOnboarding() {
+  const sameSession = currentSessionGuard();
   const navigate = useNavigate();
   const { updateUser } = useAuthContext();
   const queryClient = useQueryClient();
@@ -309,6 +307,7 @@ export function useCompleteOnboarding() {
       return response.data;
     },
     onSuccess: (settings: UserSettings, variables: OnboardingRequest) => {
+      if (!sameSession()) return;
       // Sync the base currency into auth context so the whole app updates immediately
       updateUser({ baseCurrency: variables.baseCurrency });
       queryClient.setQueryData(['user', 'settings', settings.userId], settings);
@@ -317,7 +316,7 @@ export function useCompleteOnboarding() {
       navigate(ROUTES.DASHBOARD, { replace: true });
     },
     onError: error => {
-      console.error('Onboarding submission failed:', error?.message ?? error);
+      console.error('Onboarding submission failed:', sanitizeAuthErrorForLog(error));
     },
   });
 }

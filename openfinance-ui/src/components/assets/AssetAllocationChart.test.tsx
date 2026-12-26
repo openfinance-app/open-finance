@@ -1,5 +1,5 @@
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { AssetAllocationChart } from '@/components/assets/AssetAllocationChart';
@@ -49,6 +49,8 @@ vi.mock('recharts', () => ({
       payload: chart.data.map(item => ({ value: item.type, color: 'blue', payload: item })),
     }),
 }));
+afterEach(() => localStorage.removeItem('open_finance_amounts_visible'));
+
 beforeEach(() => {
   mockAuthentication();
   chart.data = [];
@@ -65,11 +67,18 @@ it('pairs converted values and asset counts with the correct type and suppresses
     />
   );
   expect(screen.getAllByText('Cryptocurrency')).toHaveLength(2);
-  expect(screen.getByText('COLLECTIBLE')).toBeInTheDocument();
+  expect(screen.getByText('Collectible')).toBeInTheDocument();
   expect(screen.getByText('Assets: 3')).toBeInTheDocument();
   expect(screen.getByText(/Value:.*960/)).toBeInTheDocument();
   expect(screen.getByText('96%')).toBeInTheDocument();
   expect(screen.queryByText('4%')).not.toBeInTheDocument();
+});
+it('does not render a monetary tooltip when privacy is on', () => {
+  localStorage.setItem('open_finance_amounts_visible', 'false');
+  renderWithProviders(
+    <AssetAllocationChart data={[{ type: 'STOCK', value: 100, percentage: 100, count: 1 }]} />
+  );
+  expect(screen.queryByText(/Value:.*100/)).not.toBeInTheDocument();
 });
 it('hides inactive tooltips and explains when there is no allocation', () => {
   chart.active = false;

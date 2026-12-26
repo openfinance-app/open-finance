@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -108,7 +109,7 @@ describe('drawdown routing and exact preview boundaries', () => {
     await screen.findByRole('option', { name: 'Directly to the seller' });
     await user.selectOptions(screen.getByLabelText('Route'), 'property');
     const target = await screen.findByLabelText('Financed asset or property');
-    await user.selectOptions(target, '10');
+    chooseOption(target, /Car/);
     expect(
       screen.queryByRole('checkbox', { name: 'Add to property cost' })
     ).not.toBeInTheDocument();
@@ -133,8 +134,8 @@ describe('drawdown routing and exact preview boundaries', () => {
     await screen.findByRole('option', { name: 'Directly to the seller' });
     await user.selectOptions(screen.getByLabelText('Route'), 'property');
     const target = await screen.findByLabelText('Financed asset or property');
-    await user.selectOptions(target, '10');
-    await user.selectOptions(target, '');
+    chooseOption(target, /Car/);
+    chooseOption(target, 'No linked possession');
     expect(screen.getByRole('button', { name: 'Confirm disbursement' })).toBeDisabled();
     fireEvent.submit(target.closest('form')!);
     expect(state.save).not.toHaveBeenCalled();
@@ -149,7 +150,7 @@ describe('drawdown routing and exact preview boundaries', () => {
     );
     await screen.findByRole('option', { name: 'Directly to the seller' });
     await user.selectOptions(screen.getByLabelText('Route'), 'property');
-    expect(await screen.findByRole('option', { name: 'Linked home' })).toBeVisible();
+    expect(screen.getByLabelText('Financed asset or property')).toHaveTextContent('Linked home');
     await user.click(screen.getByRole('button', { name: 'Confirm disbursement' }));
     await waitFor(() =>
       expect(state.save).toHaveBeenCalledWith({
@@ -171,12 +172,12 @@ describe('drawdown routing and exact preview boundaries', () => {
     await screen.findByRole('option', { name: 'Directly to the seller' });
     await user.selectOptions(screen.getByLabelText('Route'), 'property');
     const target = await screen.findByLabelText('Financed asset or property');
-    await user.selectOptions(target, '11');
+    chooseOption(target, /Home/);
     await user.click(screen.getByRole('checkbox', { name: 'Add to property cost' }));
     await user.click(
       screen.getByRole('checkbox', { name: 'Also increase the property value by this amount' })
     );
-    await user.selectOptions(target, '10');
+    chooseOption(target, /Car/);
     await user.click(screen.getByRole('button', { name: 'Confirm disbursement' }));
     await waitFor(() =>
       expect(state.save).toHaveBeenCalledWith({
@@ -193,12 +194,13 @@ describe('drawdown routing and exact preview boundaries', () => {
     const user = userEvent.setup();
     renderWithProviders(<DisburseForm liability={loan} onDone={done} />);
     const account = screen.getByLabelText(/Account/);
+    await user.click(account);
     expect(
-      within(account).queryByRole('option', { name: 'Dollar account' })
+      within(screen.getByRole('listbox')).queryByRole('option', { name: /Dollar account/ })
     ).not.toBeInTheDocument();
-    await user.selectOptions(account, '1');
+    await user.click(screen.getByRole('option', { name: /Euro account/ }));
     expect(screen.getByRole('button', { name: 'Confirm disbursement' })).toBeEnabled();
-    await user.selectOptions(account, '');
+    chooseOption(account, 'Choose an account');
     expect(screen.getByRole('button', { name: 'Confirm disbursement' })).toBeDisabled();
   });
   it('cash preview and submitted amount retain precision beyond the JS number range', async () => {
@@ -214,7 +216,7 @@ describe('drawdown routing and exact preview boundaries', () => {
         onDone={done}
       />
     );
-    await user.selectOptions(screen.getByLabelText(/Account/), '1');
+    chooseOption(screen.getByLabelText(/Account/), /Euro account/);
     expect(screen.getAllByText('10000000000000001')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Confirm disbursement' }));
     await waitFor(() =>
@@ -237,7 +239,7 @@ describe('drawdown routing and exact preview boundaries', () => {
     state.save.mockRejectedValueOnce(new Error('offline'));
     const user = userEvent.setup();
     renderWithProviders(<DisburseForm liability={loan} onDone={done} />);
-    await user.selectOptions(screen.getByLabelText(/Account/), '1');
+    chooseOption(screen.getByLabelText(/Account/), /Euro account/);
     await user.click(screen.getByRole('button', { name: 'Confirm disbursement' }));
     await waitFor(() => expect(state.save).toHaveBeenCalledOnce());
     expect(done).not.toHaveBeenCalled();

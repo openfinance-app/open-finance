@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
@@ -153,11 +154,11 @@ beforeEach(() => {
 });
 
 describe('Balance variation values and chart callbacks', () => {
-  it.each(['netWorth', 'account:1', 'institution:9'])(
+  it.each(['Total Net Worth', 'Daily', 'Bank'])(
     'preserves server decimal precision for %s',
     scope => {
       renderWithProviders(<BalanceVariationCard />);
-      fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: scope } });
+      chooseOption(screen.getAllByRole('combobox')[0], scope);
       expect(screen.getAllByText('€9,007,199,254,740,993.25')).toHaveLength(2);
     }
   );
@@ -191,7 +192,7 @@ describe('Balance variation values and chart callbacks', () => {
     'a refreshed response may remove a selected account: all removed=%s',
     removeAll => {
       const view = renderWithProviders(<BalanceVariationCard />);
-      fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'account:1' } });
+      chooseOption(screen.getAllByRole('combobox')[0], 'Daily');
       state.yearly = {
         ...state.yearly!,
         accounts: removeAll ? [] : [{ id: 2, name: 'Replacement', data: [point()] }],

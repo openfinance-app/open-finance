@@ -39,13 +39,6 @@ public class CompoundInterestController {
     public ResponseEntity<CompoundInterestResult> calculate(
             @Valid @RequestBody CompoundInterestRequest request) {
 
-        log.info(
-                "Received compound interest calculation request: principal={}, rate={}%, freq={}, years={}",
-                request.getPrincipal(),
-                request.getAnnualRate(),
-                request.getCompoundingFrequency(),
-                request.getYears());
-
         CompoundInterestResult result = compoundInterestService.calculate(request);
 
         return ResponseEntity.ok(result);

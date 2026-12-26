@@ -62,10 +62,10 @@ async function persistLocaleToBackend(locale: string): Promise<UserSettings | un
     const response = await apiClient.put<UserSettings>('/users/me/settings', { language: locale });
     sessionStorage.removeItem(STORAGE_KEYS.PENDING_LANGUAGE_SYNC);
     return response.data;
-  } catch (error: unknown) {
+  } catch {
     sessionStorage.setItem(STORAGE_KEYS.PENDING_LANGUAGE_SYNC, locale);
     if (import.meta.env.MODE !== 'test') {
-      console.warn('[LocaleContext] Failed to persist locale preference to backend:', error);
+      console.warn('[LocaleContext] Failed to persist locale preference to backend.');
     }
   }
 }
@@ -147,9 +147,9 @@ export const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (import.meta.env.MODE !== 'test') {
         console.log(`[LocaleContext] Successfully switched to: ${locale}`);
       }
-    } catch (error) {
+    } catch {
       if (import.meta.env.MODE !== 'test') {
-        console.error('[LocaleContext] Failed to change language:', error);
+        console.error('[LocaleContext] Failed to change language.');
       }
     } finally {
       setIsChangingLocale(false);

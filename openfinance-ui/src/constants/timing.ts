@@ -19,9 +19,6 @@ export const PREFETCH_FALLBACK_DELAY_MS = 100;
 /** Delay before `scrollIntoView` on a newly-highlighted list row, letting the DOM render first. */
 export const ROW_HIGHLIGHT_SCROLL_DELAY_MS = 150;
 
-/** Delay before closing a combobox/dropdown, letting a click/blur race resolve. */
-export const DROPDOWN_CLOSE_DELAY_MS = 150;
-
 /** Delay before un-focusing a search input, letting a click on a result register first. */
 export const SEARCH_BLUR_DELAY_MS = 200;
 

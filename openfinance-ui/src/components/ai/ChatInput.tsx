@@ -18,6 +18,8 @@ import { useTranslation } from 'react-i18next';
 import { Send, Loader2 } from 'lucide-react';
 
 interface ChatInputProps {
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
+  autoFocus?: boolean;
   /** Current input value */
   value: string;
 
@@ -44,6 +46,8 @@ interface ChatInputProps {
  * ChatInput component for sending messages to AI assistant
  */
 export const ChatInput: React.FC<ChatInputProps> = ({
+  inputRef,
+  autoFocus = true,
   value,
   onChange,
   onSubmit,
@@ -54,7 +58,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 }) => {
   const { t } = useTranslation('ai');
   const helpId = React.useId();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const internalRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = inputRef ?? internalRef;
   const [isFocused, setIsFocused] = React.useState(false);
 
   // Auto-resize textarea
@@ -68,16 +73,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       const newHeight = Math.min(textarea.scrollHeight, 200);
       textarea.style.height = `${newHeight}px`;
     }
-  }, [value]);
+  }, [textareaRef, value]);
 
   // Focus textarea on mount
   useEffect(() => {
-    textareaRef.current?.focus();
-  }, []);
+    if (autoFocus) textareaRef.current?.focus({ preventScroll: true });
+  }, [autoFocus, textareaRef]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter to send, Shift+Enter for new line
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (value.trim() && !isLoading && !disabled && value.length <= maxLength) {
         onSubmit();
@@ -113,15 +118,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           onKeyDown={handleKeyDown}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          disabled={disabled || isLoading}
+          disabled={disabled}
+          readOnly={isLoading}
+          aria-busy={isLoading}
           placeholder={placeholder ?? t('inputPlaceholder')}
           maxLength={maxLength}
           rows={1}
-          className="min-w-0 flex-1 resize-none bg-transparent pl-3 pr-1 py-3 text-text-primary placeholder:text-text-muted focus:outline-none min-h-[48px] max-h-[200px]"
+          className="min-w-0 flex-1 resize-none bg-transparent pl-3 pr-1 py-3 text-text-primary placeholder:text-text-muted focus:outline-none min-h-[max(48px,calc(1lh+24px))] max-h-[min(200px,25dvh)]"
           style={{ scrollbarWidth: 'thin' }}
         />
 
-        <HelpTooltip text={t('input.help')} descriptionId={helpId} className="mb-3" />
+        <HelpTooltip text={t('input.help')} descriptionId={helpId} className="mb-0.5 size-11" />
         {/* Send button */}
         <Button
           size="icon"

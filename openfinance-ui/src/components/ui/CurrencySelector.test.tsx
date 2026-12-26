@@ -60,7 +60,7 @@ describe('CurrencySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} />);
 
-    const trigger = screen.getByRole('button');
+    const trigger = screen.getByRole('combobox');
     await user.click(trigger);
 
     await waitFor(() => {
@@ -73,11 +73,11 @@ describe('CurrencySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} />);
 
-    const trigger = screen.getByRole('button');
+    const trigger = screen.getByRole('combobox');
     trigger.focus();
     await user.keyboard('{ArrowDown}');
 
-    const search = await screen.findByRole('combobox');
+    const search = await screen.findByRole('combobox', { name: /Search/i });
     await waitFor(() => expect(search).toHaveFocus());
     await user.keyboard('{ArrowDown}{Enter}');
 
@@ -89,7 +89,7 @@ describe('CurrencySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       expect(screen.getByText('USD')).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe('CurrencySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} showInactive />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       expect(screen.getByText('JPY')).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe('CurrencySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       expect(screen.getByText('EUR')).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('CurrencySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector value="USD" onValueChange={onValueChange} allowNone />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       expect(screen.getAllByText(/all currencies/i).length).toBeGreaterThanOrEqual(1);
@@ -143,9 +143,9 @@ describe('CurrencySelector', () => {
   it('allows clearing the currency with the keyboard', async () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector value="USD" onValueChange={onValueChange} allowNone />);
-    screen.getByRole('button').focus();
+    screen.getByRole('combobox').focus();
     await user.keyboard('{ArrowDown}');
-    await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Search/i })).toHaveFocus());
     await user.keyboard('{ArrowUp}{Enter}');
 
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith(undefined);
@@ -154,20 +154,20 @@ describe('CurrencySelector', () => {
   it('disables the trigger when disabled prop is true', () => {
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} disabled />);
 
-    expect(screen.getByRole('button')).toBeDisabled();
+    expect(screen.getByRole('combobox')).toBeDisabled();
   });
 
   it.each(['euro', 'Éuro'])('filters currencies by search query %s', async query => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       expect(screen.getByText('USD')).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByRole('combobox');
+    const searchInput = screen.getByRole('combobox', { name: /Search/i });
     await user.type(searchInput, query);
 
     await waitFor(() => {
@@ -180,12 +180,12 @@ describe('CurrencySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelector onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: /Search/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByRole('combobox'), 'xyznonexistent');
+    await user.type(screen.getByRole('combobox', { name: /Search/i }), 'xyznonexistent');
 
     await waitFor(() => {
       expect(screen.queryByText('USD')).not.toBeInTheDocument();
@@ -212,7 +212,7 @@ describe('CurrencySelectorCompact', () => {
 
   it('renders placeholder when no value', () => {
     renderWithProviders(<CurrencySelectorCompact onValueChange={onValueChange} />);
-    expect(screen.getByText('Select')).toBeInTheDocument();
+    expect(screen.getByText('Select currency')).toBeInTheDocument();
   });
 
   it('shows loading spinner when loading', () => {
@@ -225,7 +225,7 @@ describe('CurrencySelectorCompact', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelectorCompact onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       expect(screen.getByText('EUR')).toBeInTheDocument();
@@ -236,7 +236,7 @@ describe('CurrencySelectorCompact', () => {
     const user = userEvent.setup();
     renderWithProviders(<CurrencySelectorCompact onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
       expect(screen.getByText('GBP')).toBeInTheDocument();
@@ -267,10 +267,10 @@ describe.each([
     const user = userEvent.setup();
     const onValueChange = vi.fn();
     renderWithProviders(<Component onValueChange={onValueChange} />);
-    screen.getByRole('button').focus();
+    screen.getByRole('combobox').focus();
     await user.keyboard('{ArrowUp}');
 
-    const search = screen.getByRole('combobox');
+    const search = screen.getByRole('combobox', { name: /Search/i });
     await waitFor(() => expect(search).toHaveFocus());
     const option = screen.getByRole('option', { name: new RegExp(lastCode) });
     expect(search).toHaveAttribute('aria-activedescendant', option.id);
@@ -282,8 +282,8 @@ describe.each([
     const user = userEvent.setup();
     const onValueChange = vi.fn();
     renderWithProviders(<Component onValueChange={onValueChange} />);
-    await user.click(screen.getByRole('button'));
-    const search = screen.getByRole('combobox');
+    await user.click(screen.getByRole('combobox'));
+    const search = screen.getByRole('combobox', { name: /Search/i });
     await waitFor(() => expect(search).toHaveFocus());
 
     await user.keyboard('{ArrowDown}{ArrowDown}');
@@ -306,16 +306,14 @@ describe.each([
     const user = userEvent.setup();
     const onValueChange = vi.fn();
     renderWithProviders(<Component onValueChange={onValueChange} />);
-    await user.click(screen.getByRole('button'));
-    const search = screen.getByRole('combobox');
+    await user.click(screen.getByRole('combobox'));
+    const search = screen.getByRole('combobox', { name: /Search/i });
     await waitFor(() => expect(search).toHaveFocus());
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
     await user.type(search, 'euro');
 
     expect(search).not.toHaveAttribute('aria-activedescendant');
     await user.keyboard('{Enter}');
-    expect(onValueChange).not.toHaveBeenCalled();
-    await user.keyboard('{ArrowDown}{Enter}');
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith('EUR');
   });
 
@@ -328,8 +326,8 @@ describe.each([
         <Component onValueChange={onValueChange} />
       </form>
     );
-    await user.click(screen.getByRole('button'));
-    const search = screen.getByRole('combobox');
+    await user.click(screen.getByRole('combobox'));
+    const search = screen.getByRole('combobox', { name: /Search/i });
     await waitFor(() => expect(search).toHaveFocus());
     await user.keyboard('{ArrowDown}');
     const activeId = search.getAttribute('aria-activedescendant');
@@ -351,10 +349,10 @@ describe.each([
     const user = userEvent.setup();
     const onValueChange = vi.fn();
     renderWithProviders(<Component value="EUR" onValueChange={onValueChange} />);
-    const trigger = screen.getByRole('button');
+    const trigger = screen.getByRole('combobox');
     trigger.focus();
     await user.keyboard('{ArrowDown}');
-    const search = screen.getByRole('combobox');
+    const search = screen.getByRole('combobox', { name: /Search/i });
     await waitFor(() => expect(search).toHaveFocus());
     expect(search).toHaveAttribute(
       'aria-activedescendant',
@@ -367,6 +365,6 @@ describe.each([
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(onValueChange).not.toHaveBeenCalled();
     await user.keyboard('{ArrowUp}');
-    expect(screen.getByRole('combobox')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: /Search/i })).toHaveValue('');
   });
 });

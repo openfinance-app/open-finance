@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -46,20 +47,21 @@ describe('Timezone settings', () => {
     );
     const { queryClient } = renderSettings();
     const select = screen.getByRole('combobox', { name: 'Timezone' });
-    expect(select).toHaveValue('__device__');
+    expect(select).toHaveTextContent('Device timezone');
+    fireEvent.click(select);
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Device timezone');
     expect(screen.getByText(`Current timezone: ${deviceTimezone()}`)).toBeVisible();
 
-    fireEvent.change(select, { target: { value: 'Asia/Tokyo' } });
-    await waitFor(() => expect(select).toHaveValue('Asia/Tokyo'));
+    fireEvent.click(screen.getByRole('option', { name: 'Asia/Tokyo' }));
+    await waitFor(() => expect(select).toHaveTextContent('Asia/Tokyo'));
     expect(screen.getByRole('status')).toHaveTextContent('Timezone preference saved.');
     expect(queryClient.getQueryData(['user', 'settings', 1])).toMatchObject({
       timezone: 'Asia/Tokyo',
       useDeviceTimezone: false,
     });
 
-    fireEvent.change(select, { target: { value: '__device__' } });
-    await waitFor(() => expect(select).toHaveValue('__device__'));
+    chooseOption(select, 'Device timezone');
+    await waitFor(() => expect(select).toHaveTextContent('Device timezone'));
     expect(updates).toEqual([
       { timezone: 'Asia/Tokyo', useDeviceTimezone: false },
       { useDeviceTimezone: true },
@@ -76,9 +78,9 @@ describe('Timezone settings', () => {
     );
     renderSettings();
     const select = screen.getByRole('combobox', { name: 'Timezone' });
-    fireEvent.change(select, { target: { value: 'Asia/Tokyo' } });
+    chooseOption(select, 'Asia/Tokyo');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the timezone.');
-    expect(select).toHaveValue('Europe/Paris');
+    expect(select).toHaveTextContent('Europe/Paris');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -95,10 +97,10 @@ describe('Timezone settings', () => {
     );
     renderSettings();
     const select = screen.getByRole('combobox', { name: 'Timezone' });
-    fireEvent.change(select, { target: { value: 'UTC' } });
+    chooseOption(select, 'UTC');
     await waitFor(() => expect(select).toBeDisabled());
     finishSave();
     await waitFor(() => expect(select).toBeEnabled());
-    expect(select).toHaveValue('UTC');
+    expect(select).toHaveTextContent('UTC');
   });
 });

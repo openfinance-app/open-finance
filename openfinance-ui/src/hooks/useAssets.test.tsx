@@ -267,14 +267,14 @@ describe('Asset utility functions', () => {
   describe('formatGainLoss', () => {
     it('should format positive gain with green color', () => {
       const result = formatGainLoss(500, 10.5);
-      expect(result.color).toBe('text-green-500');
+      expect(result.color).toBe('text-success');
       expect(result.formatted).toContain('+');
       expect(result.formatted).toContain('10.50%');
     });
 
     it('should format negative loss with red color', () => {
       const result = formatGainLoss(-200, -5.25);
-      expect(result.color).toBe('text-red-500');
+      expect(result.color).toBe('text-error');
       expect(result.formatted).toContain('-5.25%');
     });
 

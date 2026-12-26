@@ -1,4 +1,6 @@
+import userEvent from '@testing-library/user-event';
 import { waitFor } from '@testing-library/react';
+import { useVisibility } from '@/context/VisibilityContext';
 /**
  * Unit tests for AccountDetailModal component
  *
@@ -9,7 +11,6 @@ import { waitFor } from '@testing-library/react';
 import { screen, fireEvent } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { act } from '@testing-library/react';
-import React from 'react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { AccountDetailModal } from './AccountDetailModal';
 import * as useAccountsModule from '@/hooks/useAccounts';
@@ -73,20 +74,6 @@ vi.mock('@/components/ui/ConvertedAmount', () => ({
 vi.mock('@/components/attachments', () => ({
   AttachmentList: () => <div data-testid="attachment-list">AttachmentList</div>,
   AttachmentUpload: () => <div data-testid="attachment-upload">AttachmentUpload</div>,
-}));
-
-vi.mock('@/components/ui/Dialog', () => ({
-  Dialog: ({ children, open }: { children: React.ReactNode; open: boolean }) =>
-    open ? <div data-testid="edit-dialog">{children}</div> : null,
-  DialogContent: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="dialog-content">{children}</div>
-  ),
-  DialogHeader: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="dialog-header">{children}</div>
-  ),
-  DialogTitle: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="dialog-title">{children}</div>
-  ),
 }));
 
 // ─── Typed mock helpers ───────────────────────────────────────────────────────
@@ -336,11 +323,7 @@ describe('AccountDetailModal', () => {
     it('calls onClose when backdrop is clicked', async () => {
       const onClose = vi.fn();
       renderWithProviders(<AccountDetailModal {...defaultProps} onClose={onClose} />);
-      // Backdrop is the first child div of the fixed container
-      const backdrop = document.querySelector('.absolute.inset-0');
-      act(() => {
-        fireEvent.click(backdrop!);
-      });
+      await userEvent.click(document.querySelector('.detail-overlay')!);
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
 
@@ -348,7 +331,7 @@ describe('AccountDetailModal', () => {
       const onClose = vi.fn();
       renderWithProviders(<AccountDetailModal {...defaultProps} onClose={onClose} />);
       act(() => {
-        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
       });
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
@@ -360,11 +343,12 @@ describe('AccountDetailModal', () => {
       act(() => {
         fireEvent.click(screen.getByRole('button', { name: /Edit/i }));
       });
-      expect(screen.getByTestId('edit-dialog')).toBeInTheDocument();
-      // Escape should NOT close the main modal while edit dialog is open
+      expect(screen.getByRole('dialog', { name: 'Edit Account' })).toBeInTheDocument();
+      // Only the nested editor should close
       act(() => {
-        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
       });
+      expect(screen.queryByRole('dialog', { name: 'Edit Account' })).not.toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
     });
 
@@ -392,7 +376,7 @@ describe('AccountDetailModal', () => {
       act(() => {
         fireEvent.click(screen.getByRole('button', { name: /Edit/i }));
       });
-      expect(screen.getByTestId('edit-dialog')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Edit Account' })).toBeInTheDocument();
       expect(screen.getByTestId('account-form')).toBeInTheDocument();
     });
 
@@ -404,13 +388,32 @@ describe('AccountDetailModal', () => {
       act(() => {
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       });
-      expect(screen.queryByTestId('edit-dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Edit Account' })).not.toBeInTheDocument();
     });
   });
 
   // ── Balance history chart ──────────────────────────────────────────────────
 
   describe('Balance history chart', () => {
+    it('removes the plot and its readable scale when amounts are hidden', () => {
+      mockUseAccountBalanceHistory.mockReturnValue({
+        data: [{ date: '2024-01-01', balance: 5000 }],
+        isLoading: false,
+      } as ReturnType<typeof mockUseAccountBalanceHistory>);
+      const visibility = vi.mocked(useVisibility);
+      const visible = { toggleAmountsVisibility: vi.fn(), setAmountsVisible: vi.fn() };
+      visibility.mockReturnValue({ ...visible, isAmountsVisible: false });
+      try {
+        const { rerender } = renderWithProviders(<AccountDetailModal {...defaultProps} />);
+        expect(screen.queryByTestId('responsive-container')).not.toBeInTheDocument();
+        visibility.mockReturnValue({ ...visible, isAmountsVisible: true });
+        rerender(<AccountDetailModal {...defaultProps} />);
+        expect(screen.getByTestId('responsive-container')).toBeInTheDocument();
+      } finally {
+        visibility.mockReturnValue({ ...visible, isAmountsVisible: true });
+      }
+    });
+
     it('shows "No balance history" when history array is empty', () => {
       mockUseAccountBalanceHistory.mockReturnValue({ data: [], isLoading: false } as any);
       renderWithProviders(<AccountDetailModal {...defaultProps} />);

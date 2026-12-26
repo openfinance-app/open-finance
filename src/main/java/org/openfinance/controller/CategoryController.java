@@ -128,10 +128,7 @@ public class CategoryController {
         User user = (User) authentication.getPrincipal();
         CategoryResponse response = categoryService.createCategory(user.getId(), request);
 
-        log.info(
-                "Category created successfully: id={}, name={}",
-                response.getId(),
-                response.getName());
+        log.info("Created category {}", response.getId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

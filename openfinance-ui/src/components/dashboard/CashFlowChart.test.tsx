@@ -20,7 +20,7 @@ vi.mock('recharts', async () => {
       <div data-testid="responsive-container">{children}</div>
     ),
     BarChart: ({ children, data }: any) => (
-      <div data-testid="bar-chart" data-items={JSON.stringify(data)}>
+      <div role="application" aria-label="Cash flow chart" data-items={JSON.stringify(data)}>
         {children}
       </div>
     ),
@@ -36,7 +36,7 @@ vi.mock('recharts', async () => {
     Tooltip: ({ content }: any) => {
       // Render custom tooltip with mock payload
       if (content) {
-        return <div data-testid="tooltip-wrapper">{React.cloneElement(content, {})}</div>;
+        return <div role="tooltip">{React.cloneElement(content, {})}</div>;
       }
       return <div data-testid="tooltip" />;
     },
@@ -138,8 +138,8 @@ describe('CashFlowChart', () => {
   it('does not show + prefix for negative net cash flow', () => {
     renderChart({ cashFlow: { income: 2000, expenses: 5000, netCashFlow: -3000 } });
     const netContainer = screen.getByText('Net Cash Flow').closest('div')?.parentElement;
-    // Should have text-red-500 class
-    const amountEl = netContainer?.querySelector('.text-red-500');
+    // Should have text-error class
+    const amountEl = netContainer?.querySelector('.text-error');
     expect(amountEl).toBeInTheDocument();
   });
 
@@ -165,19 +165,18 @@ describe('CashFlowChart', () => {
     const formatter = (window as any).__yAxisTickFormatter;
     expect(formatter(1000)).toBe('••••');
     expect(formatter(500)).toBe('••••');
+    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Cash flow chart').closest('[aria-hidden=true]')).not.toBeNull();
   });
 
   it('applies green class for positive net, red for negative', () => {
     const { container, unmount } = renderChart();
-    expect(container.querySelector('.text-green-500')).toBeInTheDocument();
+    expect(container.querySelector('.text-success')).toBeInTheDocument();
     unmount();
 
     renderChart({ cashFlow: { income: 1000, expenses: 3000, netCashFlow: -2000 } });
     expect(
-      screen
-        .getByText('Net Cash Flow')
-        .closest('div')
-        ?.parentElement?.querySelector('.text-red-500')
+      screen.getByText('Net Cash Flow').closest('div')?.parentElement?.querySelector('.text-error')
     ).toBeInTheDocument();
   });
 });

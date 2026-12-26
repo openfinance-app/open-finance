@@ -133,7 +133,7 @@ public class JwtService {
                         .signWith(signingKey)
                         .compact();
 
-        log.debug("Generated JWT token for user: {}", username);
+        log.debug("Generated session token");
         return token;
     }
 
@@ -187,15 +187,15 @@ public class JwtService {
             return true;
         } catch (SignatureException e) {
             // Signature failures are expected for invalid tokens; log at debug to avoid noise
-            log.debug("Invalid JWT signature", e);
+            log.debug("Invalid JWT signature");
         } catch (MalformedJwtException e) {
-            log.debug("Invalid JWT token format", e);
+            log.debug("Invalid JWT token format");
         } catch (ExpiredJwtException e) {
-            log.debug("JWT token expired", e);
+            log.debug("JWT token expired");
         } catch (UnsupportedJwtException e) {
-            log.debug("Unsupported JWT token", e);
+            log.debug("Unsupported JWT token");
         } catch (IllegalArgumentException e) {
-            log.debug("JWT claims string is empty or token is invalid", e);
+            log.debug("JWT claims string is empty or token is invalid");
         }
 
         return false;
@@ -303,7 +303,7 @@ public class JwtService {
             return claimsResolver.apply(claims);
         } catch (Exception e) {
             // Keep detailed stack traces at debug level to avoid leaking token internals in logs
-            log.debug("Error extracting claim from token", e);
+            log.debug("Error extracting claim from token");
             throw new IllegalArgumentException("Invalid JWT token", e);
         }
     }

@@ -10,6 +10,7 @@
  * - Loading and empty states
  */
 
+import { SearchFailure } from '@/components/search/SearchFailure';
 import { Button } from '@/components/ui/Button';
 import React, { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { SEARCH_BLUR_DELAY_MS } from '@/constants/timing';
@@ -29,7 +30,14 @@ export interface GlobalSearchHandle {
 }
 
 export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
-  const { t } = useTranslation(['navigation', 'errors', 'transactions', 'budgets', 'accounts']);
+  const { t } = useTranslation([
+    'navigation',
+    'errors',
+    'transactions',
+    'budgets',
+    'accounts',
+    'recurring',
+  ]);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [isOpen, setIsOpen] = useState(false);
@@ -48,7 +56,6 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
 
   const {
     query,
-    debouncedQuery: _debouncedQuery,
     isDebouncing,
     updateQuery,
     isRegex,
@@ -56,9 +63,14 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
     searchResult,
     saveRecentSearch,
     getRecentSearches,
-  } = useSearchWithDebounce();
+    recentUnavailable,
+  } = useSearchWithDebounce('', isOpen);
 
   const recentSearches = getRecentSearches();
+  const waiting = isDebouncing || searchResult.isLoading;
+  const canSearch = query.trim().length >= 2;
+  const failed = !waiting && canSearch && Boolean(searchResult.error);
+  const incomplete = !waiting && canSearch && !!searchResult.data?.incompleteTypes?.length;
 
   // BUG-005: Sync the top-bar input with the ?q= URL param when navigating to /search
   useEffect(() => {
@@ -86,20 +98,20 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
 
   // Flatten results for keyboard navigation
   const flatResults: SearchResult[] = [];
-  if (searchResult.data?.resultsByType) {
+  if (canSearch && !waiting && !failed && searchResult.data?.resultsByType) {
     Object.entries(searchResult.data.resultsByType).forEach(([_type, results]) => {
       flatResults.push(...results.slice(0, 5)); // Max 5 per type
     });
   }
 
   // BUG-006: Use a unified navigable list — recent searches when no query, results otherwise
-  const showingRecent = !searchResult.isLoading && query.length === 0 && recentSearches.length > 0;
+  const showingRecent = !waiting && query.length === 0 && recentSearches.length > 0;
   const navigableLength = showingRecent ? Math.min(recentSearches.length, 5) : flatResults.length;
 
   // Handle keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!isOpen) {
-      if (e.key === 'Enter' && query.length >= 2) {
+      if (e.key === 'Enter' && canSearch) {
         handleViewAllResults();
       }
       return;
@@ -122,7 +134,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
           } else if (flatResults[selectedIndex]) {
             handleResultClick(flatResults[selectedIndex]);
           }
-        } else if (query.length >= 2) {
+        } else if (canSearch) {
           handleViewAllResults();
         }
         break;
@@ -152,16 +164,16 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
 
   // Handle view all results
   const handleViewAllResults = () => {
-    if (query.length < 2) return;
+    if (!canSearch) return;
     saveRecentSearch(query);
     setIsOpen(false);
-    navigate(`/search?q=${encodeURIComponent(query)}${isRegex ? '&regex=true' : ''}`);
+    navigate(`/search?q=${encodeURIComponent(query.trim())}${isRegex ? '&regex=true' : ''}`);
   };
 
   // Handle recent search click
   const handleRecentSearchClick = (recentQuery: string) => {
-    updateQuery(recentQuery);
-    setIsOpen(true);
+    handleSearchChange(recentQuery);
+    inputRef.current?.focus();
   };
 
   // Handle clear search
@@ -175,7 +187,8 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
   const showDropdown =
     isOpen &&
     (flatResults.length > 0 ||
-      searchResult.isLoading ||
+      waiting ||
+      recentUnavailable ||
       query.length > 0 ||
       (isFocused && query.length === 0 && recentSearches.length > 0));
 
@@ -187,6 +200,8 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
         <input
           ref={inputRef}
           type="text"
+          maxLength={200}
+          aria-label={t('common:search')}
           placeholder={t('search.placeholder')}
           value={query}
           onChange={e => handleSearchChange(e.target.value)}
@@ -199,7 +214,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
             setTimeout(() => setIsFocused(false), SEARCH_BLUR_DELAY_MS);
           }}
           onKeyDown={handleKeyDown}
-          className="w-full pl-10 pr-20 py-2 border border-border rounded-lg
+          className="w-full text-ellipsis pl-10 pr-20 py-2 @max-2xl/topbar:py-1.5 border border-border rounded-lg
                      bg-background/60 shadow-slot text-text-primary
                      focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent
                      placeholder:text-text-muted"
@@ -209,10 +224,10 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
           onChange={setIsRegex}
           className="absolute right-11 top-1/2 md:right-9 -translate-y-1/2"
         />
-        {(isDebouncing || searchResult.isLoading) && (
+        {waiting && (
           <Loader className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-muted animate-spin" />
         )}
-        {!isDebouncing && !searchResult.isLoading && query && (
+        {!waiting && query && (
           <Button
             type="button"
             variant="ghost"
@@ -228,13 +243,22 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
 
       {/* Dropdown */}
       {showDropdown && (
-        <div className="absolute z-50 mt-2 w-full bg-surface rounded-lg shadow-lg border border-border max-h-96 overflow-y-auto">
+        <div
+          role="region"
+          aria-label={t('common:search')}
+          className="absolute z-50 mt-2 w-full bg-surface rounded-lg shadow-lg border border-border max-h-[min(24rem,var(--menu-height))] overflow-y-auto overscroll-contain"
+        >
           {/* Query Too Short or Loading */}
-          {query.length > 0 && query.length < 2 ? (
+          {recentUnavailable && query.length === 0 && (
+            <p role="status" className="p-3 text-sm text-text-secondary">
+              {t('common:searchStorageError')}
+            </p>
+          )}
+          {query.length > 0 && !canSearch ? (
             <div className="p-4 text-center text-text-secondary">
               <p className="text-sm">{t('search.typeMinChars')}</p>
             </div>
-          ) : searchResult.isLoading ? (
+          ) : waiting ? (
             <div className="p-4 text-center text-text-secondary flex items-center justify-center gap-2">
               <Loader className="h-4 w-4 animate-spin" />
               <p className="text-sm">{t('search.searching')}</p>
@@ -242,7 +266,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
           ) : null}
 
           {/* Recent Searches (when no query) */}
-          {!searchResult.isLoading && query.length === 0 && recentSearches.length > 0 && (
+          {!waiting && query.length === 0 && recentSearches.length > 0 && (
             <div className="p-2">
               <div className="px-3 py-2 text-xs font-semibold text-text-secondary uppercase">
                 {t('search.recentSearches')}
@@ -262,8 +286,15 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
             </div>
           )}
 
+          {(failed || incomplete) && (
+            <SearchFailure
+              incompleteTypes={failed ? undefined : searchResult.data?.incompleteTypes}
+              onRetry={searchResult.refetch}
+              retrying={searchResult.isFetching}
+            />
+          )}
           {/* Search Results */}
-          {!searchResult.isLoading && flatResults.length > 0 && (
+          {flatResults.length > 0 && (
             <>
               {Object.entries(searchResult.data?.resultsByType || {}).map(([type, results]) => (
                 <div key={type} className="p-2">
@@ -276,6 +307,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
                   </div>
                   {results.slice(0, 5).map((result, _index) => {
                     const globalIndex = flatResults.indexOf(result);
+                    const subtitle = getResultSubtitle(result, t);
                     const isSelected = globalIndex === selectedIndex;
                     return (
                       <button
@@ -293,19 +325,17 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-                            <div className="text-sm font-medium text-text-primary truncate">
+                            <div className="min-w-0 text-sm font-medium text-text-primary [overflow-wrap:anywhere]">
                               {result.title}
                             </div>
-                            {result.amount !== undefined && (
+                            {result.amount != null && (
                               <span className="text-sm font-semibold text-text-primary whitespace-nowrap">
                                 <SearchResultAmount result={result} />
                               </span>
                             )}
                           </div>
-                          {result.subtitle && (
-                            <div className="text-xs text-text-secondary truncate">
-                              {getResultSubtitle(result, t)}
-                            </div>
+                          {subtitle && (
+                            <div className="text-xs text-text-secondary truncate">{subtitle}</div>
                           )}
                           {result.snippet && (
                             <div className="text-xs text-text-muted mt-1 line-clamp-1">
@@ -337,7 +367,7 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>((_, ref) => {
           )}
 
           {/* No Results Fallback */}
-          {!searchResult.isLoading && query.length >= 2 && flatResults.length === 0 && (
+          {!waiting && !failed && !incomplete && canSearch && flatResults.length === 0 && (
             <div className="p-8 text-center" aria-live="polite">
               <Search className="h-12 w-12 text-text-muted mx-auto mb-3" />
               <p className="text-text-secondary font-medium">{t('search.noResults', { query })}</p>

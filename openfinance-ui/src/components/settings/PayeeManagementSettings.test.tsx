@@ -155,11 +155,17 @@ describe('PayeeManagementSettings', () => {
     const user = userEvent.setup();
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    mockDeleteMutateAsync.mockRejectedValue({ response: { data: { message: 'Payee is in use' } } });
+    mockDeleteMutateAsync.mockRejectedValue({
+      isAxiosError: true,
+      response: { data: { message: 'Payee is in use' } },
+    });
     renderWithProviders(<PayeeManagementSettings />);
     await chooseRecordAction('Delete', 0, /actions for amazon/i);
     await user.click(screen.getByRole('button', { name: /^delete$/i }));
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Payee is in use'));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      'Payee is in use'
+    );
+    expect(alert).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     alert.mockRestore();
     log.mockRestore();

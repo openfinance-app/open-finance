@@ -57,7 +57,9 @@ describe('using an existing property in a simulation', () => {
     const selected = vi.fn();
     renderWithProviders(<PropertySelector onPropertySelect={selected} />);
     await user.click(screen.getByRole('combobox'));
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: ' RENOVATED ' } });
+    fireEvent.change(screen.getByPlaceholderText(tr('propertySelector.searchProperties')), {
+      target: { value: ' RENOVATED ' },
+    });
 
     expect(screen.queryByRole('option', { name: /Paris home/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: /London flat/ }));

@@ -91,6 +91,7 @@ describe('useAccounts hooks', () => {
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
       expect(mockedApiClient.get).toHaveBeenCalledWith('/accounts', {
+        signal: expect.any(AbortSignal),
         params: { filter: 'active' },
         headers: { 'X-Encryption-Session': 'test-encryption-key' },
       });
@@ -105,6 +106,7 @@ describe('useAccounts hooks', () => {
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
       expect(mockedApiClient.get).toHaveBeenCalledWith('/accounts', {
+        signal: expect.any(AbortSignal),
         params: { filter: 'all' },
         headers: { 'X-Encryption-Session': 'test-encryption-key' },
       });

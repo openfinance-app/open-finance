@@ -80,7 +80,7 @@ const CustomTooltip = ({
           />
         </p>
         {data.previousNetWorth && (
-          <p className={`text-sm ${change.gte(0) ? 'text-green-600' : 'text-red-600'}`}>
+          <p className={`text-sm ${change.gte(0) ? 'text-success' : 'text-error'}`}>
             {change.gte(0) ? '+' : '-'}
             <ConvertedAmount
               amount={change.abs().toFixed()}
@@ -165,8 +165,8 @@ export default function NetWorthTrendChart({
     : formatDecimal(0, 2);
 
   const getTrendIcon = () => {
-    if (overallChange.gt(0)) return <TrendingUp className="h-5 w-5 text-green-500" />;
-    if (overallChange.lt(0)) return <TrendingDown className="h-5 w-5 text-red-500" />;
+    if (overallChange.gt(0)) return <TrendingUp className="h-5 w-5 text-success" />;
+    if (overallChange.lt(0)) return <TrendingDown className="h-5 w-5 text-error" />;
     return <Minus className="h-5 w-5 text-text-muted" />;
   };
 
@@ -182,7 +182,7 @@ export default function NetWorthTrendChart({
   return (
     <div className="bg-surface rounded-lg p-6 border border-border h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
         <div>
           <h3 className="plate-label  mb-1">{t('netWorthTrend.title')}</h3>
           <p className="text-sm text-text-secondary">
@@ -205,11 +205,11 @@ export default function NetWorthTrendChart({
 
         {/* Overall Change */}
         {data.length > 1 ? (
-          <div className="flex items-center gap-2">
+          <div className="ms-auto flex min-w-0 items-center gap-2">
             {getTrendIcon()}
-            <div className="text-right">
+            <div className="min-w-0 text-right">
               <p
-                className={`whitespace-nowrap text-sm font-semibold ${overallChange.gte(0) ? 'text-green-500' : 'text-red-500'}`}
+                className={`text-sm font-semibold ${overallChange.gte(0) ? 'text-success' : 'text-error'}`}
               >
                 {overallChange.gte(0) ? '+' : '-'}
                 <ConvertedAmount
@@ -218,7 +218,7 @@ export default function NetWorthTrendChart({
                   inline
                 />
               </p>
-              <p className={`text-xs ${overallChange.gte(0) ? 'text-green-500' : 'text-red-500'}`}>
+              <p className={`text-xs ${overallChange.gte(0) ? 'text-success' : 'text-error'}`}>
                 {overallChange.gte(0) ? '+' : ''}
                 {overallChangePercent}%
               </p>
@@ -230,16 +230,20 @@ export default function NetWorthTrendChart({
       </div>
 
       {/* Chart */}
-      <div className="w-full h-[300px]">
+      <div className="w-full h-[300px]" aria-hidden={!isAmountsVisible}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
-          <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+          <AreaChart
+            accessibilityLayer={isAmountsVisible}
+            data={chartData}
+            margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+          >
             <defs>
               <linearGradient id="colorNetWorth" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#c5a254" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#c5a254" stopOpacity={0} />
+                <stop offset="5%" stopColor="var(--color-primary)" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="var(--color-primary)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
             <XAxis
               dataKey="timestamp"
               type="number"
@@ -249,28 +253,30 @@ export default function NetWorthTrendChart({
               allowDataOverflow
               interval="preserveStartEnd"
               tickFormatter={value => globalFormatDate(new Date(value), settings?.dateFormat)}
-              stroke="#666"
+              stroke="var(--color-text-secondary)"
               style={{ fontSize: '12px' }}
               tickLine={false}
             />
             <YAxis
               tickFormatter={value => formatYAxis(value, isAmountsVisible)}
-              stroke="#666"
+              stroke="var(--color-text-secondary)"
               style={{ fontSize: '12px' }}
               tickLine={false}
               axisLine={false}
             />
-            <Tooltip
-              content={<CustomTooltip currency={currency} dateFormat={settings?.dateFormat} />}
-            />
+            {isAmountsVisible && (
+              <Tooltip
+                content={<CustomTooltip currency={currency} dateFormat={settings?.dateFormat} />}
+              />
+            )}
             <Area
               type="monotone"
               dataKey="netWorth"
-              stroke="#c5a254"
+              stroke="var(--color-primary)"
               strokeWidth={2}
               fill="url(#colorNetWorth)"
-              dot={data.length === 1 ? { r: 4, fill: '#c5a254' } : false}
-              activeDot={{ r: 6, fill: '#c5a254' }}
+              dot={data.length === 1 ? { r: 4, fill: 'var(--color-primary)' } : false}
+              activeDot={{ r: 6, fill: 'var(--color-primary)' }}
             />
           </AreaChart>
         </ResponsiveContainer>

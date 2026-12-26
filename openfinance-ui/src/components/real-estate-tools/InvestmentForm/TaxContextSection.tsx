@@ -25,7 +25,9 @@ export function TaxContextSection({ inputs, onUpdate }: TaxContextSectionProps) 
     <Card className="mb-6">
       <CardHeader>
         <CardTitle>{t('taxContext.title')}</CardTitle>
-        <p className="text-sm text-text-secondary">{t('taxContext.scope')}</p>
+        <p className="text-sm text-text-secondary [overflow-wrap:anywhere]">
+          {t('taxContext.scope')}
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm">

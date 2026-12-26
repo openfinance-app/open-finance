@@ -23,19 +23,19 @@ describe('Alert', () => {
   it('applies success variant', () => {
     render(<Alert variant="success">OK</Alert>);
     const alert = screen.getByRole('alert');
-    expect(alert.className).toContain('text-green-600');
+    expect(alert.className).toContain('text-success');
   });
 
   it('applies warning variant', () => {
     render(<Alert variant="warning">Warn</Alert>);
     const alert = screen.getByRole('alert');
-    expect(alert.className).toContain('text-yellow-600');
+    expect(alert.className).toContain('text-warning');
   });
 
   it('applies info variant', () => {
     render(<Alert variant="info">Info</Alert>);
     const alert = screen.getByRole('alert');
-    expect(alert.className).toContain('text-blue-500');
+    expect(alert.className).toContain('text-info');
   });
 
   it('passes through className', () => {

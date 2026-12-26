@@ -1,13 +1,25 @@
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TagInput } from './TagInput';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 
+function ControlledTags() {
+  const [tags, setTags] = useState(['Existing']);
+  return (
+    <>
+      <TagInput value={tags} onChange={setTags} suggestions={['Business trip']} maxTags={3} />
+      <output>{JSON.stringify(tags)}</output>
+    </>
+  );
+}
+
 describe('TagInput', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthentication();
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
   it('adds a tag by pressing Enter', async () => {
@@ -16,7 +28,7 @@ describe('TagInput', () => {
 
     renderWithProviders(<TagInput value={[]} onChange={onChange} />);
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    const input = screen.getByPlaceholderText('Add tags (press Enter or comma)');
     await user.type(input, 'groceries{enter}');
 
     expect(onChange).toHaveBeenCalledWith(['groceries']);
@@ -28,10 +40,10 @@ describe('TagInput', () => {
     renderWithProviders(
       <TagInput value={[]} onChange={onChange} suggestions={['Vélo', 'Courses']} />
     );
-    await user.type(screen.getByRole('textbox'), 'velox{Backspace}');
-    expect(screen.getByRole('button', { name: 'Vélo' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Courses' })).not.toBeInTheDocument();
-    await user.keyboard('{Enter}');
+    await user.type(screen.getByRole('combobox'), 'velox{Backspace}');
+    expect(screen.getByRole('option', { name: 'Vélo' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Courses' })).not.toBeInTheDocument();
+    await user.keyboard('{ArrowDown}{Enter}');
     expect(onChange).toHaveBeenCalledWith(['Vélo']);
   });
 
@@ -41,22 +53,24 @@ describe('TagInput', () => {
 
     renderWithProviders(<TagInput value={[]} onChange={onChange} />);
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    const input = screen.getByPlaceholderText('Add tags (press Enter or comma)');
     await user.type(input, 'rent,');
 
     expect(onChange).toHaveBeenCalledWith(['rent']);
   });
 
-  it('adds a tag by pressing space', async () => {
+  it('keeps spaces in a new tag and does not accept a matching suggestion implicitly', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
-    renderWithProviders(<TagInput value={[]} onChange={onChange} />);
-
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
-    await user.type(input, 'food ');
-
-    expect(onChange).toHaveBeenCalledWith(['food']);
+    renderWithProviders(
+      <TagInput value={[]} onChange={onChange} suggestions={['Business trip']} />
+    );
+    const input = screen.getByRole('combobox');
+    await user.type(input, 'Round trip');
+    expect(input).toHaveValue('Round trip');
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith(['Round trip']);
   });
 
   it('does not add duplicate tags', async () => {
@@ -65,10 +79,10 @@ describe('TagInput', () => {
 
     renderWithProviders(<TagInput value={['groceries']} onChange={onChange} />);
 
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     await user.type(input, 'groceries{enter}');
 
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onChange).toHaveBeenLastCalledWith(['groceries']);
   });
 
   it('does not add empty tags on Enter', async () => {
@@ -77,7 +91,7 @@ describe('TagInput', () => {
 
     renderWithProviders(<TagInput value={[]} onChange={onChange} />);
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    const input = screen.getByPlaceholderText('Add tags (press Enter or comma)');
     await user.type(input, '{enter}');
 
     expect(onChange).not.toHaveBeenCalled();
@@ -89,7 +103,7 @@ describe('TagInput', () => {
 
     renderWithProviders(<TagInput value={['a', 'b']} onChange={onChange} />);
 
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     await user.click(input);
     await user.keyboard('{Backspace}');
 
@@ -104,12 +118,12 @@ describe('TagInput', () => {
       <TagInput value={[]} onChange={onChange} suggestions={['groceries', 'gas']} />
     );
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    const input = screen.getByPlaceholderText('Add tags (press Enter or comma)');
     await user.type(input, 'g');
-    expect(screen.getByRole('button', { name: 'groceries' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'groceries' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('button', { name: 'groceries' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'groceries' })).not.toBeInTheDocument();
   });
 
   it('selects suggestion by clicking it', async () => {
@@ -120,24 +134,50 @@ describe('TagInput', () => {
       <TagInput value={[]} onChange={onChange} suggestions={['groceries', 'gas']} />
     );
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    const input = screen.getByPlaceholderText('Add tags (press Enter or comma)');
     await user.type(input, 'g');
-    await user.click(screen.getByRole('button', { name: 'gas' }));
+    await user.click(screen.getByRole('option', { name: 'gas' }));
 
     expect(onChange).toHaveBeenCalledWith(['gas']);
   });
 
-  it('does not add tags exceeding 50 characters', async () => {
+  it('keeps literal text when the pointer crosses a suggestion before Enter', async () => {
     const user = userEvent.setup();
-    const onChange = vi.fn();
+    renderWithProviders(<ControlledTags />);
+    await user.type(screen.getByRole('combobox'), 'trip');
+    await user.hover(screen.getByRole('option', { name: 'Business trip' }));
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('status')).toHaveTextContent('["Existing","trip"]');
+  });
 
-    renderWithProviders(<TagInput value={[]} onChange={onChange} />);
+  it('blocks overlong names and keeps the text available for correction', async () => {
+    const user = userEvent.setup();
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    renderWithProviders(<ControlledTags />);
+
+    const input = screen.getByRole('combobox');
     const longTag = 'a'.repeat(51);
     await user.type(input, longTag + '{enter}');
+    expect(input).toHaveValue(longTag);
+    expect(input).toBeInvalid();
+    expect(screen.getByRole('alert')).toHaveTextContent('50');
+  });
 
-    expect(onChange).not.toHaveBeenCalled();
+  it('keeps only the latest draft and blocks pasted overflow until it is corrected', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ControlledTags />);
+    const input = screen.getByRole('combobox');
+    await user.click(input);
+    await user.paste('Rail, Trip, Work');
+    expect(input).toBeInvalid();
+    await user.clear(input);
+    await user.type(input, 'Round trip');
+    expect(input).toBeValid();
+    expect(screen.getByRole('status')).toHaveTextContent('["Existing","Round trip"]');
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove tag Round trip' })).toBeVisible();
+    await user.type(input, 'Work');
+    expect(screen.getByRole('status')).toHaveTextContent('["Existing","Round trip","Work"]');
   });
 
   it('hides input when max tags reached', () => {
@@ -145,7 +185,7 @@ describe('TagInput', () => {
 
     renderWithProviders(<TagInput value={['a', 'b']} onChange={onChange} maxTags={2} />);
 
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.getByText('Maximum 2 tags reached')).toBeInTheDocument();
   });
 
@@ -154,7 +194,7 @@ describe('TagInput', () => {
 
     renderWithProviders(<TagInput value={['tag1', 'tag2']} onChange={onChange} disabled />);
 
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /remove tag/i })).not.toBeInTheDocument();
     expect(screen.getByText('tag1')).toBeInTheDocument();
     expect(screen.getByText('tag2')).toBeInTheDocument();
@@ -168,9 +208,9 @@ describe('TagInput', () => {
       <TagInput value={[]} onChange={onChange} suggestions={['groceries', 'gas', 'gym']} />
     );
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    const input = screen.getByPlaceholderText('Add tags (press Enter or comma)');
     await user.type(input, 'g');
-    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{Enter}');
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowUp}{Enter}');
     expect(onChange).toHaveBeenCalledWith(['gas']);
   });
 
@@ -182,10 +222,10 @@ describe('TagInput', () => {
       <TagInput value={['groceries']} onChange={onChange} suggestions={['groceries', 'gas']} />
     );
 
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     await user.type(input, 'g');
-    expect(screen.queryByRole('button', { name: 'groceries' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'gas' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'groceries' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'gas' })).toBeInTheDocument();
   });
 
   it('shows suggestions and selects one with keyboard navigation', async () => {
@@ -196,9 +236,9 @@ describe('TagInput', () => {
       <TagInput value={[]} onChange={onChange} suggestions={['groceries', 'gas', 'gym']} />
     );
 
-    const input = screen.getByPlaceholderText('Add tags (press Enter, comma, or space)');
+    const input = screen.getByPlaceholderText('Add tags (press Enter or comma)');
     await user.type(input, 'g');
-    expect(screen.getByRole('button', { name: 'groceries' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'groceries' })).toBeInTheDocument();
 
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onChange).toHaveBeenCalled();
@@ -229,12 +269,10 @@ describe('TagInput', () => {
 
   it('shows placeholder only when no tags exist', () => {
     const { rerender } = renderWithProviders(<TagInput value={[]} onChange={vi.fn()} />);
-    expect(
-      screen.getByPlaceholderText('Add tags (press Enter, comma, or space)')
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Add tags (press Enter or comma)')).toBeInTheDocument();
 
     rerender(<TagInput value={['tag1']} onChange={vi.fn()} />);
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     expect(input).toHaveAttribute('placeholder', '');
   });
 });

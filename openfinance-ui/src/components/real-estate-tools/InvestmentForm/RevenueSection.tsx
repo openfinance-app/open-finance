@@ -11,7 +11,6 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { ParameterSection } from '@/components/real-estate-tools/ParameterSection';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Label } from '@/components/ui/Label';
-import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { Progress } from '@/components/ui/Progress';
 import { useTranslation } from 'react-i18next';
 import type { RentalRevenueInputs, ValidationError } from '@/types/realEstateTools';
@@ -59,17 +58,11 @@ export const RevenueSection: React.FC<RevenueSectionProps> = ({
             <NumberInput
               calculable
               id="monthlyRent"
+              error={getFieldError('monthlyRent')}
               value={String(inputs.monthlyRent)}
               onChange={value => onUpdate('monthlyRent', parseFloat(value) || 0)}
               min={0}
             />
-            {getFieldError('monthlyRent') && (
-              <Alert variant="error" className="py-2">
-                <AlertDescription className="text-xs">
-                  {getFieldError('monthlyRent')}
-                </AlertDescription>
-              </Alert>
-            )}
           </div>
 
           {/* Recoverable Charges */}
@@ -78,6 +71,7 @@ export const RevenueSection: React.FC<RevenueSectionProps> = ({
             <NumberInput
               calculable
               id="recoverableCharges"
+              error={getFieldError('recoverableCharges')}
               value={String(inputs.recoverableCharges)}
               onChange={value => onUpdate('recoverableCharges', parseFloat(value) || 0)}
               min={0}
@@ -92,19 +86,13 @@ export const RevenueSection: React.FC<RevenueSectionProps> = ({
             </Label>
             <NumberInput
               id="occupancyRate"
+              error={getFieldError('occupancyRate')}
               value={String(inputs.occupancyRate)}
               onChange={value => onUpdate('occupancyRate', parseFloat(value) || 0)}
               min={0}
               max={100}
             />
             <Progress value={inputs.occupancyRate} className="h-2" />
-            {getFieldError('occupancyRate') && (
-              <Alert variant="error" className="py-2">
-                <AlertDescription className="text-xs">
-                  {getFieldError('occupancyRate')}
-                </AlertDescription>
-              </Alert>
-            )}
           </div>
 
           {/* Bad Debt Rate */}
@@ -115,19 +103,13 @@ export const RevenueSection: React.FC<RevenueSectionProps> = ({
             </Label>
             <NumberInput
               id="badDebtRate"
+              error={getFieldError('badDebtRate')}
               value={String(inputs.badDebtRate)}
               onChange={value => onUpdate('badDebtRate', parseFloat(value) || 0)}
               min={0}
               max={100}
             />
             <Progress value={inputs.badDebtRate} className="h-2" />
-            {getFieldError('badDebtRate') && (
-              <Alert variant="error" className="py-2">
-                <AlertDescription className="text-xs">
-                  {getFieldError('badDebtRate')}
-                </AlertDescription>
-              </Alert>
-            )}
           </div>
 
           {/* Revenue Summary */}

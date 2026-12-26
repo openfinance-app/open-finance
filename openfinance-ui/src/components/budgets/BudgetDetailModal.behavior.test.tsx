@@ -87,6 +87,16 @@ beforeEach(() => {
 });
 
 describe('budget history meaning and chart details', () => {
+  it('lets the user retry a failed history load in place', () => {
+    const refetch = vi.fn();
+    state.history.mockReturnValue({ error: new Error('offline'), refetch });
+    renderWithProviders(<BudgetDetailModal budgetId={1} onClose={vi.fn()} />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(t('detail.loadError'));
+    fireEvent.click(within(alert).getByRole('button', { name: i18n.t('common:retry') }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
   it.each([
     { remaining: -20, spent: 120, available: 100, carryover: 0, expected: '20.0%' },
     { remaining: -20, spent: 170, budgeted: 100, carryover: 50, expected: '13.3%' },
@@ -181,9 +191,14 @@ describe('budget history meaning and chart details', () => {
 
   it('hides axis amounts when privacy is enabled and handles a zero total allowance', () => {
     state.visible = false;
+    state.tooltip.payload = [
+      { name: 'Spent', value: 20, color: 'red', payload: { period: entry() } },
+    ];
     history([entry()], { totalBudgeted: 0, totalSpent: 20 });
     renderWithProviders(<BudgetDetailModal budgetId={1} onClose={vi.fn()} />);
     expect(screen.getByLabelText('Chart scale')).toHaveTextContent('••••••');
+    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Chart scale').closest('[aria-hidden=true]')).not.toBeNull();
     expect(screen.getByText('0.0%')).toBeInTheDocument();
     expect(
       screen.getByText(t('summary.remaining'), { selector: 'p' }).parentElement

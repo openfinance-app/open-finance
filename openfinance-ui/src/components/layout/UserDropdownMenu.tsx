@@ -101,7 +101,7 @@ export function UserDropdownMenu() {
 
   /** Shared avatar element used in both the trigger button and the dropdown header. */
   const AvatarSmall = (
-    <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-primary flex items-center justify-center">
+    <div className="size-[32px] rounded-full overflow-hidden flex-shrink-0 bg-primary flex items-center justify-center">
       {profileImage ? (
         <img
           src={profileImage}
@@ -109,7 +109,7 @@ export function UserDropdownMenu() {
           className="w-full h-full object-cover"
         />
       ) : (
-        <span className="text-xs font-bold text-background select-none">{initials}</span>
+        <span className="text-[12px] font-bold text-background select-none">{initials}</span>
       )}
     </div>
   );
@@ -135,17 +135,19 @@ export function UserDropdownMenu() {
         type="button"
         variant="ghost"
         onClick={() => setIsOpen(!isOpen)}
-        className="gap-2 px-2"
+        className="gap-2 px-2 max-lg:size-[44px] max-lg:min-h-[44px] max-lg:p-0"
         aria-label={t('userMenu')}
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
         {AvatarSmall}
-        <span className="hidden md:block text-sm font-medium text-text-primary">{username}</span>
+        <span className="hidden max-w-[min(14ch,14vw)] truncate lg:@2xl/topbar:block text-sm font-medium text-text-primary">
+          {username}
+        </span>
         <ChevronDown
           size={16}
           className={cn(
-            'hidden md:block text-text-secondary transition-transform duration-200',
+            'hidden lg:@2xl/topbar:block text-text-secondary transition-transform duration-200',
             isOpen && 'rotate-180'
           )}
         />
@@ -154,8 +156,10 @@ export function UserDropdownMenu() {
       {/* Dropdown menu */}
       {isOpen && (
         <div
+          role="region"
+          aria-label={t('userMenu')}
           className={cn(
-            'absolute right-0 mt-2 w-56',
+            'absolute right-0 mt-2 w-56 max-w-[calc(100vw-32px)] max-h-(--menu-height) overflow-y-auto overscroll-contain',
             'bg-surface border border-border rounded-lg shadow-lg',
             'py-2 z-50',
             'pop-enter'

@@ -40,25 +40,25 @@ export function TimelineProjection({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="finance-table w-full text-sm">
         <thead>
           <tr className="border-b border-border">
-            <th className="text-left py-3 px-4 font-medium text-text-secondary">
+            <th scope="col" className="text-left px-4">
               {t('timelineProjection.year')}
             </th>
-            <th className="text-right py-3 px-4 font-medium text-text-secondary">
+            <th scope="col" className="numeric-cell px-4">
               {t('timelineProjection.savingsBalance')}
             </th>
-            <th className="text-right py-3 px-4 font-medium text-text-secondary">
+            <th scope="col" className="numeric-cell px-4">
               {t('timelineProjection.contributions')}
             </th>
-            <th className="text-right py-3 px-4 font-medium text-text-secondary">
+            <th scope="col" className="numeric-cell px-4">
               {t('timelineProjection.investmentReturns')}
             </th>
-            <th className="text-right py-3 px-4 font-medium text-text-secondary">
+            <th scope="col" className="numeric-cell px-4">
               {t('timelineProjection.progress')}
             </th>
-            <th className="text-center py-3 px-4 font-medium text-text-secondary">
+            <th scope="col" className="text-center px-4">
               {t('timelineProjection.status')}
             </th>
           </tr>
@@ -83,21 +83,21 @@ export function TimelineProjection({
                 <td className="py-3 px-4 font-medium text-text-primary">
                   {projection.year === 0 ? t('timelineProjection.now') : `+${projection.year}`}
                 </td>
-                <td className="py-3 px-4 text-right text-text-primary font-medium">
+                <td className="py-3 px-4 numeric-cell text-text-primary font-medium">
                   <ConvertedAmount
                     amount={decimalValue(projection, 'endingBalance') ?? projection.endingBalance}
                     currency={currency}
                     inline
                   />
                 </td>
-                <td className="py-3 px-4 text-right text-text-secondary">
+                <td className="py-3 px-4 numeric-cell text-text-secondary">
                   <ConvertedAmount
                     amount={decimalValue(projection, 'contributions') ?? projection.contributions}
                     currency={currency}
                     inline
                   />
                 </td>
-                <td className="py-3 px-4 text-right text-success">
+                <td className="py-3 px-4 numeric-cell text-success">
                   +
                   <ConvertedAmount
                     amount={

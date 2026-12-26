@@ -31,6 +31,7 @@ export interface UseRentalSimulatorReturn {
   results: InvestmentResults | null;
   isCalculating: boolean;
   errors: ValidationError[];
+  canCalculate: boolean;
 
   // Derived values
   recommendedRegime: TaxRegime | null;
@@ -92,7 +93,11 @@ export function useRentalSimulator(sharedData?: SharedPropertyData): UseRentalSi
   const [inputs, setRawInputs] = useState<InvestmentInputs>(() => createDefaultInputs(sharedData));
   const [results, setResults] = useState<InvestmentResults | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
-  const [errors, setErrors] = useState<ValidationError[]>([]);
+  const [calculationFailed, setCalculationFailed] = useState(false);
+  const inputErrors = useMemo(() => validateInvestmentInputs(inputs), [inputs]);
+  const errors = calculationFailed
+    ? [{ field: 'general', message: i18n.t('validation.calculation', { ns: 'realEstate' }) }]
+    : inputErrors;
 
   // Refs for cleanup
   const calculationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,15 +107,9 @@ export function useRentalSimulator(sharedData?: SharedPropertyData): UseRentalSi
     calculationTimeoutRef.current = null;
     setIsCalculating(false);
     setResults(null);
-    setErrors([]);
+    setCalculationFailed(false);
     setRawInputs(next);
   }, []);
-
-  // Validate inputs when they change
-  useEffect(() => {
-    const validationErrors = validateInvestmentInputs(inputs);
-    setErrors(validationErrors);
-  }, [inputs]);
 
   // Calculate derived values
   const recommendedRegime = useMemo(() => {
@@ -223,13 +222,8 @@ export function useRentalSimulator(sharedData?: SharedPropertyData): UseRentalSi
       clearTimeout(calculationTimeoutRef.current);
     }
 
-    // Check for validation errors
-    const validationErrors = validateInvestmentInputs(inputs);
-    if (validationErrors.length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
-
+    if (inputErrors.length > 0) return;
+    setCalculationFailed(false);
     setResults(null);
     setIsCalculating(true);
 
@@ -238,21 +232,14 @@ export function useRentalSimulator(sharedData?: SharedPropertyData): UseRentalSi
       try {
         const calculationResults = RealEstateCalculationService.calculateInvestment(inputs);
         setResults(calculationResults);
-        setErrors([]);
-      } catch (error) {
-        console.error('Calculation error:', error);
-        setErrors([
-          {
-            field: 'general',
-            message: i18n.t('validation.calculation', { ns: 'realEstate' }),
-          },
-        ]);
+      } catch {
+        setCalculationFailed(true);
       } finally {
         setIsCalculating(false);
         calculationTimeoutRef.current = null;
       }
     }, 0);
-  }, [inputs]);
+  }, [inputs, inputErrors]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -268,8 +255,6 @@ export function useRentalSimulator(sharedData?: SharedPropertyData): UseRentalSi
    */
   const reset = useCallback(() => {
     setInputsState(createDefaultInputs(sharedData));
-    setResults(null);
-    setErrors([]);
   }, [sharedData, setInputsState]);
 
   /**
@@ -340,6 +325,7 @@ export function useRentalSimulator(sharedData?: SharedPropertyData): UseRentalSi
     results,
     isCalculating,
     errors,
+    canCalculate: inputErrors.length === 0,
 
     // Derived values
     recommendedRegime,

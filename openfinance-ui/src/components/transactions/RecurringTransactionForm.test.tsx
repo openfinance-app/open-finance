@@ -274,6 +274,7 @@ describe('RecurringTransactionForm', () => {
 
       await waitFor(() => {
         expect(screen.getByText(/Description is required/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Amount/i)).toHaveFocus();
       });
       expect(mockOnSubmit).not.toHaveBeenCalled();
     });

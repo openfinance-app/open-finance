@@ -1,3 +1,5 @@
+import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { QueryError } from '@/components/ui/QueryError';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { Switch } from '@/components/ui/Switch';
 import { Button } from '@/components/ui/Button';
@@ -35,7 +37,13 @@ interface AlertSettingsProps {
 
 export function AlertSettings({ budgetId }: AlertSettingsProps) {
   const { t } = useTranslation('budgets');
-  const { data: alerts = [], isLoading } = useAlertsByBudget(budgetId, false);
+  const {
+    data: alerts = [],
+    isLoading,
+    error: loadError,
+    refetch,
+    isFetching,
+  } = useAlertsByBudget(budgetId, false);
   const createAlert = useCreateAlert();
   const updateAlert = useUpdateAlert();
   const deleteAlert = useDeleteAlert();
@@ -98,11 +106,16 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
     updateAlert.mutate({ alertId, data }, { onError });
   };
 
-  const handleDeleteAlert = (alertId: string) => {
-    if (confirm(t('alerts.confirmDelete'))) {
-      setError(null);
-      deleteAlert.mutate(alertId, { onError });
-    }
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletionFailed, setDeletionFailed] = useState(false);
+  const handleDeleteAlert = () => {
+    if (deletingId == null || deleteAlert.isPending) return;
+    setError(null);
+    setDeletionFailed(false);
+    deleteAlert.mutate(deletingId, {
+      onSuccess: () => setDeletingId(null),
+      onError: () => setDeletionFailed(true),
+    });
   };
 
   const suggestedThresholds = [25, 50, 75, 90, 100, 125];
@@ -123,7 +136,7 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="plate-label ">{t('alerts.title')}</h3>
-        {!isAddingAlert && (
+        {!loadError && !isAddingAlert && (
           <Button type="button" size="sm" onClick={() => setIsAddingAlert(true)} className="gap-2">
             <Plus className="w-4 h-4" />
             {t('alerts.add')}
@@ -135,14 +148,20 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
       {error && (
         <div
           role="alert"
-          className="p-3 bg-red-500/10 border border-red-500/50 rounded-lg text-red-400 text-sm"
+          className="p-3 bg-red-500/10 border border-red-500/50 rounded-lg text-error text-sm"
         >
           {error}
         </div>
       )}
 
       {/* Existing Alerts */}
-      {alerts.length > 0 ? (
+      {loadError ? (
+        <QueryError
+          message={t('common:errors.loadFailed')}
+          onRetry={refetch}
+          retrying={isFetching}
+        />
+      ) : alerts.length > 0 ? (
         <div className="space-y-2">
           {alerts.map((alert: BudgetAlert) => (
             <AlertSettingItem
@@ -150,7 +169,10 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
               alert={alert}
               onToggleEnabled={isEnabled => handleToggleEnabled(alert.id, isEnabled)}
               onUpdateThreshold={threshold => handleUpdateThreshold(alert.id, threshold)}
-              onDelete={() => handleDeleteAlert(alert.id)}
+              onDelete={() => {
+                setDeletionFailed(false);
+                setDeletingId(alert.id);
+              }}
               isUpdating={updateAlert.isPending}
               isDeleting={deleteAlert.isPending}
             />
@@ -162,6 +184,19 @@ export function AlertSettings({ budgetId }: AlertSettingsProps) {
           <p className="text-xs mt-1">{t('alerts.emptyDescription')}</p>
         </div>
       )}
+
+      <ConfirmationDialog
+        open={deletingId != null}
+        onOpenChange={open => {
+          if (!open) setDeletingId(null);
+        }}
+        title={t('alerts.delete')}
+        description={t('alerts.confirmDelete')}
+        confirmText={t('common:delete')}
+        onConfirm={handleDeleteAlert}
+        loading={deleteAlert.isPending}
+        error={deletionFailed ? t('common:errors.deleteFailed') : null}
+      />
 
       {/* Add alert form */}
       {isAddingAlert && (
@@ -350,7 +385,7 @@ function AlertSettingItem({
           <span className="text-sm font-semibold text-text-primary">{alert.threshold}%</span>
           <span className="text-xs text-text-secondary">{t('alerts.thresholdSuffix')}</span>
           {alert.lastTriggered && (
-            <span className="text-xs text-yellow-500">{t('alerts.triggered')}</span>
+            <span className="text-xs text-warning">{t('alerts.triggered')}</span>
           )}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
@@ -142,6 +143,28 @@ describe('ImportWizard cancellation', () => {
     );
   });
 
+  it.each([
+    ['COMPLETED', 'Import completed successfully!'],
+    ['FAILED', 'Import failed'],
+    ['CANCELLED', 'Import cancelled'],
+  ])('only shows the final status for a %s import', async (status, message) => {
+    sessionStatus = status;
+    sessionStorage.setItem(
+      'import_recovery',
+      JSON.stringify({ userId: 1, sessionId: 42, selectedStep: 'progress' })
+    );
+    window.history.replaceState({}, '', '/import');
+    renderWithProviders(
+      <ProtectedRoute>
+        <ImportWizard />
+      </ProtectedRoute>
+    );
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Importing' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  });
+
   it('opens the ledger for the completed import session', async () => {
     sessionStatus = 'COMPLETED';
     sessionStorage.setItem(
@@ -174,7 +197,7 @@ describe('ImportWizard cancellation', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /next/i })).toBeEnabled());
     expect(screen.queryByText(/AI categorization in progress/)).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
+    chooseOption(screen.getByRole('combobox'), /Auto-create|Leave blank/i);
     expect(screen.queryByText(/AI categorization in progress/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
     expect(applyAccount).toHaveBeenCalledWith({ sessionId: 42, accountId: null });

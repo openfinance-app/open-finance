@@ -1,8 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { renderWithProviders } from '@/test/test-utils';
+import { createTestQueryClient, mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useVisibility } from '@/context/VisibilityContext';
 
@@ -29,6 +29,35 @@ function touchDown(target: HTMLElement) {
   fireEvent(target, event);
   fireEvent.pointerUp(target);
 }
+
+describe('Large totals in a narrow layout', () => {
+  beforeEach(() => {
+    mockAuthentication();
+  });
+  afterEach(() => {
+    localStorage.removeItem('open_finance_number_format');
+  });
+
+  it.each([
+    ['1,234.56', '-€1,234,567.89', false],
+    ['1.234,56', '-€1.234.567,89', true],
+    ['1 234,56', '-€1\u202f234\u202f567,89', false],
+  ] as const)(
+    'keeps cents together and copies the full value in %s',
+    (format, expected, animate) => {
+      const queryClient = createTestQueryClient();
+      queryClient.setQueryData(['user', 'settings', 1], { numberFormat: format });
+      const { container } = renderWithProviders(
+        <ConvertedAmount amount="-1234567.89" currency="EUR" animate={animate} />,
+        { queryClient }
+      );
+      expect(container.textContent).toBe(expected);
+      const breaks = container.querySelectorAll('wbr');
+      expect(breaks).toHaveLength(2);
+      expect(breaks[1].nextSibling?.textContent).toBe(expected.slice(-6));
+    }
+  );
+});
 
 describe('Currency comparison disclosure', () => {
   it('closes currency comparisons while amounts are hidden and waits for a new interaction', async () => {

@@ -3,6 +3,10 @@ package org.openfinance.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +19,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openfinance.entity.SecurityAuditLog;
 import org.openfinance.repository.SecurityAuditLogRepository;
+import org.slf4j.LoggerFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 @ExtendWith(MockitoExtension.class)
@@ -22,6 +27,46 @@ import org.springframework.mock.web.MockHttpServletRequest;
 class SecurityAuditBoundaryTest {
     @Mock private SecurityAuditLogRepository logs;
     @InjectMocks private SecurityAuditService service;
+
+    @Test
+    @DisplayName("Security event details stay in the dedicated audit store")
+    void applicationLogsContainOnlyEventAndAccountId() {
+        Logger logger = (Logger) LoggerFactory.getLogger(SecurityAuditService.class);
+        Level original = logger.getLevel();
+        ListAppender<ILoggingEvent> events = new ListAppender<>();
+        events.start();
+        logger.addAppender(events);
+        logger.setLevel(Level.INFO);
+        try {
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            request.setRemoteAddr("192.0.2.5");
+            service.logEvent(
+                    7L,
+                    "private-login",
+                    SecurityAuditLog.EventType.LOGIN_FAILURE,
+                    request,
+                    "Sensitive event details");
+
+            SecurityAuditLog entry = saved();
+            assertThat(entry.getUsername()).isEqualTo("private-login");
+            assertThat(entry.getIpAddress()).isEqualTo("192.0.2.5");
+            assertThat(entry.getDetails()).isEqualTo("Sensitive event details");
+            assertThat(events.list)
+                    .isNotEmpty()
+                    .allSatisfy(
+                            event ->
+                                    assertThat(event.getFormattedMessage())
+                                            .contains("LOGIN_FAILURE")
+                                            .doesNotContain(
+                                                    "private-login",
+                                                    "192.0.2.5",
+                                                    "Sensitive event details"));
+        } finally {
+            logger.setLevel(original);
+            logger.detachAppender(events);
+            events.stop();
+        }
+    }
 
     private SecurityAuditLog saved() {
         ArgumentCaptor<SecurityAuditLog> entry = ArgumentCaptor.forClass(SecurityAuditLog.class);

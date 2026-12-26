@@ -45,14 +45,6 @@ vi.mock('@/context/CurrencyDisplayContext', () => ({
   }),
 }));
 
-vi.mock('@/components/ui/CurrencySelector', () => ({
-  CurrencySelector: ({ value, onValueChange }: any) => (
-    <div data-testid="currency-selector" data-value={value}>
-      <button onClick={() => onValueChange('EUR')}>Select EUR</button>
-    </div>
-  ),
-}));
-
 vi.mock('@/hooks/useCurrency', () => ({
   useCurrencies: () => ({
     data: [
@@ -102,12 +94,12 @@ describe('GeneralSettings', () => {
 
   it('renders base currency selector', () => {
     render(<GeneralSettings />, { wrapper: Wrapper });
-    expect(screen.getByTestId('currency-selector')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /base currency/i })).toBeInTheDocument();
   });
 
   it('shows current base currency value', () => {
     render(<GeneralSettings />, { wrapper: Wrapper });
-    expect(screen.getByTestId('currency-selector')).toHaveAttribute('data-value', 'EUR');
+    expect(screen.getByRole('combobox', { name: /base currency/i })).toHaveTextContent('EUR');
   });
 
   it('renders country selector', () => {

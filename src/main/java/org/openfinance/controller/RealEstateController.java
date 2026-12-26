@@ -7,6 +7,8 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.*;
+import org.openfinance.dto.PortfolioTotals;
+import org.openfinance.dto.RealEstateSearchCriteria;
 import org.openfinance.entity.PropertyType;
 import org.openfinance.service.RealEstateService;
 import org.openfinance.util.ControllerUtil;
@@ -19,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.ModelAttribute;
 
 /**
  * REST controller for real estate property management endpoints.
@@ -333,12 +336,6 @@ public class RealEstateController {
                     Pageable pageable,
             Authentication authentication) {
 
-        log.info(
-                "Searching properties for user: keyword={}, propertyType={}, page={}, size={}",
-                keyword,
-                propertyType,
-                pageable.getPageNumber(),
-                pageable.getPageSize());
         Long userId = ControllerUtil.extractUserId(authentication);
         // Build search criteria
         RealEstateSearchCriteria criteria =
@@ -372,6 +369,13 @@ public class RealEstateController {
                 results.getTotalElements());
 
         return ResponseEntity.ok(results);
+    }
+
+    /** All matching records, independent of the visible page and sorting. */
+    @GetMapping("/totals")
+    public PortfolioTotals.Properties totals(
+            @ModelAttribute RealEstateSearchCriteria criteria, Authentication authentication) {
+        return realEstateService.totals(ControllerUtil.extractUserId(authentication), criteria);
     }
 
     /**
@@ -549,10 +553,6 @@ public class RealEstateController {
         Long userId = ControllerUtil.extractUserId(authentication);
         PropertyEquityResponse response = realEstateService.calculateEquity(propertyId, userId);
 
-        log.info(
-                "Equity calculated: propertyId={}, equity={}, equityPercentage={}%",
-                propertyId, response.getEquity(), response.getEquityPercentage());
-
         return ResponseEntity.ok(response);
     }
 
@@ -606,10 +606,6 @@ public class RealEstateController {
         Long userId = ControllerUtil.extractUserId(authentication);
         PropertyROIResponse response = realEstateService.calculateROI(propertyId, userId);
 
-        log.info(
-                "ROI calculated: propertyId={}, totalROI={}%, annualizedReturn={}%",
-                propertyId, response.getTotalROI(), response.getAnnualizedReturn());
-
         return ResponseEntity.ok(response);
     }
 
@@ -660,12 +656,11 @@ public class RealEstateController {
             @RequestBody BigDecimal newValue,
             Authentication authentication) {
 
-        log.info("Updating estimated value for property: id={}, newValue={}", propertyId, newValue);
         Long userId = ControllerUtil.extractUserId(authentication);
         RealEstatePropertyResponse response =
                 realEstateService.estimateValue(propertyId, userId, newValue);
 
-        log.info("Property value updated: id={}, newValue={}", propertyId, newValue);
+        log.info("Updated value for property {}", propertyId);
 
         return ResponseEntity.ok(response);
     }

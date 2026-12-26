@@ -21,15 +21,19 @@ export function useDialogDraft(dirty: boolean, busy = false): Guard | null {
   return guard;
 }
 
-export function useFormDraft(dirty: boolean, busy: boolean, onCancel: () => void): () => void {
-  const guard = useDialogDraft(dirty, busy);
-  const { t } = useTranslation('common');
+export function usePreventUnload(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
     const preventUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', preventUnload);
     return () => window.removeEventListener('beforeunload', preventUnload);
   }, [dirty]);
+}
+
+export function useFormDraft(dirty: boolean, busy: boolean, onCancel: () => void): () => void {
+  const guard = useDialogDraft(dirty, busy);
+  const { t } = useTranslation('common');
+  usePreventUnload(dirty);
   return () => {
     if (guard) guard.dismiss(onCancel);
     else if (!busy && (!dirty || window.confirm(t('unsavedForm')))) onCancel();

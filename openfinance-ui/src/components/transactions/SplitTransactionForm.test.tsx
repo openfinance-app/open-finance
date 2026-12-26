@@ -4,6 +4,7 @@
  * Tests split entry add/remove, running total display, validation error when sums don't match,
  * "Add split" button, category/amount/description inputs.
  */
+import { chooseOption } from '@/test/picker';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { vi, describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { act, useState } from 'react';
@@ -135,11 +136,12 @@ describe('SplitTransactionForm', () => {
     fireEvent.change(kind, { target: { value: 'TRANSFER_INCOME' } });
     expect(screen.getByText('Balanced')).toBeInTheDocument();
     const account = screen.getByLabelText('Split 1 transfer account');
-    expect(account).not.toHaveTextContent('Main');
-    fireEvent.change(account, { target: { value: '3' } });
+    fireEvent.click(account);
+    expect(screen.queryByRole('option', { name: /Main/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /Wallet/ }));
     expect(screen.getByLabelText('Amount in Wallet (USD)')).toBeInTheDocument();
     expect(screen.getByTestId('posting')).not.toHaveTextContent('categoryId');
-    fireEvent.change(account, { target: { value: '2' } });
+    chooseOption(account, /Savings/);
     expect(screen.queryByLabelText('Amount in Wallet (USD)')).not.toBeInTheDocument();
     expect(screen.getByTestId('posting')).toHaveTextContent('"toAccountId":2');
     fireEvent.change(kind, { target: { value: 'TRANSFER_EXPENSE' } });
@@ -161,6 +163,31 @@ describe('SplitTransactionForm', () => {
     expect(screen.getByText('€4,503,599,627,370,496.63')).toBeInTheDocument();
   });
 
+  it('keeps a pending tag on its original split when an earlier line is deleted', () => {
+    function Editor() {
+      const [splits, setSplits] = useState<TransactionSplitRequest[]>([
+        { categoryId: 10, amount: '10' },
+        { categoryId: 30, amount: '20' },
+        { categoryId: 10, amount: '70' },
+      ]);
+      return (
+        <SplitTransactionForm
+          totalAmount={100}
+          currency="EUR"
+          splits={splits}
+          onChange={setSplits}
+        />
+      );
+    }
+    renderWithProviders(<Editor />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Split 2 tags' }), {
+      target: { value: 'Train fares' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /remove split/i })[0]);
+    expect(screen.getByRole('combobox', { name: 'Split 1 tags' })).toHaveValue('Train fares');
+    expect(screen.getByRole('combobox', { name: 'Split 2 tags' })).toHaveValue('');
+  });
+
   it('adds and clears tags on one part without changing the other part', () => {
     function Editor() {
       const [splits, setSplits] = useState<TransactionSplitRequest[]>([
@@ -177,7 +204,7 @@ describe('SplitTransactionForm', () => {
       );
     }
     renderWithProviders(<Editor />);
-    const input = screen.getByRole('textbox', { name: 'Split 1 tags' });
+    const input = screen.getByRole('combobox', { name: 'Split 1 tags' });
     fireEvent.change(input, { target: { value: 'Holiday' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(screen.getByRole('button', { name: 'Remove tag Holiday' })).toBeInTheDocument();

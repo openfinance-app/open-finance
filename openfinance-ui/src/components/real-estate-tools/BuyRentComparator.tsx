@@ -74,6 +74,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
     isValidResaleYear,
   } = useBuyRentCalculations(buyVsRentInitialInputs);
 
+  const storage = useSimulationStorage();
   const {
     simulations,
     saveSimulation,
@@ -82,7 +83,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
     hasSimulationWithName,
     error: storageError,
     isSaving,
-  } = useSimulationStorage();
+  } = storage;
 
   const hasErrors = errors.length > 0;
   const generalErrors = errors.filter(e => e.field === 'general');
@@ -264,6 +265,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
       {/* Top Bar: Simulation + Property Selector */}
       <div className="mb-6 grid grid-cols-1 items-center gap-4 lg:grid-cols-2 [&>*:only-child]:col-span-full">
         <SimulationHeader
+          storage={storage}
           simulationType="buy_rent"
           simulationName={simulationName}
           onNameChange={setSimulationName}
@@ -308,6 +310,7 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
         <div className="mb-6 space-y-3" role="group" aria-label={t('comparator.originalCurrency')}>
           <p>{t('comparator.legacyCurrency')}</p>
           <CurrencySelector
+            aria-label={t('comparator.originalCurrency')}
             value={legacyCurrency}
             onValueChange={setLegacyCurrency}
             placeholder={t('comparator.originalCurrency')}
@@ -330,8 +333,8 @@ export const BuyRentComparator: React.FC<BuyRentComparatorProps> = ({
       )}
 
       {/* Summary Card */}
-      <Card className="p-4 bg-muted/50 mb-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+      <Card className="record-card @container p-4 bg-muted/50 mb-6">
+        <div className="grid grid-cols-2 @max-[14rem]:grid-cols-1 @min-[40rem]:grid-cols-4 gap-4 text-sm">
           <div>
             <p className="text-muted-foreground">{t('comparator.totalPrice')}</p>
             <p className="font-semibold">

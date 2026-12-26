@@ -130,19 +130,21 @@ export default function CashFlowPeriodView({
                 }
               />
               <ReferenceLine y={0} stroke="var(--color-border)" />
-              <Tooltip
-                content={({ active, payload }) => {
-                  const period = payload?.[0]?.payload as (typeof chartData)[number] | undefined;
-                  return active && period ? (
-                    <div className="min-w-40 rounded-lg border border-border bg-surface-elevated p-3 shadow-lg">
-                      <p className="mb-2 text-xs font-semibold capitalize text-text-primary">
-                        {period.fullLabel}
-                      </p>
-                      <PeriodAmounts period={period} currency={baseCurrency} />
-                    </div>
-                  ) : null;
-                }}
-              />
+              {isAmountsVisible && (
+                <Tooltip
+                  content={({ active, payload }) => {
+                    const period = payload?.[0]?.payload as (typeof chartData)[number] | undefined;
+                    return active && period ? (
+                      <div className="min-w-40 rounded-lg border border-border bg-surface-elevated p-3 shadow-lg">
+                        <p className="mb-2 text-xs font-semibold capitalize text-text-primary">
+                          {period.fullLabel}
+                        </p>
+                        <PeriodAmounts period={period} currency={baseCurrency} />
+                      </div>
+                    ) : null;
+                  }}
+                />
+              )}
               <Bar
                 dataKey="income"
                 name={t('calendar.income')}

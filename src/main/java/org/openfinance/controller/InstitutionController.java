@@ -112,7 +112,6 @@ public class InstitutionController {
     @GetMapping("/search")
     public ResponseEntity<List<InstitutionResponse>> searchInstitutions(
             @RequestParam String query, Authentication authentication) {
-        log.debug("GET /api/v1/institutions/search?q={}", query);
         User user = (User) authentication.getPrincipal();
         List<InstitutionResponse> institutions =
                 institutionService.searchInstitutions(query, user.getId());

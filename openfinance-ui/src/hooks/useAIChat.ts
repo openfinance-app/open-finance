@@ -194,6 +194,7 @@ export function useAIChat(conversationId?: string | null) {
     // Health status
     isOllamaAvailable: health.data?.available ?? false,
     isCheckingHealth: health.isLoading,
+    isRefreshingHealth: health.isFetching,
     healthError: health.error,
 
     // Refetch functions

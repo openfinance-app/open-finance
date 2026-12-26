@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { buildTransactionsLink } from '@/utils/navigation';
@@ -212,29 +214,36 @@ export function RecordCostForm({
           <label htmlFor={`${id}-account`} className="mb-1.5 block text-sm font-medium">
             {t('costEntry.account')}
           </label>
-          <SimpleSelect
-            id={`${id}-account`}
-            {...register('accountId')}
-            className={`h-11 text-base md:h-10 md:text-sm ${errors.accountId ? 'border-error focus:ring-error' : ''}`}
-            aria-invalid={!!errors.accountId}
-            aria-describedby={errors.accountId ? `${id}-account-error` : undefined}
-          >
-            <option value="">{t('costEntry.selectAccount')}</option>
-            {eligibleAccounts.map(account => (
-              <option key={account.id} value={account.id}>
-                {account.name} · {account.currency}
-              </option>
-            ))}
-          </SimpleSelect>
+          <Controller
+            control={control}
+            name="accountId"
+            render={({ field }) => (
+              <AccountPicker
+                id={`${id}-account`}
+                accounts={eligibleAccounts}
+                value={field.value}
+                onValueChange={field.onChange}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                disabled={accounts.isLoading || accounts.isError}
+                placeholder={t('costEntry.selectAccount')}
+                aria-required
+                aria-invalid={!!errors.accountId}
+                aria-describedby={errors.accountId ? `${id}-account-error` : undefined}
+              />
+            )}
+          />
           {errors.accountId && (
             <p id={`${id}-account-error`} role="alert" className="mt-1 text-sm text-error">
               {errors.accountId.message}
             </p>
           )}
           {accounts.isError && (
-            <p role="alert" className="text-sm text-error">
-              {t('costEntry.accountsError')}
-            </p>
+            <QueryError
+              message={t('costEntry.accountsError')}
+              onRetry={accounts.refetch}
+              retrying={accounts.isFetching}
+            />
           )}
           {!accounts.isLoading && !accounts.isError && eligibleAccounts.length === 0 && (
             <p role="status" className="mt-1 text-sm text-text-secondary">

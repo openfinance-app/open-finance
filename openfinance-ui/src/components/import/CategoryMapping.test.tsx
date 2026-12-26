@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,7 +9,7 @@ import i18n from '@/test/i18n-test';
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/useTransactions', () => ({
-  useCategories: () => ({
+  useCategoryTree: () => ({
     data: [
       { id: 1, name: 'Food', parentId: null },
       { id: 2, name: 'Travel', parentId: null },
@@ -37,6 +38,7 @@ const transaction = (category: string | null): ImportTransactionDTO => ({
 beforeEach(async () => {
   mockAuthentication();
   vi.clearAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
   await i18n.changeLanguage('en');
 });
 
@@ -57,9 +59,9 @@ describe('import category mapping', () => {
     );
     expect(screen.getByText('2 transactions')).toBeInTheDocument();
     expect(screen.getByText('Train')).toBeInTheDocument();
-    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '1' } });
+    chooseOption(screen.getByRole('combobox', { name: /Groceries/ }), /Food/);
     expect(onMappingChange).toHaveBeenCalledWith('Groceries', 1);
-    fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: 'skip' } });
+    chooseOption(screen.getByRole('combobox', { name: /Train/ }), /no category/i);
     expect(onMappingChange).toHaveBeenCalledWith('Train', null);
   });
   it('trims a new category name and maps it only after creation succeeds', async () => {
@@ -72,7 +74,8 @@ describe('import category mapping', () => {
         onMappingChange={onMappingChange}
       />
     );
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'create' } });
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('button', { name: /create new category/i }));
     const dialog = screen.getByRole('dialog');
     const input = within(dialog).getByRole('textbox');
     expect(input).toHaveValue('Imported');
@@ -86,7 +89,6 @@ describe('import category mapping', () => {
   });
   it('keeps the dialog and mapping unchanged when creation fails, then allows cancellation', async () => {
     create.mockRejectedValue(new Error('Server unavailable'));
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const onMappingChange = vi.fn();
     renderWithProviders(
       <CategoryMapping
@@ -95,7 +97,8 @@ describe('import category mapping', () => {
         onMappingChange={onMappingChange}
       />
     );
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'create' } });
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('button', { name: /create new category/i }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' ' } });
     expect(
@@ -107,10 +110,11 @@ describe('import category mapping', () => {
     );
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(onMappingChange).not.toHaveBeenCalled();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/failed to save category/i);
+    expect(within(dialog).getByRole('textbox')).toHaveValue('Retry');
     await userEvent.click(
       within(dialog).getByRole('button', { name: tr('categoryMapping.cancel') })
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    log.mockRestore();
   });
 });

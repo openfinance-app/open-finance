@@ -847,6 +847,23 @@ describe('TransactionList', () => {
       expect(onFilterByCategory).not.toHaveBeenCalled();
     });
 
+    it.each(['{Enter}', ' '])('allows opening the record by title using %s', async key => {
+      const user = userEvent.setup();
+      const open = vi.fn();
+      const item = filterTx;
+      renderWithProviders(
+        <TransactionList
+          transactions={[item]}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onViewDetail={open}
+        />
+      );
+      const title = screen.getByRole('button', { name: 'Regular transaction' });
+      title.focus();
+      await user.keyboard(key);
+      expect(open).toHaveBeenCalledExactlyOnceWith(item);
+    });
     it('still opens details when the row body is clicked', async () => {
       const onViewDetail = vi.fn();
       renderWithProviders(

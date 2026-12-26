@@ -451,8 +451,8 @@ async function createTransactionNetZero(page: Page) {
     .click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
-  // Type defaults to EXPENSE. Pick the first real account (Radix combobox).
-  await dialog.locator('button[role="combobox"]').first().click();
+  // Type defaults to EXPENSE. Pick the first real account (searchable picker).
+  await dialog.getByRole('combobox', { name: /^Account\s*\*?$/ }).click();
   const accountOption = page.locator('[role="listbox"] [role="option"]').first();
   await accountOption.waitFor({ state: 'visible', timeout: 10_000 });
   await accountOption.click();

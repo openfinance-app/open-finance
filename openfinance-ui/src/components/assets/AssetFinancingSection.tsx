@@ -1,3 +1,5 @@
+import { AssetPicker } from '@/components/ui/AssetPicker';
+import { LiabilityPicker } from '@/components/ui/LiabilitySelector';
 import { apiErrorMessage } from '@/utils/api-error';
 import { decimalValue, ExactDecimal, decimalField } from '@/utils/exact-decimal';
 import { useEffect, useId, useState } from 'react';
@@ -316,23 +318,19 @@ export function AssetFinancingSection({
             <div>
               <label className="block text-sm font-medium">
                 {t('financing.loan')}
-                <SimpleSelect
-                  value={chosenLoan ?? ''}
-                  disabled={save.isPending}
-                  onChange={e => {
-                    setChosenLoan(Number(e.target.value) || undefined);
+                <LiabilityPicker
+                  aria-label={t('financing.loan')}
+                  liabilities={liabilities.data ?? []}
+                  noneLabel={t('financing.selectLoan')}
+                  value={String(chosenLoan ?? '')}
+                  disabled={save.isPending || liabilities.isLoading || liabilities.isError}
+                  onValueChange={value => {
+                    setChosenLoan(Number(value) || undefined);
                     setDraft(null);
                     save.reset();
                   }}
-                  className="mt-1.5 h-11 text-base md:h-10 md:text-sm"
-                >
-                  <option value="">{t('financing.selectLoan')}</option>
-                  {liabilities.data?.map(loan => (
-                    <option key={loan.id} value={loan.id}>
-                      {loan.name} · {loan.currency}
-                    </option>
-                  ))}
-                </SimpleSelect>
+                  className="mt-1.5"
+                />
               </label>
               {liabilities.isError && (
                 <p role="alert" className="text-error">
@@ -374,17 +372,13 @@ export function AssetFinancingSection({
                   >
                     <label className="min-w-40 flex-1 text-sm">
                       {t('financing.asset')}
-                      <SimpleSelect
-                        value={row.assetId}
-                        onChange={e => update(index, { assetId: Number(e.target.value) })}
-                        className="mt-1 h-11 text-base md:h-10 md:text-sm"
-                      >
-                        {availableAssets.map(item => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </SimpleSelect>
+                      <AssetPicker
+                        aria-label={t('financing.asset')}
+                        assets={availableAssets}
+                        value={String(row.assetId)}
+                        onValueChange={assetId => update(index, { assetId: Number(assetId) })}
+                        className="mt-1"
+                      />
                     </label>
                     <div className="text-sm">
                       <div className="flex items-center gap-2">

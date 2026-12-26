@@ -1,3 +1,5 @@
+import { validationProps } from '@/utils/validation-props';
+import { FieldError } from '@/components/ui/ValidatedForm';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -152,6 +154,7 @@ export function AccountForm({
     watch,
     formState: { errors, dirtyFields, isDirty },
   } = useForm<AccountFormData>({
+    shouldFocusError: false,
     resolver: zodResolver(accountSchema) as any,
     mode: 'onChange',
     defaultValues: account
@@ -294,6 +297,8 @@ export function AccountForm({
             </label>
             <select
               id="type"
+              aria-required
+              {...validationProps('type', errors.type?.message)}
               {...register('type')}
               className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
@@ -303,7 +308,7 @@ export function AccountForm({
                 </option>
               ))}
             </select>
-            {errors.type && <p className="mt-1 text-sm text-error">{errors.type.message}</p>}
+            <FieldError id="type" message={errors.type?.message} />
           </div>
         </div>
         {/* Institution */}
@@ -345,6 +350,9 @@ export function AccountForm({
               render={({ field }) => (
                 <CurrencySelector
                   id="currency"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('currency', errors.currency?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.currency')}
@@ -352,9 +360,7 @@ export function AccountForm({
                 />
               )}
             />
-            {errors.currency && (
-              <p className="mt-1 text-sm text-error">{errors.currency.message}</p>
-            )}
+            <FieldError id="currency" message={errors.currency?.message} />
             {selectedCurrency && selectedCurrency !== baseCurrency && (
               <div className="mt-1.5">
                 <ExchangeRateInline from={selectedCurrency} to={baseCurrency} />
@@ -451,15 +457,14 @@ export function AccountForm({
           </label>
           <textarea
             id="description"
+            {...validationProps('description', errors.description?.message)}
             {...register('description')}
             rows={2}
             placeholder={t('form.descriptionPlaceholder')}
             className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-text-primary placeholder:text-text-muted text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150 resize-none"
           />
           <FormFieldLinks control={control} name="description" />
-          {errors.description && (
-            <p className="mt-1 text-sm text-error">{errors.description.message}</p>
-          )}
+          <FieldError id="description" message={errors.description?.message} />
         </div>
       </OptionalDetails>
       {/* Interest Settings */}
@@ -470,9 +475,12 @@ export function AccountForm({
             <TrendingUp className="h-4 w-4 text-primary" />
             <div>
               <div className="flex items-center gap-1">
-                <p className="text-sm font-medium text-text-primary">
+                <label
+                  htmlFor="isInterestEnabled"
+                  className="text-sm font-medium text-text-primary"
+                >
                   {t('form.interestCalculation')}
-                </p>
+                </label>
                 <HelpTooltip
                   text={isEditing ? t('form.interestEditHint') : t('form.interestCalculationHint')}
                   side="right"
@@ -509,6 +517,7 @@ export function AccountForm({
                 </label>
                 <select
                   id="interestPeriod"
+                  {...validationProps('interestPeriod', errors.interestPeriod?.message)}
                   {...register('interestPeriod')}
                   className="w-full h-11 md:h-9 px-2 rounded-lg bg-surface border border-border text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                 >
@@ -518,9 +527,7 @@ export function AccountForm({
                     </option>
                   ))}
                 </select>
-                {errors.interestPeriod && (
-                  <p className="mt-1 text-xs text-error">{errors.interestPeriod.message}</p>
-                )}
+                <FieldError id="interestPeriod" message={errors.interestPeriod?.message} />
               </div>
               <div>
                 <label

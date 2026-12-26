@@ -5,7 +5,6 @@ import CashflowSankeyCard from './CashflowSankeyCard';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { useCashflowSankey } from '../../hooks/useDashboard';
 import type { ICashflowSankey } from '@/types/dashboard';
-import { CASHFLOW_DEFICIT_COLOR, CASHFLOW_SURPLUS_COLOR } from '@/constants/colors';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router', async importOriginal => {
@@ -143,13 +142,13 @@ describe('CashflowSankeyCard comparison and zoom', () => {
       within(screen.getByRole('button', { name: 'View Groceries transactions' })).getByText(
         '(+$100.00/+50%)'
       )
-    ).toHaveAttribute('fill', CASHFLOW_DEFICIT_COLOR);
-    expect(screen.getByText('(+$200.00/+20%)')).toHaveAttribute('fill', CASHFLOW_SURPLUS_COLOR);
-    expect(screen.getByText('(-$100.00/-50%)')).toHaveAttribute('fill', CASHFLOW_SURPLUS_COLOR);
+    ).toHaveAttribute('fill', 'var(--color-error)');
+    expect(screen.getByText('(+$200.00/+20%)')).toHaveAttribute('fill', 'var(--color-success)');
+    expect(screen.getByText('(-$100.00/-50%)')).toHaveAttribute('fill', 'var(--color-success)');
     expect(
       screen.queryByRole('button', { name: 'View Travel transactions' })
     ).not.toBeInTheDocument();
-    expect(screen.getByText('(+$75.00)')).toHaveAttribute('fill', CASHFLOW_DEFICIT_COLOR);
+    expect(screen.getByText('(+$75.00)')).toHaveAttribute('fill', 'var(--color-error)');
     expect(mockUseCashflowSankey).toHaveBeenCalledWith(
       30,
       { from: '2026-07-01', to: '2026-07-31' },
@@ -160,7 +159,7 @@ describe('CashflowSankeyCard comparison and zoom', () => {
   it('shows an income decrease in red', () => {
     mockPeriods({ ...current, incomeSources: [{ name: 'Salary', categoryId: 5, amount: 800 }] });
     renderWithProviders(<CashflowSankeyCard currency="USD" dateRange={range} />);
-    expect(screen.getByText('(-$200.00/-20%)')).toHaveAttribute('fill', CASHFLOW_DEFICIT_COLOR);
+    expect(screen.getByText('(-$200.00/-20%)')).toHaveAttribute('fill', 'var(--color-error)');
   });
 
   it.each([false, true])(
@@ -295,7 +294,7 @@ describe('CashflowSankeyCard comparison and zoom', () => {
       }
     );
     renderWithProviders(<CashflowSankeyCard currency="USD" dateRange={range} />);
-    expect(screen.getByText('(-$1,900.00/-95%)')).toHaveAttribute('fill', CASHFLOW_SURPLUS_COLOR);
+    expect(screen.getByText('(-$1,900.00/-95%)')).toHaveAttribute('fill', 'var(--color-success)');
   });
 
   it('updates the compact caption, date tooltip and comparison when the period changes', async () => {

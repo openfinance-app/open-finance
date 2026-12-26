@@ -1,3 +1,5 @@
+import { validationProps } from '@/utils/validation-props';
+import { FieldError } from '@/components/ui/ValidatedForm';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -48,7 +50,7 @@ import { TransferReceipt } from '@/components/transactions/TransferReceipt';
 import { useAssets } from '@/hooks/useAssets';
 import { useInvestmentQuote } from '@/hooks/useInvestmentQuote';
 import { investmentInstruction, validInvestmentQuantity } from '@/utils/investment-movement';
-import { usePopularTags } from '@/hooks/useTransactionTags';
+import { useTagSuggestions } from '@/hooks/useTransactionTags';
 import { useActivePayees } from '@/hooks/usePayees';
 import { useLiabilities, useRepaymentPreview } from '@/hooks/useLiabilities';
 import type {
@@ -252,7 +254,7 @@ export function TransactionForm({
   const { t } = useTranslation('transactions');
 
   // Fetch popular tags for autocomplete
-  const { data: popularTags = [] } = usePopularTags();
+  const tagSuggestions = useTagSuggestions();
 
   // State for tags (not managed by react-hook-form due to complex interaction)
   const [tags, setTags] = useState<string[]>(transaction?.tags || []);
@@ -291,6 +293,7 @@ export function TransactionForm({
     trigger,
     control,
   } = useForm<TransactionFormData>({
+    shouldFocusError: false,
     resolver: zodResolver(transactionSchema(t)) as any,
     mode: 'onChange',
     defaultValues: transaction
@@ -355,13 +358,6 @@ export function TransactionForm({
     errors.assetId ||
     errors.principalAmount
   );
-
-  // Log validation errors for debugging
-  useEffect(() => {
-    if (Object.keys(errors).length > 0) {
-      console.warn('TransactionForm validation errors:', errors);
-    }
-  }, [errors]);
 
   const selectedType = watch('type');
   const selectedAccountId = watch('accountId');
@@ -803,7 +799,7 @@ export function TransactionForm({
             htmlFor="transaction-type"
             className="block text-sm font-medium text-text-primary mb-1.5"
           >
-            {t('form.type')} <span aria-label="required">*</span>
+            {t('form.type')} <span aria-hidden="true">*</span>
           </label>
           <select
             id="transaction-type"
@@ -833,7 +829,7 @@ export function TransactionForm({
         {/* Date */}
         <div>
           <label htmlFor="date" className="block text-sm font-medium text-text-primary mb-1.5">
-            {t('form.date')} <span aria-label="required">*</span>
+            {t('form.date')} <span aria-hidden="true">*</span>
           </label>
           <Controller
             name="date"
@@ -865,7 +861,7 @@ export function TransactionForm({
             {selectedType === 'TRANSFER'
               ? `${t('form.sentAmount')} (${inputCurrency})`
               : t('form.amount')}{' '}
-            <span aria-label="required">*</span>
+            <span aria-hidden="true">*</span>
           </label>
           <Controller
             name="amount"
@@ -899,7 +895,7 @@ export function TransactionForm({
               htmlFor="currency"
               className="block text-sm font-medium text-text-primary mb-1.5"
             >
-              {t('form.currency')} <span aria-label="required">*</span>
+              {t('form.currency')} <span aria-hidden="true">*</span>
             </label>
             <Controller
               name="currency"
@@ -907,6 +903,9 @@ export function TransactionForm({
               render={({ field }) => (
                 <CurrencySelector
                   id="currency"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('currency', errors.currency?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.currency')}
@@ -914,11 +913,7 @@ export function TransactionForm({
                 />
               )}
             />
-            {errors.currency && (
-              <p className="mt-1 text-sm text-error" role="alert">
-                {errors.currency.message}
-              </p>
-            )}
+            <FieldError id="currency" message={errors.currency?.message} />
             {needsConversion && (
               <div className="mt-1.5">
                 <ExchangeRateInline
@@ -944,7 +939,7 @@ export function TransactionForm({
               className="block text-sm font-medium text-text-primary mb-1.5"
             >
               {selectedType === 'TRANSFER' ? t('form.fromAccount') : t('form.account')}{' '}
-              <span aria-label="required">*</span>
+              <span aria-hidden="true">*</span>
             </label>
             <Controller
               name="accountId"
@@ -952,6 +947,9 @@ export function TransactionForm({
               render={({ field }) => (
                 <AccountSelector
                   id="accountId"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('accountId', errors.accountId?.message)}
                   accountType={
                     transaction && selectedAccount?.isActive === false ? 'all' : 'active'
                   }
@@ -963,11 +961,7 @@ export function TransactionForm({
                 />
               )}
             />
-            {errors.accountId && (
-              <p id="accountId-error" className="mt-1 text-sm text-error" role="alert">
-                {errors.accountId.message}
-              </p>
-            )}
+            <FieldError id="accountId" message={errors.accountId?.message} />
           </div>
 
           {selectedType !== 'TRANSFER' && (
@@ -1003,7 +997,7 @@ export function TransactionForm({
                 htmlFor="toAccountId"
                 className="block text-sm font-medium text-text-primary mb-1.5"
               >
-                {t('form.toAccount')} <span aria-label="required">*</span>
+                {t('form.toAccount')} <span aria-hidden="true">*</span>
               </label>
               <Controller
                 name="toAccountId"
@@ -1011,6 +1005,9 @@ export function TransactionForm({
                 render={({ field }) => (
                   <AccountSelector
                     id="toAccountId"
+                    ref={field.ref}
+                    aria-required
+                    {...validationProps('toAccountId', errors.toAccountId?.message)}
                     accountType={transaction && destination?.isActive === false ? 'all' : 'active'}
                     value={field.value}
                     onValueChange={field.onChange}
@@ -1020,11 +1017,7 @@ export function TransactionForm({
                   />
                 )}
               />
-              {errors.toAccountId && (
-                <p id="toAccountId-error" className="mt-1 text-sm text-error" role="alert">
-                  {errors.toAccountId.message}
-                </p>
-              )}
+              <FieldError id="toAccountId" message={errors.toAccountId?.message} />
             </div>
           )}
         </div>
@@ -1082,6 +1075,8 @@ export function TransactionForm({
                     render={({ field }) => (
                       <CategorySelect
                         id="categoryId"
+                        ref={field.ref}
+                        {...validationProps('categoryId', errors.categoryId?.message)}
                         value={field.value}
                         onValueChange={value => {
                           // Clear auto-fill indicator if user manually changes category
@@ -1125,11 +1120,7 @@ export function TransactionForm({
                       </Button>
                     </div>
                   )}
-                  {errors.categoryId && (
-                    <p id="categoryId-error" className="mt-1 text-sm text-error" role="alert">
-                      {errors.categoryId.message}
-                    </p>
-                  )}
+                  <FieldError id="categoryId" message={errors.categoryId?.message} />
                 </div>
               )}
 
@@ -1147,7 +1138,7 @@ export function TransactionForm({
                   accountCurrency={accountCurrency}
                   exchangeRate={needsConversion ? effectiveRate : undefined}
                   splits={splits}
-                  tagSuggestions={popularTags}
+                  tagSuggestions={tagSuggestions}
                   onChange={setSplits}
                 />
               )}
@@ -1225,7 +1216,7 @@ export function TransactionForm({
               aria-label={t('form.tags')}
               value={tags}
               onChange={setTags}
-              suggestions={popularTags}
+              suggestions={tagSuggestions}
               placeholder={t('form.tagsPlaceholder')}
               maxTags={10}
               disabled={isLoading}
@@ -1426,7 +1417,12 @@ export function TransactionForm({
         {linkedOperation === 'EXISTING' && watch('liabilityId') && (
           <div className="space-y-1.5">
             <p className="text-sm text-text-secondary">{t('linkedOperation.loan')}</p>
-            <LiabilitySelector value={watch('liabilityId')} onValueChange={() => {}} disabled />
+            <LiabilitySelector
+              aria-label={t('linkedOperation.loan')}
+              value={watch('liabilityId')}
+              onValueChange={() => {}}
+              disabled
+            />
           </div>
         )}
         {(linkedOperation !== 'NONE' || selectedType === 'TRANSFER') && (

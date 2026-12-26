@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { expect, test, type Page } from '@playwright/test';
 import { loginAs, registerWithRetry } from './helpers/auth';
 import en from '../public/locales/en/common.json' with { type: 'json' };
@@ -85,7 +86,16 @@ async function apply(page: Page, changes: Change[], succeeded: number, failed = 
     if (mode === 'set') {
       const control = dialog.getByLabel(field, { exact: true });
       await expect(control).toBeEnabled();
-      if ((await control.evaluate(element => element.tagName)) === 'SELECT') {
+      if (field === 'Category') {
+        await control.click();
+        await page.getByRole('combobox', { name: /Search categories/ }).fill(value!);
+        await page
+          .getByRole('option')
+          .filter({ has: page.getByText(value!, { exact: true }) })
+          .click();
+      } else if (field === 'Institution') {
+        await chooseRecord(control, value!);
+      } else if ((await control.evaluate(element => element.tagName)) === 'SELECT') {
         await control.selectOption(value ?? '');
       } else {
         await control.fill(value ?? '');
@@ -182,6 +192,73 @@ test.describe('Touch selection', () => {
   });
 });
 
+test('transaction bulk search defers new payees and replaces tags with existing and typed names', async ({
+  page,
+}, info) => {
+  const api = await setup(page);
+  const source = await account(api, 'Everyday');
+  await api('POST', '/payees', { name: 'Café Vélo' });
+  const first = await api('POST', '/transactions', {
+    ...movement(source.id, 'First fare'),
+    tags: 'Old tag',
+  });
+  const second = await api('POST', '/transactions', {
+    ...movement(source.id, 'Second fare'),
+    tags: 'Return',
+  });
+  const other = await api('POST', '/transactions', {
+    ...movement(source.id, 'Other fare'),
+    tags: 'Déplacement pro',
+  });
+  await page.goto('/transactions');
+  await select(page, ['First fare', 'Second fare']);
+  const dialog = page.getByRole('dialog');
+  const choosePayee = async (term: string, match: RegExp) => {
+    await page.getByRole('button', { name: 'Edit selected', exact: true }).click();
+    await dialog.getByLabel('Action for Payee').selectOption('set');
+    await dialog.getByRole('combobox', { name: 'Payee', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Search payee' }).fill(term);
+    await page.getByRole('option', { name: match }).click();
+  };
+  await choosePayee('Draft merchant', /Use .*Draft merchant/);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await api('GET', '/payees/active')).not.toContainEqual(
+    expect.objectContaining({ name: 'Draft merchant' })
+  );
+  expect((await api('GET', `/transactions/${first.id}`)).payee).toBeFalsy();
+
+  await choosePayee('cafe velo', /^Café Vélo/);
+  await page.setViewportSize({ width: 390, height: 620 });
+  await dialog.getByLabel('Action for Tags').selectOption('set');
+  const tags = dialog.getByRole('combobox', { name: 'Tags', exact: true });
+  await tags.fill('depla');
+  const option = page.getByRole('option', { name: 'Déplacement pro' });
+  await expect(option).toBeInViewport();
+  await tags.press('Escape');
+  await expect(option).toHaveCount(0);
+  await expect(tags).toBeFocused();
+  await tags.press('ArrowDown');
+  await expect(option).toBeInViewport();
+  await page.screenshot({ path: info.outputPath('bulk-tags.png'), animations: 'disabled' });
+  await tags.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Remove tag Déplacement pro' })).toBeVisible();
+  await tags.fill('New tag');
+  await dialog.getByRole('button', { name: /^Apply to/ }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('2 completed · 0 failed', { exact: true })).toBeVisible();
+  for (const transaction of [first, second]) {
+    const saved = await api('GET', `/transactions/${transaction.id}`);
+    expect(saved.payee).toBe('Café Vélo');
+    expect(
+      String(saved.tags)
+        .split(',')
+        .map(tag => tag.trim())
+    ).toEqual(['Déplacement pro', 'New tag']);
+  }
+  expect((await api('GET', `/transactions/${other.id}`)).tags).toBe('Déplacement pro');
+});
+
 test('all five bulk editors persist only chosen fields, including clear and false', async ({
   page,
 }) => {
@@ -256,7 +333,7 @@ test('all five bulk editors persist only chosen fields, including clear and fals
   await apply(
     page,
     [
-      ['Institution', 'set', String(bank.id)],
+      ['Institution', 'set', String(bank.name)],
       ['Account type', 'set', 'SAVINGS'],
       ['Description', 'set', 'Shared purpose'],
     ],
@@ -277,7 +354,7 @@ test('all five bulk editors persist only chosen fields, including clear and fals
   await apply(
     page,
     [
-      ['Institution', 'set', String(bank.id)],
+      ['Institution', 'set', String(bank.name)],
       ['Notes', 'set', 'Shared loan note'],
     ],
     2
@@ -296,7 +373,7 @@ test('all five bulk editors persist only chosen fields, including clear and fals
   await apply(
     page,
     [
-      ['Category', 'set', String(category.id)],
+      ['Category', 'set', String(category.name)],
       ['Notes', 'set', 'Shared note'],
       ['Reconciled', 'set', 'false'],
     ],
@@ -315,7 +392,7 @@ test('all five bulk editors persist only chosen fields, including clear and fals
   }
   await page.goto('/payees');
   await select(page, ['Merchant A', 'Merchant B']);
-  await apply(page, [['Category', 'set', String(category.id)]], 2);
+  await apply(page, [['Category', 'set', String(category.name)]], 2);
   for (const payee of payees) {
     expect(await api('GET', `/payees/${payee.id}`)).toMatchObject({
       name: payee.name,
@@ -354,7 +431,7 @@ test('mixed category edits are atomic per record, retry failures, and delete a t
   await apply(
     page,
     [
-      ['Category', 'set', String(category.id)],
+      ['Category', 'set', String(category.name)],
       ['Notes', 'set', 'First attempt'],
     ],
     1,

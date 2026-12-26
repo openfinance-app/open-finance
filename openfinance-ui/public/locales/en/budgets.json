@@ -1,4 +1,7 @@
 {
+  "amountUnavailable": "This amount couldn’t be read. Editing and deletion are unavailable until it can be loaded.",
+  "editUnavailable": "Couldn’t load this budget. Retry to edit it.",
+  "dismissalTemporary": "Your browser couldn’t save this dismissal. The alert will return when you reopen the page.",
   "title": "Budgets",
   "description": "Track and manage your spending budgets",
   "addBudget": "Add Budget",

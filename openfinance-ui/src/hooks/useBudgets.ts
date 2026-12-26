@@ -11,6 +11,7 @@ import { buildEncryptionHeaders } from '@/utils/encryption';
 import type {
   BudgetRequest,
   BudgetResponse,
+  BudgetListItem,
   BudgetProgressResponse,
   BudgetSummaryResponse,
   BudgetHistoryResponse,
@@ -25,14 +26,17 @@ import type {
  * Fetch all budgets with optional period filter
  */
 export function useBudgets(period?: BudgetPeriod, enabled = true) {
-  return useQuery<BudgetResponse[]>({
-    queryKey: ['budgets', period],
+  return useQuery<BudgetListItem[]>({
+    queryKey: ['budgets', 'list', period],
     enabled,
     queryFn: async () => {
       const params = period ? `?period=${period}` : '';
-      const response = await apiClient.get<BudgetResponse[]>(`/budgets${params}`, {
+      const response = await apiClient.get<BudgetListItem[]>(`/budgets${params}`, {
         headers: buildEncryptionHeaders(),
       });
+      if (!Array.isArray(response.data)) {
+        throw new Error('Invalid budget response');
+      }
       return response.data;
     },
   });
@@ -50,6 +54,9 @@ export function useBudget(budgetId: number | null) {
       const response = await apiClient.get<BudgetResponse>(`/budgets/${budgetId}`, {
         headers: buildEncryptionHeaders(),
       });
+      if (response.data?.id !== budgetId || response.data.amount == null) {
+        throw new Error('Invalid budget response');
+      }
       return response.data;
     },
     enabled: !!budgetId,
@@ -71,6 +78,9 @@ export function useBudgetProgress(budgetId: number | null) {
           headers: buildEncryptionHeaders(),
         }
       );
+      if (response.data?.budgetId !== budgetId) {
+        throw new Error('Invalid budget response');
+      }
       return response.data;
     },
     enabled: !!budgetId,
@@ -91,6 +101,9 @@ export function useBudgetSummary(period?: BudgetPeriod, activeOnly = false) {
       const response = await apiClient.get<BudgetSummaryResponse>(`/budgets/summary${query}`, {
         headers: buildEncryptionHeaders(),
       });
+      if (!Array.isArray(response.data?.budgets)) {
+        throw new Error('Invalid budget response');
+      }
       return response.data;
     },
   });
@@ -175,6 +188,9 @@ export function useBudgetHistory(budgetId: number | null) {
       const response = await apiClient.get<BudgetHistoryResponse>(`/budgets/${budgetId}/history`, {
         headers: buildEncryptionHeaders(),
       });
+      if (response.data?.budgetId !== budgetId || !Array.isArray(response.data.history)) {
+        throw new Error('Invalid budget response');
+      }
       return response.data;
     },
     enabled: !!budgetId,

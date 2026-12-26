@@ -70,9 +70,8 @@ test.describe('Responsive Design (Mobile)', () => {
     await expect(closeBtn).toBeVisible({ timeout: 5_000 });
     await closeBtn.click();
 
-    // After closing, sidebar should have -translate-x-full (off-screen)
-    const sidebar = page.locator('aside');
-    await expect(sidebar).toHaveClass(/-translate-x-full/, { timeout: 5_000 });
+    await expect(closeBtn).toBeHidden();
+    await expect(hamburger).toBeFocused();
   });
 
   test('core-071c: tapping backdrop closes the mobile sidebar', async ({ page }) => {
@@ -83,23 +82,73 @@ test.describe('Responsive Design (Mobile)', () => {
     const closeBtn = page.getByRole('button', { name: /close menu/i });
     await expect(closeBtn).toBeVisible({ timeout: 5_000 });
 
-    // The backdrop div sits behind the sidebar — click on the right side of screen (outside sidebar)
-    // Pixel 5 width is 393px; sidebar is 240px wide; click at x=350 to hit backdrop
-    await page.mouse.click(350, 400);
+    await page.mouse.click(page.viewportSize()!.width - 10, 400);
 
-    // After closing, sidebar should have -translate-x-full (off-screen)
-    const sidebar = page.locator('aside');
-    await expect(sidebar).toHaveClass(/-translate-x-full/, { timeout: 5_000 });
+    await expect(closeBtn).toBeHidden();
+    await expect(hamburger).toBeFocused();
   });
 
-  test('chat opens and closes by touch in phone landscape', async ({ page }) => {
+  test('the navigation drawer stays usable with doubled text and a narrow screen', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.addStyleTag({ content: 'html {font-size:200% !important}' });
+    const menu = page.getByRole('button', { name: /open menu/i });
+    await menu.tap();
+    const drawer = page.getByRole('dialog', { name: /main menu/i });
+    await expect(drawer).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole('button', { name: /close menu/i })).toBeInViewport({ ratio: 1 });
+    await expect(drawer.getByRole('link', { name: 'Accounts', exact: true })).toBeVisible();
+    const nav = drawer.getByRole('navigation');
+    expect(
+      await nav.evaluate(element => element.scrollWidth - element.clientWidth)
+    ).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(menu).toBeFocused();
+  });
+
+  test('chat opens and closes by touch in a full-height right drawer in phone landscape', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 844, height: 390 });
+    await page.route('**/api/v1/ai/health', route => route.fulfill({ json: { available: true } }));
     await page.goto('/accounts');
-    await page.getByRole('button', { name: 'Open AI Assistant', exact: true }).tap();
-    const chat = page.getByRole('dialog');
+    const launcher = page.getByRole('button', { name: 'Open AI Assistant', exact: true });
+    await launcher.tap();
+    const chat = page.getByRole('dialog', { name: 'AI Financial Advisor' });
     await expect(chat).toBeInViewport({ ratio: 1 });
-    await page.getByRole('button', { name: 'Close chat', exact: true }).tap();
+    const bounds = await chat.boundingBox();
+    expect(bounds!.x).toBeGreaterThan(0);
+    expect(bounds!.x + bounds!.width).toBeCloseTo(844, 0);
+    expect(bounds!.height).toBeCloseTo(390, 0);
+    await page.addStyleTag({ content: 'html {font-size:200% !important}' });
+    const composer = chat.getByRole('textbox');
+    await composer.fill('Compare the last two months');
+    await expect(composer).toBeInViewport({ ratio: 1 });
+    await expect(chat.getByRole('button', { name: 'Send message' })).toBeInViewport({ ratio: 1 });
+    await chat.getByRole('button', { name: 'Close chat', exact: true }).tap();
     await expect(chat).toBeHidden();
+    await expect(launcher).toBeFocused();
+    await launcher.tap();
+    await expect(composer).toHaveValue('Compare the last two months');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(chat).toBeInViewport({ ratio: 1 });
+    const undersized = await chat.getByRole('button').evaluateAll(buttons =>
+      buttons
+        .filter(button => {
+          const { width, height } = button.getBoundingClientRect();
+          return width < 44 || height < 44;
+        })
+        .map(button => button.getAttribute('aria-label') ?? button.textContent)
+    );
+    expect(undersized).toEqual([]);
+    await chat.getByRole('button', { name: 'New Conversation' }).focus();
+    await page.keyboard.press('1');
+    await expect(page).toHaveURL(/\/accounts(?:\?.*)?$/);
+    await expect(composer).toHaveValue('Compare the last two months');
+    await page.keyboard.press('Escape');
+    await expect(launcher).toBeFocused();
   });
 
   // ─── Mobile sidebar navigation ────────────────────────────────────────────

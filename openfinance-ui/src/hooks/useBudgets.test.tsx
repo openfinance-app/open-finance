@@ -237,8 +237,26 @@ describe('useBudget', () => {
     expect(result.current.isFetched).toBe(false);
   });
 
+  it.each([null, { id: 6, amount: '40' }, { id: 5, amount: null }])(
+    'rejects a missing or mismatched edit response %j',
+    async data => {
+      mockedApiClient.get.mockResolvedValue({ data });
+      const { result } = renderHook(() => useBudget(5), { wrapper });
+      await waitFor(() => expect(result.current.isError).toBe(true));
+    }
+  );
+
+  it('distinguishes an unfiltered list from an inactive detail query', async () => {
+    mockedApiClient.get.mockResolvedValue({ data: [{ id: 5 }] });
+    const { result } = renderHook(() => ({ list: useBudgets(), edit: useBudget(null) }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+    expect(result.current.edit.data).toBeUndefined();
+  });
+
   it('fetches single budget', async () => {
-    mockedApiClient.get.mockResolvedValue({ data: { id: 5, name: 'Transport' } });
+    mockedApiClient.get.mockResolvedValue({ data: { id: 5, name: 'Transport', amount: '100' } });
     const { result } = renderHook(() => useBudget(5), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockedApiClient.get).toHaveBeenCalledWith('/budgets/5', expect.anything());
@@ -275,15 +293,21 @@ describe('useBudgetSummary', () => {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
 
+  it.each([null, { totalBudgets: 1 }])('rejects an incomplete summary %j', async data => {
+    mockedApiClient.get.mockResolvedValue({ data });
+    const { result } = renderHook(() => useBudgetSummary(), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+
   it('fetches summary without period', async () => {
-    mockedApiClient.get.mockResolvedValue({ data: { totalBudgets: 5 } });
+    mockedApiClient.get.mockResolvedValue({ data: { totalBudgets: 5, budgets: [] } });
     const { result } = renderHook(() => useBudgetSummary(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockedApiClient.get).toHaveBeenCalledWith('/budgets/summary', expect.anything());
   });
 
   it('fetches summary with period', async () => {
-    mockedApiClient.get.mockResolvedValue({ data: { totalBudgets: 3 } });
+    mockedApiClient.get.mockResolvedValue({ data: { totalBudgets: 3, budgets: [] } });
     const { result } = renderHook(() => useBudgetSummary('YEARLY'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockedApiClient.get).toHaveBeenCalledWith(

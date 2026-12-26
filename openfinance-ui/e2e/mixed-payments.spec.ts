@@ -147,8 +147,10 @@ for (const { language, width } of [
       await form
         .getByLabel(fr ? 'Type de la ventilation 2' : 'Split 2 type')
         .selectOption('TRANSFER_EXPENSE');
-      await expect(other.locator(`option[value="${bank.id}"]`)).toHaveCount(0);
-      await other.selectOption(String(deposit.id));
+      await other.click();
+      const options = page.getByRole('listbox');
+      await expect(options.getByRole('option', { name: bank.name })).toHaveCount(0);
+      await options.getByRole('option', { name: deposit.name }).click();
       await amount(2).fill('200');
       await amount(2).blur();
       await expect(form.getByText(fr ? 'Équilibré' : 'Balanced', { exact: true })).toBeVisible();
@@ -236,7 +238,7 @@ for (const { language, width } of [
       await expect(form).not.toContainText(fr ? 'n°' : '#');
       await form.getByRole('button', { name: fr ? 'Annuler' : 'Cancel' }).click();
       await edit(mirror, fr ? /^Modifier le paiement complet/ : /^Edit full payment/);
-      await expect(other).toHaveValue(String(deposit.id));
+      await expect(other).toContainText(deposit.name);
       await amount(1).fill('25');
       await amount(2).fill('195');
       await save();

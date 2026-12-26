@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { test, expect, type Page } from '@playwright/test';
 import { loginAs, registerWithRetry } from './helpers/auth';
 
@@ -78,7 +79,7 @@ async function expenseForm(page: Page, date: string, amount: string) {
     .click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('select[name="type"]').selectOption('EXPENSE');
-  await dialog.locator('button[role="combobox"]').first().click();
+  await dialog.getByRole('combobox', { name: /^Account\s*\*?$/ }).click();
   await page.getByRole('option', { name: /Audit cash/ }).click();
   await dialog.locator('#amount').fill(amount);
   const [year, m, day] = date.split('-');
@@ -147,9 +148,10 @@ test('dated improvements entered through the form preserve wealth in either date
     const dialog = await expenseForm(page, date, amount);
     await dialog.getByText('Linked operation', { exact: true }).click();
     await dialog.getByLabel('Operation', { exact: true }).selectOption('CAPITAL_IMPROVEMENT');
-    await dialog
-      .getByLabel('Property or physical asset', { exact: true })
-      .selectOption(`property:${property.id}`);
+    await chooseRecord(
+      dialog.getByLabel('Property or physical asset', { exact: true }),
+      property.name
+    );
     await dialog
       .getByRole('checkbox', { name: 'Also update the estimated market value', exact: true })
       .check();

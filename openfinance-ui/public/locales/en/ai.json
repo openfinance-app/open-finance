@@ -28,7 +28,7 @@
     "savings": "Savings tips"
   },
   "suggestedQuestions": "Suggested Questions",
-  "inputPlaceholder": "Ask me about your finances...",
+  "inputPlaceholder": "Ask a question…",
   "sendError": "Failed to send message. Please try again.",
   "processingError": "I couldn’t answer that question. Please try again.",
   "networkError": "The AI service is temporarily unreachable. Please check your connection and try again.",

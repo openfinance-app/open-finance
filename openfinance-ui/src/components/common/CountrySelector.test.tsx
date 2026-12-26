@@ -14,7 +14,7 @@ describe('CountrySelector', () => {
 
   it('renders with placeholder when no value', () => {
     renderWithProviders(<CountrySelector value="" onValueChange={onValueChange} />);
-    expect(screen.getByRole('button')).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
   });
 
   it('displays selected country name', () => {
@@ -26,10 +26,10 @@ describe('CountrySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CountrySelector value="" onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: /Search/i })).toBeInTheDocument();
     });
   });
 
@@ -37,13 +37,13 @@ describe('CountrySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CountrySelector value="" onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: /Search/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByRole('combobox'), 'France');
+    await user.type(screen.getByRole('combobox', { name: /Search/i }), 'France');
 
     await waitFor(() => {
       expect(screen.getByText('France')).toBeInTheDocument();
@@ -56,13 +56,13 @@ describe('CountrySelector', () => {
       <CountrySelector value="" onValueChange={onValueChange} noMatch="No results" />
     );
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: /Search/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByRole('combobox'), 'xyznonexistent');
+    await user.type(screen.getByRole('combobox', { name: /Search/i }), 'xyznonexistent');
 
     await waitFor(() => {
       expect(screen.getByText('No results')).toBeInTheDocument();
@@ -73,13 +73,13 @@ describe('CountrySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CountrySelector value="" onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: /Search/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByRole('combobox'), 'France');
+    await user.type(screen.getByRole('combobox', { name: /Search/i }), 'France');
 
     await waitFor(() => {
       expect(screen.getByText('France')).toBeInTheDocument();
@@ -93,23 +93,23 @@ describe('CountrySelector', () => {
   it('respects disabled prop', () => {
     renderWithProviders(<CountrySelector value="" onValueChange={onValueChange} disabled />);
 
-    expect(screen.getByRole('button')).toBeDisabled();
+    expect(screen.getByRole('combobox')).toBeDisabled();
   });
 
   it('closes dropdown on Escape key in search', async () => {
     const user = userEvent.setup();
     renderWithProviders(<CountrySelector value="" onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: /Search/i })).toBeInTheDocument();
     });
 
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: /Search/i }), { key: 'Escape' });
 
     await waitFor(() => {
-      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: /Search/i })).not.toBeInTheDocument();
     });
   });
 
@@ -117,13 +117,13 @@ describe('CountrySelector', () => {
     const user = userEvent.setup();
     renderWithProviders(<CountrySelector value="FR" onValueChange={onValueChange} />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('combobox'));
 
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: /Search/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByRole('combobox'), 'France');
+    await user.type(screen.getByRole('combobox', { name: /Search/i }), 'France');
 
     await waitFor(() => {
       const franceBtns = screen.getAllByText('France');
@@ -144,11 +144,14 @@ describe('CountrySelector', () => {
         <CountrySelector id="country" value="" onValueChange={onValueChange} />
       </>
     );
-    const trigger = screen.getByRole('button', { name: 'Institution country' });
+    const trigger = screen.getByRole('combobox', { name: 'Institution country' });
     await userEvent.setup().click(trigger);
     const list = screen.getByRole('listbox');
     expect(list.id).not.toBe('country');
     expect(document.querySelectorAll('#country')).toHaveLength(1);
-    expect(screen.getByRole('combobox')).toHaveAttribute('aria-controls', list.id);
+    expect(screen.getByRole('combobox', { name: /Search/i })).toHaveAttribute(
+      'aria-controls',
+      list.id
+    );
   });
 });

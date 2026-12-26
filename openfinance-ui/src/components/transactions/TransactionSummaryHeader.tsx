@@ -1,11 +1,16 @@
+import { decimalValue } from '@/utils/exact-decimal';
+import { QueryError } from '@/components/ui/QueryError';
 import { useTranslation } from 'react-i18next';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
-import { useTransactionSummary } from '@/hooks/useTransactions';
-import type { TransactionFilters } from '@/types/transaction';
+import type { useTransactionSummary } from '@/hooks/useTransactions';
 
-export function TransactionSummaryHeader({ filters }: { filters: TransactionFilters }) {
+export function TransactionSummaryHeader({
+  query,
+}: {
+  query: ReturnType<typeof useTransactionSummary>;
+}) {
   const { t } = useTranslation('transactions');
-  const { data, isLoading, error } = useTransactionSummary(filters);
+  const { data, isLoading, error, refetch, isFetching } = query;
   return (
     <section
       aria-label={t('summary.title')}
@@ -14,7 +19,7 @@ export function TransactionSummaryHeader({ filters }: { filters: TransactionFilt
     >
       <p className="mb-3 text-xs text-text-secondary">{t('summary.scope')}</p>
       {error ? (
-        <p role="status">{t('summary.unavailable')}</p>
+        <QueryError message={t('summary.unavailable')} onRetry={refetch} retrying={isFetching} />
       ) : !data ? (
         <div className="h-12 animate-pulse rounded bg-surface-elevated" />
       ) : (
@@ -25,10 +30,10 @@ export function TransactionSummaryHeader({ filters }: { filters: TransactionFilt
           </div>
           {(
             [
-              ['income', data.incomeAmount],
-              ['expenses', data.expenseAmount],
-              ['transfers', data.transferNetAmount],
-              ['net', data.netAmount],
+              ['income', decimalValue(data, 'incomeAmount')],
+              ['expenses', decimalValue(data, 'expenseAmount')],
+              ['transfers', decimalValue(data, 'transferNetAmount')],
+              ['net', decimalValue(data, 'netAmount')],
             ] as const
           ).map(([label, amount]) => (
             <div key={label} className="min-w-0">
@@ -44,7 +49,7 @@ export function TransactionSummaryHeader({ filters }: { filters: TransactionFilt
           ))}
         </dl>
       )}
-      {data && data.netAmount == null && (
+      {!error && data && data.netAmount == null && (
         <p className="mt-2 text-sm text-text-secondary">{t('summary.conversionUnavailable')}</p>
       )}
     </section>

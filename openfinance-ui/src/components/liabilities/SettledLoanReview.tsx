@@ -31,11 +31,11 @@ export function SettledLoanReview({ settlement, currency, showPayments }: Props)
           aria-label={t('conversion.payments.list')}
           className="max-h-[min(36dvh,24rem)] overflow-auto rounded-lg border border-border focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <table className="w-full text-right text-sm tabular-nums">
+          <table className="finance-table w-full text-right text-sm tabular-nums">
             <thead className="sr-only bg-surface-elevated text-text-secondary sm:not-sr-only sm:sticky sm:top-0 sm:z-10">
               <tr>
                 {(['date', 'principal', 'interest', 'payment'] as const).map(key => (
-                  <th key={key} scope="col" className="px-3 py-2 font-medium first:text-left">
+                  <th key={key} scope="col" className="px-3 first:text-left">
                     {t(`amortization.col.${key}`)}
                   </th>
                 ))}

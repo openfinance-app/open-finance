@@ -1,3 +1,6 @@
+import { isStalePrice } from '@/utils/time';
+import { canRefreshAssetPrice } from '@/utils/asset-symbol';
+import { computeAssetSummary } from '@/utils/asset-summary';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, render, fireEvent, act } from '@testing-library/react';
 import type { ComponentProps } from 'react';
@@ -20,7 +23,7 @@ import { CurrencyDisplayProvider } from '@/context/CurrencyDisplayContext';
 import { VisibilityProvider } from '@/context/VisibilityContext';
 import AssetsPage from '@/pages/AssetsPage';
 import type { Asset } from '@/types/asset';
-import { useAssetsSearch } from '@/hooks/useAssets';
+import { useAssetsSearch, useAssetTotals } from '@/hooks/useAssets';
 
 // ---------------------------------------------------------------------------
 // Mock asset data
@@ -76,7 +79,27 @@ vi.mock('@/hooks/useAssets', () => ({
     error: mockError,
     refetch: mockRefetchFn,
   })),
-  useAssets: () => ({ data: mockFlatAssets, isLoading: false, error: null }),
+  useAssetTotals: vi.fn(() => {
+    const all = mockFlatAssets ?? [];
+    const eligible = all.filter(canRefreshAssetPrice);
+    return {
+      data: {
+        ...computeAssetSummary(all, 'USD'),
+        count: mockPagedData?.totalElements ?? 0,
+        assetCount: all.length,
+        bestName: all[0]?.name,
+        bestGainPercentage: all[0]?.gainPercentage,
+        priceUpdates: {
+          count: eligible.length,
+          staleCount: eligible.filter(asset => isStalePrice(asset.lastUpdated)).length,
+          latest: eligible[0]?.lastUpdated,
+        },
+      },
+      isLoading: mockIsLoading,
+      error: mockError,
+      refetch: mockRefetchFn,
+    };
+  }),
   useAsset: (id: number) => ({
     data: mockFetchedAsset?.id === id ? mockFetchedAsset : null,
     isLoading: false,
@@ -87,7 +110,7 @@ vi.mock('@/hooks/useAssets', () => ({
   useDeleteAsset: () => ({ mutate: vi.fn(), mutateAsync: mockDeleteFn, isPending: false }),
   formatGainLoss: (unrealizedGain: number, _gainPercentage: number) => ({
     formatted: `${unrealizedGain >= 0 ? '+' : ''}${unrealizedGain.toFixed(2)}`,
-    color: unrealizedGain >= 0 ? 'text-green-500' : 'text-red-500',
+    color: unrealizedGain >= 0 ? 'text-success' : 'text-error',
   }),
   getAssetTypeName: (type: string) => type,
   getAssetTypeBadgeVariant: () => 'default',
@@ -228,7 +251,7 @@ describe('AssetsPage', () => {
     mockError = null;
     mockFlatAssets = [mockAsset];
     mockFetchedAsset = undefined;
-    mockRefreshPrices.mockReset().mockResolvedValue(undefined);
+    mockRefreshPrices.mockReset().mockResolvedValue({ updated: 1, failed: 0 });
     vi.mocked(useAssetsSearch).mockImplementation(
       () =>
         ({
@@ -325,6 +348,7 @@ describe('AssetsPage', () => {
     expect(useAssetsSearch).toHaveBeenCalledWith(
       expect.objectContaining({ group: 'PHYSICAL', page: 0 })
     );
+    expect(useAssetTotals).toHaveBeenCalledWith({ group: 'PHYSICAL' });
     expect(screen.queryByRole('button', { name: /Refresh prices/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Physical assets' })).toHaveAttribute(
       'aria-pressed',
@@ -436,32 +460,38 @@ describe('AssetsPage', () => {
         { ...mockAsset, id: 2, symbol: 'PLAN', acquisitionType: 'PLANNED' },
         { ...mockAsset, id: 3, symbol: undefined },
       ];
-      let resolve!: () => void;
+      let resolve!: (result: { updated: number; failed: number }) => void;
       let reject!: (error: Error) => void;
       mockRefreshPrices.mockReturnValue(
-        new Promise<void>((res, rej) => {
+        new Promise<{ updated: number; failed: number }>((res, rej) => {
           resolve = res;
           reject = rej;
         })
       );
-      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-      try {
-        renderWithProviders(<AssetsPage />);
-        fireEvent.click(screen.getByRole('button', { name: i18n.t('assets:refreshPrices') }));
-        expect(mockRefreshPrices).toHaveBeenCalledWith([1]);
-        expect(screen.getByRole('button', { name: i18n.t('assets:refreshing') })).toBeDisabled();
-        await act(async () => {
-          if (failure) reject(new Error('offline'));
-          else resolve();
-        });
-        expect(screen.getByRole('button', { name: i18n.t('assets:refreshPrices') })).toBeEnabled();
-        if (failure)
-          expect(log).toHaveBeenCalledWith('Failed to refresh prices:', expect.any(Error));
-      } finally {
-        log.mockRestore();
-      }
+      renderWithProviders(<AssetsPage />);
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('assets:refreshPrices') }));
+      expect(mockRefreshPrices).toHaveBeenCalledWith(1);
+      expect(screen.getByRole('button', { name: i18n.t('assets:refreshing') })).toBeDisabled();
+      await act(async () => {
+        if (failure) reject(new Error('offline'));
+        else resolve({ updated: 1, failed: 0 });
+      });
+      expect(screen.getByRole('button', { name: i18n.t('assets:refreshPrices') })).toBeEnabled();
+      if (failure)
+        expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('assets:pricesFailed'));
+      else expect(screen.queryByRole('alert')).toBeNull();
     }
   );
+
+  it('explains partial price refreshes and clears the warning after a successful retry', async () => {
+    mockRefreshPrices.mockResolvedValueOnce({ updated: 0, failed: 1 });
+    renderWithProviders(<AssetsPage />);
+    const button = screen.getByRole('button', { name: i18n.t('assets:refreshPrices') });
+    await userEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Updated 0 of 1');
+    await userEvent.click(button);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 
   it('clears the stale warning when the last eligible quote refreshes', async () => {
     const stale = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
@@ -476,11 +506,12 @@ describe('AssetsPage', () => {
       mockFlatAssets = mockFlatAssets?.map(asset =>
         asset.id === 1 ? { ...asset, lastUpdated: new Date().toISOString() } : asset
       );
+      return { updated: 1, failed: 0 };
     });
     renderWithProviders(<AssetsPage />);
     expect(screen.getByText('1 stale price')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: i18n.t('assets:refreshPrices') }));
-    expect(mockRefreshPrices).toHaveBeenCalledWith([1]);
+    expect(mockRefreshPrices).toHaveBeenCalledWith(1);
     expect(await screen.findByText('Updated just now')).toBeInTheDocument();
     expect(screen.queryByText(/stale price/i)).not.toBeInTheDocument();
   });

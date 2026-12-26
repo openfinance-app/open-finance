@@ -1,3 +1,4 @@
+import { QueryError } from '@/components/ui/QueryError';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { decimalValue } from '@/utils/exact-decimal';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
@@ -17,7 +18,7 @@ import { useReverseDirectDraw } from '@/hooks/useTranches';
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Layers, AlertCircle, Plus, Banknote } from 'lucide-react';
+import { Layers, Plus, Banknote } from 'lucide-react';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
 import { Button } from '@/components/ui/Button';
 import { DateInput } from '@/components/ui/DateInput';
@@ -148,7 +149,7 @@ export function TrancheDrawdownsTab({ liability }: { liability: Liability }) {
   const today = useToday();
   const { t } = useTranslation('liabilities');
   const { date: formatDate } = useDateFormatter();
-  const { data: tranches = [], isLoading, error } = useTranches(liability.id);
+  const { data: tranches = [], isLoading, error, refetch, isFetching } = useTranches(liability.id);
   const reverse = useReverseDirectDraw();
   const [reverseId, setReverseId] = useState<number | null>(null);
   const [reverseDate, setReverseDate] = useState(today);
@@ -181,10 +182,11 @@ export function TrancheDrawdownsTab({ liability }: { liability: Liability }) {
 
   if (error) {
     return (
-      <div className="flex items-center gap-2 p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
-        <AlertCircle className="h-4 w-4 flex-shrink-0" />
-        <span>{t('drawdowns.error')}</span>
-      </div>
+      <QueryError
+        message={t('drawdowns.error')}
+        onRetry={() => void refetch()}
+        retrying={isFetching}
+      />
     );
   }
 

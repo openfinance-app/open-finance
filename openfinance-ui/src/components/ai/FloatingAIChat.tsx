@@ -1,23 +1,9 @@
-/**
- * Floating AI Chat Widget
- *
- * A floating action button (FAB) that opens an overlay chat panel.
- * Injected globally in AppLayout so it appears on every authenticated page.
- *
- * Features:
- * - Expandable chat panel anchored to bottom-right
- * - Reuses existing ChatMessage, ChatInput, and SuggestedPrompts components
- * - Conversation state persists while navigating between pages
- * - Health-check aware: preserves saved history when AI service is unavailable
- * - Responsive: adapts to mobile viewports
- *
- * @since Sprint 11+ — Floating AI Chat Widget
- */
+import { AdvisorPanel } from '@/components/ai/AdvisorPanel';
 import { Button } from '@/components/ui/Button';
 import React, { useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { MessageCircle, X, Minimize2, Trash2, Plus, AlertCircle, Sparkles } from 'lucide-react';
+import { Trash2, Plus, AlertCircle, ArrowUpRight } from 'lucide-react';
 import {
   useAIChat,
   useSendMessage,
@@ -31,20 +17,20 @@ import { ChatActivityError } from '@/services/chat-activity';
 import { ChatActivity } from '@/components/ai/ChatActivity';
 import { closeSearchReview } from '@/components/ai/search-review';
 import ChatInput from '@/components/ai/ChatInput';
-import { cn } from '@/lib/utils';
-import type { Message, SearchDecision } from '@/types/ai';
+import type { Message, SearchDecision, SearchReview } from '@/types/ai';
 
-/**
- * FloatingAIChat renders a circular FAB in the bottom-right corner.
- * Clicking it opens a chat panel overlay.
- */
-export const FloatingAIChat: React.FC = () => {
+interface AdvisorProps {
+  dock?: HTMLElement | null;
+}
+
+/** Keep the conversation and draft alive when the panel closes or changes layout. */
+export function FloatingAIChat({ dock }: AdvisorProps) {
   const { user } = useAuthContext();
   const selectionKey = `ai.conversation.${user?.id ?? 'session'}`;
-  return <FloatingAIChatSession key={selectionKey} selectionKey={selectionKey} />;
-};
+  return <FloatingAIChatSession key={selectionKey} selectionKey={selectionKey} dock={dock} />;
+}
 
-const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKey }) => {
+function FloatingAIChatSession({ selectionKey, dock }: AdvisorProps & { selectionKey: string }) {
   const { t } = useTranslation('ai');
   const { isAmountsVisible } = useVisibility();
   const generation = useRef(0);
@@ -57,12 +43,14 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
     sessionStorage.getItem(selectionKey)
   );
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
 
   const {
     isOllamaAvailable,
     isCheckingHealth,
+    isRefreshingHealth,
+    refetchHealth,
     conversation,
     isLoadingConversation,
     conversationError,
@@ -74,6 +62,8 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
   const savedMessages =
     conversation && String(conversation.id) === conversationId ? conversation.messages : [];
   const messages = localMessages ?? savedMessages;
+  const historyFailed = !!(historyError || conversationError || conversations.error);
+  const offline = !isCheckingHealth && !isOllamaAvailable;
 
   const changeConversation = useCallback(
     (id: string | null): void => {
@@ -84,23 +74,22 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
     [selectionKey]
   );
 
-  // Scroll to bottom when new messages arrive
+  // Scroll only the transcript. The user may be comparing a record on the page beside it.
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const region = transcript.current;
+    if (isOpen && region) {
+      region.scrollTop = isAmountsVisible && messages.length ? region.scrollHeight : 0;
     }
-  }, [messages, isOpen]);
-
-  // Close on Escape key
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('keydown', handleEsc);
-    return () => document.removeEventListener('keydown', handleEsc);
-  }, [isOpen]);
+  }, [
+    isOpen,
+    dock,
+    conversationId,
+    messages.length,
+    isAmountsVisible,
+    sendMessage.isPending,
+    historyFailed,
+    offline,
+  ]);
 
   const handleSendMessage = useCallback(
     async (decision?: SearchDecision) => {
@@ -197,7 +186,17 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
 
   const handleSelectPrompt = useCallback((question: string) => {
     setInputValue(question);
+    composer.current?.focus({ preventScroll: true });
   }, []);
+
+  // Keep the user's redactions in the session when the drawer remounts.
+  const handleSearchEdit = (review: SearchReview) => {
+    setMessages(
+      messages.map(message =>
+        message.search_review?.id === review.id ? { ...message, search_review: review } : message
+      )
+    );
+  };
 
   const handleNewConversation = useCallback(() => {
     generation.current += 1;
@@ -228,216 +227,172 @@ const FloatingAIChatSession: React.FC<{ selectionKey: string }> = ({ selectionKe
     }
   };
 
-  const toggleOpen = useCallback(() => {
-    setIsOpen(prev => !prev);
-  }, []);
-
   return (
-    <>
-      {/* Chat Panel */}
-      {isOpen && (
-        <div
-          ref={panelRef}
-          className={cn(
-            'fixed z-[60] flex flex-col overflow-y-auto overscroll-contain',
-            'bg-background border border-border rounded-2xl shadow-2xl',
-            'transition-all duration-200 ease-out',
-            // Desktop: anchored bottom-right, fixed size
-            'bottom-24 right-6 w-[420px] h-[600px] max-h-[calc(100dvh-7rem)] max-sm:max-h-none',
-            // Mobile: nearly full-screen
-            'max-sm:inset-x-3 max-sm:top-16 max-sm:bottom-20 max-sm:w-auto max-sm:h-auto max-sm:right-3'
-          )}
-          role="dialog"
-          aria-label={t('title', 'AI Financial Assistant')}
+    <AdvisorPanel dock={dock} initialFocus={composer} open={isOpen} onOpenChange={setIsOpen}>
+      {/* In short landscape windows the history row shares the close button's space. */}
+      <div className="flex shrink-0 items-center gap-1 border-b border-border bg-surface px-4 py-2 [@media(max-height:28rem)]:min-h-topbar [@media(max-height:28rem)]:pr-[calc(60px+env(safe-area-inset-right))]">
+        <label className="sr-only" htmlFor="ai-conversation-history">
+          {t('history.label')}
+        </label>
+        <select
+          id="ai-conversation-history"
+          value={conversationId ?? ''}
+          onChange={event => selectConversation(event.target.value)}
+          className="min-h-11 min-w-0 flex-1 truncate rounded-lg border border-border bg-background px-3 text-base shadow-slot focus-visible:outline-2 focus-visible:outline-primary md:min-h-10 md:text-sm"
         >
-          {/* Header */}
-          <div className="sticky top-0 z-10 flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-border rounded-t-2xl bg-surface shadow-slot">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              <span className="text-sm font-semibold text-text-primary">
-                {t('title', 'AI Financial Assistant')}
-              </span>
-            </div>
+          <option value="">{t('newConversation')}</option>
+          {conversations.data?.map(item => (
+            <option key={item.id} value={String(item.id)}>
+              {isAmountsVisible
+                ? item.title || t('history.untitled')
+                : t('history.hiddenTitle', { id: item.id })}
+            </option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={handleNewConversation}
+          title={t('newConversation')}
+          aria-label={t('newConversation')}
+          className="text-text-secondary"
+        >
+          <Plus size={18} aria-hidden />
+        </Button>
+        <Button
+          variant="danger-ghost"
+          size="icon"
+          type="button"
+          onClick={handleDeleteConversation}
+          disabled={!conversationId || deleteConversation.isPending}
+          title={t('history.delete')}
+          aria-label={t('history.delete')}
+        >
+          <Trash2 size={16} aria-hidden />
+        </Button>
+      </div>
 
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleNewConversation}
-                title={t('newConversation', 'New conversation')}
-                aria-label={t('newConversation', 'New conversation')}
-              >
-                <Plus className="w-4 h-4 text-text-secondary" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={toggleOpen}
-                className="text-text-secondary"
-                title={t('minimize', 'Minimize')}
-                aria-label={t('minimize', 'Minimize chat')}
-              >
-                <Minimize2 className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
+      <div
+        ref={transcript}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4"
+      >
+        {isLoadingConversation && !messages.length && (
+          <p role="status" className="text-sm">
+            {t('history.loading')}
+          </p>
+        )}
 
-          <div className="flex items-center gap-2 border-b border-border px-4 py-2">
-            <label className="sr-only" htmlFor="ai-conversation-history">
-              {t('history.label')}
-            </label>
-            <select
-              id="ai-conversation-history"
-              value={conversationId ?? ''}
-              onChange={event => selectConversation(event.target.value)}
-              className="min-w-0 flex-1 rounded border border-border bg-background p-2 text-sm"
-            >
-              <option value="">{t('newConversation')}</option>
-              {conversations.data?.map(item => (
-                <option key={item.id} value={String(item.id)}>
-                  {isAmountsVisible
-                    ? item.title || t('history.untitled')
-                    : t('history.hiddenTitle', { id: item.id })}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="danger-ghost"
-              size="icon-sm"
-              type="button"
-              onClick={handleDeleteConversation}
-              disabled={!conversationId || deleteConversation.isPending}
-              aria-label={t('history.delete')}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+        {!isAmountsVisible ? (
+          <p className="my-auto text-center text-sm text-text-secondary">{t('contentHidden')}</p>
+        ) : messages.length ? (
+          <div role="log" aria-label={t('title')} className="space-y-4">
+            {messages.map((message, index) => (
+              <ChatMessage
+                key={index}
+                message={message}
+                isStreaming={false}
+                onSearchDecision={
+                  index === messages.length - 1 && conversationId ? handleSendMessage : undefined
+                }
+                onSearchEdit={index === messages.length - 1 ? handleSearchEdit : undefined}
+                busy={sendMessage.isPending}
+              />
+            ))}
+            {sendMessage.isPending && <ChatActivity steps={sendMessage.activity ?? []} pending />}
           </div>
-          {(historyError || conversationError || conversations.error) && (
-            <p role="alert" className="px-4 py-2 text-sm text-red-600">
-              {t('history.error')}
-            </p>
-          )}
-          {!isCheckingHealth && !isOllamaAvailable && (
-            <p role="status" className="px-4 py-2 text-sm text-text-secondary">
+        ) : (
+          !offline &&
+          !isLoadingConversation &&
+          !conversationError && (
+            <div className="my-auto space-y-5">
+              <div className="space-y-2">
+                <h3 className="plate-label text-balance">{t('welcome.title')}</h3>
+                <p className="text-sm leading-relaxed text-text-secondary">
+                  {t('welcome.description')}
+                </p>
+              </div>
+
+              <div className="divide-y divide-border border-y border-border">
+                {[
+                  {
+                    label: t('prompt.spending', 'Analyze my spending'),
+                    question: t('prompts.analyzeSpending.question'),
+                  },
+                  {
+                    label: t('prompt.budget', 'Budget advice'),
+                    question: t('prompts.budgetRecommendations.question'),
+                  },
+                  {
+                    label: t('prompt.summary', 'Financial summary'),
+                    question: t('prompts.financialSummary.question'),
+                  },
+                  {
+                    label: t('prompt.savings', 'Savings tips'),
+                    question: t('prompts.moneySavingTips.question'),
+                  },
+                ].map(({ label, question }) => (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    key={question}
+                    onClick={() => handleSelectPrompt(question)}
+                    disabled={sendMessage.isPending || !isOllamaAvailable}
+                    className="w-full justify-between gap-2 rounded-none px-1 py-3 text-left hover:text-primary-strong"
+                  >
+                    {label}
+                    <ArrowUpRight size={16} className="text-text-secondary" aria-hidden />
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )
+        )}
+        {historyFailed && (
+          <p role="alert" className="text-sm text-error">
+            {t('history.error')}
+          </p>
+        )}
+        {offline && (
+          <div className={messages.length ? 'space-y-2' : 'my-auto space-y-4 text-center'}>
+            <p role="status" className="text-sm text-text-secondary">
               {t('history.offline')}
             </p>
-          )}
-          {isLoadingConversation && (
-            <p role="status" className="px-4 py-2 text-sm">
-              {t('history.loading')}
-            </p>
-          )}
-
-          {/* Messages Area */}
-          <div className="min-h-24 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-            {messages.length === 0 ? (
-              /* Empty state — welcome + prompts */
-              <div className="flex flex-col items-center justify-center min-h-full text-center px-2">
-                <div className="w-14 h-14 mb-4 rounded-full bg-surface border border-border-strong shadow-slot flex items-center justify-center">
-                  <Sparkles className="w-7 h-7 text-primary" />
-                </div>
-                <div className="mb-3">
-                  <h3 className="plate-label">{t('welcome.title', 'How can I help?')}</h3>
-                  <p className="mt-1 text-sm text-text-secondary">{t('welcome.description')}</p>
-                </div>
-
-                {/* Compact suggested prompts for widget */}
-                <div className="w-full space-y-2">
-                  {[
-                    {
-                      label: t('prompt.spending', 'Analyze my spending'),
-                      question: t('prompts.analyzeSpending.question'),
-                    },
-                    {
-                      label: t('prompt.budget', 'Budget advice'),
-                      question: t('prompts.budgetRecommendations.question'),
-                    },
-                    {
-                      label: t('prompt.summary', 'Financial summary'),
-                      question: t('prompts.financialSummary.question'),
-                    },
-                    {
-                      label: t('prompt.savings', 'Savings tips'),
-                      question: t('prompts.moneySavingTips.question'),
-                    },
-                  ].map((p, i) => (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      key={i}
-                      onClick={() => handleSelectPrompt(p.question)}
-                      disabled={sendMessage.isPending}
-                      className="w-full justify-start py-2 text-left hover:border-primary"
-                    >
-                      {p.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              /* Messages */
-              <>
-                {messages.map((message, index) => (
-                  <ChatMessage
-                    key={index}
-                    message={message}
-                    isStreaming={false}
-                    onSearchDecision={
-                      index === messages.length - 1 && conversationId
-                        ? handleSendMessage
-                        : undefined
-                    }
-                    busy={sendMessage.isPending}
-                  />
-                ))}
-                {sendMessage.isPending && (
-                  <ChatActivity steps={sendMessage.activity ?? []} pending />
-                )}
-                <div ref={messagesEndRef} />
-              </>
-            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              isLoading={isRefreshingHealth}
+              onClick={() => void refetchHealth()}
+            >
+              {t('unavailable.retry')}
+            </Button>
           </div>
-
-          {/* Input Area */}
-          <div className="flex-shrink-0 px-4 py-3 border-t border-border rounded-b-2xl">
-            {isAmountsVisible && (
-              <ChatInput
-                value={inputValue}
-                onChange={setInputValue}
-                onSubmit={handleSendMessage}
-                isLoading={sendMessage.isPending}
-                disabled={!isOllamaAvailable || isLoadingConversation || !!conversationError}
-                placeholder={t('inputPlaceholder', 'Ask about your finances...')}
-              />
-            )}
-
-            {sendMessage.error && (
-              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
-                <AlertCircle className="w-3 h-3" />
-                <span>{t('sendError', 'Failed to send message')}</span>
-              </div>
-            )}
+        )}
+        {isAmountsVisible && sendMessage.error && (
+          <div role="alert" className="flex items-center gap-1.5 text-xs text-error">
+            <AlertCircle size={14} className="shrink-0" aria-hidden />
+            <span>{t('sendError')}</span>
           </div>
+        )}
+      </div>
+
+      {isAmountsVisible && (
+        <div className="shrink-0 border-t border-border bg-surface px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+          <ChatInput
+            inputRef={composer}
+            autoFocus={false}
+            value={inputValue}
+            onChange={setInputValue}
+            onSubmit={handleSendMessage}
+            isLoading={sendMessage.isPending || isLoadingConversation}
+            disabled={!isOllamaAvailable || !!conversationError}
+          />
         </div>
       )}
-
-      {/* Floating Action Button */}
-      <Button
-        type="button"
-        variant={isOpen ? 'secondary' : 'primary'}
-        size="icon"
-        onClick={toggleOpen}
-        className="fixed z-40 bottom-4 right-4 size-12 rounded-full shadow-plate-lift md:bottom-6 md:right-6 md:size-14"
-        aria-label={isOpen ? t('closeChat', 'Close chat') : t('openChat', 'Open AI Assistant')}
-        aria-expanded={isOpen}
-      >
-        {isOpen ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
-      </Button>
-    </>
+    </AdvisorPanel>
   );
-};
+}
 
 export default FloatingAIChat;

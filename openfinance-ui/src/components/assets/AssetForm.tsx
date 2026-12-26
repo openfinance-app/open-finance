@@ -1,3 +1,5 @@
+import { validationProps } from '@/utils/validation-props';
+import { FieldError } from '@/components/ui/ValidatedForm';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -248,6 +250,7 @@ export function AssetForm({
     getFieldState,
     formState: { errors, isDirty },
   } = useForm<z.input<typeof assetSchema>, unknown, AssetFormData>({
+    shouldFocusError: false,
     resolver: zodResolver(assetSchema),
     defaultValues,
   });
@@ -418,7 +421,13 @@ export function AssetForm({
                     .join(' ')}
                 />
               </div>
-              <select id="type" {...register('type')} className={assetSelectClass}>
+              <select
+                id="type"
+                aria-required
+                {...validationProps('type', errors.type?.message)}
+                {...register('type')}
+                className={assetSelectClass}
+              >
                 {assetTypes
                   .filter(
                     type =>
@@ -436,7 +445,7 @@ export function AssetForm({
                     </option>
                   ))}
               </select>
-              {errors.type && <p className="mt-1 text-sm text-error">{errors.type.message}</p>}
+              <FieldError id="type" message={errors.type?.message} />
             </div>
 
             {!isPhysicalAsset && (
@@ -455,6 +464,8 @@ export function AssetForm({
                     render={({ field }) => (
                       <AccountSelector
                         id="accountId"
+                        ref={field.ref}
+                        {...validationProps('accountId', errors.accountId?.message)}
                         disabled={asset?.investmentTracked}
                         value={field.value}
                         onValueChange={field.onChange}
@@ -462,9 +473,7 @@ export function AssetForm({
                       />
                     )}
                   />
-                  {errors.accountId && (
-                    <p className="mt-1 text-sm text-error">{errors.accountId.message}</p>
-                  )}
+                  <FieldError id="accountId" message={errors.accountId?.message} />
                 </div>
               </>
             )}
@@ -655,6 +664,9 @@ export function AssetForm({
                 render={({ field }) => (
                   <CurrencySelector
                     id="currency"
+                    ref={field.ref}
+                    aria-required
+                    {...validationProps('currency', errors.currency?.message)}
                     disabled={asset?.investmentTracked}
                     value={field.value}
                     onValueChange={field.onChange}
@@ -663,9 +675,7 @@ export function AssetForm({
                   />
                 )}
               />
-              {errors.currency && (
-                <p className="mt-1 text-sm text-error">{errors.currency.message}</p>
-              )}
+              <FieldError id="currency" message={errors.currency?.message} />
               {/* Show exchange rate if different from base currency */}
               {selectedCurrency && selectedCurrency !== baseCurrency && (
                 <div className="mt-2">
@@ -814,15 +824,15 @@ export function AssetForm({
                   render={({ field }) => (
                     <AccountSelector
                       id="accountId"
+                      ref={field.ref}
+                      {...validationProps('accountId', errors.accountId?.message)}
                       value={field.value}
                       onValueChange={field.onChange}
                       className="w-full"
                     />
                   )}
                 />
-                {errors.accountId && (
-                  <p className="mt-1 text-sm text-error">{errors.accountId.message}</p>
-                )}
+                <FieldError id="accountId" message={errors.accountId?.message} />
               </div>
             </div>
           )}
@@ -833,13 +843,14 @@ export function AssetForm({
             </label>
             <textarea
               id="notes"
+              {...validationProps('notes', errors.notes?.message)}
               {...register('notes')}
               rows={3}
               placeholder={t('form.notesPlaceholder')}
               className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-text-primary placeholder:text-text-muted text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150 resize-none"
             />
             <FormFieldLinks control={control} name="notes" />
-            {errors.notes && <p className="mt-1 text-sm text-error">{errors.notes.message}</p>}
+            <FieldError id="notes" message={errors.notes?.message} />
           </div>
         </OptionalDetails>
       </FinanceForm>

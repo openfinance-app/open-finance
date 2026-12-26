@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.Builder;
 import lombok.Data;
+import org.openfinance.dto.SearchResultDto.SearchResultType;
 
 /**
  * Response DTO for global search operations.
@@ -22,6 +23,9 @@ public class GlobalSearchResponse {
 
     /** Search query that was executed */
     private String query;
+
+    /** Results for these types may be incomplete, even if other types returned matches. */
+    @Builder.Default private List<SearchResultType> incompleteTypes = List.of();
 
     /** Total number of results across all types */
     private Integer totalResults;

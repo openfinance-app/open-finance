@@ -1,4 +1,11 @@
-import { DetailPanel, DetailFooter, detailBodyClass } from '@/components/ui/DetailPanel';
+import { QueryError } from '@/components/ui/QueryError';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
+import {
+  DetailPanel,
+  detailTitleClass,
+  DetailFooter,
+  detailBodyClass,
+} from '@/components/ui/DetailPanel';
 import { decimalValue, decimalField, ExactDecimal } from '@/utils/exact-decimal';
 import { useAnimatedClose } from '@/hooks/useAnimatedClose';
 import { formatDecimal } from '@/utils/format';
@@ -11,8 +18,7 @@ import { formatDecimal } from '@/utils/format';
  * Follows the same hand-rolled overlay pattern as AssetDetailModal /
  * AccountDetailModal.
  */
-import { useEffect, useId, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TrendingUp, TrendingDown, Calendar, ChevronDown } from 'lucide-react';
 import {
@@ -154,6 +160,7 @@ function CustomTooltip({ active, payload, label, currency }: CustomTooltipProps)
 // ─── History table row ────────────────────────────────────────────────────────
 
 function HistoryRow({ entry, currency }: { entry: BudgetHistoryEntry; currency: string }) {
+  const { date } = useDateFormatter();
   const { t } = useTranslation('budgets');
   const {
     convert: convertNumber,
@@ -173,10 +180,10 @@ function HistoryRow({ entry, currency }: { entry: BudgetHistoryEntry; currency: 
       <td className="min-w-28 px-3 py-3 text-sm font-medium text-text-primary sm:px-4">
         <span className="whitespace-nowrap">{entry.label}</span>
         <span className="mt-1 block text-xs font-normal text-text-secondary">
-          <time dateTime={entry.periodStart}>{entry.periodStart}</time>
+          <time dateTime={entry.periodStart}>{date(entry.periodStart)}</time>
           <span className="hidden sm:inline"> – </span>
           <time className="block sm:inline" dateTime={entry.periodEnd}>
-            {entry.periodEnd}
+            {date(entry.periodEnd)}
           </time>
         </span>
       </td>
@@ -253,10 +260,14 @@ export function BudgetDetailModal({
   const breakdownId = useId();
   const { isAmountsVisible } = useVisibility();
   const { format: formatCurrency } = useFormatCurrency();
+  const { date } = useDateFormatter();
   const { t } = useTranslation('budgets');
 
-  const { data: budget, isLoading: isBudgetLoading } = useBudget(budgetId);
-  const { data: historyData, isLoading: isHistoryLoading } = useBudgetHistory(budgetId);
+  const budgetQuery = useBudget(budgetId);
+  const historyQuery = useBudgetHistory(budgetId);
+  const budget = budgetQuery.data;
+  const historyData = historyQuery.data;
+  const historyFailed = !!historyQuery.error || !historyData;
   const currency = historyData?.currency ?? budget?.currency;
   const {
     convert: convertNumber,
@@ -265,16 +276,7 @@ export function BudgetDetailModal({
     secondaryExchangeRate,
   } = useSecondaryConversion(currency);
 
-  const isLoading = isBudgetLoading || isHistoryLoading;
-
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
+  const isLoading = budgetQuery.isLoading || historyQuery.isLoading;
 
   // Chart data
   const chartBudgetedKey = t('card.budgeted');
@@ -299,7 +301,7 @@ export function BudgetDetailModal({
     : 0;
   const isOverBudget = totalSpent.gt(totalAvailable);
 
-  return createPortal(
+  return (
     <DetailPanel
       label={t('detail.historyTitle', {
         category: historyData?.categoryName ?? budget?.categoryName ?? '',
@@ -317,7 +319,7 @@ export function BudgetDetailModal({
               <LoadingSkeleton className="h-6 w-48" />
             ) : (
               <>
-                <h2 className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-foreground">
+                <h2 className={detailTitleClass}>
                   {t('detail.historyTitle', {
                     category: historyData?.categoryName ?? budget?.categoryName ?? '',
                   })}
@@ -326,8 +328,8 @@ export function BudgetDetailModal({
                   <p className="text-sm text-muted-foreground">
                     {t('detail.periodLabel', {
                       period: t('form.periods.' + historyData.period),
-                      startDate: historyData.startDate,
-                      endDate: historyData.endDate,
+                      startDate: date(historyData.startDate),
+                      endDate: date(historyData.endDate),
                     })}
                   </p>
                 )}
@@ -339,17 +341,23 @@ export function BudgetDetailModal({
     >
       {/* ── Content ── */}
       <div className={detailBodyClass}>
+        {!isLoading && (historyFailed || budgetQuery.error) && (
+          <QueryError
+            message={historyFailed ? t('detail.loadError') : t('editUnavailable')}
+            onRetry={() => {
+              if (historyFailed) void historyQuery.refetch();
+              if (budgetQuery.error) void budgetQuery.refetch();
+            }}
+            retrying={historyQuery.isFetching || budgetQuery.isFetching}
+          />
+        )}
         {isLoading ? (
           <div className="space-y-4">
             <LoadingSkeleton className="h-32 w-full" />
             <LoadingSkeleton className="h-64 w-full" />
             <LoadingSkeleton className="h-80 w-full" />
           </div>
-        ) : !historyData ? (
-          <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
-            {t('detail.loadError')}
-          </div>
-        ) : (
+        ) : !historyData || historyQuery.error ? null : (
           <>
             {/* Summary strip */}
             <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
@@ -447,12 +455,16 @@ export function BudgetDetailModal({
 
             {/* Bar chart */}
             {chartData.length > 0 && (
-              <Card className="mb-6 overflow-x-clip p-4">
+              <Card className="mb-6 overflow-x-clip p-4" aria-hidden={!isAmountsVisible}>
                 <h2 className="text-sm font-semibold text-text-primary mb-4">
                   {t('detail.spendingByPeriod')}
                 </h2>
                 <ResponsiveContainer width="100%" height={240} minWidth={0}>
-                  <BarChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                  <BarChart
+                    accessibilityLayer={isAmountsVisible}
+                    data={chartData}
+                    margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
+                  >
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                     <XAxis
                       dataKey="name"
@@ -470,7 +482,9 @@ export function BudgetDetailModal({
                           : '••••••'
                       }
                     />
-                    <Tooltip content={<CustomTooltip currency={historyData.currency} />} />
+                    {isAmountsVisible && (
+                      <Tooltip content={<CustomTooltip currency={historyData.currency} />} />
+                    )}
                     <Legend
                       wrapperStyle={{
                         fontSize: 12,
@@ -543,22 +557,22 @@ export function BudgetDetailModal({
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[640px]">
+                    <table className="finance-table w-full min-w-[640px]">
                       <thead>
                         <tr className="border-b border-border bg-surface-elevated">
-                          <th className="py-2.5 px-3 sm:px-4 text-left text-xs font-semibold text-text-muted uppercase tracking-wide">
+                          <th scope="col" className="px-3 sm:px-4 text-left">
                             {t('detail.columns.period')}
                           </th>
-                          <th className="py-2.5 px-3 sm:px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                          <th scope="col" className="px-3 sm:px-4 text-right">
                             {t('detail.columns.result')}
                           </th>
-                          <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                          <th scope="col" className="px-4 text-right">
                             {t('card.budgeted')}
                           </th>
-                          <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                          <th scope="col" className="px-4 text-right">
                             {t('card.carryover')}
                           </th>
-                          <th className="py-2.5 px-4 text-right text-xs font-semibold text-text-muted uppercase tracking-wide">
+                          <th scope="col" className="px-4 text-right">
                             {t('card.spent')}
                           </th>
                         </tr>
@@ -602,7 +616,6 @@ export function BudgetDetailModal({
             : undefined
         }
       />
-    </DetailPanel>,
-    document.body
+    </DetailPanel>
   );
 }

@@ -297,7 +297,7 @@ function App() {
                               }
                             />
 
-                            {/* AI Assistant is now a floating widget — redirect old URL for backward compatibility */}
+                            {/* The advisor opens from the top bar. Keep the legacy URL working. */}
                             <Route
                               path={ROUTES.AI_ASSISTANT}
                               element={<Navigate to={ROUTES.DASHBOARD} replace />}

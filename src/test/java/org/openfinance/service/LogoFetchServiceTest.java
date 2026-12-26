@@ -263,7 +263,6 @@ class LogoFetchServiceTest {
     @DisplayName("fetchLogo returns empty when response is null")
     void shouldReturnEmptyWhenResponseIsNull() {
         when(properties.isEnabled()).thenReturn(true);
-        when(properties.getMinResponseBytes()).thenReturn(100);
 
         when(restTemplate.getForObject(anyString(), eq(byte[].class))).thenReturn(null);
 

@@ -58,18 +58,18 @@ export default function SettingsPage() {
         <PageHeader title={t('title')} />
 
         {/* Tabs */}
-        <div className="border-b border-border mb-6">
+        <div className="@container border-b border-border mb-6">
           <div
             role="group"
             aria-label={t('description')}
-            className="grid grid-cols-2 items-stretch gap-x-2 gap-y-1 sm:flex sm:gap-x-5"
+            className="page-actions grid grid-cols-2 items-stretch gap-x-2 gap-y-1 @max-[15rem]:grid-cols-1 @min-[38rem]:flex @min-[38rem]:flex-wrap @min-[38rem]:gap-x-5"
           >
             {(['general', 'security', 'display', 'backup'] as const).map(tab => (
               <SectionTab
                 key={tab}
                 selected={activeTab === tab}
                 onClick={() => handleTabChange(tab)}
-                className="px-2 text-xs font-semibold uppercase tracking-[0.12em]"
+                className="min-w-0 px-2 text-xs font-semibold uppercase tracking-[0.12em] [overflow-wrap:anywhere]"
               >
                 {t(`tabs.${tab}`)}
               </SectionTab>

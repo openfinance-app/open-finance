@@ -1,20 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/mocks/server';
 import { BulkEditDialog } from '@/components/bulk/BulkEditDialog';
 import { mockAuthentication, renderWithProviders, userEvent } from '@/test/test-utils';
 import type { BulkItem, BulkResource } from '@/types/bulk';
-
-vi.mock('@/components/bulk/BulkReferenceSelect', () => ({
-  BulkReferenceSelect: ({
-    kind: _kind,
-    ...props
-  }: React.SelectHTMLAttributes<HTMLSelectElement> & { kind: string }) => (
-    <select {...props}>
-      <option value="">Choose</option>
-      <option value="42">Reference</option>
-    </select>
-  ),
-}));
 
 describe('bulk edit submission boundaries', () => {
   const submit = vi.fn().mockResolvedValue(undefined);
@@ -22,6 +12,14 @@ describe('bulk edit submission boundaries', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthentication();
+    Element.prototype.scrollIntoView = vi.fn();
+    server.use(
+      ...['accounts', 'institutions', 'categories/tree'].map(endpoint =>
+        http.get('/api/v1/' + endpoint, () =>
+          HttpResponse.json([{ id: 42, name: 'Reference', currency: 'EUR' }])
+        )
+      )
+    );
   });
   const renderDialog = (
     resource: BulkResource = 'transactions',
@@ -53,7 +51,14 @@ describe('bulk edit submission boundaries', () => {
       const user = userEvent.setup();
       renderDialog(resource);
       await user.selectOptions(screen.getByLabelText(`Action for ${label}`), 'set');
-      await user.selectOptions(screen.getByRole('combobox', { name: label, exact: true }), value);
+      const input = screen.getByRole('combobox', { name: label, exact: true });
+      await waitFor(() => expect(input).toBeEnabled());
+      if (['accountId', 'institutionId', 'categoryId'].includes(field)) {
+        await user.click(input);
+        await user.click(await screen.findByRole('option', { name: /Reference/ }));
+      } else {
+        await user.selectOptions(input, value);
+      }
       await user.click(screen.getByRole('button', { name: 'Apply to 1 record' }));
       await waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith({ [field]: expected }));
     }
@@ -62,6 +67,7 @@ describe('bulk edit submission boundaries', () => {
   it.each([
     ['transactions', 'Notes', 'notes', ''],
     ['transactions', 'Payee', 'payee', ''],
+    ['transactions', 'Tags', 'tags', ''],
     ['transactions', 'Payment method', 'paymentMethod', null],
     ['assets', 'Linked account', 'accountId', null],
   ] as const)(
@@ -75,7 +81,7 @@ describe('bulk edit submission boundaries', () => {
     }
   );
 
-  it.each(['Notes', 'Payee', 'Payment method', 'Category'])(
+  it.each(['Notes', 'Payee', 'Tags', 'Payment method', 'Category'])(
     'associates an empty %s value with an accessible validation error',
     async label => {
       const user = userEvent.setup();
@@ -83,7 +89,7 @@ describe('bulk edit submission boundaries', () => {
       await user.selectOptions(screen.getByLabelText(`Action for ${label}`), 'set');
       await user.click(screen.getByRole('button', { name: 'Apply to 1 record' }));
       const error = await screen.findByRole('alert');
-      const input = screen.getByRole(['Notes', 'Payee'].includes(label) ? 'textbox' : 'combobox', {
+      const input = screen.getByRole(label === 'Notes' ? 'textbox' : 'combobox', {
         name: label,
         exact: true,
       });
@@ -103,9 +109,16 @@ describe('bulk edit submission boundaries', () => {
       const user = userEvent.setup();
       renderDialog();
       await user.selectOptions(screen.getByLabelText(`Action for ${label}`), 'set');
-      fireEvent.change(screen.getByRole('textbox', { name: label }), {
-        target: { value: 'a'.repeat(length + 1) },
-      });
+      const text = 'a'.repeat(length + 1);
+      if (label === 'Payee') {
+        await user.click(screen.getByRole('combobox', { name: label, exact: true }));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Search payee' }), {
+          target: { value: text },
+        });
+        await user.click(await screen.findByRole('option', { name: /Use/ }));
+      } else {
+        fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value: text } });
+      }
       await user.click(screen.getByRole('button', { name: 'Apply to 1 record' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         `Use no more than ${length} characters.`
@@ -118,7 +131,9 @@ describe('bulk edit submission boundaries', () => {
     const user = userEvent.setup();
     renderDialog();
     await user.selectOptions(screen.getByLabelText('Action for Payee'), 'set');
-    await user.type(screen.getByRole('textbox', { name: 'Payee' }), 'Draft');
+    await user.click(screen.getByRole('combobox', { name: 'Payee', exact: true }));
+    await user.type(screen.getByRole('combobox', { name: 'Search payee' }), 'Draft');
+    await user.click(await screen.findByRole('option', { name: /Use.*Draft/ }));
     await user.selectOptions(screen.getByLabelText('Action for Payee'), 'unchanged');
     expect(screen.getByRole('button', { name: 'Apply to 1 record' })).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('Action for Notes'), 'clear');
@@ -144,12 +159,33 @@ describe('bulk edit submission boundaries', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledWith({ brand: 'Acme' }));
   });
 
+  it('validates a restored tag when switching away from Set value and back', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    const action = screen.getByLabelText('Action for Tags');
+    await user.selectOptions(action, 'set');
+    const input = screen.getByRole('combobox', { name: 'Tags', exact: true });
+    fireEvent.change(input, { target: { value: 'x'.repeat(51) } });
+    expect(input).toBeInvalid();
+    await user.selectOptions(action, 'unchanged');
+    await user.selectOptions(action, 'set');
+    const apply = screen.getByRole('button', { name: 'Apply to 1 record' });
+    await user.click(apply);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Use up to 50 characters per tag.');
+    expect(submit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /Remove tag x/ }));
+    await user.type(screen.getByRole('combobox', { name: 'Tags', exact: true }), 'Valid tag');
+    await user.click(apply);
+    await waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith({ tags: 'Valid tag' }));
+  });
+
   it('explains that tag input replaces existing tags and submits the comma-separated text', async () => {
     const user = userEvent.setup();
     renderDialog();
     await user.selectOptions(screen.getByLabelText('Action for Tags'), 'set');
     expect(screen.getByText(/This replaces the existing tags/)).toBeVisible();
-    await user.type(screen.getByRole('textbox', { name: 'Tags' }), 'holiday, family');
+    await user.type(screen.getByRole('combobox', { name: 'Tags', exact: true }), 'holiday, family');
     await user.click(screen.getByRole('button', { name: 'Apply to 1 record' }));
     await waitFor(() => expect(submit).toHaveBeenCalledWith({ tags: 'holiday, family' }));
   });

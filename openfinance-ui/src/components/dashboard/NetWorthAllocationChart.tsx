@@ -31,7 +31,7 @@ const CustomTooltip = ({ active, payload, currency, formatFn }: any) => {
           />
         </p>
         <p>{formatPercentage(Math.abs(data.percentage ?? 0), 1)}</p>
-        <p className={data.isLiability ? 'text-red-500' : 'text-green-500'}>
+        <p className={data.isLiability ? 'text-error' : 'text-success'}>
           {data.isLiability ? formatFn('liability') : formatFn('asset')}
         </p>
       </div>
@@ -157,7 +157,7 @@ export default function NetWorthAllocationChart({
       </div>
 
       {/* Legend */}
-      <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-2 text-sm">
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2 text-sm">
         {chartData.map((item, index) => (
           <button
             type="button"

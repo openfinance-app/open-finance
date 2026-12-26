@@ -187,7 +187,7 @@ export default function AssetAllocationChart({
       </div>
 
       {/* Treemap Chart */}
-      <div className="w-full h-[300px]">
+      <div className="w-full h-[300px]" aria-hidden={!isAmountsVisible}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={50}>
           <Treemap
             data={treemapData}
@@ -203,13 +203,13 @@ export default function AssetAllocationChart({
               />
             }
           >
-            <Tooltip content={<CustomTooltip />} />
+            {isAmountsVisible && <Tooltip content={<CustomTooltip />} />}
           </Treemap>
         </ResponsiveContainer>
       </div>
 
       {/* Legend */}
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+      <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
         {allocations.map(allocation => (
           <button
             type="button"
@@ -221,7 +221,7 @@ export default function AssetAllocationChart({
             })}
           >
             <div
-              className="w-4 h-4 rounded"
+              className="w-4 h-4 shrink-0 rounded"
               style={{
                 backgroundColor: ASSET_TYPE_COLORS[allocation.type] || ASSET_TYPE_COLORS.OTHER,
               }}

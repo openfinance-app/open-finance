@@ -41,6 +41,9 @@ export interface BudgetResponse {
   updatedAt: string;
 }
 
+// A native-currency list can still include the other records if an amount is unreadable.
+export type BudgetListItem = Omit<BudgetResponse, 'amount'> & { amount: string | number | null };
+
 export interface BudgetProgressResponse {
   exactValues?: Record<string, string>;
   nativeCurrency?: string;

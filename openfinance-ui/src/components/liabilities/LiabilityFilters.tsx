@@ -1,3 +1,4 @@
+import { useFilterDraft } from '@/hooks/useFilterDraft';
 import { FilterPanel } from '@/components/ui/FilterPanel';
 import { getLiabilityFilterCounts } from '@/utils/filter-utils';
 /**
@@ -38,7 +39,11 @@ const sortOptions: { value: string; labelKey: string }[] = [
   { value: 'interestRate,asc', labelKey: 'filterOptions.sort.interestLowHigh' },
 ];
 
-export function LiabilityFilters({ filters, onFiltersChange }: LiabilityFiltersProps) {
+export function LiabilityFilters({
+  filters: applied,
+  onFiltersChange: onApply,
+}: LiabilityFiltersProps) {
+  const { filters, apply: onFiltersChange, textField } = useFilterDraft(applied, onApply);
   const { t } = useTranslation('liabilities');
   const handleChange = (key: keyof Filters, value: string | number | boolean | undefined) => {
     onFiltersChange({
@@ -51,7 +56,7 @@ export function LiabilityFilters({ filters, onFiltersChange }: LiabilityFiltersP
     onFiltersChange({
       page: 0,
       size: filters.size || 20,
-      sort: filters.sort || 'createdAt,desc',
+      sort: 'createdAt,desc',
     });
   };
 
@@ -85,7 +90,7 @@ export function LiabilityFilters({ filters, onFiltersChange }: LiabilityFiltersP
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2 @4xl/workspace:grid-cols-4">
           {' '}
           {/* Search keyword */}
           <div>
@@ -98,10 +103,7 @@ export function LiabilityFilters({ filters, onFiltersChange }: LiabilityFiltersP
                 id="search"
                 type="text"
                 placeholder={t('form.searchPlaceholder')}
-                value={filters.search || ''}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  handleChange('search', e.target.value)
-                }
+                {...textField('search')}
                 className="pl-10 pr-10"
               />
               <RegexToggle

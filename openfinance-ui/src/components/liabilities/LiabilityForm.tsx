@@ -1,3 +1,9 @@
+import { validationProps } from '@/utils/validation-props';
+import { FieldError } from '@/components/ui/ValidatedForm';
+import { QueryError } from '@/components/ui/QueryError';
+import { eligibleMortgageProperties } from '@/utils/mortgage-properties';
+import { AssetPicker } from '@/components/ui/AssetPicker';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -178,13 +184,16 @@ export function LiabilityForm({
   const today = useToday();
   const isEditing = !!liability;
   const [intent, setIntent] = useState<'existing' | 'new' | 'approved'>('existing');
-  const { data: assets = [] } = useAssets();
+  const assetsQuery = useAssets();
+  const { data: assets = [] } = assetsQuery;
   const { t } = useTranslation('liabilities');
   // Get base currency from user settings (REQ-6.3)
   const { baseCurrency } = useAuthContext();
   // Real estate properties for mortgage linking (ISSUE-005)
-  const { data: properties } = useProperties();
-  const { data: accounts } = useAccounts();
+  const propertiesQuery = useProperties();
+  const { data: properties } = propertiesQuery;
+  const accountsQuery = useAccounts();
+  const { data: accounts } = accountsQuery;
 
   const {
     register,
@@ -194,6 +203,7 @@ export function LiabilityForm({
     watch,
     formState: { errors, isDirty },
   } = useForm<LiabilityFormData>({
+    shouldFocusError: false,
     resolver: zodResolver(liabilitySchema(t)),
     defaultValues: liability
       ? {
@@ -339,11 +349,6 @@ export function LiabilityForm({
         </div>
       )}
 
-      {Object.keys(errors).length > 0 && (
-        <p role="alert" className="text-sm text-error">
-          {t('form.validation.reviewFields')}
-        </p>
-      )}
       <FormSection title={t('common:formLayout.liabilityIdentity')}>
         {/* Top Row: Name and Type */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -370,6 +375,8 @@ export function LiabilityForm({
             </div>
             <select
               id="type"
+              aria-required
+              {...validationProps('type', errors.type?.message)}
               {...register('type')}
               className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
@@ -379,7 +386,7 @@ export function LiabilityForm({
                 </option>
               ))}
             </select>
-            {errors.type && <p className="mt-1 text-sm text-error">{errors.type.message}</p>}
+            <FieldError id="type" message={errors.type?.message} />
           </div>
         </div>
 
@@ -407,41 +414,48 @@ export function LiabilityForm({
               <label htmlFor="representedByAccountId" className="mb-1.5 block text-sm font-medium">
                 {t('form.accountSource')}
               </label>
-              <select
-                id="representedByAccountId"
-                aria-describedby="account-source-hint"
-                {...register('representedByAccountId')}
-                disabled={isEditing}
-                onChange={e => {
-                  setValue('representedByAccountId', e.target.value, { shouldDirty: true });
-                  const account = accounts?.find(a => a.id === Number(e.target.value));
-                  if (account) {
-                    setValue('currency', account.currency);
-                    setValue(
-                      'currentBalance',
-                      ExactDecimal.max(
-                        new ExactDecimal(
-                          decimalField(
-                            account,
-                            account.ownBalance == null ? 'balance' : 'ownBalance'
-                          )
-                        ).negated(),
-                        0
-                      ).toFixed()
-                    );
-                  }
-                }}
-                className="w-full h-10 rounded-lg border border-border bg-surface px-3"
-              >
-                <option value="">{t('form.separateBalance')}</option>
-                {accounts
-                  ?.filter(a => a.type === 'CREDIT_CARD')
-                  .map(a => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-              </select>
+              <Controller
+                control={control}
+                name="representedByAccountId"
+                render={({ field }) => (
+                  <AccountPicker
+                    id="representedByAccountId"
+                    aria-describedby="account-source-hint"
+                    value={field.value ?? ''}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    disabled={isEditing || accountsQuery.isLoading || accountsQuery.isError}
+                    accounts={(accounts ?? []).filter(a => a.type === 'CREDIT_CARD')}
+                    noneLabel={t('form.separateBalance')}
+                    onValueChange={value => {
+                      field.onChange(value);
+                      const account = accounts?.find(a => a.id === Number(value));
+                      if (account) {
+                        setValue('currency', account.currency);
+                        setValue(
+                          'currentBalance',
+                          ExactDecimal.max(
+                            new ExactDecimal(
+                              decimalField(
+                                account,
+                                account.ownBalance == null ? 'balance' : 'ownBalance'
+                              )
+                            ).negated(),
+                            0
+                          ).toFixed()
+                        );
+                      }
+                    }}
+                  />
+                )}
+              />
+              {accountsQuery.isError && (
+                <QueryError
+                  message={t('accounts:loadError')}
+                  onRetry={accountsQuery.refetch}
+                  retrying={accountsQuery.isFetching}
+                />
+              )}
               <p id="account-source-hint" className="mt-1 text-xs text-text-secondary">
                 {t('form.accountSourceHint')}
               </p>
@@ -526,6 +540,9 @@ export function LiabilityForm({
               render={({ field }) => (
                 <CurrencySelector
                   id="currency"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('currency', errors.currency?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.currencyPlaceholder')}
@@ -534,9 +551,7 @@ export function LiabilityForm({
                 />
               )}
             />
-            {errors.currency && (
-              <p className="mt-1 text-sm text-error">{errors.currency.message}</p>
-            )}
+            <FieldError id="currency" message={errors.currency?.message} />
             {/* Show exchange rate if different from base currency */}
             {selectedCurrency && selectedCurrency !== baseCurrency && (
               <div className="mt-2">
@@ -762,6 +777,7 @@ export function LiabilityForm({
               control={control}
               render={({ field }) => (
                 <InstitutionSelector
+                  id="institutionId"
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.institutionPlaceholder')}
@@ -777,13 +793,14 @@ export function LiabilityForm({
             </label>
             <textarea
               id="notes"
+              {...validationProps('notes', errors.notes?.message)}
               {...register('notes')}
               rows={2}
               placeholder={t('form.notesPlaceholder')}
               className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-text-primary placeholder:text-text-muted text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150 resize-none"
             />
             <FormFieldLinks control={control} name="notes" />
-            {errors.notes && <p className="mt-1 text-sm text-error">{errors.notes.message}</p>}
+            <FieldError id="notes" message={errors.notes?.message} />
           </div>
         </div>
       </OptionalDetails>
@@ -807,29 +824,25 @@ export function LiabilityForm({
                 name="realEstateId"
                 control={control}
                 render={({ field }) => (
-                  <select
-                    id="realEstateId"
-                    value={field.value ?? ''}
-                    onChange={e =>
-                      field.onChange(e.target.value ? Number(e.target.value) : undefined)
-                    }
-                    className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
-                  >
-                    <option value="">{t('form.noProperty')}</option>
-                    {(properties ?? [])
-                      .filter(
-                        p =>
-                          p.isActive !== false &&
-                          p.acquisitionType !== 'PLANNED' &&
-                          !p.soldDate &&
-                          !p.mortgageId
-                      )
-                      .map(p => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                  </select>
+                  <>
+                    <AssetPicker
+                      id="realEstateId"
+                      assets={eligibleMortgageProperties(properties ?? [])}
+                      noneLabel={t('form.noProperty')}
+                      value={String(field.value ?? '')}
+                      onValueChange={value => field.onChange(value ? Number(value) : undefined)}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      disabled={propertiesQuery.isLoading || propertiesQuery.isError}
+                    />
+                    {propertiesQuery.isError && (
+                      <QueryError
+                        message={t('realEstate:loadError')}
+                        onRetry={propertiesQuery.refetch}
+                        retrying={propertiesQuery.isFetching}
+                      />
+                    )}
+                  </>
                 )}
               />
             </div>
@@ -847,24 +860,28 @@ export function LiabilityForm({
                 name="financedAssetId"
                 control={control}
                 render={({ field }) => (
-                  <select
-                    id="financedAssetId"
-                    value={field.value ?? ''}
-                    onChange={event => field.onChange(Number(event.target.value) || undefined)}
-                    className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-base md:h-10 md:text-sm"
-                  >
-                    <option value="">{t('form.noAsset')}</option>
-                    {assets
-                      .filter(
+                  <>
+                    <AssetPicker
+                      id="financedAssetId"
+                      assets={assets.filter(
                         item =>
                           item.isPhysical && item.acquisitionType !== 'PLANNED' && !item.soldDate
-                      )
-                      .map(item => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                  </select>
+                      )}
+                      noneLabel={t('form.noAsset')}
+                      value={String(field.value ?? '')}
+                      onValueChange={value => field.onChange(value ? Number(value) : undefined)}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      disabled={assetsQuery.isLoading || assetsQuery.isError}
+                    />
+                    {assetsQuery.isError && (
+                      <QueryError
+                        message={t('assets:loadError')}
+                        onRetry={assetsQuery.refetch}
+                        retrying={assetsQuery.isFetching}
+                      />
+                    )}
+                  </>
                 )}
               />
             </div>

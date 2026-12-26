@@ -111,6 +111,7 @@ export function getLiabilityFilterCounts(filters: LiabilityFilters) {
       filters.searchRegex,
       filters.type,
       Boolean(filters.archiveStatus && filters.archiveStatus !== 'active'),
+      filters.sort && filters.sort !== 'createdAt,desc',
     ]);
   return { additionalCount, activeCount };
 }

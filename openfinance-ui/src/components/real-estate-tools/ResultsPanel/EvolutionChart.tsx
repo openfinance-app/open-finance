@@ -5,6 +5,7 @@
  * Requirements: REQ-1.6.5
  */
 
+import { MonetaryChart } from '@/components/ui/MonetaryChart';
 import React from 'react';
 import {
   Chart as ChartJS,
@@ -141,9 +142,13 @@ export const EvolutionChart: React.FC<EvolutionChartProps> = ({ results }) => {
         <CardTitle>{i18n.t('realEstate:evolutionChart.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="h-[400px]">
-          <Line data={data} options={options} />
-        </div>
+        <MonetaryChart
+          fallback={<p className="text-sm text-text-secondary">{i18n.t('common:chartHidden')}</p>}
+        >
+          <div className="h-[400px]">
+            <Line data={data} options={options} />
+          </div>
+        </MonetaryChart>
       </CardContent>
     </Card>
   );

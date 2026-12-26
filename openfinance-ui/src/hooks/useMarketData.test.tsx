@@ -206,13 +206,22 @@ describe('useMarketData hooks', () => {
       const { result } = renderHook(() => useUpdateAllAssetPrices(), { wrapper });
 
       await act(async () => {
-        result.current.mutate([1, 2, 3]);
+        result.current.mutate(3);
       });
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(result.current.data).toEqual({ updated: 3, failed: 0 });
       expect(mockedApiClient.post).toHaveBeenCalledTimes(1);
       expect(mockedApiClient.post).toHaveBeenCalledWith('/market/assets/refresh-all');
+    });
+
+    it('reports quotes left unchanged after an incomplete refresh', async () => {
+      mockedApiClient.post.mockResolvedValue({ data: { updated: 1 } });
+      const { result } = renderHook(() => useUpdateAllAssetPrices(), { wrapper });
+      await act(async () => {
+        await result.current.mutateAsync(3);
+      });
+      await waitFor(() => expect(result.current.data).toEqual({ updated: 1, failed: 2 }));
     });
 
     it('should handle server errors during bulk update', async () => {
@@ -222,7 +231,7 @@ describe('useMarketData hooks', () => {
       const { result } = renderHook(() => useUpdateAllAssetPrices(), { wrapper });
 
       await act(async () => {
-        result.current.mutate([1, 2, 3]);
+        result.current.mutate(3);
       });
 
       await waitFor(() => expect(result.current.isError).toBe(true));

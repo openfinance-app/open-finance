@@ -1,4 +1,6 @@
 {
+  "variationScope": "Solde à comparer",
+  "variationChart": "Type de graphique",
   "title": "Tableau de bord",
   "assetAllocation": {
     "title": "Allocation d'actifs",

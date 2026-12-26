@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { expect, test } from '@playwright/test';
 import { createRecordSession } from './helpers/record-session';
 
@@ -66,7 +67,7 @@ test('recording a loan payment reopens Payments only after saving', async ({ pag
   await button('Cancel').tap();
   await expect(payments).toHaveAttribute('aria-expanded', 'false');
   await record.tap();
-  await dialog.getByLabel('Paid from', { exact: true }).selectOption(String(account.id));
+  await chooseRecord(dialog.getByLabel('Paid from', { exact: true }), account.name);
   await amount.fill('100');
   const principal = dialog.getByLabel('Principal repaid', { exact: true });
   await principal.fill('120');

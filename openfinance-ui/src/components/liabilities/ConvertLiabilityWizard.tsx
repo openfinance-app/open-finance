@@ -1,3 +1,8 @@
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
+import { DateInput } from '@/components/ui/DateInput';
+import { QueryError } from '@/components/ui/QueryError';
+import { eligibleMortgageProperties } from '@/utils/mortgage-properties';
+import { AssetPicker } from '@/components/ui/AssetPicker';
 import { Label } from '@/components/ui/Label';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
@@ -344,6 +349,7 @@ function ConversionDetails({
     getValues,
     formState: { errors, isDirty },
   } = useForm<z.infer<typeof schema>>({
+    shouldFocusError: false,
     resolver: zodResolver(schema),
     defaultValues: {
       name: source.name,
@@ -454,7 +460,7 @@ function ConversionDetails({
     }
   });
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
+    <ValidatedForm onSubmit={submit} className="space-y-5" noValidate>
       <Steps step={step} />
       <div className="flex items-center gap-1">
         <h3 ref={heading} tabIndex={-1} className="font-semibold focus:outline-none">
@@ -522,38 +528,44 @@ function ConversionDetails({
             >
               {t('form.linkToProperty')} {preset ? '*' : `(${t('form.optional')})`}
             </Label>
-            <select
-              id="liability-conversion-property"
-              aria-describedby="liability-conversion-property-hint"
-              {...register('realEstateId')}
-              required={preset}
-              aria-invalid={!!errors.realEstateId}
-              className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <option value="">{t('form.noProperty')}</option>
-              {properties
-                .filter(
-                  p =>
-                    p.isActive !== false &&
-                    p.acquisitionType !== 'PLANNED' &&
-                    !p.soldDate &&
-                    !p.mortgageId
-                )
-                .map(property => (
-                  <option key={property.id} value={property.id}>
-                    {property.name}
-                  </option>
-                ))}
-            </select>
+            <Controller
+              control={control}
+              name="realEstateId"
+              render={({ field }) => (
+                <AssetPicker
+                  id="liability-conversion-property"
+                  assets={eligibleMortgageProperties(properties)}
+                  noneLabel={t('form.noProperty')}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  aria-required={preset}
+                  aria-invalid={!!errors.realEstateId}
+                  disabled={propertiesQuery.isLoading || propertiesQuery.isError}
+                  aria-describedby={
+                    errors.realEstateId
+                      ? 'liability-conversion-property-hint liability-conversion-property-error'
+                      : 'liability-conversion-property-hint'
+                  }
+                />
+              )}
+            />
             {errors.realEstateId && (
-              <p role="alert" className="text-sm text-error">
+              <p
+                id="liability-conversion-property-error"
+                role="alert"
+                className="text-sm text-error"
+              >
                 {errors.realEstateId.message}
               </p>
             )}
             {propertiesQuery.isError && (
-              <p role="alert" className="text-sm text-error">
-                {t('conversion.propertyError')}
-              </p>
+              <QueryError
+                message={t('conversion.propertyError')}
+                onRetry={propertiesQuery.refetch}
+                retrying={propertiesQuery.isFetching}
+              />
             )}
           </div>
         )}
@@ -583,34 +595,56 @@ function ConversionDetails({
               />
             </div>
           ))}
-          <Input
-            id="liability-conversion-start"
-            label={t('conversion.startDate')}
-            type="date"
-            required
-            max={today}
-            readOnly={!!settlement}
-            {...register('startDate')}
-            error={errors.startDate?.message}
-          />
-          <Input
-            id="liability-conversion-end"
-            label={t('conversion.endDate')}
-            type="date"
-            min={values.startDate}
-            {...register('endDate')}
-            error={errors.endDate?.message}
-          />
-          <Input
-            id="liability-conversion-amortization"
-            label={t('form.amortizationStartDate')}
-            type="date"
-            min={values.startDate}
-            max={values.endDate || undefined}
-            {...register('amortizationStartDate')}
-            error={errors.amortizationStartDate?.message}
-            helperText={t('form.amortizationStartDateHint')}
-          />
+          {(
+            [
+              { name: 'startDate', label: t('conversion.startDate'), max: today },
+              { name: 'endDate', label: t('conversion.endDate'), min: values.startDate },
+              {
+                name: 'amortizationStartDate',
+                label: t('form.amortizationStartDate'),
+                min: values.startDate,
+                max: values.endDate || undefined,
+                hint: t('form.amortizationStartDateHint'),
+              },
+            ] as const
+          ).map(item => {
+            const id = `liability-conversion-${item.name}`;
+            const hint = 'hint' in item ? item.hint : undefined;
+            return (
+              <div key={item.name}>
+                <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+                  {item.label}
+                  {item.name === 'startDate' && <span aria-hidden> *</span>}
+                </label>
+                <Controller
+                  name={item.name}
+                  control={control}
+                  render={({ field }) => (
+                    <DateInput
+                      id={id}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      required={item.name === 'startDate'}
+                      requiredMessage={
+                        item.name === 'startDate' ? t('conversion.invalidDate') : undefined
+                      }
+                      readOnly={item.name === 'startDate' && !!settlement}
+                      min={'min' in item ? item.min : undefined}
+                      max={'max' in item ? item.max : undefined}
+                      error={errors[item.name]?.message}
+                      aria-describedby={hint ? `${id}-help` : undefined}
+                    />
+                  )}
+                />
+                {hint && (
+                  <p className="mt-1 text-xs text-text-secondary" id={`${id}-help`}>
+                    {hint}
+                  </p>
+                )}
+              </div>
+            );
+          })}
           {(['interestRate', 'minimumPayment', 'insurancePercentage'] as const).map(name => (
             <div key={name}>
               <label
@@ -857,7 +891,7 @@ function ConversionDetails({
           )}
         </Button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 

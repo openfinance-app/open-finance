@@ -381,20 +381,20 @@ export function AmortizationSchedule({
               tabIndex={0}
               className="max-h-[min(24rem,45dvh)] overflow-auto overscroll-contain rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <table className="w-full text-sm whitespace-nowrap">
+              <table className="finance-table w-full text-sm whitespace-nowrap">
                 <thead className="sticky top-0 z-10 bg-surface-elevated text-text-secondary">
                   <tr>
-                    <th scope="col" className="text-left px-3 py-3 font-medium">
+                    <th scope="col" className="text-left px-3">
                       {t('amortization.col.status')}
                     </th>
-                    <th scope="col" className="text-left px-3 py-3 font-medium">
+                    <th scope="col" className="text-left px-3">
                       {t('amortization.col.date')}
                     </th>
                     {moneyColumns.map(column => (
                       <th
                         scope="col"
                         key={column.key}
-                        className="text-right px-3 py-3 font-medium"
+                        className="numeric-cell px-3"
                         aria-description={
                           column.key === 'remainingBalance'
                             ? t('amortization.closingBalanceHint')
@@ -427,7 +427,7 @@ export function AmortizationSchedule({
                           {moneyColumns.map(column => (
                             <td
                               key={column.key}
-                              className="px-3 py-3 text-right font-mono tabular-nums text-text-primary"
+                              className="px-3 py-3 numeric-cell font-mono tabular-nums text-text-primary"
                             >
                               <CurrencyAmount
                                 amount={column.value(payment)}

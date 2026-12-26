@@ -309,6 +309,17 @@ describe('BudgetForm', () => {
       vi.useRealTimers();
     }
   });
+  it('keeps a draft while a background load refreshes the same record', async () => {
+    const user = userEvent.setup();
+    const props = { onSubmit: mockOnSubmit, onCancel: mockOnCancel };
+    const { rerender } = renderWithProviders(<BudgetForm {...props} budget={mockBudget} />);
+    const notes = screen.getByLabelText(/Notes/i, { selector: 'textarea' });
+    await user.clear(notes);
+    await user.type(notes, 'Draft');
+    rerender(<BudgetForm {...props} budget={{ ...mockBudget, notes: 'New from server' }} />);
+    expect(notes).toHaveValue('Draft');
+  });
+
   it('keeps the exact decimal amount on a notes-only edit', async () => {
     const user = userEvent.setup();
     const precise = '0.123456789012345678';

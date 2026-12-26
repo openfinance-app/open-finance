@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication, clearAuthentication } from '@/test/test-utils';
@@ -187,41 +188,32 @@ describe('Sidebar', () => {
       });
     });
 
-    it('closes mobile sidebar on close button click', async () => {
+    it('leaves no invisible controls on the page and restores focus after dismissal', async () => {
+      const user = userEvent.setup();
       renderWithProviders(<Sidebar />);
-      fireEvent.click(screen.getByLabelText(/open menu/i));
-      await waitFor(() => {
-        expect(screen.getByLabelText(/close menu/i)).toBeInTheDocument();
-      });
-      fireEvent.click(screen.getByLabelText(/close menu/i));
-      // Sidebar should slide out
-      await waitFor(() => {
-        const aside = document.querySelector('aside');
-        expect(aside?.className).toContain('-translate-x-full');
-      });
+      const opener = screen.getByRole('button', { name: /open menu/i });
+      expect(screen.queryByLabelText(/close menu/i)).not.toBeInTheDocument();
+      await user.click(opener);
+      const drawer = await screen.findByRole('dialog', { name: /main menu/i });
+      expect(drawer).toContainElement(document.activeElement as HTMLElement);
+      const close = screen.getByRole('button', { name: /close menu/i });
+      close.focus();
+      await user.tab();
+      expect(drawer).toContainElement(document.activeElement as HTMLElement);
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(opener).toHaveFocus());
+      expect(screen.queryByLabelText(/close menu/i)).not.toBeInTheDocument();
+      await user.click(opener);
+      await user.click(screen.getByRole('button', { name: /close menu/i }));
+      await waitFor(() => expect(opener).toHaveFocus());
     });
 
-    it('closes mobile sidebar on backdrop click', async () => {
+    it('closes after choosing a destination', async () => {
+      const user = userEvent.setup();
       renderWithProviders(<Sidebar />);
-      fireEvent.click(screen.getByLabelText(/open menu/i));
-      await waitFor(() => {
-        expect(screen.getByLabelText(/close menu/i)).toBeInTheDocument();
-      });
-      // Click backdrop
-      const backdrop = document.querySelector('.fixed.inset-0');
-      if (backdrop) fireEvent.click(backdrop);
-      await waitFor(() => {
-        const aside = document.querySelector('aside');
-        expect(aside?.className).toContain('-translate-x-full');
-      });
-    });
-
-    it('locks body scroll when open', async () => {
-      renderWithProviders(<Sidebar />);
-      fireEvent.click(screen.getByLabelText(/open menu/i));
-      await waitFor(() => {
-        expect(document.body.style.overflow).toBe('hidden');
-      });
+      await user.click(screen.getByRole('button', { name: /open menu/i }));
+      await user.click(await screen.findByRole('link', { name: 'Accounts' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
   });
 });

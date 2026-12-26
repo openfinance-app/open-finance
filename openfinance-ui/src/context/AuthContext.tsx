@@ -93,8 +93,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             setSessionStartTime(now);
           }
         }
-      } catch (error) {
-        console.error('Failed to initialize auth state:', error);
+      } catch {
         // Clear invalid stored data from both storages
         localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
         localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
@@ -118,6 +117,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
         queryClient?.clear();
         useViewStateStore.getState().clear();
+        useImportDraftStore.getState().clear();
         sessionStorage.removeItem(STORAGE_KEYS.ENCRYPTION_SESSION);
         if (e.newValue === null) {
           // Logged out in another tab
@@ -168,8 +168,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // Persist to chosen storage. Note: storing JWT in localStorage has XSS risk;
       // consider using httpOnly cookies for production deployments.
       try {
-        storage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
+        // Publish the token last so other tabs can read its matching profile.
         storage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(user));
+        storage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
 
         // Record session start time; always in sessionStorage so it clears on tab close
         const now = new Date().toISOString();
@@ -179,10 +180,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // Clear from opposite storage
         oppositeStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
         oppositeStorage.removeItem(STORAGE_KEYS.AUTH_USER);
-      } catch (error) {
-        // Log but don't throw — UI should remain usable even if persistence fails
-
-        console.error('Failed to persist auth state:', error);
+      } catch {
+        console.error('Failed to persist auth state.');
       }
     },
     [queryClient]
@@ -205,8 +204,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         } else if (sessionStorage.getItem(STORAGE_KEYS.AUTH_USER)) {
           sessionStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(updated));
         }
-      } catch (e) {
-        console.error('Failed to persist user update to storage:', e);
+      } catch {
+        console.error('Failed to persist user update to storage.');
       }
 
       return updated;

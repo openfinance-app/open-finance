@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -16,11 +16,15 @@ interface ComboboxNavigationOptions {
   selectedValue?: string;
   searchQuery: string;
   disabled?: boolean;
+  autoHighlightFirst?: boolean;
+  /** A real search result to accept on Enter before arrow navigation. */
+  firstMatch?: string;
 }
 
 type OptionProps = ButtonHTMLAttributes<HTMLButtonElement> & { 'data-highlighted'?: string };
 
 interface ComboboxNavigation {
+  open: boolean;
   onOpenChange: (open: boolean) => void;
   triggerProps: ButtonHTMLAttributes<HTMLButtonElement>;
   inputProps: InputHTMLAttributes<HTMLInputElement>;
@@ -37,26 +41,34 @@ export function useComboboxNavigation({
   selectedValue,
   searchQuery,
   disabled = false,
+  autoHighlightFirst = false,
+  firstMatch,
 }: ComboboxNavigationOptions): ComboboxNavigation {
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState<{ value: string; query: string } | null>(null);
-  const activeIndex =
+  const highlightedIndex =
     open && highlight?.query === searchQuery ? options.indexOf(highlight.value) : -1;
+  const activeIndex = open && autoHighlightFirst && highlightedIndex < 0 ? 0 : highlightedIndex;
   const activeValue = activeIndex >= 0 ? options[activeIndex] : undefined;
   const optionId = (value: string): string => `${listId}-${encodeURIComponent(value)}`;
   const activeId = activeValue === undefined ? undefined : optionId(activeValue);
 
   useEffect(() => {
     if (activeId) {
-      listRef.current?.ownerDocument.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+      listRef.current?.ownerDocument
+        .getElementById(activeId)
+        ?.scrollIntoView?.({ block: 'nearest' });
     }
   }, [activeId]);
 
-  const handleOpenChange = (nextOpen: boolean): void => {
-    setHighlight(null);
-    onOpenChange(nextOpen);
-  };
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean): void => {
+      setHighlight(null);
+      onOpenChange(nextOpen);
+    },
+    [onOpenChange]
+  );
 
   const highlightOption = (value: string): void => {
     setHighlight({ value, query: searchQuery });
@@ -72,7 +84,8 @@ export function useComboboxNavigation({
 
       onOpenChange(true);
       const direction = event.key === 'ArrowDown' ? 1 : -1;
-      const initialIndex = selectedValue === undefined ? -1 : options.indexOf(selectedValue);
+      const initialIndex =
+        selectedValue === undefined || searchQuery.trim() ? -1 : options.indexOf(selectedValue);
       const firstIndex = direction === 1 ? 0 : options.length - 1;
       const nextIndex =
         activeIndex < 0
@@ -86,7 +99,8 @@ export function useComboboxNavigation({
       // An empty result list must not submit the surrounding form.
       event.preventDefault();
       event.stopPropagation();
-      if (!disabled && activeValue !== undefined) onSelect(activeValue);
+      const choice = activeValue ?? (searchQuery.trim() ? firstMatch : undefined);
+      if (!disabled && choice !== undefined) onSelect(choice);
     } else if (event.key === 'Escape' && open) {
       event.preventDefault();
       event.stopPropagation();
@@ -95,6 +109,7 @@ export function useComboboxNavigation({
   };
 
   return {
+    open,
     onOpenChange: handleOpenChange,
     triggerProps: {
       'aria-controls': open ? listId : undefined,

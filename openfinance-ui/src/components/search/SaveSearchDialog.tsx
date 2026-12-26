@@ -4,6 +4,7 @@
  *
  * Dialog for saving search filter combinations with a custom name
  */
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
 import { useState } from 'react';
 import { Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import { HelpTooltip } from '@/components/ui/HelpTooltip';
 interface SaveSearchDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (name: string) => void;
+  onSave: (name: string) => void | boolean;
   isLoading?: boolean;
 }
 
@@ -48,8 +49,10 @@ export function SaveSearchDialog({
       return;
     }
 
-    // Save and close
-    onSave(name.trim());
+    if (onSave(name.trim()) === false) {
+      setError(t('common:searchStorageError'));
+      return;
+    }
     setName('');
     setError('');
   };
@@ -67,7 +70,7 @@ export function SaveSearchDialog({
           <DialogTitle>{t('common:saveSearchDialog.title')}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+        <ValidatedForm onSubmit={handleSubmit} className="space-y-4 mt-4">
           <div>
             <div className="flex items-center gap-1 mb-2">
               <label htmlFor="search-name" className="block text-sm font-medium text-text-primary">
@@ -77,6 +80,7 @@ export function SaveSearchDialog({
             </div>
             <Input
               id="search-name"
+              error={error}
               type="text"
               placeholder={t('common:saveSearchDialog.placeholder')}
               value={name}
@@ -88,7 +92,6 @@ export function SaveSearchDialog({
               autoFocus
               maxLength={50}
             />
-            {error && <p className="text-sm text-error mt-1">{error}</p>}
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-2">
@@ -100,7 +103,7 @@ export function SaveSearchDialog({
               {isLoading ? t('common:saveSearchDialog.saving') : t('common:saveSearchDialog.save')}
             </Button>
           </div>
-        </form>
+        </ValidatedForm>
       </DialogContent>
     </Dialog>
   );

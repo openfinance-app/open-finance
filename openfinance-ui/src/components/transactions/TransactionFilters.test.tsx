@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TransactionFilters } from './TransactionFilters';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
@@ -253,15 +253,45 @@ describe('TransactionFilters', () => {
     expect(screen.getByText(/no payee|filterKeys\.noPayee/i)).toBeInTheDocument();
   });
 
-  it('calls onFiltersChange when keyword is typed', async () => {
+  it('keeps the typed text visible and applies one settled search', async () => {
     const user = userEvent.setup();
     renderWithProviders(<TransactionFilters filters={{}} onFiltersChange={mockOnFiltersChange} />);
-    const searchInput = screen.getByRole('textbox', { name: /search|filterKeys\.search/i });
-    await user.type(searchInput, 'rent');
-    expect(mockOnFiltersChange).toHaveBeenCalled();
-    // Last call should have keyword set
-    const lastCall = mockOnFiltersChange.mock.calls[mockOnFiltersChange.mock.calls.length - 1][0];
-    expect(lastCall.keyword).toBeDefined();
+    const input = screen.getByRole('textbox', { name: /search/i });
+    await user.type(input, 'rent');
+    expect(input).toHaveValue('rent');
+    expect(mockOnFiltersChange).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(mockOnFiltersChange).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ keyword: 'rent' })
+      )
+    );
+  });
+
+  it('applies pending text with a new non-text choice', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TransactionFilters filters={{}} onFiltersChange={mockOnFiltersChange} />);
+    await user.type(screen.getByRole('textbox', { name: /search/i }), 'rent');
+    await user.selectOptions(screen.getByRole('combobox', { name: /type|form\.type/i }), 'INCOME');
+    expect(mockOnFiltersChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'INCOME', keyword: 'rent' })
+    );
+  });
+
+  it('commits immediately on Enter and when the last character is cleared', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <TransactionFilters filters={{ keyword: 'rent' }} onFiltersChange={mockOnFiltersChange} />
+    );
+    const input = screen.getByRole('textbox', { name: /search/i });
+    await user.type(input, 'al{Enter}');
+    expect(mockOnFiltersChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ keyword: 'rental' })
+    );
+    await user.clear(input);
+    expect(mockOnFiltersChange).toHaveBeenCalledTimes(2);
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keyword: undefined })
+    );
   });
 
   it('calls onFiltersChange when type is changed', async () => {

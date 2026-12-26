@@ -1,4 +1,7 @@
 {
+  "amountUnavailable": "Impossible de lire ce montant. La modification et la suppression sont indisponibles tant qu’il n’a pas pu être chargé.",
+  "editUnavailable": "Impossible de charger ce budget. Réessayez pour le modifier.",
+  "dismissalTemporary": "Votre navigateur n’a pas pu enregistrer ce choix. L’alerte réapparaîtra à la prochaine ouverture de la page.",
   "title": "Budgets",
   "description": "Suivez et gérez vos budgets de dépenses",
   "addBudget": "Ajouter un budget",

@@ -1,4 +1,6 @@
 {
+  "variationScope": "Balance to compare",
+  "variationChart": "Chart type",
   "title": "Dashboard",
   "assetAllocation": {
     "title": "Asset Allocation",

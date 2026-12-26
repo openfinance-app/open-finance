@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { MonetaryChart } from '@/components/ui/MonetaryChart';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { DetailTabs } from '@/components/ui/DetailTabs';
 import { buttonStyles } from '@/components/ui/button-styles';
@@ -20,7 +22,7 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
  *
  * Follows the same hand-rolled overlay pattern as AssetDetailModal.
  */
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Wallet,
@@ -42,7 +44,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { DetailPanel, DetailFooter } from '@/components/ui/DetailPanel';
+import { DetailPanel, detailTitleClass, DetailFooter } from '@/components/ui/DetailPanel';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
@@ -118,29 +120,20 @@ export function AccountDetailModal({
   const { t } = useTranslation('accounts');
   const { displayMode } = useCurrencyDisplay();
 
-  const { data: account, isLoading: isLoadingAccount } = useAccount(accountId);
+  const accountQuery = useAccount(accountId);
+  const account = accountQuery.error ? undefined : accountQuery.data;
+  const isLoadingAccount = accountQuery.isLoading;
   const institutionSettingsPath = `/institutions?${new URLSearchParams({
     search: account?.institution?.name ?? '',
   })}`;
   const updateAccount = useUpdateAccount();
-  const { data: balanceHistory, isLoading: isLoadingHistory } = useAccountBalanceHistory(
-    accountId,
-    period
-  );
-  const { data: transactionsData, isLoading: isLoadingTransactions } = useTransactions({
+  const historyQuery = useAccountBalanceHistory(accountId, period);
+  const balanceHistory = historyQuery.error ? undefined : historyQuery.data;
+  const transactionsQuery = useTransactions({
     accountId,
     size: 10,
     sort: 'date,desc',
   });
-
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !isEditModalOpen) onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose, isEditModalOpen]);
 
   const handleEditSubmit = async (data: AccountRequest) => {
     if (!account) return;
@@ -172,6 +165,7 @@ export function AccountDetailModal({
   }));
   const missingHistoryRates = chartHistory?.some(point => point.displayBalance == null);
 
+  const transactionsData = transactionsQuery.error ? undefined : transactionsQuery.data;
   const transactions = transactionsData?.content ?? [];
 
   const activeTab =
@@ -209,12 +203,12 @@ export function AccountDetailModal({
             <div className="min-w-0 [overflow-wrap:anywhere]">
               {isLoadingAccount ? (
                 <LoadingSkeleton className="h-6 w-40" />
+              ) : !account ? (
+                <h2 className={detailTitleClass}>{t('detail.details')}</h2>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h2 className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-foreground">
-                      {account?.name}
-                    </h2>
+                    <h2 className={detailTitleClass}>{account?.name}</h2>
                     {account && bankStatus && <AccountSyncBadge status={bankStatus} />}
                   </div>
                   <p className="line-clamp-2 text-sm text-muted-foreground">
@@ -261,9 +255,11 @@ export function AccountDetailModal({
               <LoadingSkeleton className="h-64 w-full" />
             </div>
           ) : !account ? (
-            <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
-              {t('detail.failedToLoad')}
-            </div>
+            <QueryError
+              message={t('detail.failedToLoad')}
+              retrying={accountQuery.isFetching}
+              onRetry={() => void accountQuery.refetch()}
+            />
           ) : (
             <>
               {/* Current Balance Hero */}
@@ -312,116 +308,129 @@ export function AccountDetailModal({
               {/* ── Overview Tab ── */}
               {activeTab === 'overview' && (
                 <div className="space-y-6">
-                  {/* Balance History Chart */}
-                  <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                      <h3 className="text-base font-semibold text-foreground">
-                        {t('detail.balanceHistory')}
-                      </h3>
-                      <div className="flex flex-wrap gap-1 sm:gap-2">
-                        {periodOptions.map(opt => (
-                          <FilterChoice
-                            key={opt.value}
-                            selected={period === opt.value}
-                            onClick={() => setPeriod(opt.value)}
-                          >
-                            {opt.label}
-                          </FilterChoice>
-                        ))}
+                  <MonetaryChart>
+                    {/* Balance History Chart */}
+                    <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h3 className="text-base font-semibold text-foreground">
+                          {t('detail.balanceHistory')}
+                        </h3>
+                        <div className="flex flex-wrap gap-1 sm:gap-2">
+                          {periodOptions.map(opt => (
+                            <FilterChoice
+                              key={opt.value}
+                              selected={period === opt.value}
+                              onClick={() => setPeriod(opt.value)}
+                            >
+                              {opt.label}
+                            </FilterChoice>
+                          ))}
+                        </div>
                       </div>
-                    </div>
 
-                    <p className="mb-2 text-xs text-muted-foreground">
-                      {t('detail.historyCurrency', { currency: chartCurrency })}
-                    </p>
-                    {missingHistoryRates && (
-                      <p role="status" className="mb-2 text-sm text-warning">
-                        {t('detail.historyMissingRates')}
+                      <p className="mb-2 text-xs text-muted-foreground">
+                        {t('detail.historyCurrency', { currency: chartCurrency })}
                       </p>
-                    )}
-                    {isLoadingHistory ? (
-                      <LoadingSkeleton className="h-52 w-full" />
-                    ) : balanceHistory && balanceHistory.length > 0 ? (
-                      <div className="h-52">
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                          <LineChart
-                            data={chartHistory}
-                            margin={{ top: 4, right: 20, left: 0, bottom: 4 }}
-                          >
-                            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                            <XAxis
-                              dataKey="date"
-                              stroke="var(--color-text-secondary)"
-                              tick={{ fontSize: 11 }}
-                              tickFormatter={v => formatDate(String(v))}
-                            />
-                            <YAxis
-                              stroke="var(--color-text-secondary)"
-                              tick={{ fontSize: 11 }}
-                              tickFormatter={v =>
-                                formatCurrency(v, chartCurrency, { compact: true })
-                              }
-                            />
-                            <Tooltip
-                              content={({ active, payload, label }) => {
-                                const point = payload?.[0]?.payload;
-                                if (!active || !point) return null;
-                                return (
-                                  <div className="rounded-lg border border-border bg-surface p-3 text-sm">
-                                    <p>{label ? formatDate(String(label)) : ''}</p>
-                                    <ConvertedAmount
-                                      amount={decimalValue(point, 'balance') ?? point.balance}
-                                      currency={point.currency ?? account.currency}
-                                      convertedAmount={
-                                        decimalValue(point, 'balanceInBaseCurrency') ??
-                                        point.balanceInBaseCurrency
-                                      }
-                                      baseCurrency={point.baseCurrency}
-                                      isConverted={point.isConverted}
-                                      exchangeRate={
-                                        decimalValue(point, 'exchangeRate') ?? point.exchangeRate
-                                      }
-                                      secondaryAmount={
-                                        decimalValue(point, 'balanceInSecondaryCurrency') ??
-                                        point.balanceInSecondaryCurrency
-                                      }
-                                      secondaryCurrency={point.secondaryCurrency}
-                                      secondaryExchangeRate={
-                                        decimalValue(point, 'secondaryExchangeRate') ??
-                                        point.secondaryExchangeRate
-                                      }
-                                      conversionDate={point.date}
-                                      showComparisons
-                                    />
-                                  </div>
-                                );
-                              }}
-                            />
-                            <Line
-                              type="monotone"
-                              dataKey="displayBalance"
-                              stroke="var(--color-primary)"
-                              strokeWidth={2}
-                              dot={false}
-                              activeDot={{ r: 4, fill: 'var(--color-primary)' }}
-                            />
-                          </LineChart>
-                        </ResponsiveContainer>
-                      </div>
-                    ) : (
-                      <div className="h-52 flex items-center justify-center text-muted-foreground text-sm">
-                        {t('detail.noBalanceHistory')}
-                      </div>
-                    )}
-                  </div>
-
+                      {missingHistoryRates && (
+                        <p role="status" className="mb-2 text-sm text-warning">
+                          {t('detail.historyMissingRates')}
+                        </p>
+                      )}
+                      {historyQuery.error ? (
+                        <QueryError
+                          message={t('historyUnavailable')}
+                          retrying={historyQuery.isFetching}
+                          onRetry={() => void historyQuery.refetch()}
+                        />
+                      ) : historyQuery.isLoading ? (
+                        <LoadingSkeleton className="h-52 w-full" />
+                      ) : balanceHistory && balanceHistory.length > 0 ? (
+                        <div className="h-52">
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                            <LineChart
+                              data={chartHistory}
+                              margin={{ top: 4, right: 20, left: 0, bottom: 4 }}
+                            >
+                              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                              <XAxis
+                                dataKey="date"
+                                stroke="var(--color-text-secondary)"
+                                tick={{ fontSize: 11 }}
+                                tickFormatter={v => formatDate(String(v))}
+                              />
+                              <YAxis
+                                stroke="var(--color-text-secondary)"
+                                tick={{ fontSize: 11 }}
+                                tickFormatter={v =>
+                                  formatCurrency(v, chartCurrency, { compact: true })
+                                }
+                              />
+                              <Tooltip
+                                content={({ active, payload, label }) => {
+                                  const point = payload?.[0]?.payload;
+                                  if (!active || !point) return null;
+                                  return (
+                                    <div className="rounded-lg border border-border bg-surface p-3 text-sm">
+                                      <p>{label ? formatDate(String(label)) : ''}</p>
+                                      <ConvertedAmount
+                                        amount={decimalValue(point, 'balance') ?? point.balance}
+                                        currency={point.currency ?? account.currency}
+                                        convertedAmount={
+                                          decimalValue(point, 'balanceInBaseCurrency') ??
+                                          point.balanceInBaseCurrency
+                                        }
+                                        baseCurrency={point.baseCurrency}
+                                        isConverted={point.isConverted}
+                                        exchangeRate={
+                                          decimalValue(point, 'exchangeRate') ?? point.exchangeRate
+                                        }
+                                        secondaryAmount={
+                                          decimalValue(point, 'balanceInSecondaryCurrency') ??
+                                          point.balanceInSecondaryCurrency
+                                        }
+                                        secondaryCurrency={point.secondaryCurrency}
+                                        secondaryExchangeRate={
+                                          decimalValue(point, 'secondaryExchangeRate') ??
+                                          point.secondaryExchangeRate
+                                        }
+                                        conversionDate={point.date}
+                                        showComparisons
+                                      />
+                                    </div>
+                                  );
+                                }}
+                              />
+                              <Line
+                                type="monotone"
+                                dataKey="displayBalance"
+                                stroke="var(--color-primary)"
+                                strokeWidth={2}
+                                dot={false}
+                                activeDot={{ r: 4, fill: 'var(--color-primary)' }}
+                              />
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </div>
+                      ) : (
+                        <div className="h-52 flex items-center justify-center text-muted-foreground text-sm">
+                          {t('detail.noBalanceHistory')}
+                        </div>
+                      )}
+                    </div>
+                  </MonetaryChart>
                   {/* Recent Transactions */}
                   <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
                     <h3 className="text-base font-semibold text-foreground mb-4">
                       {t('detail.recentTransactions')}
                     </h3>
 
-                    {isLoadingTransactions ? (
+                    {transactionsQuery.error ? (
+                      <QueryError
+                        message={t('transactionsUnavailable')}
+                        retrying={transactionsQuery.isFetching}
+                        onRetry={() => void transactionsQuery.refetch()}
+                      />
+                    ) : transactionsQuery.isLoading ? (
                       <LoadingSkeleton className="h-40 w-full" />
                     ) : transactions.length > 0 ? (
                       <div className="space-y-2">

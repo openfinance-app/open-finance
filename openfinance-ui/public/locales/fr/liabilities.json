@@ -1,4 +1,9 @@
 {
+  "rateUnavailable": "N/D",
+  "selectLiability": "Sélectionner un passif",
+  "loadingLiabilities": "Chargement des passifs…",
+  "noMatch": "Aucun passif ne correspond à la recherche.",
+  "noEligible": "Aucun passif admissible.",
   "title": "Passifs",
   "description": "Suivez et gérez vos dettes, prêts et obligations de crédit",
   "addLiability": "Ajouter un passif",

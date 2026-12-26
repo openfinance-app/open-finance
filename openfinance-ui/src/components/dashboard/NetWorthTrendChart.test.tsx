@@ -98,7 +98,7 @@ describe('NetWorthTrendChart', () => {
     const { container } = renderWithProviders(<NetWorthTrendChart data={data} currency="EUR" />);
     // Net worth increased from 30000 to 42000 = +40% — should show positive trend
     expect(
-      container.querySelector('.text-green-500, .text-emerald-500') || container.innerHTML
+      container.querySelector('.text-success, .text-emerald-500') || container.innerHTML
     ).toBeTruthy();
   });
 
@@ -112,7 +112,7 @@ describe('NetWorthTrendChart', () => {
       <NetWorthTrendChart data={decliningData} currency="EUR" />
     );
     // Should show red/negative indicator
-    expect(container.innerHTML).toContain('text-red');
+    expect(container.innerHTML).toContain('text-error');
   });
 
   it('shows neutral indicator when no change', () => {
@@ -241,7 +241,7 @@ describe('NetWorthTrendChart', () => {
         })
       );
       expect(container.textContent).toContain('30');
-      expect(container.innerHTML).toContain('text-red');
+      expect(container.innerHTML).toContain('text-error');
     });
 
     it('handles tooltip with no previousNetWorth', () => {

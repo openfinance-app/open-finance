@@ -48,9 +48,9 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
               <p className="text-2xl font-bold">{t('comparison.tie')}</p>
             ) : buyAdvantage ? (
               <>
-                <CheckCircle className="h-12 w-12 text-green-500" />
+                <CheckCircle className="h-12 w-12 text-success" />
                 <div className="text-center">
-                  <p className="text-2xl font-bold text-green-600">{t('comparison.winnerBuy')}</p>
+                  <p className="text-2xl font-bold text-success">{t('comparison.winnerBuy')}</p>
                   <p className="text-muted-foreground">
                     <Trans
                       t={t}
@@ -71,9 +71,9 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
               </>
             ) : (
               <>
-                <CheckCircle className="h-12 w-12 text-yellow-500" />
+                <CheckCircle className="h-12 w-12 text-warning" />
                 <div className="text-center">
-                  <p className="text-2xl font-bold text-yellow-600">{t('comparison.winnerRent')}</p>
+                  <p className="text-2xl font-bold text-warning">{t('comparison.winnerRent')}</p>
                   <p className="text-muted-foreground">
                     <Trans
                       t={t}
@@ -138,7 +138,7 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
               <div className="pt-2 border-t">
                 <p className="text-sm text-muted-foreground">{t('comparison.difference')}</p>
                 <p
-                  className={`text-xl font-bold ${difference.gte(0) ? 'text-green-600' : 'text-red-600'}`}
+                  className={`text-xl font-bold ${difference.gte(0) ? 'text-success' : 'text-error'}`}
                 >
                   {difference.gte(0) ? '+' : ''}
                   <ConvertedAmount
@@ -201,7 +201,7 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
               <div className="pt-2 border-t">
                 <p className="text-sm text-muted-foreground">{t('comparison.monthlyGap')}</p>
                 <p
-                  className={`text-xl font-bold ${monthlyGap.gte(0) ? 'text-green-600' : 'text-red-600'}`}
+                  className={`text-xl font-bold ${monthlyGap.gte(0) ? 'text-success' : 'text-error'}`}
                 >
                   {monthlyGap.gte(0) ? '+' : ''}
                   <ConvertedAmount
@@ -255,7 +255,7 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
               </div>
               <div className="pt-2 border-t">
                 <p className="text-sm text-muted-foreground">{t('comparison.netBuyExpense')}</p>
-                <p className="text-lg font-semibold text-red-600">
+                <p className="text-lg font-semibold text-error">
                   <ConvertedAmount
                     amount={decimalValue(buy, 'netExpense') ?? buy.netExpense}
                     currency={baseCurrency}
@@ -265,7 +265,7 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">{t('comparison.netRentExpense')}</p>
-                <p className="text-lg font-semibold text-red-600">
+                <p className="text-lg font-semibold text-error">
                   <ConvertedAmount
                     amount={decimalValue(rent, 'netExpense') ?? rent.netExpense}
                     currency={baseCurrency}
@@ -282,7 +282,7 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-green-600">
+            <CardTitle className="flex items-center gap-2 text-success">
               <CheckCircle className="h-5 w-5" />
               {t('comparison.buyAdvantagesTitle')}
             </CardTitle>
@@ -290,20 +290,20 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
           <CardContent>
             <ul className="space-y-2">
               <li className="flex items-start gap-2">
-                <TrendingUp className="h-4 w-4 mt-1 text-green-600" />
+                <TrendingUp className="h-4 w-4 mt-1 text-success" />
                 <span>{t('comparison.buyAdvantage1')}</span>
               </li>
               <li className="flex items-start gap-2">
-                <CheckCircle className="h-4 w-4 mt-1 text-green-600" />
+                <CheckCircle className="h-4 w-4 mt-1 text-success" />
                 <span>{t('comparison.buyAdvantage2')}</span>
               </li>
               <li className="flex items-start gap-2">
-                <CheckCircle className="h-4 w-4 mt-1 text-green-600" />
+                <CheckCircle className="h-4 w-4 mt-1 text-success" />
                 <span>{t('comparison.buyAdvantage3')}</span>
               </li>
               {buyWorth.gt(rentWorth) && (
                 <li className="flex items-start gap-2">
-                  <TrendingUp className="h-4 w-4 mt-1 text-green-600" />
+                  <TrendingUp className="h-4 w-4 mt-1 text-success" />
                   <span>{t('comparison.betterPerformance', { years: results.years.length })}</span>
                 </li>
               )}
@@ -313,7 +313,7 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-blue-600">
+            <CardTitle className="flex items-center gap-2 text-info">
               <CheckCircle className="h-5 w-5" />
               {t('comparison.rentAdvantagesTitle')}
             </CardTitle>
@@ -321,20 +321,20 @@ export const ComparisonAnalysis: React.FC<ComparisonAnalysisProps> = ({ results 
           <CardContent>
             <ul className="space-y-2">
               <li className="flex items-start gap-2">
-                <Wallet className="h-4 w-4 mt-1 text-blue-600" />
+                <Wallet className="h-4 w-4 mt-1 text-info" />
                 <span>{t('comparison.rentAdvantage1')}</span>
               </li>
               <li className="flex items-start gap-2">
-                <CheckCircle className="h-4 w-4 mt-1 text-blue-600" />
+                <CheckCircle className="h-4 w-4 mt-1 text-info" />
                 <span>{t('comparison.rentAdvantage2')}</span>
               </li>
               <li className="flex items-start gap-2">
-                <CheckCircle className="h-4 w-4 mt-1 text-blue-600" />
+                <CheckCircle className="h-4 w-4 mt-1 text-info" />
                 <span>{t('comparison.rentAdvantage3')}</span>
               </li>
               {rentWorth.gt(buyWorth) && (
                 <li className="flex items-start gap-2">
-                  <TrendingUp className="h-4 w-4 mt-1 text-blue-600" />
+                  <TrendingUp className="h-4 w-4 mt-1 text-info" />
                   <span>{t('comparison.betterPerformance', { years: results.years.length })}</span>
                 </li>
               )}

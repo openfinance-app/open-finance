@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   regex: false,
   recent: [] as string[],
   loading: false,
+  error: null as Error | null,
+  retry: vi.fn(),
   result: undefined as GlobalSearchResponse | undefined,
   navigate: vi.fn(),
   update: vi.fn(),
@@ -38,7 +40,12 @@ vi.mock('@/hooks/useSearch', async () => {
           state.regexChange(value);
           setIsRegex(value);
         },
-        searchResult: { data: state.result, isLoading: state.loading },
+        searchResult: {
+          data: state.result,
+          isLoading: state.loading,
+          error: state.error,
+          refetch: state.retry,
+        },
         saveRecentSearch: state.save,
         getRecentSearches: () => state.recent,
       };
@@ -80,6 +87,7 @@ beforeEach(() => {
   state.regex = false;
   state.recent = [];
   state.loading = false;
+  state.error = null;
   state.result = undefined;
 });
 describe('Global search keyboard and navigation boundaries', () => {
@@ -197,6 +205,27 @@ describe('Global search keyboard and navigation boundaries', () => {
     mount('/search?q=taxes');
     expect(screen.getByRole('textbox')).toHaveValue('taxes');
     expect(screen.queryByText('Account 1')).not.toBeInTheDocument();
+  });
+  it('shows partial results with affected types and a way to retry', () => {
+    results([result(1)]);
+    state.result!.incompleteTypes = ['BUDGET', 'TRANSACTION'];
+    mount();
+    focus();
+    expect(screen.getByText('Account 1')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Budgets, Transactions');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.retry).toHaveBeenCalledOnce();
+  });
+  it('replaces failed suggestions with a retry and prevents opening a stale match', () => {
+    state.error = new Error('Failure');
+    results([result(1)]);
+    mount();
+    focus();
+    expect(screen.getByRole('alert')).toHaveTextContent('Search Failed');
+    expect(screen.queryByText('Account 1')).not.toBeInTheDocument();
+    expect(screen.queryByText(/no results/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.retry).toHaveBeenCalledOnce();
   });
   it('shows loading without exposing stale results or recent searches', () => {
     state.loading = true;

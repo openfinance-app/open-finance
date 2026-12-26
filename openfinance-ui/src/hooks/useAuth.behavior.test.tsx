@@ -131,10 +131,13 @@ describe('profile authentication boundaries', () => {
       renderWithProviders(<Update request={{ username: 'Updated' }} />, { queryClient: client });
       await events.click(screen.getByRole('button', { name: 'Save profile' }));
       expect(await screen.findByText('Saved')).toBeVisible();
-      expect(state.setAuth).toHaveBeenCalledWith(
-        updated,
-        storage === 'missing' ? '' : 'existing-token',
-        storage === 'local'
+      expect(state.updateUser).toHaveBeenCalledWith(updated);
+      expect(state.setAuth).not.toHaveBeenCalled();
+      expect(localStorage.getItem('auth_token')).toBe(
+        storage === 'local' ? 'existing-token' : null
+      );
+      expect(sessionStorage.getItem('auth_token')).toBe(
+        storage === 'session' ? 'existing-token' : null
       );
       expect(client.getQueryData(['profile'])).toEqual(updated);
       expect(state.clearAuth).not.toHaveBeenCalled();
@@ -163,7 +166,7 @@ describe('profile authentication boundaries', () => {
   it.each(['profile', 'upload', 'delete', 'onboarding'] as const)(
     'propagates unstructured %s failures without logging nonexistent messages or changing authentication',
     async kind => {
-      const failure = { reason: 'Network refused request' };
+      const failure = { reason: 'Network refused request', message: 'private rejected value' };
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
       vi.mocked(apiClient.put).mockRejectedValue(failure);
       vi.mocked(apiClient.post).mockRejectedValue(failure);
@@ -173,7 +176,8 @@ describe('profile authentication boundaries', () => {
         renderWithProviders(<FailingMutation kind={kind} />);
         await events.click(screen.getByRole('button', { name: 'Run mutation' }));
         expect(await screen.findByText('Failed')).toBeVisible();
-        expect(log).toHaveBeenCalledWith(expect.any(String), failure);
+        expect(log).toHaveBeenCalledWith(expect.any(String), {});
+        expect(JSON.stringify(log.mock.calls)).not.toContain('private rejected value');
         expect(state.setAuth).not.toHaveBeenCalled();
         expect(state.clearAuth).not.toHaveBeenCalled();
       } finally {

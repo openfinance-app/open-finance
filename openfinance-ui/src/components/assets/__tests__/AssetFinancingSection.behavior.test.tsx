@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -137,7 +138,7 @@ beforeEach(() => {
 
 async function edit(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'Link a loan' }));
-  await userEvent.selectOptions(screen.getByLabelText('Loan'), '9');
+  chooseOption(screen.getByLabelText('Loan'), /Shared loan/);
   await screen.findByRole('button', { name: 'Remove link to Item 1' });
 }
 
@@ -157,11 +158,12 @@ describe('financing review and validation', () => {
     loanLinks = [{ assetId: 7, relationship: 'COLLATERAL', allocationPercentage: 0 }];
     renderWithProviders(<AssetFinancingSection assetId={1} />);
     await edit();
+    fireEvent.click(screen.getAllByLabelText('Asset / property')[0]);
     expect(
-      within(screen.getAllByLabelText('Asset / property')[0])
+      within(screen.getByRole('listbox'))
         .getAllByRole('option')
         .map(o => o.textContent)
-    ).toEqual(['Item 1', 'Item 2', 'Item 7']);
+    ).toEqual(['Item 1EUR', 'Item 2EUR', 'Item 7EUR']);
   });
 
   it.each(['0', '-1', '101', ''])(
@@ -235,7 +237,7 @@ describe('financing review and validation', () => {
     );
     renderWithProviders(<AssetFinancingSection assetId={1} />);
     await userEvent.click(screen.getByRole('button', { name: 'Link a loan' }));
-    await userEvent.selectOptions(screen.getByLabelText('Loan'), '9');
+    chooseOption(screen.getByLabelText('Loan'), /Shared loan/);
     await screen.findByRole('alert');
     expect(screen.getByRole('button', { name: 'Save links' })).toBeDisabled();
     expect(screen.queryByLabelText('Share of loan (%)')).not.toBeInTheDocument();

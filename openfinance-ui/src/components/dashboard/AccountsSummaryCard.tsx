@@ -113,7 +113,7 @@ export default function AccountsSummaryCard({ accounts }: AccountsSummaryCardPro
               <div className="text-right">
                 <div
                   className={`text-sm font-semibold font-mono ${
-                    isNegative ? 'text-red-500' : 'text-text-primary'
+                    isNegative ? 'text-error' : 'text-text-primary'
                   }`}
                 >
                   {/* REQ-8.1: Display account balance using ConvertedAmount.

@@ -1,3 +1,7 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { categoryPath } from '@/utils/category-path';
+import { useAccountOptions } from '@/hooks/useAccountOptions';
+import { SearchableSelect, type SearchOption } from '@/components/ui/SearchableSelect';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useToday } from '@/hooks/useReportingCalendar';
 /**
@@ -39,6 +43,7 @@ const entityTypeValues: SearchResultType[] = [
   'LIABILITY',
   'BUDGET',
   'CATEGORY',
+  'RECURRING_TRANSACTION',
 ];
 
 const transactionTypeValues: TransactionType[] = ['INCOME', 'EXPENSE', 'TRANSFER'];
@@ -68,9 +73,15 @@ export function AdvancedFilterPanel({
   const [isExpanded, setIsExpanded] = useState(false);
 
   // Fetch data for filter options
-  const { data: accounts = [] } = useAccounts();
-  const { data: categories = [] } = useCategories();
-  const { data: allTags = [] } = useTransactionTags();
+  const accounts = useAccounts();
+  const categories = useCategories();
+  const tags = useTransactionTags();
+  const accountOptions = useAccountOptions({ accounts: accounts.data ?? [] });
+  const categoryOptions = (categories.data ?? []).map(category => ({
+    value: String(category.id),
+    label: categoryPath(categories.data ?? [], category.id, 'display', ' / '),
+    keywords: [category.canonicalName],
+  }));
 
   // Helper to update a single filter field
   const updateFilter = <K extends keyof AdvancedSearchRequest>(
@@ -83,15 +94,16 @@ export function AdvancedFilterPanel({
     });
   };
 
-  // Helper to toggle array values (multi-select)
-  const toggleArrayValue = <K extends keyof AdvancedSearchRequest>(key: K, value: any) => {
-    const currentArray = (filters[key] as any[]) || [];
-    const newArray = currentArray.includes(value)
-      ? currentArray.filter(v => v !== value)
-      : [...currentArray, value];
-
-    updateFilter(key, (newArray.length > 0 ? newArray : undefined) as any);
-  };
+  function toggleArrayValue<K extends 'entityTypes' | 'accountIds' | 'categoryIds' | 'tags'>(
+    key: K,
+    value: NonNullable<AdvancedSearchRequest[K]>[number]
+  ) {
+    const current: readonly (string | number)[] = filters[key] ?? [];
+    const next = current.includes(value)
+      ? current.filter(item => item !== value)
+      : [...current, value];
+    onFiltersChange({ ...filters, [key]: next.length ? next : undefined });
+  }
 
   // Clear all filters (BUG-010: also triggers a new search with cleared filters)
   const clearFilters = () => {
@@ -253,65 +265,29 @@ export function AdvancedFilterPanel({
             </div>
           </div>
 
-          {/* Accounts */}
-          {accounts.length > 0 && (
-            <div>
-              <label className="block text-sm font-medium text-text-primary mb-3">
-                {t('navigation:search.filters.accounts')}
-              </label>
-              <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-                {accounts.map(account => (
-                  <FilterChoice
-                    key={account.id}
-                    selected={!!filters.accountIds?.includes(account.id)}
-                    onClick={() => toggleArrayValue('accountIds', account.id)}
-                  >
-                    {account.name}
-                  </FilterChoice>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Categories */}
-          {categories.length > 0 && (
-            <div>
-              <label className="block text-sm font-medium text-text-primary mb-3">
-                {t('navigation:search.filters.categories')}
-              </label>
-              <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-                {categories.map(category => (
-                  <FilterChoice
-                    key={category.id}
-                    selected={!!filters.categoryIds?.includes(category.id)}
-                    onClick={() => toggleArrayValue('categoryIds', category.id)}
-                  >
-                    {category.name}
-                  </FilterChoice>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Tags */}
-          {allTags.length > 0 && (
-            <div>
-              <label className="block text-sm font-medium text-text-primary mb-3">
-                {t('navigation:search.filters.tags')}
-              </label>
-              <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-                {allTags.slice(0, 20).map(tagInfo => (
-                  <FilterChoice
-                    key={tagInfo.tag}
-                    selected={!!filters.tags?.includes(tagInfo.tag)}
-                    onClick={() => toggleArrayValue('tags', tagInfo.tag)}
-                  >
-                    {tagInfo.tag} ({tagInfo.count})
-                  </FilterChoice>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="grid gap-4 md:grid-cols-3">
+            <SearchFilterPicker
+              label={t('navigation:search.filters.accounts')}
+              query={accounts}
+              options={accountOptions}
+              selected={filters.accountIds?.map(String)}
+              onToggle={id => toggleArrayValue('accountIds', Number(id))}
+            />
+            <SearchFilterPicker
+              label={t('navigation:search.filters.categories')}
+              query={categories}
+              options={categoryOptions}
+              selected={filters.categoryIds?.map(String)}
+              onToggle={id => toggleArrayValue('categoryIds', Number(id))}
+            />
+            <SearchFilterPicker
+              label={t('navigation:search.filters.tags')}
+              query={tags}
+              options={(tags.data ?? []).map(({ tag }) => ({ value: tag, label: tag }))}
+              selected={filters.tags}
+              onToggle={tag => toggleArrayValue('tags', tag)}
+            />
+          </div>
 
           {/* Transaction-specific filters */}
           <div className="space-y-4">
@@ -420,5 +396,68 @@ export function AdvancedFilterPanel({
         </div>
       )}
     </Card>
+  );
+}
+
+interface SearchFilterPickerProps {
+  label: string;
+  options: SearchOption[];
+  selected?: string[];
+  onToggle: (value: string) => void;
+  query: { isLoading: boolean; isError: boolean; isFetching: boolean; refetch: () => void };
+}
+
+function SearchFilterPicker({
+  label,
+  options,
+  selected = [],
+  onToggle,
+  query,
+}: SearchFilterPickerProps) {
+  const { t } = useTranslation(['common', 'navigation']);
+  return (
+    <div className="min-w-0 space-y-2">
+      <label className="block text-sm font-medium text-text-primary">
+        <span className="mb-1.5 block">{label}</span>
+        <SearchableSelect
+          aria-label={label}
+          options={options}
+          selectedValues={selected}
+          placeholder={
+            selected.length
+              ? t('common:bulk.selected', { count: selected.length })
+              : t('navigation:search.filters.all')
+          }
+          onValueChange={onToggle}
+          disabled={query.isLoading || query.isError}
+        />
+      </label>
+      {query.isError && (
+        <QueryError
+          message={t('common:loadError')}
+          onRetry={query.refetch}
+          retrying={query.isFetching}
+        />
+      )}
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {selected.map(value => {
+            const name = options.find(option => option.value === value)?.label ?? value;
+            return (
+              <button
+                key={value}
+                type="button"
+                className="inline-flex max-w-full items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-left text-sm text-text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={t('common:formLayout.removeFilter', { name })}
+                onClick={() => onToggle(value)}
+              >
+                <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+                <X className="size-4 shrink-0" aria-hidden />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

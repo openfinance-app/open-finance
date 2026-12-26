@@ -40,20 +40,37 @@ describe('financial freedom calculation workflow', () => {
     ['inflationRate', '2.5'],
   ])('clearing %s restores a usable calculation value', (field, expected) => {
     renderWithProviders(<FinancialFreedomCalculator />);
-    const input = screen.getByLabelText(tr(`calculator.fields.${field}.label`));
+    const input = screen.getByLabelText(tr(`calculator.fields.${field}.label`), {
+      selector: 'input:not([type="range"])',
+    });
     fireEvent.change(input, { target: { value: '6' } });
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.blur(input);
     expect(input).toHaveValue(expected);
+    if (['expectedReturn', 'withdrawalRate'].includes(field)) {
+      expect(
+        screen.getByRole('slider', { name: tr(`calculator.fields.${field}.label`) })
+      ).toHaveAttribute('aria-valuetext', expect.stringContaining('%'));
+    }
   });
   it('accepts custom withdrawal and inflation rates and toggles real-return projections', async () => {
     renderWithProviders(<FinancialFreedomCalculator />);
-    fireEvent.change(screen.getByLabelText(tr('calculator.fields.withdrawalRate.label')), {
-      target: { value: '3.5' },
-    });
-    fireEvent.change(screen.getByLabelText(tr('calculator.fields.inflationRate.label')), {
-      target: { value: '3' },
-    });
+    fireEvent.change(
+      screen.getByLabelText(tr('calculator.fields.withdrawalRate.label'), {
+        selector: 'input:not([type="range"])',
+      }),
+      {
+        target: { value: '3.5' },
+      }
+    );
+    fireEvent.change(
+      screen.getByLabelText(tr('calculator.fields.inflationRate.label'), {
+        selector: 'input:not([type="range"])',
+      }),
+      {
+        target: { value: '3' },
+      }
+    );
     const inflation = screen.getByRole('switch', {
       name: tr('calculator.fields.adjustForInflation'),
     });
@@ -69,7 +86,11 @@ describe('financial freedom calculation workflow', () => {
       query.error = state === 'failed' ? 'offline' : null;
       query.missing = state !== 'loading';
       renderWithProviders(<FinancialFreedomCalculator />);
-      expect(screen.getByLabelText(tr('calculator.fields.currentSavings.label'))).toBeEnabled();
+      expect(
+        screen.getByLabelText(tr('calculator.fields.currentSavings.label'), {
+          selector: 'input:not([type="range"])',
+        })
+      ).toBeEnabled();
       if (state === 'loading') {
         expect(screen.getByText(tr('calculator.loadingData'))).toBeVisible();
         expect(
@@ -89,12 +110,19 @@ describe('financial freedom calculation workflow', () => {
     await userEvent.click(
       screen.getByRole('button', { name: tr('calculator.useActualData.button') })
     );
-    expect(screen.getByLabelText(tr('calculator.fields.currentSavings.label'))).toHaveValue(
-      '100,000'
+    expect(
+      screen.getByLabelText(tr('calculator.fields.currentSavings.label'), {
+        selector: 'input:not([type="range"])',
+      })
+    ).toHaveValue('100,000');
+    fireEvent.change(
+      screen.getByLabelText(tr('calculator.fields.monthlyContribution.label'), {
+        selector: 'input:not([type="range"])',
+      }),
+      {
+        target: { value: '1500' },
+      }
     );
-    fireEvent.change(screen.getByLabelText(tr('calculator.fields.monthlyContribution.label')), {
-      target: { value: '1500' },
-    });
     await userEvent.click(screen.getByRole('button', { name: tr('calculator.calculate') }));
     await waitFor(() => expect(screen.getByText(tr('results.timeToFreedom'))).toBeInTheDocument());
     expect(screen.getByText(tr('results.targetAmount.title'))).toBeInTheDocument();
@@ -105,9 +133,14 @@ describe('financial freedom calculation workflow', () => {
   it('shows an unreachable target when there is no return or monthly contribution', async () => {
     renderWithProviders(<FinancialFreedomCalculator />);
     for (const field of ['currentSavings', 'expectedReturn', 'monthlyContribution']) {
-      fireEvent.change(screen.getByLabelText(tr(`calculator.fields.${field}.label`)), {
-        target: { value: '0' },
-      });
+      fireEvent.change(
+        screen.getByLabelText(tr(`calculator.fields.${field}.label`), {
+          selector: 'input:not([type="range"])',
+        }),
+        {
+          target: { value: '0' },
+        }
+      );
     }
     await userEvent.click(screen.getByRole('button', { name: tr('calculator.calculate') }));
     expect(await screen.findByText(tr('results.notAchievable'))).toBeInTheDocument();
@@ -121,11 +154,15 @@ describe('financial freedom calculation workflow', () => {
     await userEvent.click(
       screen.getByRole('button', { name: tr('calculator.useActualData.button') })
     );
-    expect(screen.getByLabelText(tr('calculator.fields.currentSavings.label'))).toHaveValue(
-      '100,000.000000000000000001'
-    );
-    expect(screen.getByLabelText(tr('calculator.fields.monthlyExpenses.label'))).toHaveValue(
-      '1,000.000000000000000001'
-    );
+    expect(
+      screen.getByLabelText(tr('calculator.fields.currentSavings.label'), {
+        selector: 'input:not([type="range"])',
+      })
+    ).toHaveValue('100,000.000000000000000001');
+    expect(
+      screen.getByLabelText(tr('calculator.fields.monthlyExpenses.label'), {
+        selector: 'input:not([type="range"])',
+      })
+    ).toHaveValue('1,000.000000000000000001');
   });
 });

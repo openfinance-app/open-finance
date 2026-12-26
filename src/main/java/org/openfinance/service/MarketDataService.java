@@ -458,9 +458,8 @@ public class MarketDataService {
      * @throws IllegalArgumentException if the query is null or empty
      */
     public List<SymbolSearchResult> searchSymbol(String query) {
-        log.debug("Searching for symbols matching: {}", query);
         List<SymbolSearchResult> results = marketDataProvider.searchSymbol(query);
-        log.info("Found {} symbols matching query: {}", results.size(), query);
+        log.debug("Symbol search returned {} results", results.size());
         return results;
     }
 

@@ -1,3 +1,4 @@
+import { useFilterDraft } from '@/hooks/useFilterDraft';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { FilterPanel } from '@/components/ui/FilterPanel';
@@ -29,7 +30,11 @@ interface TransactionFiltersProps {
   onFiltersChange: (filters: Filters) => void;
 }
 
-export function TransactionFilters({ filters, onFiltersChange }: TransactionFiltersProps) {
+export function TransactionFilters({
+  filters: applied,
+  onFiltersChange: onApply,
+}: TransactionFiltersProps) {
+  const { filters, apply: onFiltersChange, textField } = useFilterDraft(applied, onApply);
   const today = useToday();
   const { t } = useTranslation('transactions');
   const [showAllTags, setShowAllTags] = useState(false);
@@ -168,7 +173,7 @@ export function TransactionFilters({ filters, onFiltersChange }: TransactionFilt
               {t('common:formLayout.dateRange')}
             </h3>{' '}
             {/* Custom date range */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 @lg/workspace:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="dateFrom" className="block text-xs text-text-secondary mb-1">
                   {t('filterKeys.from')}
@@ -225,10 +230,10 @@ export function TransactionFilters({ filters, onFiltersChange }: TransactionFilt
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2 @4xl/workspace:grid-cols-4 @min-[68rem]/workspace:grid-cols-6">
           {' '}
           {/* Search keyword */}
-          <div className="col-span-full lg:col-span-2">
+          <div className="col-span-full @min-[68rem]/workspace:col-span-2">
             <label htmlFor="keyword" className="block text-sm font-medium text-text-primary mb-1.5">
               {t('filterKeys.search')}
             </label>
@@ -238,10 +243,7 @@ export function TransactionFilters({ filters, onFiltersChange }: TransactionFilt
                 id="keyword"
                 type="text"
                 placeholder={t('filterKeys.searchPlaceholder')}
-                value={filters.keyword || ''}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  handleChange('keyword', e.target.value)
-                }
+                {...textField('keyword')}
                 className="pl-10 pr-10"
               />
               <RegexToggle

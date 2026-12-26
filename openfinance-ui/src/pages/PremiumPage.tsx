@@ -58,7 +58,7 @@ export default function PremiumPage(): ReactElement {
               )}
               <h2
                 id={`plan-${plan}`}
-                className="relative font-display text-lg tracking-[0.06em] text-text-primary uppercase"
+                className="relative font-display text-lg [overflow-wrap:anywhere] tracking-[0.06em] text-text-primary uppercase"
               >
                 {name}
               </h2>

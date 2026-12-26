@@ -1,4 +1,8 @@
 {
+  "nameRequired": "Saisissez le nom du bénéficiaire.",
+  "choosePayee": "Sélectionner un bénéficiaire",
+  "typePayee": "Saisir un bénéficiaire…",
+  "toggleError": "Impossible de modifier la visibilité de ce bénéficiaire. Réessayez.",
   "title": "Bénéficiaires",
   "description": "Gérez vos bénéficiaires pour faciliter la saisie des transactions. Les bénéficiaires par défaut peuvent être masqués mais pas modifiés.",
   "addPayee": "Ajouter un bénéficiaire",

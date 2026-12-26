@@ -89,4 +89,16 @@ class LoggingAspectTest {
         assertThat(aspect.sanitizeArguments(new Object[] {"groceries", 42, true}))
                 .isEqualTo("[groceries, 42, true]");
     }
+
+    @Test
+    void hidesFinancialValuesAndSearchFiltersWithoutParameterMetadata() {
+        Object[] args = {
+            new java.math.BigDecimal("123.45"),
+            org.openfinance.dto.AdvancedSearchRequest.builder().query("medical").build(),
+            java.util.List.of("private tag"),
+            java.util.Map.of("account", "private account")
+        };
+        assertThat(aspect.sanitizeArguments(args))
+                .isEqualTo("[[REDACTED], [REDACTED], [REDACTED], [REDACTED]]");
+    }
 }

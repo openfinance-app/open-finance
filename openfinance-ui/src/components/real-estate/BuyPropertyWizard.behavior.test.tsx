@@ -27,7 +27,9 @@ vi.mock('@/components/real-estate/wizard/PropertyStep', () => ({
   >) => (
     <section aria-label="Property details">
       <output aria-label="Current property">{JSON.stringify(property)}</output>
-      <button onClick={() => onChange(state.propertyPatch)}>Change property</button>
+      <button type="button" onClick={() => onChange(state.propertyPatch)}>
+        Change property
+      </button>
     </section>
   ),
 }));
@@ -38,7 +40,9 @@ vi.mock('@/components/real-estate/wizard/FundingStep', () => ({
   }: ComponentProps<typeof import('@/components/real-estate/wizard/FundingStep').FundingStep>) => (
     <section aria-label="Funding">
       <output aria-label="Current funding">{JSON.stringify(funding)}</output>
-      <button onClick={() => onChange(state.fundingPatch)}>Change funding</button>
+      <button type="button" onClick={() => onChange(state.fundingPatch)}>
+        Change funding
+      </button>
     </section>
   ),
 }));

@@ -30,6 +30,8 @@ export interface BulkField {
   name: string;
   kind:
     | 'text'
+    | 'payee'
+    | 'tags'
     | 'textarea'
     | 'account'
     | 'institution'
@@ -60,10 +62,10 @@ export const BULK_FIELDS: Partial<Record<BulkResource, BulkField[]>> = {
   ],
   transactions: [
     { name: 'categoryId', kind: 'category', clearable: true },
-    { name: 'payee', kind: 'text', maxLength: 100, clearable: true },
+    { name: 'payee', kind: 'payee', maxLength: 100, clearable: true },
     { name: 'description', kind: 'text', maxLength: 255, clearable: true },
     { name: 'notes', kind: 'textarea', maxLength: 1000, clearable: true },
-    { name: 'tags', kind: 'text', maxLength: 500, clearable: true },
+    { name: 'tags', kind: 'tags', maxLength: 500, clearable: true },
     { name: 'paymentMethod', kind: 'paymentMethod', clearable: true },
     { name: 'isReconciled', kind: 'boolean' },
   ],

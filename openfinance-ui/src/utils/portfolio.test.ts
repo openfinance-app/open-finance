@@ -163,11 +163,11 @@ describe('formatPercentage', () => {
 
 describe('getGainLossColor', () => {
   it('returns green for positive', () => {
-    expect(getGainLossColor(1)).toBe('text-green-500');
+    expect(getGainLossColor(1)).toBe('text-success');
   });
 
   it('returns red for negative', () => {
-    expect(getGainLossColor(-1)).toBe('text-red-500');
+    expect(getGainLossColor(-1)).toBe('text-error');
   });
 
   it('returns muted for zero', () => {

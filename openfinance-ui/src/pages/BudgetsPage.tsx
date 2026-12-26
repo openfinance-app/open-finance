@@ -1,3 +1,7 @@
+import { useProfileList } from '@/hooks/useProfileList';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
+import { useRecordAction } from '@/hooks/useRecordAction';
+import { QueryError } from '@/components/ui/QueryError';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -21,7 +25,8 @@ import { useTranslation } from 'react-i18next';
 import { Edit2, Plus, Trash2, Wand2 } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { FormDialog } from '@/components/ui/FormDialog';
+import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
@@ -45,13 +50,22 @@ import {
   useBudget,
   useBudgets,
 } from '@/hooks/useBudgets';
-import type { BudgetRequest, BudgetResponse } from '@/types/budget';
+import type { BudgetRequest, BudgetProgressResponse } from '@/types/budget';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/constants/pagination';
 import { matchesQuery } from '@/utils/searchMatch';
 import { activeBudgetSummary } from '@/utils/budget-summary';
 
+function isDismissal(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function alertKey(budget: BudgetProgressResponse): string {
+  return [budget.budgetId, budget.startDate, budget.endDate, budget.status].join(':');
+}
+
 export default function BudgetsPage() {
   const today = useToday();
+  const { date } = useDateFormatter();
   const { t } = useTranslation('budgets');
   const { t: tc } = useTranslation('common');
   useDocumentTitle(t('title'));
@@ -78,15 +92,9 @@ export default function BudgetsPage() {
   const [editingBudgetId, setEditingBudgetId] = useState<number | null>(null);
   const [deletingBudgetId, setDeletingBudgetId] = useState<number | null>(null);
   const [detailBudgetId, setDetailBudgetId] = useViewState<number | null>('detailBudgetId', null);
-  const [dismissedAlerts, setDismissedAlerts] = useState<Set<number>>(() => {
-    try {
-      const stored = localStorage.getItem('dismissed_budget_alerts');
-      if (stored) return new Set(JSON.parse(stored) as number[]);
-    } catch {
-      // ignore parse errors
-    }
-    return new Set();
-  });
+  const dismissals = useProfileList('dismissed_budget_alerts', isDismissal);
+  const [temporaryDismissals, setTemporaryDismissals] = useState<string[]>([]);
+  const dismissedAlerts = new Set([...dismissals.items, ...temporaryDismissals]);
   /** Controls visibility of the Auto-Create BudgetWizard dialog (TASK-8.6.11) */
   const [showWizard, setShowWizard] = useState(false);
 
@@ -94,11 +102,24 @@ export default function BudgetsPage() {
   const periodFilter =
     filters.period === undefined || filters.period === '' ? undefined : filters.period;
 
-  const { data: summary, isLoading: summaryLoading, error } = useBudgetSummary(periodFilter);
+  const {
+    data: summary,
+    isLoading: summaryLoading,
+    error,
+    refetch: retrySummary,
+    isFetching: fetchingSummary,
+  } = useBudgetSummary(periodFilter);
   const currentSummary = summary ? activeBudgetSummary(summary, today) : undefined;
   // The native list does not require exchange rates and remains editable if totals fail.
-  const { data: nativeBudgets, isLoading: nativeLoading } = useBudgets(periodFilter, !!error);
-  const { data: editingBudget, isLoading: editBudgetLoading } = useBudget(editingBudgetId);
+  const {
+    data: nativeBudgets,
+    isLoading: nativeLoading,
+    refetch: retryBudgets,
+    isFetching: fetchingBudgets,
+  } = useBudgets(periodFilter, !!error);
+  const editQuery = useBudget(editingBudgetId);
+  const editingBudget =
+    editingBudgetId && editQuery.data?.id === editingBudgetId ? editQuery.data : undefined;
 
   const createBudget = useCreateBudget();
   const updateBudget = useUpdateBudget();
@@ -169,7 +190,7 @@ export default function BudgetsPage() {
     .filter(
       budget =>
         (budget.status === 'WARNING' || budget.status === 'EXCEEDED') &&
-        !dismissedAlerts.has(budget.budgetId)
+        !dismissedAlerts.has(alertKey(budget))
     )
     .slice(0, 3); // Show max 3 alerts
 
@@ -200,6 +221,7 @@ export default function BudgetsPage() {
       setFormError(null);
       setFormFieldErrors({});
       if (editingBudgetId) {
+        if (!editingBudget || editQuery.error) return;
         await updateBudget.mutateAsync({ id: editingBudgetId, data });
       } else {
         await createBudget.mutateAsync(data);
@@ -221,14 +243,9 @@ export default function BudgetsPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deletingBudgetId) return;
-    try {
-      await deleteBudget.mutateAsync(deletingBudgetId);
-      setDeletingBudgetId(null);
-    } catch (err) {
-      console.error('Failed to delete budget:', err);
-    }
+  const deletion = useRecordAction(deleteBudget, t('common:errors.deleteFailed'));
+  const handleConfirmDelete = () => {
+    if (deletingBudgetId) void deletion.run(deletingBudgetId, () => setDeletingBudgetId(null));
   };
 
   const handleFormCancel = () => {
@@ -238,12 +255,11 @@ export default function BudgetsPage() {
     setFormFieldErrors({});
   };
 
-  const handleDismissAlert = (budgetId: number) => {
-    setDismissedAlerts(prev => {
-      const next = new Set(prev).add(budgetId);
-      localStorage.setItem('dismissed_budget_alerts', JSON.stringify([...next]));
-      return next;
-    });
+  const handleDismissAlert = (budget: BudgetProgressResponse) => {
+    const key = alertKey(budget);
+    if (!dismissals.update(current => (current.includes(key) ? current : [...current, key]))) {
+      setTemporaryDismissals(current => [...current, key]);
+    }
   };
 
   const deletingBudgetName =
@@ -255,11 +271,13 @@ export default function BudgetsPage() {
       resource="budgets"
       items={
         error
-          ? filteredNativeBudgets.map(item => ({ id: item.id, label: item.categoryName }))
+          ? filteredNativeBudgets
+              .filter(item => item.amount != null)
+              .map(item => ({ id: item.id, label: item.categoryName }))
           : paginatedBudgets.map(item => ({ id: item.budgetId, label: item.categoryName }))
       }
       scopeKey={JSON.stringify([filters, visiblePage, pageSize])}
-      className="xl:p-8"
+      className="@min-[60rem]/workspace:p-8"
     >
       {/* Header */}
       <PageHeader
@@ -296,6 +314,11 @@ export default function BudgetsPage() {
       )}
 
       {/* Alerts */}
+      {temporaryDismissals.length > 0 && (
+        <p role="status" className="mb-3 text-sm text-text-secondary">
+          {t('dismissalTemporary')}
+        </p>
+      )}
       {!error && budgetAlerts.length > 0 && (
         <div className="space-y-3 mb-6">
           {budgetAlerts.map(budget => (
@@ -320,7 +343,7 @@ export default function BudgetsPage() {
                         categoryName: budget.categoryName,
                       })
               }
-              onDismiss={() => handleDismissAlert(budget.budgetId)}
+              onDismiss={() => handleDismissAlert(budget)}
             />
           ))}
         </div>
@@ -345,61 +368,82 @@ export default function BudgetsPage() {
 
       {error && (
         <div className="space-y-4">
-          <div
-            role="alert"
-            className="p-4 bg-error/10 border border-error/20 rounded-lg text-error"
-          >
-            {t('summaryUnavailable')}
-          </div>
+          <QueryError
+            message={
+              <>
+                <span className="block">{t('summaryUnavailable')}</span>
+                {!nativeLoading && !nativeBudgets && (
+                  <span className="block">{t('loadError')}</span>
+                )}
+              </>
+            }
+            onRetry={() => {
+              void retrySummary();
+              if (
+                !nativeLoading &&
+                (!nativeBudgets || nativeBudgets.some(item => item.amount == null))
+              )
+                void retryBudgets();
+            }}
+            retrying={fetchingSummary || fetchingBudgets}
+          />
           {nativeLoading ? (
             <LoadingSkeleton className="h-32" />
-          ) : !nativeBudgets ? (
-            <p className="text-error">{t('loadError')}</p>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredNativeBudgets.map(budget => (
-                <div
-                  key={budget.id}
-                  className="selection-item p-4 rounded-lg border border-border bg-surface space-y-3"
-                >
-                  <h2 className="font-semibold">{budget.categoryName}</h2>
-                  <p className="text-sm text-text-secondary">
-                    {t(`form.periods.${budget.period}`)} · {budget.startDate} – {budget.endDate}
-                  </p>
-                  <ConvertedAmount
-                    amount={decimalValue(budget, 'amount') ?? budget.amount}
-                    currency={budget.currency}
-                    inline
-                  />
-                  <div className="selection-actions flex flex-wrap items-center gap-2">
-                    <SelectionCheckbox id={budget.id} />
-                    <RecordActionsMenu
-                      name={budget.categoryName}
-                      actions={[
-                        {
-                          label: tc('aria.editBudget'),
-                          icon: Edit2,
-                          onSelect: () => handleEdit(budget.id),
-                        },
-                        {
-                          label: tc('aria.deleteBudget'),
-                          icon: Trash2,
-                          onSelect: () => handleDelete(budget.id),
-                          destructive: true,
-                        },
-                      ]}
-                    />
+            nativeBudgets && (
+              <div className="grid grid-cols-1 @xl/workspace:grid-cols-2 @4xl/workspace:grid-cols-3 gap-4">
+                {filteredNativeBudgets.map(budget => (
+                  <div
+                    key={budget.id}
+                    className="selection-item p-4 rounded-lg border border-border bg-surface space-y-3"
+                  >
+                    <h2 className="font-semibold">{budget.categoryName}</h2>
+                    <p className="text-sm text-text-secondary">
+                      {t(`form.periods.${budget.period}`)} ·{' '}
+                      <time dateTime={budget.startDate}>{date(budget.startDate)}</time> –{' '}
+                      <time dateTime={budget.endDate}>{date(budget.endDate)}</time>
+                    </p>
+                    {budget.amount == null ? (
+                      <p className="text-sm text-error">{t('amountUnavailable')}</p>
+                    ) : (
+                      <>
+                        <ConvertedAmount
+                          amount={decimalValue(budget, 'amount') ?? budget.amount}
+                          currency={budget.currency}
+                          inline
+                        />
+                        <div className="selection-actions flex flex-wrap items-center gap-2">
+                          <SelectionCheckbox id={budget.id} />
+                          <RecordActionsMenu
+                            name={budget.categoryName}
+                            actions={[
+                              {
+                                label: tc('aria.editBudget'),
+                                icon: Edit2,
+                                onSelect: () => handleEdit(budget.id),
+                              },
+                              {
+                                label: tc('aria.deleteBudget'),
+                                icon: Trash2,
+                                onSelect: () => handleDelete(budget.id),
+                                destructive: true,
+                              },
+                            ]}
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )
           )}
         </div>
       )}
 
       {/* Loading State */}
       {summaryLoading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @xl/workspace:grid-cols-2 @4xl/workspace:grid-cols-3 gap-4">
           {[...Array(6)].map((_, i) => (
             <LoadingSkeleton key={i} className="h-64" />
           ))}
@@ -442,7 +486,7 @@ export default function BudgetsPage() {
       {/* Budgets Grid */}
       {!error && !summaryLoading && paginatedBudgets.length > 0 && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 @xl/workspace:grid-cols-2 @4xl/workspace:grid-cols-3 gap-4">
             {paginatedBudgets.map(budget => (
               <BudgetCard
                 key={budget.budgetId}
@@ -472,7 +516,7 @@ export default function BudgetsPage() {
       )}
 
       {/* Create/Edit Dialog */}
-      <Dialog
+      <FormDialog
         open={isFormOpen}
         onOpenChange={open => {
           if (!open && (createBudget.isPending || updateBudget.isPending)) return;
@@ -485,26 +529,42 @@ export default function BudgetsPage() {
               {editingBudgetId ? t('dialogs.editTitle') : t('dialogs.createTitle')}
             </DialogTitle>
           </DialogHeader>
-          {editingBudgetId && editBudgetLoading ? (
-            <LoadingSkeleton className="h-40" />
-          ) : (
-            <BudgetForm
-              key={editingBudgetId ?? 'new'}
-              budget={editingBudgetId ? (editingBudget as BudgetResponse | undefined) : undefined}
-              onSubmit={handleFormSubmit}
-              onCancel={handleFormCancel}
-              isLoading={createBudget.isPending || updateBudget.isPending}
-              serverError={formError}
-              serverFieldErrors={formFieldErrors}
+          {editingBudgetId && !editQuery.isLoading && (!editingBudget || editQuery.error) && (
+            <QueryError
+              message={t('editUnavailable')}
+              onRetry={() => void editQuery.refetch()}
+              retrying={editQuery.isFetching}
             />
           )}
+          {editingBudgetId && editQuery.isLoading ? (
+            <LoadingSkeleton className="h-40" />
+          ) : (
+            (!editingBudgetId || editingBudget) && (
+              <BudgetForm
+                key={editingBudgetId ?? 'new'}
+                budget={editingBudget}
+                saveDisabled={!!editingBudgetId && !!editQuery.error}
+                onSubmit={handleFormSubmit}
+                onCancel={handleFormCancel}
+                isLoading={createBudget.isPending || updateBudget.isPending}
+                serverError={formError}
+                serverFieldErrors={formFieldErrors}
+              />
+            )
+          )}
         </DialogContent>
-      </Dialog>
+      </FormDialog>
 
       {/* Delete Confirmation Dialog */}
       <ConfirmationDialog
         open={!!deletingBudgetId}
-        onOpenChange={open => !open && setDeletingBudgetId(null)}
+        onOpenChange={open => {
+          if (!open) {
+            deletion.clearError();
+            setDeletingBudgetId(null);
+          }
+        }}
+        error={deletion.errorFor(deletingBudgetId)}
         onConfirm={handleConfirmDelete}
         title={t('dialogs.delete.title')}
         reversible

@@ -45,7 +45,13 @@ export function SortableColumn({
         direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined
       }
     >
-      <SortButton {...props} className={align === 'right' ? 'justify-end text-right' : undefined} />
+      <SortButton
+        {...props}
+        className={cn(
+          'text-[length:inherit] font-semibold tracking-[inherit] uppercase',
+          align === 'right' && 'justify-end text-right'
+        )}
+      />
     </th>
   );
 }

@@ -720,13 +720,6 @@ public class TransactionController {
             Pageable pageable,
             Authentication authentication) {
 
-        log.info(
-                "Searching transactions for user: keyword={}, accountId={}, type={}, page={}, size={}",
-                keyword,
-                accountId,
-                type,
-                pageable.getPageNumber(),
-                pageable.getPageSize());
         User user = (User) authentication.getPrincipal();
         // Build search criteria
         org.openfinance.dto.TransactionSearchCriteria criteria =
@@ -891,7 +884,7 @@ public class TransactionController {
     public ResponseEntity<List<TransactionResponse>> getTransactionsByTag(
             @PathVariable String tag, Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        log.info("Fetching transactions with tag '{}' for user id={}", tag, user.getId());
+        log.debug("Fetching tagged transactions for user {}", user.getId());
 
         List<TransactionResponse> transactions =
                 transactionService.getTransactionsByTag(user.getId(), tag);

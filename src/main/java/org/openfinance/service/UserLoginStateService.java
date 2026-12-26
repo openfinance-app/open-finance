@@ -66,7 +66,7 @@ public class UserLoginStateService {
         user.setLastLoginAt(LocalDateTime.now());
         user.setLastLoginIp(ipAddress);
         userRepository.save(user);
-        log.debug("Recorded login success for user '{}' from IP {}", user.getUsername(), ipAddress);
+        log.debug("Recorded login success for user {}", user.getId());
     }
 
     /**
@@ -100,7 +100,7 @@ public class UserLoginStateService {
             user.setLockedUntil(lockUntil);
             log.warn(
                     "Account '{}' locked until {} after {} failed attempts",
-                    user.getUsername(),
+                    user.getId(),
                     lockUntil,
                     newAttempts);
         }
@@ -108,7 +108,7 @@ public class UserLoginStateService {
         userRepository.save(user);
         log.debug(
                 "Recorded login failure for user '{}': attempt {}/{}",
-                user.getUsername(),
+                user.getId(),
                 newAttempts,
                 maxAttempts);
         return newAttempts;

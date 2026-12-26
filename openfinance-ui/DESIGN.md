@@ -219,6 +219,8 @@ A cool charcoal-steel ground with one warm metal (aged brass) reserved for hardw
 
 The app shell is a fixed left rail plus a machined top bar: sidebar 240px (72px collapsed, `--spacing-sidebar` / `--spacing-sidebar-collapsed`), top bar 64px (`--spacing-topbar`, sticky, backdrop-blurred `bg-background/95`). The sidebar carries an inset right hairline (`shadow-[inset_-1px_0_0_rgb(0_0_0/0.35)]`) like the vault-index drawer edge; on mobile it becomes an overlay drawer with a scrim.
 
+The AI Financial Advisor docks on the right from 1280px, taking 30% of the window within a 400–480px range. Size page grids and filter rows against the remaining content width with `@container/workspace`. Below 1280px, the advisor uses the shared right-hand drawer and fills the screen on phones. Keep the conversation controls and message field in place while the transcript scrolls.
+
 Content pages use generous plate padding (cards `p-6` / 24px at `md`, `p-4`/`p-8` available) and vertical section rhythm of `space-y-6`. The dashboard grid uses its container width. At 0, 480, 768, 996, and 1200px it provides 2, 4, 6, 10, and 12 columns respectively. Rows are 40px high with 16px gutters. The two phone layouts give the net-worth card at least seven rows so wrapped amounts stay visible. A brass dashed outline marks the drop target, and a striped grip handles resizing. Transaction ledgers group rows under sticky engraved date headers separated by brass hairlines; list rows enter with a capped stagger (`--stagger-index` × 45ms, max 360ms).
 
 The shared Button gives small, medium, and icon controls a minimum height of 44px below 768px. From 768px, small buttons are 32px high and medium and icon buttons are 40px. Large buttons are 48px high at all widths.

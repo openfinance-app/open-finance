@@ -15,11 +15,11 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
  * Follows the same hand-rolled overlay pattern as AssetDetailModal /
  * AccountDetailModal.
  */
-import { useEffect, useLayoutEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ArrowUpRight, ArrowDownLeft, ArrowRightLeft, Paperclip, Scissors } from 'lucide-react';
-import { DetailPanel, DetailFooter } from '@/components/ui/DetailPanel';
+import { DetailPanel, detailTitleClass, DetailFooter } from '@/components/ui/DetailPanel';
 import { Badge } from '@/components/ui/Badge';
 import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { ConfirmBankSync } from '@/components/bank/ConfirmBankSync';
@@ -107,15 +107,6 @@ export function TransactionDetailModal({
     navigate(`/accounts?highlight=${transaction.accountId}`);
   };
 
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
   const typeConfig = TYPE_CONFIG[transaction.type];
 
   // Resolve tags to an array regardless of server format
@@ -157,7 +148,7 @@ export function TransactionDetailModal({
             {typeConfig.icon}
           </div>
           <div className="min-w-0">
-            <h2 className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] break-words text-lg font-semibold text-foreground">
+            <h2 className={detailTitleClass}>
               <LinkedText
                 text={transaction.description || transaction.payee || t('detail.title')}
               />

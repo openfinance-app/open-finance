@@ -1,3 +1,4 @@
+import { useFilterDraft } from '@/hooks/useFilterDraft';
 import { FilterPanel } from '@/components/ui/FilterPanel';
 import { getAssetFilterCounts } from '@/utils/filter-utils';
 /**
@@ -47,7 +48,8 @@ const sortOptions: { value: string; labelKey: string }[] = [
   { value: 'purchaseDate,asc', labelKey: 'filtersPanel.sortOptions.oldestFirst' },
 ];
 
-export function AssetFilters({ filters, onFiltersChange }: AssetFiltersProps) {
+export function AssetFilters({ filters: applied, onFiltersChange: onApply }: AssetFiltersProps) {
+  const { filters, apply: onFiltersChange, textField } = useFilterDraft(applied, onApply);
   const { t } = useTranslation('assets');
   const handleChange = (key: keyof AssetFilters, value: string | number | boolean | undefined) => {
     onFiltersChange({
@@ -75,7 +77,7 @@ export function AssetFilters({ filters, onFiltersChange }: AssetFiltersProps) {
       additionalDescription={t('common:formLayout.assetFiltersHint')}
       additional={
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2">
             {' '}
             {/* Currency filter */}
             <div>
@@ -104,10 +106,7 @@ export function AssetFilters({ filters, onFiltersChange }: AssetFiltersProps) {
                 id="symbol"
                 type="text"
                 placeholder={t('form.symbolFilterPlaceholder')}
-                value={filters.symbol || ''}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  handleChange('symbol', e.target.value)
-                }
+                {...textField('symbol')}
               />
             </div>
           </div>
@@ -131,7 +130,7 @@ export function AssetFilters({ filters, onFiltersChange }: AssetFiltersProps) {
           />
 
           {/* Purchase Date Range */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 @lg/workspace:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="purchaseDateFrom"
@@ -164,10 +163,10 @@ export function AssetFilters({ filters, onFiltersChange }: AssetFiltersProps) {
     >
       <div className="space-y-4">
         {' '}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2 @min-[60rem]/workspace:grid-cols-5">
           {' '}
           {/* Search keyword */}
-          <div className="col-span-full lg:col-span-2">
+          <div className="col-span-full @min-[60rem]/workspace:col-span-2">
             <label htmlFor="keyword" className="block text-sm font-medium text-text-primary mb-1.5">
               {t('filtersPanel.search')}
             </label>
@@ -177,10 +176,7 @@ export function AssetFilters({ filters, onFiltersChange }: AssetFiltersProps) {
                 id="keyword"
                 type="text"
                 placeholder={t('form.searchPlaceholder')}
-                value={filters.keyword || ''}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  handleChange('keyword', e.target.value)
-                }
+                {...textField('keyword')}
                 className="pl-10 pr-10"
               />
               <RegexToggle

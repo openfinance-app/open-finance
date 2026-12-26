@@ -23,7 +23,8 @@ describe('Input', () => {
 
   it('shows required indicator', () => {
     renderWithProviders(<Input label="Name" required />);
-    expect(screen.getByLabelText(/required/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeRequired();
+    expect(screen.getByText('*')).toBeVisible();
   });
 
   it('shows error message with alert role', () => {

@@ -35,7 +35,7 @@ describe('Badge', () => {
   it('applies info variant', () => {
     const { container } = render(<Badge variant="info">Info</Badge>);
     const badge = container.firstChild as HTMLElement;
-    expect(badge.className).toContain('text-accent-blue');
+    expect(badge.className).toContain('text-info');
   });
 
   it('applies destructive variant', () => {

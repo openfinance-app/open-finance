@@ -1,3 +1,6 @@
+import { validationProps } from '@/utils/validation-props';
+import { FieldError } from '@/components/ui/ValidatedForm';
+import { useFormDraft } from '@/hooks/useFormDraft';
 import { FormFieldLinks } from '@/components/ui/FormFieldLinks';
 import { FinanceForm } from '@/components/ui/FinanceForm';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -134,9 +137,11 @@ export function RealEstateForm({
   const {
     register,
     handleSubmit,
+    setError,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<PropertyFormData>({
+    shouldFocusError: false,
     resolver: zodResolver(propertySchema(t, today)),
     defaultValues: property
       ? {
@@ -179,6 +184,7 @@ export function RealEstateForm({
     control,
     name: ['currency', 'acquisitionType'],
   });
+  const cancel = useFormDraft(isDirty, !!isLoading, onCancel);
   const handleFormSubmit = handleSubmit(async (data: PropertyFormData) => {
     const request: RealEstatePropertyRequest = {
       name: data.name,
@@ -203,8 +209,8 @@ export function RealEstateForm({
 
     try {
       await onSubmit(request);
-    } catch (error) {
-      console.error('Failed to save property:', error);
+    } catch {
+      setError('root', { type: 'server', message: t('saveError') });
     }
   });
 
@@ -212,10 +218,10 @@ export function RealEstateForm({
     <FinanceForm
       onSubmit={handleFormSubmit}
       noValidate
-      error={serverError}
+      error={serverError ?? errors.root?.message}
       actions={
         <>
-          <Button variant="ghost" type="button" onClick={onCancel} disabled={isLoading}>
+          <Button variant="ghost" type="button" onClick={cancel} disabled={isLoading}>
             {t('form.cancel')}
           </Button>
           <Button variant="primary" type="submit" isLoading={isLoading}>
@@ -269,6 +275,8 @@ export function RealEstateForm({
             </label>
             <select
               id="propertyType"
+              aria-required
+              {...validationProps('propertyType', errors.propertyType?.message)}
               {...register('propertyType')}
               className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
@@ -278,9 +286,7 @@ export function RealEstateForm({
                 </option>
               ))}
             </select>
-            {errors.propertyType && (
-              <p className="mt-1 text-sm text-error">{errors.propertyType.message}</p>
-            )}
+            <FieldError id="propertyType" message={errors.propertyType?.message} />
           </div>
         </div>
 
@@ -295,7 +301,6 @@ export function RealEstateForm({
             placeholder={t('form.addressPlaceholder')}
             error={errors.address?.message}
           />
-          {errors.address && <p className="mt-1 text-sm text-error">{errors.address.message}</p>}
         </div>
       </FormSection>
       <FormSection title={t('form.acquisitionDetails')}>
@@ -410,6 +415,10 @@ export function RealEstateForm({
               control={control}
               render={({ field }) => (
                 <CurrencySelector
+                  id="currency"
+                  ref={field.ref}
+                  aria-required
+                  {...validationProps('currency', errors.currency?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.selectCurrency')}
@@ -417,9 +426,7 @@ export function RealEstateForm({
                 />
               )}
             />
-            {errors.currency && (
-              <p className="mt-1 text-sm text-error">{errors.currency.message}</p>
-            )}
+            <FieldError id="currency" message={errors.currency?.message} />
             {selectedCurrency && selectedCurrency !== baseCurrency && (
               <div className="mt-2">
                 <ExchangeRateInline from={selectedCurrency} to={baseCurrency || DEFAULT_CURRENCY} />
@@ -448,6 +455,9 @@ export function RealEstateForm({
               control={control}
               render={({ field }) => (
                 <LiabilitySelector
+                  id="mortgageId"
+                  ref={field.ref}
+                  {...validationProps('mortgageId', errors.mortgageId?.message)}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.selectMortgage')}
@@ -455,9 +465,7 @@ export function RealEstateForm({
                 />
               )}
             />
-            {errors.mortgageId && (
-              <p className="mt-1 text-sm text-error">{errors.mortgageId.message}</p>
-            )}
+            <FieldError id="mortgageId" message={errors.mortgageId?.message} />
           </div>
 
           {/* Monthly Rental Income */}
@@ -562,13 +570,14 @@ export function RealEstateForm({
           </label>
           <textarea
             id="notes"
+            {...validationProps('notes', errors.notes?.message)}
             {...register('notes')}
             rows={3}
             placeholder={t('form.notesPlaceholder')}
             className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-text-primary placeholder:text-text-muted text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150 resize-none"
           />
           <FormFieldLinks control={control} name="notes" />
-          {errors.notes && <p className="mt-1 text-sm text-error">{errors.notes.message}</p>}
+          <FieldError id="notes" message={errors.notes?.message} />
         </div>
       </OptionalDetails>
     </FinanceForm>

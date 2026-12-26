@@ -51,10 +51,6 @@ describe('InterestRateVariationsSection', () => {
     });
 
     deleteMutateMock.mockImplementation(() => undefined);
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => true)
-    );
   });
 
   it('shows the complete rate history and scheduled rates without a year filter', () => {
@@ -141,7 +137,12 @@ describe('InterestRateVariationsSection', () => {
     expect(screen.getByText('3.25%')).toBeInTheDocument();
     await chooseRecordAction(/delete/i);
 
-    expect(deleteMutateMock).toHaveBeenCalledWith({ accountId: 33, variationId: 9 });
+    expect(deleteMutateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteMutateMock).toHaveBeenCalledWith(
+      { accountId: 33, variationId: 9 },
+      expect.any(Object)
+    );
   });
 
   it('shows current-year accrual, current-year projection and lifetime earnings without duplicate projections', () => {

@@ -43,36 +43,59 @@ export function useRecurringTransactions(filters?: RecurringTransactionFilters) 
   });
 }
 
-/**
- * Fetch recurring transactions with pagination and optional filters
- */
-export function useRecurringTransactionsPaged(filters: RecurringTransactionFilters = {}) {
-  const {
-    page = 0,
-    size = 20,
-    type,
-    frequency,
-    isActive,
-    accountId,
-    search,
-    searchRegex,
-    sort = 'nextOccurrence,asc',
-  } = filters;
+function scheduleParams({
+  type,
+  frequency,
+  isActive,
+  accountId,
+  search,
+  searchRegex,
+}: RecurringTransactionFilters) {
+  const params = new URLSearchParams();
+  if (type) params.append('type', type);
+  if (frequency) params.append('frequency', frequency);
+  if (isActive !== undefined) params.append('isActive', String(isActive));
+  if (accountId) params.append('accountId', String(accountId));
+  if (search) params.append('search', search);
+  if (search && searchRegex) params.append('searchRegex', 'true');
 
+  return params;
+}
+
+export interface RecurringTransactionCounts {
+  active: number;
+  paused: number;
+  ended: number;
+  due: number;
+}
+
+export function useRecurringTransactionCounts(
+  filters: RecurringTransactionFilters = {},
+  enabled = true
+) {
+  const params = scheduleParams(filters).toString();
+  return useQuery({
+    queryKey: ['recurringTransactions', 'counts', params],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<RecurringTransactionCounts>(
+        '/recurring-transactions/counts' + (params ? '?' + params : ''),
+        { headers: buildEncryptionHeaders(), signal }
+      );
+      return response.data;
+    },
+  });
+}
+
+export function useRecurringTransactionsPaged(filters: RecurringTransactionFilters = {}) {
+  const { page = 0, size = 20, sort = 'nextOccurrence,asc' } = filters;
   return useQuery({
     queryKey: ['recurringTransactions', 'paged', filters],
-    queryFn: async () => {
-      const params = new URLSearchParams();
+    queryFn: async ({ signal }) => {
+      const params = scheduleParams(filters);
       params.append('page', String(page));
       params.append('size', String(size));
       params.append('sort', sort);
-      if (type) params.append('type', type);
-      if (frequency) params.append('frequency', frequency);
-      if (isActive !== undefined) params.append('isActive', String(isActive));
-      if (accountId) params.append('accountId', String(accountId));
-      if (search) params.append('search', search);
-      if (search && searchRegex) params.append('searchRegex', 'true');
-
       const response = await apiClient.get<{
         content: RecurringTransaction[];
         totalElements: number;
@@ -80,6 +103,7 @@ export function useRecurringTransactionsPaged(filters: RecurringTransactionFilte
         number: number;
         size: number;
       }>(`/recurring-transactions/paged?${params.toString()}`, {
+        signal,
         headers: buildEncryptionHeaders(),
       });
       return response.data;
@@ -217,9 +241,7 @@ export function usePauseRecurringTransaction() {
       );
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recurringTransactions'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recurringTransactions'] }),
   });
 }
 
@@ -240,9 +262,7 @@ export function useResumeRecurringTransaction() {
       );
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recurringTransactions'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recurringTransactions'] }),
   });
 }
 

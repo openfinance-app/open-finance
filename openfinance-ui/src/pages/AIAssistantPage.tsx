@@ -94,7 +94,6 @@ export const AIAssistantPage: React.FC = () => {
         }
         return;
       }
-      console.error('Failed to send message:', error);
 
       // Add error message
       const errorMessage: Message = {
@@ -130,7 +129,7 @@ export const AIAssistantPage: React.FC = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="max-w-md w-full bg-surface rounded-lg shadow-lg p-8 text-center">
-          <AlertCircle className="w-16 h-16 text-red-600 mx-auto mb-4" />
+          <AlertCircle className="w-16 h-16 text-error mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-text-primary mb-2">{t('unavailable.title')}</h2>
           <p className="text-text-secondary mb-6">{t('unavailable.description')}</p>
           <Button type="button" onClick={() => refetchHealth()} className="gap-2">
@@ -226,7 +225,7 @@ export const AIAssistantPage: React.FC = () => {
 
           {/* Error message */}
           {sendMessage.error && (
-            <div className="mt-2 flex items-center gap-2 text-sm text-red-600">
+            <div className="mt-2 flex items-center gap-2 text-sm text-error">
               <AlertCircle className="w-4 h-4" />
               <span>{t('sendError')}</span>
             </div>

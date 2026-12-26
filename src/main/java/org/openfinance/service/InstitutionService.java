@@ -122,7 +122,6 @@ public class InstitutionService {
      */
     @Transactional(readOnly = true)
     public List<InstitutionResponse> searchInstitutions(String query, Long userId) {
-        log.debug("Searching institutions by name: {} for user: {}", query, userId);
         Predicate<String> matches = RegexSearchUtil.pickerMatcher(query);
         return institutionRepository.findAllByUser(userId).stream()
                 .filter(institution -> matches.test(institution.getName()))
@@ -152,7 +151,6 @@ public class InstitutionService {
      * @return the created institution
      */
     public InstitutionResponse createInstitution(InstitutionRequest request, Long userId) {
-        log.debug("Creating institution: {} for user: {}", request.getName(), userId);
 
         String logo = request.getLogo();
         if (logo == null || logo.isBlank()) {

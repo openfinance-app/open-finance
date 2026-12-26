@@ -12,6 +12,7 @@ let mockAdvancedData: any = undefined;
 let mockAdvancedPending = false;
 let mockAdvancedError: Error | null = null;
 const mockMutate = vi.fn();
+const mockRefetch = vi.fn();
 let mockSavedSearches: any[] = [];
 const mockSaveSearch = vi.fn();
 const mockDeleteSearch = vi.fn();
@@ -28,6 +29,7 @@ vi.mock('@/hooks/useSearch', () => ({
     data: mockSimpleData,
     isLoading: mockSimpleLoading,
     error: mockSimpleError,
+    refetch: mockRefetch,
   }),
   useSavedSearches: () => ({
     savedSearches: mockSavedSearches,
@@ -134,12 +136,25 @@ describe('SearchResultsPage', () => {
     expect(screen.getAllByText(/search failed/i).length).toBeGreaterThan(0);
   });
 
-  it('shows error card when error occurs', () => {
+  it('retries the same failed search and does not report an empty result', async () => {
     mockSimpleError = { message: '' } as Error;
     renderWithProviders(<SearchResultsPage />, { route: '/search?q=test' });
-    // Error card renders with AlertCircle icon area
-    const errorDiv = document.querySelector('.text-error');
-    expect(errorDiv).toBeTruthy();
+    expect(screen.getByRole('alert')).toHaveTextContent(/search failed/i);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mockRefetch).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/no results/i)).not.toBeInTheDocument();
+  });
+
+  it('avoids claiming zero matches after an incomplete search', () => {
+    mockSimpleData = {
+      totalResults: 0,
+      incompleteTypes: ['REAL_ESTATE'],
+      resultsByType: {},
+      countsPerType: {},
+    };
+    renderWithProviders(<SearchResultsPage />, { route: '/search?q=home' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Real Estate');
+    expect(screen.queryByText(/found 0 results|no results/i)).not.toBeInTheDocument();
   });
 
   it('shows empty state when no results', () => {
@@ -344,6 +359,26 @@ describe('SearchResultsPage', () => {
     renderWithProviders(<SearchResultsPage />);
     const btn = screen.getByRole('button', { name: /search/i });
     expect(btn).toBeInTheDocument();
+  });
+
+  it('applies filters to the visible term and retries with the same filters', async () => {
+    const user = userEvent.setup();
+    mockAdvancedError = new Error('Failure');
+    renderWithProviders(<SearchResultsPage />, { route: '/search?q=old' });
+    const input = screen.getByRole('textbox');
+    await user.clear(input);
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/at least 2/i);
+    expect(input).toHaveFocus();
+    expect(mockMutate).not.toHaveBeenCalled();
+    await user.type(input, 'new');
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ query: 'new' }))
+    );
+    mockMutate.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ query: 'new' }));
   });
 
   it('submits search on form submit', async () => {

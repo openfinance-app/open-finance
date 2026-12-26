@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.AmountCurrencyMode;
 import org.openfinance.dto.AssetRequest;
 import org.openfinance.dto.AssetResponse;
+import org.openfinance.dto.PortfolioTotals;
 import org.openfinance.dto.PropertyEquityResponse;
 import org.openfinance.dto.PropertyROIResponse;
 import org.openfinance.dto.RealEstatePropertyRequest;
@@ -784,11 +785,6 @@ public class RealEstateService {
         if (pageable == null) {
             throw new IllegalArgumentException("Pageable cannot be null");
         }
-        log.debug(
-                "Searching properties for user {}: keyword={}, propertyType={}",
-                userId,
-                criteria.getKeyword(),
-                criteria.getPropertyType());
 
         boolean hasKeyword =
                 criteria.getKeyword() != null && !criteria.getKeyword().trim().isEmpty();
@@ -848,6 +844,8 @@ public class RealEstateService {
                             .filter(response -> matchesPropertyAmounts(response, criteria))
                             .collect(Collectors.toList());
 
+            if (pageable.isUnpaged()) return new PageImpl<>(filtered);
+
             // Apply in-memory sort (handles encrypted sort fields correctly)
             Sort sort = pageable.getSort();
             if (sort.isSorted()) {
@@ -894,6 +892,13 @@ public class RealEstateService {
                 propertyPage.getTotalPages());
 
         return propertyPage.map(property -> toResponseWithDecryption(property));
+    }
+
+    @Transactional(readOnly = true)
+    public PortfolioTotals.Properties totals(Long userId, RealEstateSearchCriteria criteria) {
+        return PortfolioTotalsCalculator.properties(
+                searchProperties(userId, criteria, Pageable.unpaged()).getContent(),
+                defaultCurrencyProvider.resolveForUser(userId));
     }
 
     /**
@@ -1052,10 +1057,6 @@ public class RealEstateService {
 
         String propertyName = property.getName();
 
-        log.info(
-                "Equity calculated for property {}: equity={}, equityPercentage={}%, LTV={}%",
-                propertyId, equity, equityPercentage, loanToValueRatio);
-
         return PropertyEquityResponse.builder()
                 .propertyId(propertyId)
                 .propertyName(propertyName)
@@ -1192,10 +1193,6 @@ public class RealEstateService {
                             property.getPurchaseDate(),
                             ReportingClock.today());
         }
-
-        log.info(
-                "ROI calculated for property {}: totalROI={}%, appreciation={}%, annualizedReturn={}%",
-                propertyId, totalROI, appreciationPercentage, annualizedReturn);
 
         return PropertyROIResponse.builder()
                 .propertyId(propertyId)
@@ -1580,11 +1577,7 @@ public class RealEstateService {
                         .currencyId(property.getCurrencyId())
                         .build();
         valueHistoryRepository.save(entry);
-        log.debug(
-                "Recorded value history for property {}: {} {}",
-                property.getId(),
-                plainValue,
-                property.getCurrency());
+        log.debug("Recorded value history for property {}", property.getId());
     }
 
     /**

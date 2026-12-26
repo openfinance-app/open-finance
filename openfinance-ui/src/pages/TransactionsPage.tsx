@@ -1,3 +1,5 @@
+import { listQueries } from '@/utils/query-group';
+import { QueryError } from '@/components/ui/QueryError';
 import { ActiveFilterRow, FilterChip } from '@/components/ui/FilterChip';
 import { getTransactionFilterCounts, selectedRecordId } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
@@ -36,6 +38,7 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
 import {
   getTransferSource,
   useTransactions,
+  useTransactionSummary,
   useTransaction,
   useCreateTransaction,
   useCreateTransfer,
@@ -153,7 +156,7 @@ export default function TransactionsPage() {
   );
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
-  const [editError, setEditError] = useState(false);
+  const [editError, setEditError] = useState<Transaction | null>(null);
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
   const initialDetailId = recordId ?? highlightId;
   const [detail, setDetail] = useViewState<{ id: number; fromSplitLink?: boolean } | null>(
@@ -163,7 +166,10 @@ export default function TransactionsPage() {
   );
   const detailId = detail?.id ?? null;
   const linkedTransactionTrigger = useRef<HTMLElement | null>(null);
-  const { data: transactionsPage, isLoading, error } = useTransactions(filters);
+  const listQuery = useTransactions(filters);
+  const { data: transactionsPage, isLoading, error } = listQuery;
+  const summaryQuery = useTransactionSummary(filters);
+  const reads = listQueries(listQuery, summaryQuery);
   const { data: accounts = [] } = useAccounts('all');
   const { data: categories = [] } = useCategories();
   const createTransaction = useCreateTransaction();
@@ -239,7 +245,7 @@ export default function TransactionsPage() {
 
   const handleEdit = async (transaction: Transaction) => {
     setSaveError(null);
-    setEditError(false);
+    setEditError(null);
     try {
       const source =
         transaction.transferId &&
@@ -249,7 +255,7 @@ export default function TransactionsPage() {
       setEditingTransaction(source);
       setIsFormOpen(true);
     } catch {
-      setEditError(true);
+      setEditError(transaction);
     }
   };
 
@@ -360,17 +366,6 @@ export default function TransactionsPage() {
     setFilters({ ...filters, page: 0, size });
   };
 
-  if (error) {
-    return (
-      <div className="xl:p-8">
-        <PageHeader title={t('title')} />
-        <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-          {t('loadError')}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <BulkSelection
       resource="transactions"
@@ -381,7 +376,7 @@ export default function TransactionsPage() {
         splitParentId: item.splitParentId,
       }))}
       scopeKey={JSON.stringify(filters)}
-      className="xl:p-8"
+      className="@min-[60rem]/workspace:p-8"
     >
       {/* Header */}
       <PageHeader
@@ -404,11 +399,10 @@ export default function TransactionsPage() {
         }
       />
 
-      {(editError || highlightError) && (
-        <p role="alert" className="mb-4 text-error">
-          {t('loadError')}
-        </p>
+      {editError && (
+        <QueryError message={t('loadError')} onRetry={() => void handleEdit(editError)} />
       )}
+      {highlightError && <QueryError message={t('loadError')} onRetry={retryDetail} />}
 
       <PendingBankReviews />
       {/* Filters */}
@@ -428,12 +422,15 @@ export default function TransactionsPage() {
         </ActiveFilterRow>
       )}
 
-      <TransactionSummaryHeader filters={filters} />
+      {!(error && summaryQuery.error) && <TransactionSummaryHeader query={summaryQuery} />}
 
       <BulkToolbar>
         <ConfirmBankSelection rows={transactions} />
       </BulkToolbar>
 
+      {error && (
+        <QueryError message={t('loadError')} onRetry={reads.retry} retrying={reads.retrying} />
+      )}
       {/* Loading State */}
       {isLoading && (
         <div className="space-y-2">
@@ -444,14 +441,14 @@ export default function TransactionsPage() {
       )}
 
       {/* Empty State */}
-      {!isLoading && transactions.length === 0 && filters.bankReviewPending && (
+      {!error && !isLoading && transactions.length === 0 && filters.bankReviewPending && (
         <EmptyState
           title={t('bankReview.empty')}
           description={t('bankReview.complete')}
           action={{ label: t('bankReview.showAll'), onClick: () => handleFiltersChange({}) }}
         />
       )}
-      {!isLoading && transactions.length === 0 && !filters.bankReviewPending && (
+      {!error && !isLoading && transactions.length === 0 && !filters.bankReviewPending && (
         <EmptyState
           title={t('empty.noResults')}
           description={
@@ -482,7 +479,7 @@ export default function TransactionsPage() {
       )}
 
       {/* Transactions List */}
-      {!isLoading && transactions.length > 0 && (
+      {!error && !isLoading && transactions.length > 0 && (
         <>
           <TransactionList
             transactions={transactions}

@@ -1,4 +1,8 @@
 {
+  "nameRequired": "Saisissez un nom de catégorie.",
+  "chooseCategory": "Sélectionner une catégorie",
+  "typeCategory": "Saisir une catégorie…",
+  "duplicateSelection": "Ce nom existe déjà. Sélectionnez la catégorie à partir de son chemin complet.",
   "names": {
     "foodAndDining": "Alimentation & Restauration",
     "housing": "Logement",
@@ -52,7 +56,8 @@
   },
   "select": {
     "noCategory": "Aucune catégorie",
-    "createNew": "Créer une nouvelle catégorie"
+    "createNew": "Créer une nouvelle catégorie",
+    "createNamed": "Créer « {{name}} »"
   },
   "sort": {
     "label": "Trier par",

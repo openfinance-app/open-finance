@@ -26,6 +26,10 @@ const state = vi.hoisted(() => ({
   filtered: [] as RecurringTransaction[],
   pages: 3,
   loading: false,
+  countsError: false,
+  filteredError: false,
+  retryCounts: vi.fn(),
+  retryFiltered: vi.fn(),
   query: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
@@ -40,25 +44,34 @@ const state = vi.hoisted(() => ({
   processResult: undefined as { processedCount: number; failedCount: number } | undefined,
 }));
 vi.mock('@/hooks/useRecurringTransactions', () => ({
+  useRecurringTransactionCounts: (filters?: RecurringTransactionFilters) => {
+    const rows = filters ? state.filtered : state.totals;
+    const failed = filters ? state.filteredError : state.countsError;
+    return {
+      data:
+        !failed && !state.loading
+          ? {
+              active: rows.filter(row => row.isActive && !row.isEnded).length,
+              paused: rows.filter(row => !row.isActive && !row.isEnded).length,
+              ended: rows.filter(row => row.isEnded).length,
+              due: rows.filter(row => row.isDue).length,
+            }
+          : undefined,
+      error: failed ? new Error('offline') : null,
+      refetch: filters ? state.retryFiltered : state.retryCounts,
+    };
+  },
   useRecurringTransactionsPaged: (filters: RecurringTransactionFilters) => {
     state.query(filters);
-    const all = (filters.size ?? 20) > 50;
-    const active = !!(
-      filters.search ||
-      filters.type ||
-      filters.frequency ||
-      filters.isActive !== undefined ||
-      filters.accountId
-    );
     return {
       isLoading: state.loading,
       error: null,
       data: {
-        content: all ? (active ? state.filtered : state.totals) : state.rows,
+        content: state.rows,
         number: filters.page ?? 0,
         size: filters.size ?? 20,
-        totalPages: all ? 1 : state.pages,
-        totalElements: all ? state.totals.length : 60,
+        totalPages: state.pages,
+        totalElements: 60,
       },
     };
   },
@@ -85,6 +98,7 @@ vi.mock('@/hooks/useTransactions', () => ({ useCategories: () => ({ data: [] }) 
 vi.mock('@/components/transactions/RecurringTransactionCard', () => ({
   RecurringTransactionCard: (props: CardProps) => (
     <article aria-label={props.recurringTransaction.description}>
+      {props.error && <p role="alert">{props.error}</p>}
       <button onClick={() => props.onViewDetail?.(props.recurringTransaction)}>
         View schedule
       </button>
@@ -130,6 +144,7 @@ vi.mock('@/components/ConfirmationDialog', () => ({
     props.open ? (
       <section aria-label="Delete schedule confirmation">
         <p>{props.description}</p>
+        {props.error && <p role="alert">{props.error}</p>}
         <button onClick={props.onConfirm}>Confirm deletion</button>
         <button onClick={() => props.onOpenChange(false)}>Cancel deletion</button>
       </section>
@@ -221,6 +236,8 @@ beforeEach(() => {
   ];
   state.filtered = [state.totals[1]];
   state.pages = 3;
+  state.countsError = false;
+  state.filteredError = false;
   state.loading = false;
   state.processing = false;
   state.processError = false;
@@ -324,9 +341,51 @@ describe('Recurring schedule workflows', () => {
     fireEvent.click(screen.getByText('Delete schedule'));
     fireEvent.click(screen.getByText('Confirm deletion'));
     await waitFor(() => expect(state.remove).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/failed to delete/i);
     expect(screen.getByText('Confirm deletion')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Confirm deletion'));
     await waitFor(() => expect(screen.queryByText('Confirm deletion')).not.toBeInTheDocument());
+  });
+  it('reports pause failures beside the row and clears them after a single retry', async () => {
+    state.pause.mockRejectedValueOnce(new Error('offline'));
+    mount();
+    fireEvent.click(screen.getByText('Pause schedule'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/pause this recurring/i);
+    expect(screen.getByText('1 Active')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Pause schedule'));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(state.pause.mock.calls).toEqual([[1], [1]]);
+  });
+  it('keeps records accessible when counts fail and enables processing on recovery', () => {
+    state.countsError = true;
+    const view = mount();
+    expect(screen.getByText('View schedule')).toBeEnabled();
+    expect(screen.getByText('Process due now')).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/counts are unavailable/i);
+    expect(screen.queryByText('0 Active')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Retry'));
+    expect(state.retryCounts).toHaveBeenCalledTimes(1);
+    expect(state.retryFiltered).not.toHaveBeenCalled();
+    state.countsError = false;
+    view.rerender(<RecurringTransactionsPage />);
+    expect(screen.getByText('1 Active')).toBeInTheDocument();
+    expect(screen.getByText('Process due now')).toBeEnabled();
+    state.totals = [];
+    view.rerender(<RecurringTransactionsPage />);
+    expect(screen.getByText('0 Active')).toBeInTheDocument();
+    expect(screen.getByText('Process due now')).toBeDisabled();
+  });
+  it('retries only the failed filtered counts and preserves the filter', () => {
+    state.filteredError = true;
+    mount();
+    showFilters();
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'paused' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/counts are unavailable/i);
+    expect(screen.queryByText('0 / 1 Paused')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Retry'));
+    expect(state.retryFiltered).toHaveBeenCalledTimes(1);
+    expect(state.retryCounts).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Status')).toHaveValue('paused');
   });
   it('filtered badges use all matching schedules and preserve global totals', () => {
     mount();
@@ -342,6 +401,7 @@ describe('Recurring schedule workflows', () => {
     expect(screen.getByLabelText('Current page')).toHaveTextContent('1');
     showFilters();
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'Internet' } });
+    fireEvent.keyDown(screen.getByLabelText('Search'), { key: 'Enter' });
     expect(screen.getByLabelText('Current page')).toHaveTextContent('0');
     fireEvent.click(screen.getByText('Fifty per page'));
     expect(state.query).toHaveBeenCalledWith(
@@ -361,8 +421,9 @@ describe('Recurring schedule workflows', () => {
     mount();
     showFilters();
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'missing' } });
+    fireEvent.keyDown(screen.getByLabelText('Search'), { key: 'Enter' });
     expect(screen.getByText('No results match your filters')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Clear Filters' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByText('No recurring transactions')).toBeInTheDocument();
     expect(screen.getByLabelText('Search')).toHaveValue('');
   });

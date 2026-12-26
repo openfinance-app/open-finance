@@ -36,9 +36,6 @@ vi.mock('@/hooks/useUserSettings', () => ({
   useUpdateUserSettings: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateBaseCurrency: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock('@/components/ui/CurrencySelector', () => ({
-  CurrencySelector: () => <span>Base currency</span>,
-}));
 vi.mock('@/components/common/CountrySelector', () => ({
   CountrySelector: () => <span>Country</span>,
 }));
@@ -60,7 +57,7 @@ describe('Secondary currency selection', () => {
     const user = userEvent.setup();
     renderWithProviders(<GeneralSettings />);
     await user.click(screen.getByRole('combobox', { name: tr('secondaryCurrency') }));
-    const search = screen.getByRole('textbox');
+    const search = screen.getByPlaceholderText(tr('searchPlaceholder'));
     await user.type(search, 'Euro');
     expect(search).toHaveValue('Euro');
     expect(search).toHaveFocus();
@@ -83,18 +80,22 @@ describe('Secondary currency selection', () => {
     renderWithProviders(<GeneralSettings />);
     await userEvent.click(screen.getByRole('combobox', { name: tr('secondaryCurrency') }));
     expect(screen.queryByRole('option', { name: /OLD/ })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '  €  ' } });
+    fireEvent.change(screen.getByPlaceholderText(tr('searchPlaceholder')), {
+      target: { value: '  €  ' },
+    });
     expect(screen.queryByRole('option', { name: /USD/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('option', { name: /EUR/ }));
     await waitFor(() => expect(state.save).toHaveBeenCalledWith('EUR'));
     await userEvent.click(screen.getByRole('combobox', { name: tr('secondaryCurrency') }));
-    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(screen.getByPlaceholderText(tr('searchPlaceholder'))).toHaveValue('');
     expect(screen.getByRole('option', { name: /USD/ })).toBeVisible();
   });
   it('allows clearing the secondary currency even when search has no matching currencies', async () => {
     renderWithProviders(<GeneralSettings />);
     await userEvent.click(screen.getByRole('combobox', { name: tr('secondaryCurrency') }));
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'no-such-currency' } });
+    fireEvent.change(screen.getByPlaceholderText(tr('searchPlaceholder')), {
+      target: { value: 'no-such-currency' },
+    });
     expect(screen.getByText(tr('noMatch'))).toBeVisible();
     await userEvent.click(screen.getByRole('option', { name: tr('none') }));
     await waitFor(() => expect(state.save).toHaveBeenCalledWith(null));

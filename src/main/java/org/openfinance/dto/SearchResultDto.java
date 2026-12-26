@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Builder;
 import lombok.Data;
+import org.openfinance.entity.RecurringFrequency;
+import org.openfinance.entity.TransactionType;
 import org.openfinance.util.ServerTimestampSerializer;
 
 /**
@@ -36,6 +38,11 @@ public class SearchResultDto {
 
     /** Secondary display text (account name for transaction, account type, asset ticker, etc.) */
     private String subtitle;
+
+    /** Schedule data for localized recurring transaction labels. */
+    private RecurringFrequency frequency;
+
+    private TransactionType transactionType;
 
     /** Amount value (transaction amount, account balance, asset value) */
     private BigDecimal amount;

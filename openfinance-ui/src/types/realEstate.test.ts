@@ -69,17 +69,17 @@ describe('formatAppreciation', () => {
     const result = formatAppreciation(50000, 10, 'USD');
     expect(result.text).toContain('+');
     expect(result.text).toContain('10.00%');
-    expect(result.color).toBe('text-green-400');
+    expect(result.color).toBe('text-success');
   });
 
   it('formats negative appreciation', () => {
     const result = formatAppreciation(-10000, -5, 'USD');
-    expect(result.color).toBe('text-red-400');
+    expect(result.color).toBe('text-error');
   });
 
   it('formats zero appreciation as positive', () => {
     const result = formatAppreciation(0, 0, 'USD');
-    expect(result.color).toBe('text-green-400');
+    expect(result.color).toBe('text-success');
   });
 });
 

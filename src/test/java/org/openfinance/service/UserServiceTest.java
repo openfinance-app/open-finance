@@ -12,7 +12,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openfinance.config.EncryptionProperties;
@@ -64,7 +63,7 @@ class UserServiceTest {
     @Mock private org.openfinance.repository.CurrencyRepository currencyRepository;
     @Mock private SessionRevocationService sessionRevocationService;
 
-    @InjectMocks private UserService userService;
+    private UserService userService;
 
     private UserRegistrationRequest validRequest;
     private User savedUser;
@@ -124,6 +123,20 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
+        UserRegistrationWriter writer =
+                new UserRegistrationWriter(userRepository, categorySeeder, payeeSeeder, userMapper);
+        userService =
+                new UserService(
+                        userRepository,
+                        passwordService,
+                        keyManagementService,
+                        masterPasswordService,
+                        encryptionProperties,
+                        userMapper,
+                        writer,
+                        defaultCurrencyProvider,
+                        currencyRepository,
+                        sessionRevocationService);
         lenient().when(encryptionProperties.isEnabled()).thenReturn(true);
 
         // Valid registration request
@@ -453,6 +466,21 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.registerUser(validRequest))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Database error");
+    }
+
+    @Test
+    void concurrentDuplicateInsertIsReportedWithoutSeedingOrRetrying() {
+        when(userRepository.existsByUsername(validRequest.getUsername())).thenReturn(false, true);
+        when(userRepository.existsByEmail(validRequest.getEmail())).thenReturn(false);
+        when(keyManagementService.generateSalt()).thenReturn("someSaltValue".getBytes());
+        when(userRepository.save(any(User.class)))
+                .thenThrow(
+                        new org.springframework.dao.DataIntegrityViolationException("duplicate"));
+        assertThatThrownBy(() -> userService.registerUser(validRequest))
+                .isInstanceOf(DuplicateUserException.class)
+                .hasMessageContaining("Username already exists");
+        verify(userRepository).save(any(User.class));
+        verifyNoInteractions(categorySeeder, payeeSeeder);
     }
 
     // Profile Management Tests

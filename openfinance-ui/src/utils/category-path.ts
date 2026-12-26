@@ -38,7 +38,8 @@ export function matchingCategories<T extends CategoryPathNode>(categories: T[], 
 export function categoryPath(
   categories: CategoryPathNode[],
   id?: number,
-  names: 'canonical' | 'display' = 'canonical'
+  names: 'canonical' | 'display' = 'canonical',
+  separator = ':'
 ): string {
   const segments: string[] = [];
   const visited = new Set<number>();
@@ -48,5 +49,5 @@ export function categoryPath(
     segments.unshift(names === 'display' ? category.name : category.canonicalName || category.name);
     category = categories.find(candidate => candidate.id === category?.parentId);
   }
-  return segments.join(':');
+  return segments.join(separator);
 }

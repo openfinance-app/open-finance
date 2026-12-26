@@ -1,4 +1,9 @@
 {
+  "rateUnavailable": "N/A",
+  "selectLiability": "Select liability",
+  "loadingLiabilities": "Loading liabilities...",
+  "noMatch": "No liabilities match your search.",
+  "noEligible": "No eligible liabilities.",
   "title": "Liabilities",
   "description": "Track and manage your debts, loans, and credit obligations",
   "addLiability": "Add Liability",

@@ -64,6 +64,8 @@ export function PropertyStep({ property, onChange, today }: PropertyStepProps) {
           {t('form.currency')} *
         </label>
         <CurrencySelector
+          id="wizard-currency"
+          aria-required
           value={property.currency}
           onValueChange={v => onChange({ currency: v })}
           className="w-full"

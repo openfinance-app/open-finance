@@ -34,9 +34,9 @@ function MiniPayeeAvatar({ payee, type }: { payee: Payee | undefined; type: Tran
   const isIncome = type === 'INCOME';
   const isExpense = type === 'EXPENSE';
   const bgColor = isIncome
-    ? 'bg-green-500/15 text-green-400 border-green-500/20'
+    ? 'bg-green-500/15 text-success border-green-500/20'
     : isExpense
-      ? 'bg-red-500/15 text-red-400 border-red-500/20'
+      ? 'bg-red-500/15 text-error border-red-500/20'
       : 'bg-primary/15 text-primary border-primary/20';
   const TypeIcon = isIncome ? ArrowUpRight : ArrowDownRight;
 
@@ -154,7 +154,7 @@ export default function RecentTransactionsCard({
 
   return (
     <div className="bg-surface rounded-lg p-6 border border-border h-full flex flex-col">
-      <div className="flex items-start justify-between mb-4">
+      <div className="flex flex-wrap gap-1 items-start justify-between mb-4">
         <div>
           <h3 className="plate-label  leading-tight">{t('transactions.title')}</h3>
           {periodLabel && (
@@ -176,9 +176,9 @@ export default function RecentTransactionsCard({
           const isIncome = transaction.type === 'INCOME';
           const isExpense = transaction.type === 'EXPENSE';
           const amountColor = isIncome
-            ? 'text-green-500'
+            ? 'text-success'
             : isExpense
-              ? 'text-red-500'
+              ? 'text-error'
               : 'text-text-primary';
 
           // Resolve payee object for logo
@@ -193,7 +193,7 @@ export default function RecentTransactionsCard({
             <div
               key={transaction.id}
               onClick={() => navigate(`/transactions?recordId=${transaction.id}`)}
-              className="flex cursor-pointer items-center gap-3 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
+              className="flex flex-wrap cursor-pointer items-center gap-x-3 gap-y-1 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
             >
               {/* Payee avatar / type icon */}
               <button
@@ -205,7 +205,7 @@ export default function RecentTransactionsCard({
               </button>
 
               {/* Description + payee · category sub-line */}
-              <div className="flex-1 min-w-0">
+              <div className="flex-[1_1_6rem] min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <div className="text-sm text-text-primary truncate">
                     <LinkedText
@@ -267,7 +267,7 @@ export default function RecentTransactionsCard({
               </div>
 
               {/* Amount */}
-              <div className="flex items-center gap-0.5 shrink-0">
+              <div className="ms-auto flex max-w-full items-center gap-0.5">
                 <span className={`text-sm font-semibold font-mono ${amountColor}`}>
                   {isExpense && '-'}
                   {isIncome && '+'}

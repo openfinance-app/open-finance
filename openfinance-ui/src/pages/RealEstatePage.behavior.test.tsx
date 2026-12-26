@@ -1,3 +1,4 @@
+import type { PropertyTotals } from '@/types/portfolio-totals';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
@@ -8,8 +9,9 @@ import type { PropertySearchFilters, RealEstateProperty } from '@/types/realEsta
 import i18n from '@/test/i18n-test';
 
 const state = vi.hoisted(() => ({
-  all: [] as RealEstateProperty[],
-  matching: [] as RealEstateProperty[],
+  totals: vi.fn(),
+  all: undefined as PropertyTotals | undefined,
+  matching: undefined as PropertyTotals | undefined,
   visible: [] as RealEstateProperty[],
   totalPages: 1,
   totalElements: 1,
@@ -20,11 +22,15 @@ const state = vi.hoisted(() => ({
   linkedAsset: undefined as { realEstateId: number } | undefined,
 }));
 vi.mock('@/hooks/useRealEstate', () => ({
+  usePropertyTotals: (filters: PropertySearchFilters, enabled?: boolean) => {
+    state.totals(filters, enabled);
+    return { data: enabled === undefined ? state.all : state.matching };
+  },
   usePropertiesSearch: (filters: PropertySearchFilters, all?: boolean, enabled?: boolean) => {
     state.query(filters, all, enabled);
     return {
       data: {
-        content: all ? (enabled === undefined ? state.all : state.matching) : state.visible,
+        content: state.visible,
         number: filters.page ?? 0,
         size: filters.size ?? 20,
         totalPages: state.totalPages,
@@ -184,12 +190,28 @@ describe('Property page filters, summaries and operation errors', () => {
     mockAuthentication();
     useViewStateStore.getState().clear();
     window.history.replaceState({}, '', '/real-estate');
-    state.all = [
+    state.all = {
+      currency: 'EUR',
+      count: 2,
+      totalValue: 300,
+      totalMortgageDebt: 60,
+      totalEquity: 240,
+      totalRentalIncome: 10,
+      excludedCount: 0,
+    };
+    state.matching = {
+      currency: 'EUR',
+      count: 1,
+      totalValue: 200,
+      totalMortgageDebt: 30,
+      totalEquity: 170,
+      totalRentalIncome: 5,
+      excludedCount: 0,
+    };
+    state.visible = [
       property(),
       property({ id: 2, name: 'Shop', propertyType: 'COMMERCIAL', currentValue: 200 }),
     ];
-    state.matching = [state.all[1]];
-    state.visible = state.all;
     state.totalPages = 3;
     state.totalElements = 50;
     state.property = undefined;
@@ -205,16 +227,15 @@ describe('Property page filters, summaries and operation errors', () => {
     fireEvent.change(screen.getByLabelText(i18n.t('realEstate:filters.propertyType')), {
       target: { value: 'COMMERCIAL' },
     });
-    expect(state.query).toHaveBeenCalledWith(
+    expect(state.totals).toHaveBeenCalledWith(
       expect.objectContaining({ propertyType: 'COMMERCIAL', page: 0 }),
-      true,
       true
     );
     expect(summary('totalPortfolioValue')).toHaveTextContent('300Filtered: 200');
     expect(summary('totalEquity')).toHaveTextContent('240Filtered: 170');
     expect(summary('totalMortgageDebt')).toHaveTextContent('60Filtered: 30');
     expect(summary('monthlyRentalIncome')).toHaveTextContent('10/moFiltered: 5');
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('realEstate:filters.clear') }));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common:formLayout.reset') }));
     expect(screen.getByLabelText(i18n.t('realEstate:filters.propertyType'))).toHaveValue('');
     expect(screen.queryAllByText('Filtered:', { exact: false })).toHaveLength(0);
   });
@@ -238,6 +259,10 @@ describe('Property page filters, summaries and operation errors', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     filters();
     fireEvent.change(screen.getByLabelText(i18n.t(`realEstate:${label}`)), { target: { value } });
+    if (key === 'keyword')
+      fireEvent.keyDown(screen.getByLabelText(i18n.t('realEstate:filters.search')), {
+        key: 'Enter',
+      });
     expect(state.query).toHaveBeenCalledWith(
       expect.objectContaining({ [key]: value, page: 0 }),
       undefined,
@@ -300,30 +325,28 @@ describe('Property page filters, summaries and operation errors', () => {
     state.totalPages = remaining;
     state.visible = [];
     rerender(<RealEstatePage />);
-    expect(state.query).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 }), true, false);
+    expect(state.totals).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 }), false);
     expect(useViewStateStore.getState().latest['/real-estate'].searchFilters).toEqual(
       expect.objectContaining({ page: 0 })
     );
   });
 
-  it('converts debt and rent with the same exact exchange rate as property value', () => {
-    state.all = [
-      property({
-        currency: 'USD',
-        isConverted: true,
-        valueInBaseCurrency: 90,
-        currentValue: 100,
-        allocatedDebt: 30,
-        rentalIncome: 5,
-        exchangeRate: 0.9,
-        exactValues: {
-          valueInBaseCurrency: '90.009',
-          allocatedDebt: '30.01',
-          rentalIncome: '5.01',
-          exchangeRate: '0.9',
-        },
-      }),
-    ];
+  it('uses the exact values returned for converted property value, debt and rent', () => {
+    state.all = {
+      currency: 'EUR',
+      count: 1,
+      totalValue: 90,
+      totalMortgageDebt: 27,
+      totalEquity: 63,
+      totalRentalIncome: 4.5,
+      excludedCount: 0,
+      exactValues: {
+        totalValue: '90.009',
+        totalMortgageDebt: '27.009',
+        totalEquity: '63',
+        totalRentalIncome: '4.509',
+      },
+    };
     renderWithProviders(<RealEstatePage />);
     expect(summary('totalPortfolioValue')).toHaveTextContent('90.009');
     expect(summary('totalMortgageDebt')).toHaveTextContent('27.009');
@@ -334,12 +357,15 @@ describe('Property page filters, summaries and operation errors', () => {
   it.each([1, 2])(
     'excludes %s unconvertible foreign properties from every total and reports it',
     excluded => {
-      state.all = [
-        property(),
-        ...Array.from({ length: excluded }, (_, index) =>
-          property({ id: index + 2, currency: 'USD', isConverted: false, currentValue: 900 })
-        ),
-      ];
+      state.all = {
+        currency: 'EUR',
+        count: excluded + 1,
+        totalValue: 100,
+        totalMortgageDebt: 30,
+        totalEquity: 70,
+        totalRentalIncome: 5,
+        excludedCount: excluded,
+      };
       renderWithProviders(<RealEstatePage />);
       expect(summary('totalPortfolioValue')).toHaveTextContent('100');
       expect(summary('totalMortgageDebt')).toHaveTextContent('30');
@@ -361,7 +387,16 @@ describe('Property page filters, summaries and operation errors', () => {
   );
 
   it('excludes planned purchases from both current wealth and rent', () => {
-    state.all = [
+    state.all = {
+      currency: 'EUR',
+      count: 1,
+      totalValue: 0,
+      totalMortgageDebt: 0,
+      totalEquity: 0,
+      totalRentalIncome: 0,
+      excludedCount: 0,
+    };
+    state.visible = [
       property({ acquisitionType: 'PLANNED', currentValue: 1000000, rentalIncome: 5000 }),
     ];
     renderWithProviders(<RealEstatePage />);

@@ -34,6 +34,14 @@ vi.mock('@/components/real-estate/BuyPropertyWizard', () => ({
 }));
 
 let mockData: any = undefined;
+let mockSummary = {
+  currency: 'USD',
+  totalValue: 300000,
+  totalMortgageDebt: 100000,
+  totalEquity: 200000,
+  totalRentalIncome: 2000,
+  excludedCount: 0,
+};
 let mockIsLoading = false;
 let mockError: Error | null = null;
 
@@ -43,6 +51,11 @@ let mockUpdateMutateAsync = vi.fn();
 vi.mock('@/hooks/useRealEstate', () => ({
   useProperty: (id: number) => ({
     data: mockData?.content?.find((property: { id: number }) => property.id === id),
+  }),
+  usePropertyTotals: () => ({
+    data: { count: mockData?.totalElements ?? 0, ...mockSummary },
+    isLoading: mockIsLoading,
+    error: mockError,
   }),
   usePropertiesSearch: vi.fn(() => ({
     data: mockData,
@@ -112,6 +125,14 @@ describe('RealEstatePage', () => {
     mockAuthentication();
     importConfig.data.skroogeJsonEnabled = true;
     mockData = undefined;
+    mockSummary = {
+      currency: 'USD',
+      totalValue: 300000,
+      totalMortgageDebt: 100000,
+      totalEquity: 200000,
+      totalRentalIncome: 2000,
+      excludedCount: 0,
+    };
     mockIsLoading = false;
     mockError = null;
     mockCreateMutateAsync = vi.fn();
@@ -480,6 +501,14 @@ describe('RealEstatePage', () => {
     expect(mockCreateMutateAsync).toHaveBeenCalled();
   });
   it('keeps negative equity when a property has zero value', () => {
+    mockSummary = {
+      currency: 'EUR',
+      totalValue: 0,
+      totalMortgageDebt: 80,
+      totalEquity: -80,
+      totalRentalIncome: 0,
+      excludedCount: 0,
+    };
     mockData = {
       content: [
         {
@@ -503,7 +532,15 @@ describe('RealEstatePage', () => {
     expect(screen.getByText('Total Equity').parentElement).toHaveTextContent('-80');
   });
 
-  it('sums explicit financing allocations across properties', () => {
+  it('displays the equity after financing allocations across properties', () => {
+    mockSummary = {
+      currency: 'EUR',
+      totalValue: 400,
+      totalMortgageDebt: 100,
+      totalEquity: 300,
+      totalRentalIncome: 0,
+      excludedCount: 0,
+    };
     mockData = {
       content: [1, 2].map(id => ({
         id,

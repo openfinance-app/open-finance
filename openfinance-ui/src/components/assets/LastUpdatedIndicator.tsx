@@ -4,6 +4,7 @@
  *
  * Shows when asset prices were last updated with visual indicators for stale data
  */
+import type { PriceUpdates } from '@/types/portfolio-totals';
 import { Clock, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime, isStalePrice, getTimestampColor } from '@/utils/time';
@@ -32,7 +33,7 @@ export function LastUpdatedIndicator({
   return (
     <div className="flex items-center gap-1.5">
       {isStale && showWarning ? (
-        <AlertTriangle className="flex-shrink-0 text-yellow-500" size={iconSize} />
+        <AlertTriangle className="flex-shrink-0 text-warning" size={iconSize} />
       ) : (
         <Clock className="flex-shrink-0 text-muted-foreground" size={iconSize} />
       )}
@@ -47,38 +48,26 @@ export function LastUpdatedIndicator({
  * Batch update indicator for multiple assets
  */
 interface BatchUpdateIndicatorProps {
-  assets: Array<{ lastUpdated: string }>;
+  updates?: PriceUpdates;
   size?: 'sm' | 'md' | 'lg';
 }
 
-export function BatchUpdateIndicator({ assets, size = 'md' }: BatchUpdateIndicatorProps) {
+export function BatchUpdateIndicator({ updates, size = 'md' }: BatchUpdateIndicatorProps) {
   const { t } = useTranslation('common');
-  if (!assets || assets.length === 0) {
-    return null;
-  }
-
-  // Find the most recent update
-  const mostRecent = assets.reduce((latest, asset) => {
-    const assetDate = new Date(asset.lastUpdated);
-    const latestDate = new Date(latest);
-    return assetDate > latestDate ? asset.lastUpdated : latest;
-  }, assets[0].lastUpdated);
-
-  // Count stale assets
-  const staleCount = assets.filter(a => isStalePrice(a.lastUpdated)).length;
-
+  if (!updates?.count) return null;
+  const { latest, staleCount } = updates;
   const textSize = size === 'sm' ? 'text-xs' : size === 'md' ? 'text-sm' : 'text-base';
 
   return (
     <div className="flex items-center gap-3">
-      <LastUpdatedIndicator lastUpdated={mostRecent} size={size} showWarning={false} />
+      {latest && <LastUpdatedIndicator lastUpdated={latest} size={size} showWarning={false} />}
       {staleCount > 0 && (
         <div className="flex items-center gap-1.5">
           <AlertTriangle
-            className="flex-shrink-0 text-yellow-500"
+            className="flex-shrink-0 text-warning"
             size={size === 'sm' ? 12 : size === 'md' ? 14 : 16}
           />
-          <span className={`${textSize} text-yellow-500`}>
+          <span className={`${textSize} text-warning`}>
             {t('lastUpdated.stalePrice', { count: staleCount })}
           </span>
         </div>

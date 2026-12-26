@@ -1,4 +1,8 @@
 {
+  "nameRequired": "Enter a category name.",
+  "chooseCategory": "Select category",
+  "typeCategory": "Type category...",
+  "duplicateSelection": "This name already exists. Select the category by its full path.",
   "names": {
     "foodAndDining": "Food & Dining",
     "housing": "Housing",
@@ -52,7 +56,8 @@
   },
   "select": {
     "noCategory": "No category",
-    "createNew": "Create new category"
+    "createNew": "Create new category",
+    "createNamed": "Create “{{name}}”"
   },
   "sort": {
     "label": "Sort by",

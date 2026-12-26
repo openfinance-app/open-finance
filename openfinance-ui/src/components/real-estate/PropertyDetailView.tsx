@@ -1,8 +1,15 @@
+import { QueryError } from '@/components/ui/QueryError';
 import { useArchiveAction } from '@/components/ownership/use-archive-action';
 import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { UndoPurchaseButton } from '@/components/ownership/OwnershipRemovalDialog';
 import { useState } from 'react';
-import { DetailFooter, DetailAction, detailFrameClass } from '@/components/ui/DetailPanel';
+import {
+  DetailFooter,
+  DetailAction,
+  detailFrameClass,
+  detailHeaderClass,
+  detailTitleClass,
+} from '@/components/ui/DetailPanel';
 import { PropertyDeleteDialog } from '@/components/real-estate/PropertyDeleteDialog';
 import { DetailTabs } from '@/components/ui/DetailTabs';
 import { LinkedText } from '@/components/ui/LinkedText';
@@ -25,7 +32,6 @@ import { AssetFinancingSection } from '@/components/assets/AssetFinancingSection
  */
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import {
@@ -105,13 +111,12 @@ export function PropertyDetailView({
     'overview'
   );
 
-  const {
-    data: property,
-    isLoading: loadingProperty,
-    error: propertyError,
-  } = useProperty(propertyId);
-  const { data: equity, isLoading: loadingEquity } = usePropertyEquity(propertyId);
-  const { data: roi, isLoading: loadingROI } = usePropertyROI(propertyId);
+  const propertyQuery = useProperty(propertyId);
+  const { data: property, isLoading: loadingProperty, error: propertyError } = propertyQuery;
+  const equityQuery = usePropertyEquity(propertyId);
+  const { data: equity, isLoading: loadingEquity } = equityQuery;
+  const roiQuery = usePropertyROI(propertyId);
+  const { data: roi, isLoading: loadingROI } = roiQuery;
 
   const isPlanned = property?.acquisitionType === 'PLANNED';
   const isGift = property?.acquisitionType === 'GIFT';
@@ -119,24 +124,6 @@ export function PropertyDetailView({
     !(isPlanned && tab === 'valuations') &&
     !((isPlanned || property?.ownershipStatus === 'CLOSED') && (tab === 'roi' || tab === 'equity'));
   const activeTab = visible(selectedTab) ? selectedTab : 'overview';
-
-  if (propertyError) {
-    return (
-      <Dialog open={!closing} onOpenChange={open => !open && onClose()}>
-        <DialogContent onAnimationEnd={onAnimationEnd} className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>{t('propertyDetail.title')}</DialogTitle>
-          </DialogHeader>
-          <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-            {t('propertyDetail.loadError')}
-          </div>
-          <Button variant="ghost" onClick={onClose}>
-            {t('propertyDetail.close')}
-          </Button>
-        </DialogContent>
-      </Dialog>
-    );
-  }
 
   return (
     <>
@@ -154,19 +141,30 @@ export function PropertyDetailView({
               <LoadingSkeleton className="h-8 w-3/4" />
               <LoadingSkeleton className="h-64" />
             </div>
-          ) : property ? (
+          ) : propertyError || !property ? (
+            <>
+              <DialogHeader className={detailHeaderClass}>
+                <DialogTitle>{t('propertyDetail.title')}</DialogTitle>
+              </DialogHeader>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:px-6">
+                <QueryError
+                  message={t('propertyDetail.loadError')}
+                  onRetry={() => void propertyQuery.refetch()}
+                  retrying={propertyQuery.isFetching}
+                />
+              </div>
+              <DetailFooter onClose={onClose} />
+            </>
+          ) : (
             <>
               {/* Header */}
-              <DialogHeader className="@container shrink-0 py-4 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-2">
+              <DialogHeader className={cn('@container', detailHeaderClass)}>
                 <div className="flex items-start gap-3">
                   <div className="hidden size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary @3xs:flex">
                     {getPropertyTypeIcon(property.propertyType)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <DialogTitle
-                      title={property.name}
-                      className="mb-1 line-clamp-2 [overflow-wrap:anywhere] [@media(max-height:480px)]:line-clamp-1"
-                    >
+                    <DialogTitle title={property.name} className={cn('mb-1', detailTitleClass)}>
                       {property.name}
                     </DialogTitle>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -502,7 +500,7 @@ export function PropertyDetailView({
                   <div className="space-y-6">
                     {loadingEquity ? (
                       <LoadingSkeleton className="h-64" />
-                    ) : equity ? (
+                    ) : equity && !equityQuery.error ? (
                       <>
                         {/* Equity Summary Card */}
                         <Card
@@ -519,7 +517,7 @@ export function PropertyDetailView({
                           <p
                             className={cn(
                               'text-4xl font-bold mb-2',
-                              equity.equity < 0 ? 'text-error' : 'text-green-400'
+                              equity.equity < 0 ? 'text-error' : 'text-success'
                             )}
                           >
                             <CurrencyAmount
@@ -601,7 +599,7 @@ export function PropertyDetailView({
                                     <span
                                       className={cn(
                                         'font-bold',
-                                        equity.equity < 0 ? 'text-error' : 'text-green-400'
+                                        equity.equity < 0 ? 'text-error' : 'text-success'
                                       )}
                                     >
                                       <CurrencyAmount
@@ -667,9 +665,11 @@ export function PropertyDetailView({
                         </Card>
                       </>
                     ) : (
-                      <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-                        {t('propertyDetail.loadEquityError')}
-                      </div>
+                      <QueryError
+                        message={t('propertyDetail.loadEquityError')}
+                        onRetry={() => void equityQuery.refetch()}
+                        retrying={equityQuery.isFetching}
+                      />
                     )}
                   </div>
                 )}
@@ -679,7 +679,7 @@ export function PropertyDetailView({
                   <div className="space-y-6">
                     {loadingROI ? (
                       <LoadingSkeleton className="h-64" />
-                    ) : roi ? (
+                    ) : roi && !roiQuery.error ? (
                       <>
                         {/* Overall ROI Summary */}
                         <Card className="p-6 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
@@ -766,8 +766,8 @@ export function PropertyDetailView({
                                   roi.appreciation == null
                                     ? 'text-text-muted'
                                     : roi.appreciation >= 0
-                                      ? 'text-green-400'
-                                      : 'text-red-400'
+                                      ? 'text-success'
+                                      : 'text-error'
                                 )}
                               >
                                 {roi.appreciation == null ? (
@@ -871,7 +871,7 @@ export function PropertyDetailView({
                                   <p className="text-sm text-text-secondary mb-1">
                                     {t('propertyDetail.rentalYield')}
                                   </p>
-                                  <p className="text-green-400 font-bold text-lg">
+                                  <p className="text-success font-bold text-lg">
                                     {t('propertyDetail.rentalYieldValue', {
                                       percentage: formatDecimal(roi.rentalYield, 2),
                                     })}
@@ -886,9 +886,11 @@ export function PropertyDetailView({
                         )}
                       </>
                     ) : (
-                      <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-                        {t('propertyDetail.loadROIError')}
-                      </div>
+                      <QueryError
+                        message={t('propertyDetail.loadROIError')}
+                        onRetry={() => void roiQuery.refetch()}
+                        retrying={roiQuery.isFetching}
+                      />
                     )}
                   </div>
                 )}
@@ -933,7 +935,7 @@ export function PropertyDetailView({
                 />
               )}
             </>
-          ) : null}
+          )}
         </DialogContent>
       </Dialog>
     </>

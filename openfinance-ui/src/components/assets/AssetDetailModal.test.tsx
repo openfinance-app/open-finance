@@ -144,10 +144,10 @@ describe('Asset price history currencies', () => {
   it('closes on Escape and removes its keyboard listener after unmount', async () => {
     const close = vi.fn();
     const view = renderWithProviders(<AssetDetailModal asset={bitcoin} onClose={close} />);
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(close).toHaveBeenCalledOnce());
     view.unmount();
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(close).toHaveBeenCalledOnce());
   });
 

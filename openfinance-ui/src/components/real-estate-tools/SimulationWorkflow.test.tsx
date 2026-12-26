@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import i18n from '@/test/i18n-test';
@@ -21,6 +21,8 @@ vi.mock('@/hooks/useCurrency', async importOriginal => ({
 const storage = vi.hoisted(() => ({
   simulations: [] as SavedSimulation[],
   saveSimulation: vi.fn(),
+  refreshSimulations: vi.fn(),
+  loadError: null as string | null,
   loadSimulation: vi.fn(),
   deleteSimulation: vi.fn(),
   hasSimulationWithName: vi.fn(),
@@ -54,6 +56,7 @@ beforeEach(async () => {
   Element.prototype.releasePointerCapture = vi.fn();
   storage.simulations = [];
   storage.error = null;
+  storage.loadError = null;
   storage.saveSimulation.mockResolvedValue(true);
   storage.deleteSimulation.mockResolvedValue(true);
   storage.hasSimulationWithName.mockReturnValue(false);
@@ -281,15 +284,14 @@ describe('buy or rent workflow with real calculation and form components', () =>
     await waitFor(() =>
       expect(screen.getByLabelText(tr('purchaseSection.propertyPrice'))).toHaveValue('410,000')
     );
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await user.click(screen.getByText(tr('comparator.delete')));
-    await user.click(screen.getByRole('option', { name: 'Saved home' }));
+    await user.click(screen.getByRole('option', { name: /Saved home/ }));
     expect(storage.deleteSimulation).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await user.click(screen.getByText(tr('comparator.delete')));
-    await user.click(screen.getByRole('option', { name: 'Saved home' }));
+    await user.click(screen.getByRole('option', { name: /Saved home/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(storage.deleteSimulation).toHaveBeenCalledWith('saved'));
-    confirm.mockRestore();
   });
 });
 
@@ -363,6 +365,25 @@ describe('rental investment workflow', () => {
       )
     );
   });
+  it('prompts for a rental price only after an attempt, then clears the error on correction and reset', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<PropertyRentalSimulator />);
+    const price = screen.getByLabelText(tr('propertySection.totalPrice'));
+    expect(price).not.toBeInvalid();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: tr('rentalSimulator.calculateAllRegimes') })
+    );
+    await waitFor(() => expect(price).toHaveFocus());
+    expect(price).toBeInvalid();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(price).toHaveAccessibleDescription(tr('validation.priceRequired'));
+    fireEvent.change(price, { target: { value: '125000' } });
+    expect(price).not.toBeInvalid();
+    await user.click(screen.getByRole('button', { name: tr('rentalSimulator.reset') }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('loads a saved rental plan and rejects an invalid saved payload without losing the valid inputs', async () => {
     const user = userEvent.setup();
     const inputs = createInvestmentInputs();
@@ -425,6 +446,19 @@ describe('rental investment workflow', () => {
     );
     await user.click(screen.getByRole('button', { name: tr('rentalSimulator.backToComparator') }));
     expect(back).toHaveBeenCalledOnce();
+  });
+
+  it('lets the user retry a failed list without losing a draft or reporting an empty history', async () => {
+    storage.loadError = tr('storage.loadFailed');
+    storage.simulations = [];
+    renderWithProviders(<PropertyRentalSimulator sharedData={shared} />);
+    const name = screen.getByPlaceholderText(tr('comparator.simulationName'));
+    fireEvent.change(name, { target: { value: 'My draft' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(tr('storage.loadFailed'));
+    expect(screen.getByRole('combobox', { name: tr('comparator.loadSimulation') })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }));
+    expect(storage.refreshSimulations).toHaveBeenCalledOnce();
+    expect(name).toHaveValue('My draft');
   });
 
   it('blocks saving while the name is duplicate and shows storage failures', () => {

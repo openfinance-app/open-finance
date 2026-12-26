@@ -1,3 +1,4 @@
+import { MonetaryChart } from '@/components/ui/MonetaryChart';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { decimalValue } from '@/utils/exact-decimal';
 import { useCallback, useState } from 'react';
@@ -75,11 +76,8 @@ function ScenarioCard({
 }: ScenarioCardProps) {
   const termLabel = formatTerm(scenario.totalMonths, t);
   const cardClass = highlight ? 'border-primary/40 bg-primary/5' : 'border-border';
-  const greenClass = 'text-green-600 dark:text-green-400 font-semibold block truncate min-w-0';
-  const netSavingsClass =
-    scenario.netSavings >= 0
-      ? 'text-green-600 dark:text-green-400'
-      : 'text-red-600 dark:text-red-400';
+  const greenClass = 'text-success font-semibold block truncate min-w-0';
+  const netSavingsClass = scenario.netSavings >= 0 ? 'text-success' : 'text-error';
 
   return (
     <Card className={cardClass}>
@@ -113,16 +111,14 @@ function ScenarioCard({
         )}
 
         <Row label={t('earlyPayoff.results.remainingTerm')}>
-          <span className={!isBase ? 'font-semibold text-green-600 dark:text-green-400' : ''}>
-            {termLabel}
-          </span>
+          <span className={!isBase ? 'font-semibold text-success' : ''}>{termLabel}</span>
         </Row>
 
         <Row label={t('earlyPayoff.results.totalInterest')}>
           <StatValue
             amount={decimalValue(scenario, 'totalInterest') ?? scenario.totalInterest}
             currency={currency}
-            className="text-red-600 dark:text-red-400 block truncate min-w-0"
+            className="text-error block truncate min-w-0"
           />
         </Row>
 
@@ -142,7 +138,7 @@ function ScenarioCard({
                   <StatValue
                     amount={decimalValue(scenario, 'totalIRA') ?? scenario.totalIRA}
                     currency={currency}
-                    className="text-amber-600 dark:text-amber-400 block truncate min-w-0"
+                    className="text-warning block truncate min-w-0"
                   />
                 </Row>
               )}
@@ -166,7 +162,7 @@ function ScenarioCard({
               ) : null}
 
               <Row label={t('earlyPayoff.results.timeSaved')}>
-                <span className="text-green-600 dark:text-green-400 font-semibold">
+                <span className="text-success font-semibold">
                   {formatTerm(scenario.timeSavedMonths, t)}
                 </span>
               </Row>
@@ -365,7 +361,9 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
             {/* IRA notice — shown automatically when country config includes penalty rules */}
             {hasIRA && (
               <div className="flex items-center gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
-                <span className="font-semibold">{t('earlyPayoff.iraInfo.title')}</span>
+                <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+                  {t('earlyPayoff.iraInfo.title')}
+                </span>
                 <HelpTooltip
                   text={[t('earlyPayoff.iraInfo.body'), t('earlyPayoff.iraInfo.waiver')].join(
                     '\n\n'
@@ -401,13 +399,13 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                   {input.lumpSumPayments.map((ls, idx) => (
                     <div
                       key={ls.id}
-                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-2 gap-y-3 sm:flex sm:gap-3 p-3 rounded-lg border border-border bg-muted/30"
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 sm:items-end sm:flex sm:gap-3 p-3 rounded-lg border border-border bg-muted/30"
                     >
-                      <span className="row-span-2 self-center text-xs font-medium text-muted-foreground w-4 shrink-0">
+                      <span className="self-center text-xs font-medium text-muted-foreground shrink-0">
                         #{idx + 1}
                       </span>
 
-                      <div className="col-start-2 min-w-0 space-y-1 flex-1">
+                      <div className="col-span-full min-w-0 space-y-1 flex-1">
                         <Label htmlFor={`ep-ls-month-${ls.id}`} className="text-xs">
                           {t('earlyPayoff.fields.paymentMonth')}
                         </Label>
@@ -418,14 +416,14 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                           <NumberInput
                             id={`ep-ls-month-${ls.id}`}
                             min={1}
-                            className="pl-9 h-9 text-sm"
+                            className="pl-9 h-11 md:h-9 text-sm"
                             value={ls.month ? String(ls.month) : ''}
                             onChange={val => updateLumpSum(ls.id, 'month', Number(val))}
                           />
                         </div>
                       </div>
 
-                      <div className="col-start-2 min-w-0 space-y-1 flex-1">
+                      <div className="col-span-full min-w-0 space-y-1 flex-1">
                         <Label htmlFor={`ep-ls-amount-${ls.id}`} className="text-xs">
                           {t('earlyPayoff.fields.paymentAmount')}
                         </Label>
@@ -437,7 +435,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                             calculable
                             id={`ep-ls-amount-${ls.id}`}
                             min={0}
-                            className="pl-9 h-9 text-sm"
+                            className="pl-9 h-11 md:h-9 text-sm"
                             value={ls.amount ? String(ls.amount) : ''}
                             onChange={val => updateLumpSum(ls.id, 'amount', val || '0')}
                           />
@@ -448,7 +446,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         type="button"
                         variant="danger-ghost"
                         size="icon-sm"
-                        className="col-start-3 row-start-1 row-span-2 self-center"
+                        className="col-start-2 row-start-1 self-center"
                         onClick={() => removeLumpSum(ls.id)}
                         aria-label={t('earlyPayoff.fields.removePayment')}
                       >
@@ -530,17 +528,19 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="finance-table w-full text-sm">
                   <thead className="bg-muted text-muted-foreground">
                     <tr>
-                      <th className="px-4 py-3 font-medium text-left rounded-tl-lg">&nbsp;</th>
-                      <th className="px-4 py-3 font-medium text-right">
+                      <th scope="col" className="px-4 text-left rounded-tl-lg">
+                        &nbsp;
+                      </th>
+                      <th scope="col" className="px-4 numeric-cell">
                         {t('earlyPayoff.scenarios.base')}
                       </th>
-                      <th className="px-4 py-3 font-medium text-right text-primary">
+                      <th scope="col" className="px-4 numeric-cell text-primary">
                         {t('earlyPayoff.scenarios.reduceDuration')}
                       </th>
-                      <th className="px-4 py-3 font-medium text-right rounded-tr-lg">
+                      <th scope="col" className="px-4 numeric-cell rounded-tr-lg">
                         {t('earlyPayoff.scenarios.reducePayment')}
                       </th>
                     </tr>
@@ -586,7 +586,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         base="—"
                         rd="—"
                         rp={
-                          <span className="text-green-600 dark:text-green-400 font-semibold">
+                          <span className="text-success font-semibold">
                             <ConvertedAmount
                               amount={
                                 decimalValue(result.reducePayment, 'finalMonthlyPayment') ??
@@ -603,7 +603,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                       label={t('earlyPayoff.results.remainingTerm')}
                       base={formatTerm(result.base.totalMonths, t)}
                       rd={
-                        <span className="text-green-600 dark:text-green-400 font-semibold">
+                        <span className="text-success font-semibold">
                           {formatTerm(result.reduceDuration.totalMonths, t)}
                         </span>
                       }
@@ -612,7 +612,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                     <ComparisonRow
                       label={t('earlyPayoff.results.totalInterest')}
                       base={
-                        <span className="text-red-600 dark:text-red-400">
+                        <span className="text-error">
                           <ConvertedAmount
                             amount={
                               decimalValue(result.base, 'totalInterest') ??
@@ -624,7 +624,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         </span>
                       }
                       rd={
-                        <span className="text-red-600 dark:text-red-400">
+                        <span className="text-error">
                           <ConvertedAmount
                             amount={
                               decimalValue(result.reduceDuration, 'totalInterest') ??
@@ -636,7 +636,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         </span>
                       }
                       rp={
-                        <span className="text-red-600 dark:text-red-400">
+                        <span className="text-error">
                           <ConvertedAmount
                             amount={
                               decimalValue(result.reducePayment, 'totalInterest') ??
@@ -652,7 +652,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                       label={t('earlyPayoff.results.interestSaved')}
                       base="—"
                       rd={
-                        <span className="text-green-600 dark:text-green-400 font-semibold">
+                        <span className="text-success font-semibold">
                           <ConvertedAmount
                             amount={
                               decimalValue(result.reduceDuration, 'interestSaved') ??
@@ -664,7 +664,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         </span>
                       }
                       rp={
-                        <span className="text-green-600 dark:text-green-400 font-semibold">
+                        <span className="text-success font-semibold">
                           <ConvertedAmount
                             amount={
                               decimalValue(result.reducePayment, 'interestSaved') ??
@@ -680,13 +680,13 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                       label={t('earlyPayoff.results.timeSaved')}
                       base="—"
                       rd={
-                        <span className="text-green-600 dark:text-green-400 font-semibold flex items-center justify-end gap-1">
+                        <span className="text-success font-semibold flex items-center justify-end gap-1">
                           <Clock className="h-3.5 w-3.5" />
                           {formatTerm(result.reduceDuration.timeSavedMonths, t)}
                         </span>
                       }
                       rp={
-                        <span className="text-green-600 dark:text-green-400">
+                        <span className="text-success">
                           {result.reducePayment.timeSavedMonths > 0
                             ? formatTerm(result.reducePayment.timeSavedMonths, t)
                             : '—'}
@@ -698,7 +698,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                         label={t('earlyPayoff.results.iraAmount')}
                         base="—"
                         rd={
-                          <span className="text-amber-600 dark:text-amber-400">
+                          <span className="text-warning">
                             <ConvertedAmount
                               amount={
                                 decimalValue(result.reduceDuration, 'totalIRA') ??
@@ -710,7 +710,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                           </span>
                         }
                         rp={
-                          <span className="text-amber-600 dark:text-amber-400">
+                          <span className="text-warning">
                             <ConvertedAmount
                               amount={
                                 decimalValue(result.reducePayment, 'totalIRA') ??
@@ -732,7 +732,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                       base="—"
                       rd={
                         <span
-                          className={`font-bold ${result.reduceDuration.netSavings >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+                          className={`font-bold ${result.reduceDuration.netSavings >= 0 ? 'text-success' : 'text-error'}`}
                         >
                           <ConvertedAmount
                             amount={
@@ -746,7 +746,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                       }
                       rp={
                         <span
-                          className={`font-bold ${result.reducePayment.netSavings >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+                          className={`font-bold ${result.reducePayment.netSavings >= 0 ? 'text-success' : 'text-error'}`}
                         >
                           <ConvertedAmount
                             amount={
@@ -765,97 +765,103 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
             </CardContent>
           </Card>
 
-          {/* Balance evolution chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('loanCalculator.results.chartTitle')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[350px] w-full mt-2">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="epBase" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#94a3b8" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#94a3b8" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="epRD" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="epRP" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <XAxis
-                      dataKey="year"
-                      stroke="#888888"
-                      fontSize={12}
-                      tickFormatter={v => `Y${v}`}
-                    />
-                    <YAxis
-                      width={Math.max(
-                        70,
-                        formatCurrency(input.loanBalance, baseCurrency, { compact: true }).length *
-                          7 +
-                          16
-                      )}
-                      stroke="#888888"
-                      fontSize={12}
-                      tickFormatter={v => formatCurrency(v, baseCurrency, { compact: true })}
-                    />
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                    <Tooltip
-                      formatter={(value: number | undefined, name: string | undefined) => [
-                        value !== undefined ? formatCurrency(value, baseCurrency) : '—',
-                        name === 'base'
-                          ? t('earlyPayoff.scenarios.base')
-                          : name === 'reduceDuration'
-                            ? t('earlyPayoff.scenarios.reduceDuration')
-                            : t('earlyPayoff.scenarios.reducePayment'),
-                      ]}
-                      labelFormatter={v => `Year ${v}`}
-                    />
-                    <Legend
-                      formatter={(value: string) =>
-                        value === 'base'
-                          ? t('earlyPayoff.scenarios.base')
-                          : value === 'reduceDuration'
-                            ? t('earlyPayoff.scenarios.reduceDuration')
-                            : t('earlyPayoff.scenarios.reducePayment')
-                      }
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="base"
-                      stroke="#94a3b8"
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#epBase)"
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="reduceDuration"
-                      stroke="#3b82f6"
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#epRD)"
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="reducePayment"
-                      stroke="#10b981"
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#epRP)"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
+          <MonetaryChart>
+            {/* Balance evolution chart */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('loanCalculator.results.chartTitle')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[350px] w-full mt-2">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="epBase" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#94a3b8" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#94a3b8" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="epRD" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="epRP" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <XAxis
+                        dataKey="year"
+                        stroke="var(--color-text-secondary)"
+                        fontSize={12}
+                        tickFormatter={v => `Y${v}`}
+                      />
+                      <YAxis
+                        width={Math.max(
+                          70,
+                          formatCurrency(input.loanBalance, baseCurrency, { compact: true })
+                            .length *
+                            7 +
+                            16
+                        )}
+                        stroke="var(--color-text-secondary)"
+                        fontSize={12}
+                        tickFormatter={v => formatCurrency(v, baseCurrency, { compact: true })}
+                      />
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="var(--color-border)"
+                      />
+                      <Tooltip
+                        formatter={(value: number | undefined, name: string | undefined) => [
+                          value !== undefined ? formatCurrency(value, baseCurrency) : '—',
+                          name === 'base'
+                            ? t('earlyPayoff.scenarios.base')
+                            : name === 'reduceDuration'
+                              ? t('earlyPayoff.scenarios.reduceDuration')
+                              : t('earlyPayoff.scenarios.reducePayment'),
+                        ]}
+                        labelFormatter={v => `Year ${v}`}
+                      />
+                      <Legend
+                        formatter={(value: string) =>
+                          value === 'base'
+                            ? t('earlyPayoff.scenarios.base')
+                            : value === 'reduceDuration'
+                              ? t('earlyPayoff.scenarios.reduceDuration')
+                              : t('earlyPayoff.scenarios.reducePayment')
+                        }
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="base"
+                        stroke="#94a3b8"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#epBase)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="reduceDuration"
+                        stroke="#3b82f6"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#epRD)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="reducePayment"
+                        stroke="#10b981"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#epRP)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </MonetaryChart>
           {/* Amortisation schedules */}
           <Card>
             <CardHeader>
@@ -885,32 +891,32 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
 
               {showSchedule && (
                 <div className="overflow-x-auto animate-in fade-in duration-200">
-                  <table className="w-full text-sm text-left">
+                  <table className="finance-table w-full text-sm text-left">
                     <thead className="bg-muted text-muted-foreground">
                       <tr>
-                        <th className="px-3 py-3 font-medium rounded-tl-lg">
+                        <th scope="col" className="px-3 rounded-tl-lg">
                           {t('earlyPayoff.results.table.year')}
                         </th>
-                        <th className="px-3 py-3 font-medium text-right">
+                        <th scope="col" className="px-3 numeric-cell">
                           {t('earlyPayoff.results.table.payment')}
                         </th>
-                        <th className="px-3 py-3 font-medium text-right">
+                        <th scope="col" className="px-3 numeric-cell">
                           {t('earlyPayoff.results.table.principal')}
                         </th>
-                        <th className="px-3 py-3 font-medium text-right">
+                        <th scope="col" className="px-3 numeric-cell">
                           {t('earlyPayoff.results.table.interest')}
                         </th>
                         {showSchedule !== 'base' && (
-                          <th className="px-3 py-3 font-medium text-right">
+                          <th scope="col" className="px-3 numeric-cell">
                             {t('earlyPayoff.results.table.lumpSum')}
                           </th>
                         )}
                         {showSchedule !== 'base' && hasIRA && (
-                          <th className="px-3 py-3 font-medium text-right">
+                          <th scope="col" className="px-3 numeric-cell">
                             {t('earlyPayoff.results.table.ira')}
                           </th>
                         )}
-                        <th className="px-3 py-3 font-medium text-right rounded-tr-lg">
+                        <th scope="col" className="px-3 numeric-cell rounded-tr-lg">
                           {t('earlyPayoff.results.table.balance')}
                         </th>
                       </tr>
@@ -919,21 +925,21 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                       {result[showSchedule].yearlySchedule.map(row => (
                         <tr key={row.year} className="hover:bg-muted/50 transition-colors">
                           <td className="px-3 py-3 font-medium">{row.year}</td>
-                          <td className="px-3 py-3 text-right">
+                          <td className="px-3 py-3 numeric-cell">
                             <ConvertedAmount
                               amount={decimalValue(row, 'totalPayment') ?? row.totalPayment}
                               currency={baseCurrency}
                               inline
                             />
                           </td>
-                          <td className="px-3 py-3 text-right text-muted-foreground">
+                          <td className="px-3 py-3 numeric-cell text-muted-foreground">
                             <ConvertedAmount
                               amount={decimalValue(row, 'principalPaid') ?? row.principalPaid}
                               currency={baseCurrency}
                               inline
                             />
                           </td>
-                          <td className="px-3 py-3 text-right text-red-600 dark:text-red-400">
+                          <td className="px-3 py-3 numeric-cell text-error">
                             <ConvertedAmount
                               amount={decimalValue(row, 'interestPaid') ?? row.interestPaid}
                               currency={baseCurrency}
@@ -941,7 +947,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                             />
                           </td>
                           {showSchedule !== 'base' && (
-                            <td className="px-3 py-3 text-right text-blue-600 dark:text-blue-400">
+                            <td className="px-3 py-3 numeric-cell text-info">
                               {row.lumpSum > 0 ? (
                                 <ConvertedAmount
                                   amount={decimalValue(row, 'lumpSum') ?? row.lumpSum}
@@ -954,7 +960,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                             </td>
                           )}
                           {showSchedule !== 'base' && hasIRA && (
-                            <td className="px-3 py-3 text-right text-amber-600 dark:text-amber-400">
+                            <td className="px-3 py-3 numeric-cell text-warning">
                               {row.ira > 0 ? (
                                 <ConvertedAmount
                                   amount={decimalValue(row, 'ira') ?? row.ira}
@@ -966,7 +972,7 @@ export function EarlyPayoffCalculator({ className }: { className?: string }) {
                               )}
                             </td>
                           )}
-                          <td className="px-3 py-3 text-right font-medium">
+                          <td className="px-3 py-3 numeric-cell font-medium">
                             <ConvertedAmount
                               amount={decimalValue(row, 'endBalance') ?? row.endBalance}
                               currency={baseCurrency}

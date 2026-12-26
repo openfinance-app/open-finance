@@ -1,4 +1,5 @@
 {
+  "rentalPriceHelp": "Enter the purchase price to compare rental tax regimes.",
   "title": "Real Estate Portfolio",
   "description": "Track and manage your property investments",
   "addProperty": "Add Property",
@@ -815,7 +816,8 @@
     "resaleFeesPercent": "Resale fees must be between 0% and less than 100%.",
     "downPaymentTotal": "Down payment cannot exceed the total property price.",
     "resaleTerm": "Resale year cannot exceed the loan term ({{years}} years).",
-    "amountRange": "Enter a finite amount between {{min}} and {{max}}.",
+    "priceRequired": "Enter a property price greater than zero.",
+    "amountRange": "Enter a value between {{min}} and {{max}}.",
     "calculation": "Calculation failed. Check your inputs.",
     "invalidSimulation": "This saved simulation has incompatible or incomplete data.",
     "currencyConversion": "Currency conversion failed. No amounts were transferred. Try again when an exchange rate is available."
@@ -827,6 +829,12 @@
     "micro_bic": "Flat 50% allowance for long-term furnished rentals."
   },
   "storage": {
+    "clearConfirm": "Delete all saved simulations?",
+    "deletePartial": "Could not delete {{count}} of {{total}} simulations. They are still listed.",
+    "importFile": "Choose a JSON file containing a list of simulations.",
+    "importJson": "Cannot import this file. Check the JSON format.",
+    "importInvalid": "One or more simulations are missing or invalid. Nothing was imported.",
+    "importStopped": "Import stopped after saving {{count}} of {{total}} simulations. Check the saved list before retrying.",
     "saveFailed": "Saving failed. Your inputs have been kept; please retry.",
     "loadFailed": "Could not load saved simulations.",
     "partiallyLoaded": "Some saved simulations contain invalid data and could not be loaded. Your other simulations are available.",

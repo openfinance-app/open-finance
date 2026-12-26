@@ -480,14 +480,6 @@ public class DashboardService {
         cashFlow.put("expenses", expenses);
         cashFlow.put("netCashFlow", netCashFlow);
 
-        log.info(
-                "Cash flow for user {} ({}d): income={}, expenses={}, net={}",
-                userId,
-                period,
-                income,
-                expenses,
-                netCashFlow);
-
         return cashFlow;
     }
 
@@ -524,15 +516,6 @@ public class DashboardService {
         cashFlow.put("income", income);
         cashFlow.put("expenses", expenses);
         cashFlow.put("netCashFlow", income.subtract(expenses));
-
-        log.info(
-                "Cash flow for user {} ({} to {}): income={}, expenses={}, net={}",
-                userId,
-                startDate,
-                endDate,
-                income,
-                expenses,
-                income.subtract(expenses));
 
         return cashFlow;
     }
@@ -879,14 +862,6 @@ public class DashboardService {
 
         BigDecimal surplus = totalIncome.subtract(totalExpenses);
 
-        log.info(
-                "Cashflow sankey for user {} ({}d): income={}, expenses={}, surplus={}",
-                userId,
-                period,
-                totalIncome,
-                totalExpenses,
-                surplus);
-
         return CashflowSankeyDto.builder()
                 .totalIncome(totalIncome)
                 .totalExpenses(totalExpenses)
@@ -1169,12 +1144,6 @@ public class DashboardService {
                                 .currency(baseCurrency)
                                 .sparklineData(List.of())
                                 .build());
-
-        log.info(
-                "Portfolio performance calculated for user {}: total value {}, unrealized gain {}",
-                userId,
-                totalValue,
-                unrealizedGain);
 
         return performances;
     }

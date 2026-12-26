@@ -110,8 +110,12 @@ for (const language of ['en', 'fr'] as const) {
       await button('Modifier la sélection').click();
       await page
         .getByRole('dialog')
-        .getByRole('combobox', { name: 'Pas de catégorie' })
+        .getByRole('combobox', { name: 'Catégorie', exact: true })
+        .click();
+      await page
+        .getByRole('combobox', { name: /Rechercher des catégories/ })
         .fill('Voyages:Billets');
+      await page.getByRole('option', { name: /Voyages:Billets/ }).click();
       await button('Appliquer à 30').click();
       await expect(page.getByText('Voyages:Billets', { exact: true })).toHaveCount(30);
       await button('Effacer la sélection').click();
@@ -145,7 +149,11 @@ for (const language of ['en', 'fr'] as const) {
     await page
       .getByRole('dialog')
       .getByRole('combobox', { name: french ? 'Bénéficiaire' : 'Payee' })
+      .click();
+    await page
+      .getByRole('combobox', { name: french ? 'Rechercher un bénéficiaire' : 'Search payee' })
       .fill('Metro company');
+    await page.getByRole('option', { name: /Metro company/ }).click();
     await button(french ? 'Appliquer à 30' : 'Apply to 30').click();
     await button(
       french ? 'Confirmer les 30 opérations sélectionnées' : 'Confirm 30 selected transactions'

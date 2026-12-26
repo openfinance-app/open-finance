@@ -51,11 +51,17 @@ vi.mock('@/components/ui/CategorySelect', () => ({
     <select
       aria-label="Category"
       value={value ?? ''}
-      onChange={event => onValueChange(event.target.value ? Number(event.target.value) : undefined)}
+      onChange={event =>
+        onValueChange(
+          event.target.value ? Number(event.target.value) : undefined,
+          event.target.selectedOptions[0].text
+        )
+      }
     >
       <option value="">Create new</option>
       <option value="7">Fast Food</option>
       <option value="8">Shopping</option>
+      <option value="308">Courses alimentaires</option>
     </select>
   ),
   CategoryCombobox: ({ onValueChange }: { onValueChange: (name: string, id?: number) => void }) => (
@@ -65,6 +71,16 @@ vi.mock('@/components/ui/CategorySelect', () => ({
   ),
 }));
 vi.mock('@/components/ui/PayeeSelector', () => ({
+  PayeeSelector: ({
+    value,
+    onValueChange,
+  }: ComponentProps<typeof import('@/components/ui/PayeeSelector').PayeeSelector>) => (
+    <input
+      aria-label="Payee"
+      value={value ?? ''}
+      onChange={event => onValueChange(event.target.value)}
+    />
+  ),
   PayeeCombobox: ({
     value,
     onValueChange,
@@ -177,7 +193,9 @@ describe('ImportReview source categories', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Payee' }), {
       target: { value: '  Reviewed merchant  ' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Choose existing groceries' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Category' }), {
+      target: { value: '308' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /Apply to 1/i }));
     expect(changed).toHaveBeenCalledWith([
       original[0],

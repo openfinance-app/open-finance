@@ -164,8 +164,8 @@ export const formatPercentage = (value: number, includeSign: boolean = true): st
  */
 export const getGainLossColor = (value: number | null): string => {
   if (value == null) return 'text-text-muted';
-  if (value > 0) return 'text-green-500';
-  if (value < 0) return 'text-red-500';
+  if (value > 0) return 'text-success';
+  if (value < 0) return 'text-error';
   return 'text-text-muted';
 };
 

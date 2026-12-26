@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -146,7 +147,7 @@ describe('Imported liability conversion', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByLabelText('Agreed principal (EUR)')).toHaveValue('400');
     expect(screen.getByLabelText('Total already borrowed (EUR)')).toHaveAttribute('readonly');
-    expect(screen.getByLabelText('End date (optional)')).toHaveValue('2024-02-05');
+    expect(screen.getByLabelText('End date (optional)')).toHaveValue('02/05/2024');
     await user.selectOptions(screen.getByLabelText('Liability type'), 'AUTO_LOAN');
     await user.click(screen.getByRole('button', { name: 'Review existing payments' }));
     const rows = within(await screen.findByRole('region', { name: 'Existing loan payments' }));
@@ -205,7 +206,7 @@ describe('Imported liability conversion', () => {
     await user.clear(screen.getByLabelText('Total already borrowed (EUR)'));
     await user.type(screen.getByLabelText('Total already borrowed (EUR)'), '1200');
     await user.selectOptions(screen.getByLabelText('Liability type'), 'MORTGAGE');
-    await user.selectOptions(screen.getByLabelText(/Link to.*Property/i), '3');
+    chooseOption(screen.getByLabelText(/Link to.*Property/i), 'Imported home');
     await user.type(screen.getByLabelText('First principal repayment'), '2025-07-15');
     await user.click(screen.getByRole('button', { name: 'Review existing payments' }));
     await user.click(await screen.findByRole('button', { name: 'Review conversion' }));
@@ -322,8 +323,10 @@ describe('Imported liability conversion', () => {
       screen.getByLabelText('Monthly payment, excluding insurance (optional) (EUR)')
     ).toHaveValue('1,136.66');
     expect(screen.getByLabelText('Insurance Rate (% Annual)')).toHaveValue('0.20');
-    await waitFor(() => expect(screen.getByLabelText(/Link to.*Property/i)).toHaveValue('3'));
-    expect(screen.getByLabelText('First principal repayment')).toHaveValue('2027-01-05');
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Link to.*Property/i)).toHaveTextContent('Example residence')
+    );
+    expect(screen.getByLabelText('First principal repayment')).toHaveValue('01/05/2027');
     await user.click(screen.getByRole('button', { name: 'Review existing payments' }));
     expect(await screen.findByText(/2 payments selected/)).toBeVisible();
     expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
@@ -474,9 +477,10 @@ it.each([
     /valid non-negative amount|at least 0/i,
   ],
   ['Insurance Rate (% Annual)', '101', /rate.*0.*100|at least 0|no greater than 100/i],
-  ['Loan start date', '2099-01-01', /start date.*today/i],
-  ['End date (optional)', '2023-12-31', /end date.*start date/i],
-  ['First principal repayment', '2023-12-31', /date between.*start.*maturity/i],
+  ['Loan start date', '', /choose a loan start date no later than today/i],
+  ['Loan start date', '2099-01-01', /choose a date on or before/i],
+  ['End date (optional)', '2023-12-31', /choose a date on or after 01\/01\/2024/i],
+  ['First principal repayment', '2023-12-31', /choose a date on or after 01\/01\/2024/i],
 ])('rejects invalid conversion terms: %s = %s', async (label, value, error) => {
   renderWithProviders(
     <ConvertLiabilityWizard initialAccountId={8} onClose={vi.fn()} onConverted={vi.fn()} />
@@ -504,9 +508,10 @@ it.each([
   );
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   const select = screen.getByRole('combobox', { name: /Link to.*Property/i });
-  expect(select).toHaveValue('');
+  expect(select).toHaveTextContent('No property linked');
+  fireEvent.click(select);
   expect(
-    within(select).queryByRole('option', { name: 'Example residence' })
+    within(screen.getByRole('listbox')).queryByRole('option', { name: 'Example residence' })
   ).not.toBeInTheDocument();
 });
 
@@ -520,7 +525,9 @@ it('requires an explicit property choice when the preset name is ambiguous', () 
     <ConvertLiabilityWizard initialAccountId={8} onClose={vi.fn()} onConverted={vi.fn()} />
   );
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(screen.getByRole('combobox', { name: /Link to.*Property/i })).toHaveValue('');
+  expect(screen.getByRole('combobox', { name: /Link to.*Property/i })).toHaveTextContent(
+    'No property linked'
+  );
 });
 
 it('shows property loading errors in the mortgage terms', () => {

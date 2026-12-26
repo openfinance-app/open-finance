@@ -1,7 +1,14 @@
+import { QueryError } from '@/components/ui/QueryError';
 import { useArchiveAction } from '@/components/ownership/use-archive-action';
 import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
 import { useState } from 'react';
-import { DetailFooter, DetailAction, detailFrameClass } from '@/components/ui/DetailPanel';
+import {
+  DetailFooter,
+  DetailAction,
+  detailFrameClass,
+  detailHeaderClass,
+  detailTitleClass,
+} from '@/components/ui/DetailPanel';
 import { LiabilityDeleteDialog } from '@/components/liabilities/LiabilityDeleteDialog';
 import { DetailTabs } from '@/components/ui/DetailTabs';
 import { MovementGroup, MovementItem } from '@/components/ui/MovementGroup';
@@ -30,9 +37,8 @@ import { AssetFinancingSection } from '@/components/assets/AssetFinancingSection
  */
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
-import { AlertCircle, ArrowLeftRight, Banknote, CreditCard } from 'lucide-react';
+import { ArrowLeftRight, Banknote, CreditCard } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
-import { Button } from '@/components/ui/Button';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { CurrencyAmount } from '@/components/ui/CurrencyAmount';
@@ -73,7 +79,8 @@ interface LiabilityDetailDialogProps {
  */
 function TotalCostHero({ liability }: { liability: Liability }) {
   const { t } = useTranslation('liabilities');
-  const { data: breakdown } = useLiabilityBreakdown(liability.id);
+  const breakdownQuery = useLiabilityBreakdown(liability.id);
+  const breakdown = breakdownQuery.error ? undefined : breakdownQuery.data;
 
   if (!breakdown) return null;
   if (breakdown.totalProjectedCost == null) return null;
@@ -342,8 +349,10 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
   const { groupProps, openGroup } = useMovementGroups<'payments' | 'drawdowns' | 'other'>(
     `liability:${liability.id}`
   );
-  const { data: breakdown } = useLiabilityBreakdown(liability.id);
-  const { data: transactions = [], isLoading, error } = useLiabilityTransactions(liability.id);
+  const breakdownQuery = useLiabilityBreakdown(liability.id);
+  const breakdown = breakdownQuery.error ? undefined : breakdownQuery.data;
+  const paymentsQuery = useLiabilityTransactions(liability.id);
+  const { data: transactions = [], isLoading, error } = paymentsQuery;
   const { data: tranches = [] } = useTranches(liability.id);
 
   const paymentTypes = ['REPAYMENT', 'INTEREST', 'INSURANCE', 'FEE'];
@@ -516,10 +525,11 @@ function LinkedPaymentsTab({ liability }: { liability: Liability }) {
           ))}
         </div>
       ) : error ? (
-        <div className="flex items-center gap-2 p-4 bg-error/10 border border-error/20 rounded-lg text-error text-sm">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" />
-          <span>{t('detail.paymentsError')}</span>
-        </div>
+        <QueryError
+          message={t('detail.paymentsError')}
+          onRetry={() => void paymentsQuery.refetch()}
+          retrying={paymentsQuery.isFetching}
+        />
       ) : transactions.length === 0 ? (
         <div className="text-center py-12">
           <CreditCard className="h-10 w-10 text-text-tertiary mx-auto mb-3" />
@@ -600,6 +610,7 @@ export function LiabilityDetailDialog({
     isLoading: isLoadingSchedule,
     error: scheduleError,
     refetch: retrySchedule,
+    isFetching: fetchingSchedule,
   } = useAmortizationSchedule(activeTab === 'schedule' && hasSchedule ? liability : null);
 
   // Interest-only phase note (Task 9): a DRAWN tranche flagged interest-only whose window is
@@ -626,8 +637,8 @@ export function LiabilityDetailDialog({
         closeLabel={tc('aria.closeModal')}
         className={cn(detailFrameClass, 'max-w-5xl')}
       >
-        <DialogHeader className="min-w-0 shrink-0 py-4 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-2">
-          <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">
+        <DialogHeader className={detailHeaderClass}>
+          <DialogTitle className={detailTitleClass}>
             {t('detail.title', { name: liability.name })}
           </DialogTitle>
         </DialogHeader>
@@ -696,15 +707,11 @@ export function LiabilityDetailDialog({
                 </div>
               )}
               {scheduleError && (
-                <div
-                  role="alert"
-                  className="space-y-2 p-3 rounded-lg border border-error/20 text-error text-sm"
-                >
-                  <p>{t('detail.scheduleError')}</p>
-                  <Button variant="secondary" size="sm" onClick={() => void retrySchedule()}>
-                    {t('detail.retry')}
-                  </Button>
-                </div>
+                <QueryError
+                  message={t('detail.scheduleError')}
+                  onRetry={() => void retrySchedule()}
+                  retrying={fetchingSchedule}
+                />
               )}
               {!scheduleError && amortizationSchedule && (
                 <>

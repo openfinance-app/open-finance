@@ -102,21 +102,21 @@ export default function CashFlowCalendar({
   return (
     <Card className={cn('flex h-full min-h-0 flex-col bg-surface shadow-sm border', className)}>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
           <CardTitle className="flex items-center gap-2 text-base font-semibold text-text-primary">
             <Calendar className="h-4 w-4 text-primary" />
             {t('calendar.title')}
           </CardTitle>
           <HelpTooltip text={t(`calendar.subtitles.${granularity}`)} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <select
             aria-label={t('calendar.groupBy')}
             value={granularity}
             onChange={event =>
               setView({ granularity: event.target.value as CashFlowGranularity, month })
             }
-            className="h-8 rounded-lg border border-border bg-surface px-2 text-sm text-text-primary focus-visible:outline-primary"
+            className="min-h-11 md:min-h-8 max-w-full rounded-lg border border-border bg-surface px-2 text-sm text-text-primary focus-visible:outline-primary"
           >
             {granularities.map(value => (
               <option key={value} value={value}>
@@ -124,7 +124,7 @@ export default function CashFlowCalendar({
               </option>
             ))}
           </select>
-          <div className="flex items-center gap-1">
+          <div className="flex max-w-full flex-wrap items-center gap-1 @max-[19rem]:grid @max-[19rem]:w-full @max-[19rem]:grid-cols-[auto_1fr_auto]">
             <Button
               variant="ghost"
               size="icon-sm"
@@ -139,6 +139,7 @@ export default function CashFlowCalendar({
               aria-live="polite"
               className={cn(
                 'text-center text-sm font-medium capitalize text-text-primary',
+                '@max-[19rem]:col-span-full @max-[19rem]:row-start-1',
                 granularity === 'DAY' ? 'min-w-28' : 'min-w-20'
               )}
             >
@@ -147,7 +148,7 @@ export default function CashFlowCalendar({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-text-secondary"
+              className="text-text-secondary @max-[19rem]:col-start-3"
               aria-label={t(`calendar.next.${granularity}`)}
               disabled={year >= (granularity === 'YEAR' ? 9990 : 9999)}
               onClick={() => navigatePeriod(1)}
@@ -158,7 +159,7 @@ export default function CashFlowCalendar({
               <Button
                 variant="ghost"
                 size="sm"
-                className="px-2 text-xs text-primary"
+                className="px-2 text-xs text-primary @max-[19rem]:col-start-2 @max-[19rem]:row-start-2"
                 onClick={() => setView({ granularity, month: null })}
               >
                 {t('calendar.today')}
@@ -168,7 +169,7 @@ export default function CashFlowCalendar({
         </div>
       </CardHeader>
       <CardContent className="@container flex min-h-0 flex-1 flex-col overflow-auto pt-2">
-        <div className="mb-2 flex flex-wrap items-center gap-3 text-[10px] text-text-secondary">
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-text-secondary">
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm bg-success/80" />
             {t('calendar.income')}

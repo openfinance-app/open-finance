@@ -50,9 +50,11 @@ describe('DisburseForm', () => {
     renderWithProviders(<DisburseForm liability={loan} onDone={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Route'), { target: { value: 'property' } });
     await waitFor(() =>
-      expect(screen.getByLabelText('Financed asset or property')).toHaveValue('10')
+      expect(screen.getByLabelText('Financed asset or property')).toHaveTextContent('Imported home')
     );
-    expect(screen.getAllByRole('option', { name: 'Imported home' })).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('Financed asset or property'));
+    expect(screen.getAllByRole('option', { name: /Imported home/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('option', { name: /Imported home/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm disbursement' }));
     await waitFor(() =>
       expect(state.save).toHaveBeenCalledWith({

@@ -1,3 +1,5 @@
+import { useDateFormatter } from '@/hooks/useDateFormatter';
+import { activateRecord } from '@/utils/activate-record';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { ExactDecimal, decimalValue } from '@/utils/exact-decimal';
@@ -73,6 +75,7 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
     secondaryExchangeRate,
   } = useSecondaryConversion(displayCurrency);
   const convert = convertExact ?? convertNumber;
+  const { date } = useDateFormatter();
   const { t } = useTranslation('budgets');
   const { t: tc } = useTranslation('common');
   const isOverBudget = new ExactDecimal(remaining).lt(0);
@@ -84,14 +87,18 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
   return (
     <Card
       className={cn(
-        'selection-item p-6 transition-colors duration-150 hover:bg-surface-elevated',
+        'selection-item record-card p-4 sm:p-6 transition-colors duration-150 hover:bg-surface-elevated',
         onViewDetail && 'cursor-pointer'
       )}
-      onClick={onViewDetail ? () => onViewDetail(budget.budgetId) : undefined}
+      onClick={
+        onViewDetail
+          ? event => activateRecord(event, () => onViewDetail(budget.budgetId))
+          : undefined
+      }
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
-        <div className="flex-1 min-w-0">
+        <div className="flex-[1_1_9rem] min-w-0">
           <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate">
             {onViewDetail ? (
               <RecordTitleButton
@@ -112,7 +119,8 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
             {t('card.budget')}
           </p>
           <p className="mt-1 text-xs text-text-secondary">
-            {budget.startDate} – {budget.endDate}
+            <time dateTime={budget.startDate}>{date(budget.startDate)}</time> –{' '}
+            <time dateTime={budget.endDate}>{date(budget.endDate)}</time>
           </p>
         </div>
 
@@ -140,7 +148,7 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
 
       {/* Budget Amount */}
       <div className="space-y-1 mb-4">
-        <div className="flex items-center justify-between">
+        <div className="record-value">
           <span className="text-sm text-text-secondary">{t('card.budgeted')}</span>
           <span className="text-sm font-medium font-mono text-text-primary">
             <ConvertedAmount
@@ -156,7 +164,7 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
             />
           </span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="record-value">
           <span className="text-sm text-text-secondary">{t('card.spent')}</span>
           <span className="text-sm font-medium font-mono text-text-primary">
             <ConvertedAmount
@@ -172,7 +180,7 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
             />
           </span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="record-value">
           <span className="text-sm text-text-secondary">{t('card.remaining')}</span>
           <span
             className={cn(
@@ -196,7 +204,7 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
       </div>
 
       {(budget.nativeCarryover ?? budget.carryover ?? 0) !== 0 && (
-        <p className="mb-3 flex items-center justify-between text-xs text-text-secondary">
+        <p className="mb-3 record-value text-xs text-text-secondary">
           <span>{t('card.includesCarry')}</span>
           <ConvertedAmount
             amount={
@@ -216,7 +224,7 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
       )}
       {/* Progress Bar */}
       <div className="mb-4">
-        <div className="flex items-center justify-between mb-2">
+        <div className="record-value mb-2">
           <span className="text-xs text-text-secondary">{t('card.progress')}</span>
           <span className="text-xs font-medium font-mono text-text-primary">
             {budget.percentageSpent == null
@@ -256,7 +264,7 @@ export function BudgetCard({ budget, onEdit, onDelete, onViewDetail }: BudgetCar
       </div>
 
       {/* Footer with Status and Days Remaining */}
-      <div className="flex items-center justify-between pt-4 border-t border-border">
+      <div className="flex flex-wrap gap-2 items-center justify-between pt-4 border-t border-border">
         <Badge variant={getStatusVariant(budget.status)} size="sm">
           {t(
             `card.status.${budget.status === 'ON_TRACK' ? 'onTrack' : budget.status.toLowerCase()}`

@@ -81,9 +81,24 @@ class LoggingAspectExecutionTest {
 
     @ParameterizedTest
     @ValueSource(
-            strings = {"masterPassword", "password", "apiKey", "encryptionKey", "sessionToken"})
-    @DisplayName("Sensitive parameter names protect opaque values without credential keywords")
-    void redactsOpaqueCredentialByParameterName(String parameterName) throws Throwable {
+            strings = {
+                "masterPassword",
+                "password",
+                "apiKey",
+                "encryptionKey",
+                "sessionToken",
+                "query",
+                "q",
+                "keyword",
+                "payeeName",
+                "categoryName",
+                "notes",
+                "amount",
+                "description",
+                "tags"
+            })
+    @DisplayName("Private argument names protect opaque values without credential keywords")
+    void redactsPrivateValueByParameterName(String parameterName) throws Throwable {
         when(signature.getParameterNames()).thenReturn(new String[] {"userId", parameterName});
         Object[] arguments = {42L, "Q8!a4j6Vz"};
         when(joinPoint.getArgs()).thenReturn(arguments);
@@ -101,14 +116,35 @@ class LoggingAspectExecutionTest {
     @Test
     @DisplayName("Non-sensitive parameters remain useful in debug diagnostics")
     void ordinaryNamedArgumentsRemainVisible() throws Throwable {
-        when(signature.getParameterNames()).thenReturn(new String[] {"categoryName", "userId"});
-        when(joinPoint.getArgs()).thenReturn(new Object[] {"groceries", 42L});
+        when(signature.getParameterNames()).thenReturn(new String[] {"sortDirection", "userId"});
+        when(joinPoint.getArgs()).thenReturn(new Object[] {"ascending", 42L});
 
         aspect.logControllerMethods(joinPoint);
 
         assertThat(appender.list)
                 .extracting(ILoggingEvent::getFormattedMessage)
-                .anySatisfy(message -> assertThat(message).contains("[groceries, 42]"));
+                .anySatisfy(message -> assertThat(message).contains("[ascending, 42]"));
+    }
+
+    @Test
+    void doesNotLogFailedSearchTermsOrEchoRejectedValues() throws Throwable {
+        when(signature.getParameterNames()).thenReturn(new String[] {"userId", "query"});
+        when(joinPoint.getArgs()).thenReturn(new Object[] {42L, "private search"});
+        IllegalArgumentException failure = new IllegalArgumentException("Invalid private search");
+        when(joinPoint.proceed()).thenThrow(failure);
+        assertThatThrownBy(() -> aspect.logServiceMethods(joinPoint)).isSameAs(failure);
+        assertThat(appender.list)
+                .allSatisfy(
+                        event -> {
+                            assertThat(event.getFormattedMessage())
+                                    .doesNotContain("private search");
+                            assertThat(event.getThrowableProxy()).isNull();
+                        });
+        assertThat(appender.list)
+                .anySatisfy(
+                        event ->
+                                assertThat(event.getFormattedMessage())
+                                        .contains("IllegalArgumentException"));
     }
 
     @Test

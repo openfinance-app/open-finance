@@ -15,7 +15,9 @@ import org.openfinance.dto.DisbursementRequest;
 import org.openfinance.dto.LiabilityBreakdownResponse;
 import org.openfinance.dto.LiabilityRequest;
 import org.openfinance.dto.LiabilityResponse;
+import org.openfinance.dto.LiabilitySearchCriteria;
 import org.openfinance.dto.LiabilityTrancheResponse;
+import org.openfinance.dto.PortfolioTotals;
 import org.openfinance.dto.RepaymentPreviewResponse;
 import org.openfinance.dto.TransactionResponse;
 import org.openfinance.entity.LiabilityType;
@@ -31,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -300,17 +303,9 @@ public class LiabilityController {
             @RequestParam(value = "searchRegex", required = false, defaultValue = "false")
                     boolean searchRegex,
             @RequestParam(value = "sort", defaultValue = "createdAt,desc") String sort,
-            @org.springframework.web.bind.annotation.ModelAttribute
-                    org.openfinance.dto.LiabilitySearchCriteria amountCriteria,
+            @ModelAttribute LiabilitySearchCriteria amountCriteria,
             Authentication authentication) {
 
-        log.info(
-                "Retrieving liabilities paged for user: page={}, size={}, type={}, search={}, sort={}",
-                page,
-                size,
-                type,
-                search,
-                sort);
         User user = (User) authentication.getPrincipal();
         // Parse sort parameter
         String[] sortParts = sort.split(",");
@@ -333,6 +328,18 @@ public class LiabilityController {
                 liabilitiesPage.getTotalElements());
 
         return ResponseEntity.ok(liabilitiesPage);
+    }
+
+    /** All matching records, independent of the visible page and sorting. */
+    @GetMapping("/totals")
+    public PortfolioTotals.Liabilities totals(
+            @RequestParam(required = false) LiabilityType type,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "false") boolean searchRegex,
+            @ModelAttribute LiabilitySearchCriteria criteria,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return liabilityService.totals(user.getId(), type, search, searchRegex, criteria);
     }
 
     /**
@@ -602,8 +609,6 @@ public class LiabilityController {
         BigDecimal totalInterest =
                 liabilityService.calculateTotalInterest(liabilityId, user.getId());
 
-        log.info("Total interest calculated: {}", totalInterest);
-
         return ResponseEntity.ok(
                 java.util.Collections.singletonMap("totalInterest", totalInterest));
     }
@@ -738,8 +743,6 @@ public class LiabilityController {
         Map<String, BigDecimal> totalsByCurrency =
                 liabilityService.calculateTotalLiabilities(user.getId());
 
-        log.info("Total liabilities calculated: {}", totalsByCurrency);
-
         return ResponseEntity.ok(totalsByCurrency);
     }
 
@@ -785,10 +788,7 @@ public class LiabilityController {
         User user = (User) authentication.getPrincipal();
         LiabilityResponse response = liabilityService.disburse(user.getId(), liabilityId, request);
 
-        log.info(
-                "Disbursement applied to liability {}: new balance={}",
-                liabilityId,
-                response.getCurrentBalance());
+        log.info("Applied disbursement to liability {}", liabilityId);
 
         return ResponseEntity.ok(response);
     }
@@ -838,12 +838,6 @@ public class LiabilityController {
             @RequestParam(required = false) @Size(min = 3, max = 10) String inputCurrency,
             Authentication authentication) {
 
-        log.info(
-                "Previewing repayment for liability {}: total={}, date={}, inputCurrency={}",
-                liabilityId,
-                total,
-                date,
-                inputCurrency);
         User user = (User) authentication.getPrincipal();
         RepaymentPreviewResponse preview =
                 liabilityService.getRepaymentPreview(

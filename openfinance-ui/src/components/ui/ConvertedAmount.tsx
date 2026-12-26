@@ -41,7 +41,12 @@ import type { NumberFormat } from '@/context/NumberFormatContext';
 import { PrivateAmount } from '@/components/ui/PrivateAmount';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/Tooltip';
-import { formatCurrency, formatExchangeRate, type MonetaryValue } from '@/utils/currency';
+import {
+  applyNumberFormat,
+  formatCurrency,
+  formatExchangeRate,
+  type MonetaryValue,
+} from '@/utils/currency';
 import { divide } from '@/utils/money';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { cn } from '@/lib/utils';
@@ -108,6 +113,8 @@ export interface ConvertedAmountProps {
   className?: string;
   /** Whether to display inline (default: false) */
   inline?: boolean;
+  /** Disable the separate tooltip target inside another control, such as a picker option. */
+  interactive?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -253,99 +260,51 @@ function buildPrimaryDisplay(
   decimals: number | null
 ): ReactNode {
   const opts = { compact, numberFormat, decimals };
-  const canShowBase = isConverted === true && convertedAmount != null && baseCurrency;
+  // Allow wrapping at thousands separators before breaking up the cents.
+  // <wbr> keeps the original formatted string intact for copying and speech.
+  const separator = applyNumberFormat(',', numberFormat);
+  const formatted = (value: MonetaryValue, code: string): ReactNode => {
+    const text = formatCurrency(value, code, opts);
+    if (!text.includes(separator)) return text;
+    return text
+      .split(separator)
+      .flatMap((group, i) => (i === 0 ? [group] : [separator, <wbr key={i} />, group]));
+  };
 
-  if (displayMode === 'base') {
-    return canShowBase ? (
-      <PrivateAmount inline={inline}>
-        {animate ? (
-          <AnimatedNumber
-            value={Number(convertedAmount!)}
-            format={v =>
-              formatCurrency(
-                v === Number(convertedAmount) ? convertedAmount! : v,
-                baseCurrency!,
-                opts
-              )
-            }
-          />
-        ) : (
-          formatCurrency(convertedAmount!, baseCurrency!, opts)
-        )}
-      </PrivateAmount>
-    ) : (
-      <PrivateAmount inline={inline}>
-        {animate ? (
-          <AnimatedNumber
-            value={Number(amount)}
-            format={v => formatCurrency(v === Number(amount) ? amount : v, currency, opts)}
-          />
-        ) : (
-          formatCurrency(amount, currency, opts)
-        )}
-      </PrivateAmount>
+  function primary(value: MonetaryValue, code: string): ReactNode {
+    if (!animate) return formatted(value, code);
+    const target = Number(value);
+    return (
+      <AnimatedNumber value={target} format={v => formatted(v === target ? value : v, code)} />
     );
   }
 
-  if (displayMode === 'native') {
-    return (
-      <PrivateAmount inline={inline}>
-        {animate ? (
-          <AnimatedNumber
-            value={Number(amount)}
-            format={v => formatCurrency(v === Number(amount) ? amount : v, currency, opts)}
-          />
-        ) : (
-          formatCurrency(amount, currency, opts)
-        )}
-      </PrivateAmount>
-    );
-  }
-
-  // 'both'
-  if (canShowBase && currency !== baseCurrency) {
-    return (
-      <span className="inline-flex max-w-full flex-wrap items-baseline gap-1">
-        <PrivateAmount inline className="whitespace-nowrap">
-          {animate ? (
-            <AnimatedNumber
-              value={Number(convertedAmount!)}
-              format={v =>
-                formatCurrency(
-                  v === Number(convertedAmount) ? convertedAmount! : v,
-                  baseCurrency!,
-                  opts
-                )
-              }
-            />
-          ) : (
-            formatCurrency(convertedAmount!, baseCurrency!, opts)
-          )}
-        </PrivateAmount>
-        <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-          <span className="text-muted-foreground mx-0.5" aria-hidden="true">
-            ·
-          </span>
-          <PrivateAmount inline className="text-muted-foreground text-sm">
-            {formatCurrency(amount, currency, opts)}
+  if (displayMode !== 'native' && isConverted && convertedAmount != null && baseCurrency) {
+    if (displayMode === 'base') {
+      return (
+        <PrivateAmount inline={inline}>{primary(convertedAmount, baseCurrency)}</PrivateAmount>
+      );
+    }
+    if (currency !== baseCurrency) {
+      return (
+        <span className="inline-flex max-w-full flex-wrap items-baseline gap-1">
+          <PrivateAmount inline className="max-w-full">
+            {primary(convertedAmount, baseCurrency)}
           </PrivateAmount>
+          <span className="inline-flex max-w-full items-baseline gap-1">
+            <span className="text-muted-foreground mx-0.5" aria-hidden="true">
+              ·
+            </span>
+            <PrivateAmount inline className="min-w-0 text-muted-foreground text-sm">
+              {formatted(amount, currency)}
+            </PrivateAmount>
+          </span>
         </span>
-      </span>
-    );
+      );
+    }
   }
 
-  return (
-    <PrivateAmount inline={inline}>
-      {animate ? (
-        <AnimatedNumber
-          value={Number(amount)}
-          format={v => formatCurrency(v === Number(amount) ? amount : v, currency, opts)}
-        />
-      ) : (
-        formatCurrency(amount, currency, opts)
-      )}
-    </PrivateAmount>
-  );
+  return <PrivateAmount inline={inline}>{primary(amount, currency)}</PrivateAmount>;
 }
 
 // ---------------------------------------------------------------------------
@@ -422,6 +381,7 @@ function AmountDisplay({
   className,
   inline = false,
   showComparisons = false,
+  interactive = true,
 }: ConvertedAmountProps) {
   const { displayMode, secondaryCurrency: ctxSecondaryCurrency } = useCurrencyDisplay();
   const { isAmountsVisible } = useVisibility();
@@ -499,13 +459,16 @@ function AmountDisplay({
   );
 
   // The tooltip is rendered in a portal outside the masked amount.
-  const hasTooltip = isAmountsVisible && tooltipLines.length > 0 && !showComparisons;
+  const hasTooltip = interactive && isAmountsVisible && tooltipLines.length > 0 && !showComparisons;
   if (!hasTooltip && open) setOpen(false);
 
   const content = (
     <span
       data-testid="converted-amount"
-      className={cn('inline-block', className)}
+      className={cn(
+        'number-display inline-block min-w-0 max-w-full [overflow-wrap:anywhere]',
+        className
+      )}
       tabIndex={hasTooltip ? 0 : undefined}
       aria-describedby={hasTooltip ? tooltipId : undefined}
       onPointerDown={event => {

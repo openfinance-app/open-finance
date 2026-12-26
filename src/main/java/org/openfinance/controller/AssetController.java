@@ -14,6 +14,7 @@ import org.openfinance.dto.AssetSearchCriteria;
 import org.openfinance.dto.AssetSummaryResponse;
 import org.openfinance.dto.AssetValuationHistory;
 import org.openfinance.dto.AssetValuationRequest;
+import org.openfinance.dto.PortfolioTotals;
 import org.openfinance.entity.AssetType;
 import org.openfinance.entity.User;
 import org.openfinance.service.AssetService;
@@ -27,6 +28,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -185,16 +187,9 @@ public class AssetController {
     public ResponseEntity<AssetResponse> createAsset(
             @Valid @RequestBody AssetRequest request, Authentication authentication) {
 
-        log.info(
-                "Creating asset for user: type={}, symbol={}",
-                request.getType(),
-                request.getSymbol());
         User user = (User) authentication.getPrincipal();
         AssetResponse response = assetService.createAsset(user.getId(), request);
-        log.info(
-                "Asset created successfully: id={}, symbol={}",
-                response.getId(),
-                response.getSymbol());
+        log.info("Created asset {}", response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -358,13 +353,6 @@ public class AssetController {
                     Pageable pageable,
             Authentication authentication) {
 
-        log.info(
-                "Searching assets for user: keyword={}, type={}, accountId={}, page={}, size={}",
-                keyword,
-                type,
-                accountId,
-                pageable.getPageNumber(),
-                pageable.getPageSize());
         User user = (User) authentication.getPrincipal();
         // Build search criteria
         AssetSearchCriteria criteria =
@@ -396,6 +384,14 @@ public class AssetController {
                 results.getTotalElements());
 
         return ResponseEntity.ok(results);
+    }
+
+    /** All matching records, independent of the visible page and sorting. */
+    @GetMapping("/totals")
+    public PortfolioTotals.Assets totals(
+            @ModelAttribute AssetSearchCriteria criteria, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return assetService.totals(user.getId(), criteria);
     }
 
     /**
@@ -432,8 +428,6 @@ public class AssetController {
         log.info("Retrieving asset: id={}", assetId);
         User user = (User) authentication.getPrincipal();
         AssetResponse response = assetService.getAssetById(assetId, user.getId());
-
-        log.info("Asset retrieved successfully: id={}, symbol={}", assetId, response.getSymbol());
 
         return ResponseEntity.ok(response);
     }
@@ -484,7 +478,7 @@ public class AssetController {
         User user = (User) authentication.getPrincipal();
         AssetResponse response = assetService.updateAsset(assetId, user.getId(), request);
 
-        log.info("Asset updated successfully: id={}, symbol={}", assetId, response.getSymbol());
+        log.info("Updated asset {}", assetId);
 
         return ResponseEntity.ok(response);
     }

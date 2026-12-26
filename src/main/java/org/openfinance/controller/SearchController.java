@@ -165,14 +165,7 @@ public class SearchController {
         // Extract user ID from authenticated principal
         Long userId = ControllerUtil.extractUserId(authentication);
 
-        log.info(
-                "Global search request from user {} with query: '{}' and limit: {}",
-                userId,
-                query,
-                limit);
-
         try {
-            // Decode encryption key
             // Perform search
             GlobalSearchResponse response = searchService.globalSearch(userId, query, limit, regex);
 
@@ -185,7 +178,7 @@ public class SearchController {
             return ResponseEntity.ok(response);
 
         } catch (IllegalArgumentException e) {
-            log.warn("Invalid search request from user {}: {}", userId, e.getMessage());
+            log.warn("Invalid search request from user {}", userId);
             throw e;
         } catch (Exception e) {
             log.error("Error performing global search for user {}", userId, e);
@@ -277,14 +270,7 @@ public class SearchController {
         // Extract user ID from authenticated principal
         Long userId = ControllerUtil.extractUserId(authentication);
 
-        log.info(
-                "Advanced search request from user {} with query: '{}' and {} filters",
-                userId,
-                request.getQuery(),
-                request.hasAdvancedFilters() ? "advanced" : "no");
-
         try {
-            // Decode encryption key
             // Perform advanced search
             GlobalSearchResponse response = searchService.advancedSearch(userId, request);
 
@@ -297,7 +283,7 @@ public class SearchController {
             return ResponseEntity.ok(response);
 
         } catch (IllegalArgumentException e) {
-            log.warn("Invalid advanced search request from user {}: {}", userId, e.getMessage());
+            log.warn("Invalid advanced search request from user {}", userId);
             throw e;
         } catch (Exception e) {
             log.error("Error performing advanced search for user {}", userId, e);

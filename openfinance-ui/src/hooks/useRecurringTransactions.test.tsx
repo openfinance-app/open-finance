@@ -5,6 +5,7 @@ import React from 'react';
 import {
   useRecurringTransactions,
   useRecurringTransactionsPaged,
+  useRecurringTransactionCounts,
   useActiveRecurringTransactions,
   useDueRecurringTransactions,
   useRecurringTransaction,
@@ -125,6 +126,23 @@ describe('useRecurringTransactions hooks', () => {
   });
 
   // ── useRecurringTransactionsPaged ─────────────────────────────────────────────────
+  it('requests filtered counts without pagination even when the page changes', async () => {
+    const counts = { active: 0, paused: 15, ended: 1, due: 0 };
+    mockedApiClient.get.mockResolvedValue({ data: counts });
+    const { result, rerender } = renderHook(
+      (page: number) =>
+        useRecurringTransactionCounts({ isActive: false, page, search: 'rent', searchRegex: true }),
+      { wrapper, initialProps: 1 }
+    );
+    await waitFor(() => expect(result.current.data).toEqual(counts));
+    rerender(2);
+    expect(mockedApiClient.get).toHaveBeenCalledTimes(1);
+    expect(mockedApiClient.get).toHaveBeenCalledWith(
+      '/recurring-transactions/counts?isActive=false&search=rent&searchRegex=true',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+  });
+
   describe('useRecurringTransactionsPaged', () => {
     it('should fetch paged recurring transactions', async () => {
       const pagedResponse = {

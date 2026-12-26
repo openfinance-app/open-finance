@@ -36,7 +36,7 @@ describe('isStalePrice', () => {
 
 describe('getTimestampColor', () => {
   it('returns yellow for stale prices', () => {
-    expect(getTimestampColor(null)).toBe('text-yellow-500');
+    expect(getTimestampColor(null)).toBe('text-warning');
   });
 
   it('returns muted for fresh prices', () => {

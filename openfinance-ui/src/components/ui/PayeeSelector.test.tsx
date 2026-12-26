@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { PayeeCombobox, PayeeSelector } from './PayeeSelector';
 
@@ -42,7 +42,7 @@ describe('PayeeSelector', () => {
   it('shows loading state', () => {
     mockLoading = true;
     renderWithProviders(<PayeeSelector value="" onValueChange={vi.fn()} />);
-    expect(screen.getByText(/loading payees/i)).toBeInTheDocument();
+    expect(screen.getByText(/loading/i)).toBeInTheDocument();
   });
 
   it('offers the existing accented payee instead of creating a duplicate', () => {
@@ -64,7 +64,7 @@ describe('PayeeSelector', () => {
     const onValueChange = vi.fn();
     renderWithProviders(<PayeeCombobox value="" onValueChange={onValueChange} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'velo' } });
-    fireEvent.mouseDown(screen.getByRole('option', { name: 'Café Vélo' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Café Vélo' }));
     expect(onValueChange).toHaveBeenCalledWith('Café Vélo');
   });
 

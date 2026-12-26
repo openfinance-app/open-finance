@@ -15,11 +15,15 @@ vi.mock('@/services/apiClient', () => ({ default: { put: vi.fn(), get: vi.fn() }
 
 // Mock heavy children
 vi.mock('./Sidebar', () => ({ Sidebar: () => <nav data-testid="sidebar">Sidebar</nav> }));
-vi.mock('./TopBar', () => ({ TopBar: () => <header data-testid="topbar">TopBar</header> }));
+vi.mock('./TopBar', () => ({
+  TopBar: ({ children }: { children: React.ReactNode }) => (
+    <header data-testid="topbar">TopBar{children}</header>
+  ),
+}));
 vi.mock('@/components/ai/FloatingAIChat', () => ({
   FloatingAIChat: () => <div data-testid="floating-chat" />,
 }));
-vi.mock('@/hooks/useBreakpoint', () => ({ useIsMobile: () => false }));
+vi.mock('@/hooks/useBreakpoint', () => ({ useBreakpointValue: () => false }));
 vi.mock('@/hooks/useKeyboardShortcuts', () => ({ useKeyboardShortcuts: vi.fn() }));
 
 let mockSettings: Partial<UserSettings> | null = null;
@@ -68,9 +72,9 @@ describe('AppLayout', () => {
     expect(screen.getByText('Hello World')).toBeInTheDocument();
   });
 
-  it('renders floating AI chat', async () => {
+  it('keeps the assistant in the header, clear of the scrolling content', async () => {
     renderLayout();
-    expect(await screen.findByTestId('floating-chat')).toBeInTheDocument();
+    expect(await screen.findByRole('banner')).toContainElement(screen.getByTestId('floating-chat'));
   });
 
   it('syncs locale from user settings on mount', async () => {

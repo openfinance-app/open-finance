@@ -4,6 +4,9 @@
  *
  * Pie chart showing asset allocation by type with percentages
  */
+import { ChartPie } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useVisibility } from '@/context/VisibilityContext';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import type { AssetAllocation } from '@/utils/portfolio';
 import { formatPercentage } from '@/utils/portfolio';
@@ -24,23 +27,6 @@ const getColor = (type: string, index: number): string => {
 };
 
 /**
- * Get display name for asset type
- */
-const getAssetTypeLabel = (type: string): string => {
-  const labels: Record<string, string> = {
-    STOCK: 'Stock',
-    ETF: 'ETF',
-    CRYPTO: 'Cryptocurrency',
-    BOND: 'Bond',
-    MUTUAL_FUND: 'Mutual Fund',
-    REAL_ESTATE: 'Real Estate',
-    COMMODITY: 'Commodity',
-    OTHER: 'Other',
-  };
-  return labels[type] || type;
-};
-
-/**
  * Custom tooltip for the pie chart
  */
 interface CustomTooltipProps {
@@ -54,16 +40,23 @@ interface CustomTooltipProps {
 }
 
 function CustomTooltip({ active, payload, formatFn }: CustomTooltipProps) {
+  const { t } = useTranslation('assets');
   if (active && payload && payload.length > 0) {
     const data = payload[0].payload;
     return (
       <div className="bg-surface border border-border rounded-lg p-3 shadow-lg">
-        <p className="text-sm font-medium text-foreground mb-1">{getAssetTypeLabel(data.type)}</p>
-        <p className="text-sm text-muted-foreground">Value: {formatFn(data.value)}</p>
-        <p className="text-sm text-muted-foreground">
-          Percentage: {formatPercentage(data.percentage, false)}
+        <p className="text-sm font-medium text-foreground mb-1">
+          {t(`types.${data.type}`, { defaultValue: data.type })}
         </p>
-        <p className="text-sm text-muted-foreground">Assets: {data.count}</p>
+        <p className="text-sm text-muted-foreground">
+          {t('allocationValue', { value: formatFn(data.value) })}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {t('allocationShare', { value: formatPercentage(data.percentage, false) })}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {t('allocationAssets', { value: data.count })}
+        </p>
       </div>
     );
   }
@@ -110,6 +103,7 @@ interface LegendProps {
 }
 
 function CustomLegend({ payload }: LegendProps) {
+  const { t } = useTranslation('assets');
   if (!payload) return null;
 
   return (
@@ -118,7 +112,7 @@ function CustomLegend({ payload }: LegendProps) {
         <div key={`legend-${index}`} className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }} />
           <span className="text-xs text-muted-foreground">
-            {getAssetTypeLabel(entry.payload.type)}
+            {t(`types.${entry.payload.type}`, { defaultValue: entry.payload.type })}
           </span>
         </div>
       ))}
@@ -128,22 +122,27 @@ function CustomLegend({ payload }: LegendProps) {
 
 export function AssetAllocationChart({ data }: AssetAllocationChartProps) {
   const { format } = useFormatCurrency();
+  const { t } = useTranslation('assets');
+  const { isAmountsVisible } = useVisibility();
   // Empty state
   if (!data || data.length === 0) {
     return (
       <div className="flex items-center justify-center h-[300px] text-muted-foreground">
         <div className="text-center">
-          <PieChart className="h-12 w-12 mx-auto mb-2 text-muted-foreground/30" />
-          <p className="text-sm">No allocation data available</p>
+          <ChartPie
+            aria-hidden="true"
+            className="h-12 w-12 mx-auto mb-2 text-muted-foreground/30"
+          />
+          <p className="text-sm">{t('noAllocation')}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full h-[400px]">
+    <div className="w-full h-[400px]" aria-hidden={!isAmountsVisible}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        <PieChart>
+        <PieChart accessibilityLayer={isAmountsVisible}>
           <Pie
             data={data}
             cx="50%"
@@ -166,7 +165,7 @@ export function AssetAllocationChart({ data }: AssetAllocationChartProps) {
               />
             ))}
           </Pie>
-          <Tooltip content={<CustomTooltip formatFn={format} />} />
+          {isAmountsVisible && <Tooltip content={<CustomTooltip formatFn={format} />} />}
           <Legend content={<CustomLegend />} />
         </PieChart>
       </ResponsiveContainer>

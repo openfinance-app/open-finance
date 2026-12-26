@@ -101,7 +101,7 @@ vi.mock('@/hooks/useCategories', () => ({
 }));
 
 vi.mock('@/hooks/useTransactionTags', () => ({
-  usePopularTags: () => ({ data: ['food', 'travel'] }),
+  useTagSuggestions: () => ['food', 'travel'],
 }));
 
 // ---------------------------------------------------------------------------

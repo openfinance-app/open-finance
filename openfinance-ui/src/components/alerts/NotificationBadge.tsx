@@ -106,13 +106,13 @@ export function NotificationBadge() {
         size="icon"
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
-        className="relative"
+        className="relative max-md:size-[44px]"
         aria-label={t('notifications.unread', { count: totalCount })}
         aria-expanded={isOpen}
       >
-        <Bell className="w-5 h-5 text-text-secondary" />
+        <Bell className="size-[20px] text-text-secondary" />
         {totalCount > 0 && (
-          <span className="absolute top-1 right-1 flex items-center justify-center w-5 h-5 text-xs font-bold text-primary-foreground bg-error rounded-full">
+          <span className="absolute top-[2px] right-0 flex items-center justify-center size-[20px] text-[11px] font-bold text-white bg-error-surface rounded-full">
             {displayCount}
           </span>
         )}
@@ -196,10 +196,10 @@ const NotificationDropdown = forwardRef<HTMLDivElement, NotificationDropdownProp
         ref={ref}
         role="region"
         aria-label={t('notifications.title')}
-        className="fixed left-4 right-4 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto mt-2 sm:w-96 bg-surface rounded-lg shadow-xl border border-border overflow-hidden z-50 animate-fade-in"
+        className="fixed left-[12px] right-[12px] top-topbar sm:absolute sm:left-auto sm:right-0 sm:top-auto mt-2 sm:w-96 sm:max-w-[min(70vw,calc(100vw-160px))] flex max-h-(--menu-height) flex-col bg-surface rounded-lg shadow-xl border border-border overflow-hidden z-50 animate-fade-in"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 pl-4 pr-2 py-1.5 border-b border-border">
+        <div className="flex shrink-0 items-center justify-between gap-2 pl-4 pr-2 py-1.5 border-b border-border">
           <h3 className="text-sm font-semibold text-text-primary">{t('notifications.title')}</h3>
           <div className="flex items-center gap-1">
             {!isLoading && hasNotifications && (
@@ -235,7 +235,7 @@ const NotificationDropdown = forwardRef<HTMLDivElement, NotificationDropdownProp
         )}
 
         {/* Notification List */}
-        <div className="max-h-96 overflow-y-auto">
+        <div className="min-h-0 max-h-96 overflow-y-auto overscroll-contain">
           {isLoading ? (
             <div className="px-4 py-8 text-center text-text-secondary">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />

@@ -16,6 +16,9 @@ vi.mock('@/hooks/useCategories', () => ({
     data: [
       { id: 10, name: 'Food' },
       { id: 11, name: 'Transport' },
+      { id: 12, name: 'Rail', parentId: 11 },
+      { id: 13, name: 'Business travel' },
+      { id: 14, name: 'Rail', parentId: 13 },
     ],
     isLoading: false,
   }),
@@ -25,6 +28,8 @@ vi.mock('@/hooks/useTransactionTags', () => ({
     data: [
       { tag: 'groceries', count: 5 },
       { tag: 'fuel', count: 3 },
+      ...Array.from({ length: 30 }, (_, i) => ({ tag: `tag-${i}`, count: 1 })),
+      { tag: 'Existing', count: 1 },
     ],
     isLoading: false,
   }),
@@ -238,9 +243,10 @@ describe('AdvancedFilterPanel', () => {
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ dateTo: '2024-12-31' }));
   });
 
-  it('shows account filter badges', () => {
+  it('shows account filter options', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
     fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Accounts' }));
     expect(screen.getByText('Checking')).toBeInTheDocument();
     expect(screen.getByText('Savings')).toBeInTheDocument();
   });
@@ -251,13 +257,15 @@ describe('AdvancedFilterPanel', () => {
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
     fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Accounts' }));
     fireEvent.click(screen.getByText('Checking'));
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ accountIds: [1] }));
   });
 
-  it('shows category filter badges', () => {
+  it('shows category filter options', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
     fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Categories' }));
     expect(screen.getByText('Food')).toBeInTheDocument();
     expect(screen.getByText('Transport')).toBeInTheDocument();
   });
@@ -268,13 +276,15 @@ describe('AdvancedFilterPanel', () => {
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
     fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Categories' }));
     fireEvent.click(screen.getByText('Food'));
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ categoryIds: [10] }));
   });
 
-  it('shows tag filter badges', () => {
+  it('shows tag filter options', () => {
     renderWithProviders(<AdvancedFilterPanel {...defaultProps} />);
     fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Tags' }));
     expect(screen.getByText(/groceries/)).toBeInTheDocument();
     expect(screen.getByText(/fuel/)).toBeInTheDocument();
   });
@@ -285,6 +295,7 @@ describe('AdvancedFilterPanel', () => {
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
     fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Tags' }));
     fireEvent.click(screen.getByText(/groceries/));
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ tags: ['groceries'] }));
   });
@@ -372,4 +383,49 @@ describe('AdvancedFilterPanel', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(description);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
+});
+
+it('keeps the selected IDs and displays both paths when two categories share a name', async () => {
+  const user = userEvent.setup();
+  const onFiltersChange = vi.fn();
+  const { rerender } = renderWithProviders(
+    <AdvancedFilterPanel
+      filters={{ query: 'rail', categoryIds: [12] }}
+      onApply={vi.fn()}
+      onFiltersChange={onFiltersChange}
+    />
+  );
+  await user.click(screen.getByRole('button', { name: /advanced filters/i }));
+  await user.click(screen.getByRole('combobox', { name: 'Categories' }));
+  await user.keyboard('rail');
+  expect(screen.getByRole('option', { name: 'Transport / Rail', selected: true })).toBeVisible();
+  await user.click(screen.getByRole('option', { name: 'Business travel / Rail' }));
+  expect(onFiltersChange).toHaveBeenLastCalledWith({ query: 'rail', categoryIds: [12, 14] });
+  rerender(
+    <AdvancedFilterPanel
+      filters={{ query: 'rail', categoryIds: [12, 14] }}
+      onApply={vi.fn()}
+      onFiltersChange={onFiltersChange}
+    />
+  );
+  await user.keyboard('{Escape}');
+  await user.click(screen.getByRole('button', { name: 'Remove filter: Business travel / Rail' }));
+  expect(onFiltersChange).toHaveBeenLastCalledWith({ query: 'rail', categoryIds: [12] });
+});
+
+it('searches beyond the first twenty tags and keeps earlier choices', async () => {
+  const user = userEvent.setup();
+  const onFiltersChange = vi.fn();
+  renderWithProviders(
+    <AdvancedFilterPanel
+      filters={{ query: '', tags: ['fuel'] }}
+      onApply={vi.fn()}
+      onFiltersChange={onFiltersChange}
+    />
+  );
+  await user.click(screen.getByRole('button', { name: /advanced filters/i }));
+  await user.click(screen.getByRole('combobox', { name: 'Tags' }));
+  await user.keyboard('existing{Enter}');
+  expect(onFiltersChange).toHaveBeenLastCalledWith({ query: '', tags: ['fuel', 'Existing'] });
+  expect(screen.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
 });

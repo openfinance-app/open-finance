@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -46,7 +47,7 @@ beforeEach(() => {
 
 async function openLink(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'Link a loan' }));
-  await userEvent.selectOptions(screen.getByLabelText('Loan'), '9');
+  chooseOption(screen.getByLabelText('Loan'), /Shared loan/);
   await screen.findByRole('button', { name: 'Remove link to Car' });
 }
 
@@ -75,7 +76,7 @@ describe('Loan relationships', () => {
     fireEvent.change(screen.getAllByLabelText('Share of loan (%)')[1], { target: { value: '90' } });
     expect(screen.getByRole('button', { name: 'Save links' })).toBeDisabled();
     fireEvent.change(screen.getAllByLabelText('Share of loan (%)')[1], { target: { value: '60' } });
-    await userEvent.selectOptions(screen.getAllByLabelText('Asset / property')[1], '2');
+    chooseOption(screen.getAllByLabelText('Asset / property')[1], /Other asset/);
     expect(screen.getByText(/This item already has this relationship/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save links' })).toBeDisabled();
     expect(save).not.toHaveBeenCalled();

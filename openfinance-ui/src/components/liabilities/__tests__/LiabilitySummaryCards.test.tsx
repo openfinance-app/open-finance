@@ -5,9 +5,9 @@
 import { screen, within } from '@testing-library/react';
 import { vi, describe, it, expect } from 'vitest';
 import React from 'react';
-import { renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { LiabilitySummaryCards } from '../LiabilitySummaryCards';
-import type { Liability } from '@/types/liability';
+import type { LiabilityTotals } from '@/types/portfolio-totals';
 
 // Mock formatCurrency to return predictable strings with proper formatting
 vi.mock('@/utils/format', async importOriginal => ({
@@ -42,52 +42,38 @@ vi.mock('@/context/AuthContext', async importOriginal => {
 });
 
 // Test fixtures
-const mockLiabilities: Liability[] = [
-  {
-    id: 1,
-    name: 'Home Mortgage',
-    type: 'MORTGAGE' as const,
-    principal: 300000,
-    currentBalance: 280000,
-    interestRate: 3.5,
-    startDate: '2020-01-01',
-    endDate: '2050-01-01',
-    minimumPayment: 1500,
-    currency: 'USD',
-    insurancePercentage: 0.5,
-    additionalFees: 600,
-    monthlyInsuranceCost: 125,
-    totalInsuranceCost: 45000,
-    totalCost: 520000,
-    principalPaid: 20000,
-    interestPaid: 35000,
-    createdAt: '2020-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-  },
-  {
-    id: 2,
-    name: 'Car Loan',
-    type: 'AUTO_LOAN' as const,
-    principal: 25000,
-    currentBalance: 15000,
-    interestRate: 5.0,
-    startDate: '2022-01-01',
-    endDate: '2027-01-01',
-    minimumPayment: 450,
-    currency: 'USD',
-    createdAt: '2022-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-  },
-];
+const mockTotals: LiabilityTotals = {
+  count: 2,
+  currency: 'USD',
+  totalBalance: 295000,
+  totalPrincipal: 325000,
+  totalMinimumPayment: 1950,
+  missingPayments: 0,
+  weightedAverageRate: 3.57627,
+  interestBearingCount: 2,
+  excludedCurrencies: [],
+};
+const mortgage: LiabilityTotals = {
+  ...mockTotals,
+  count: 1,
+  totalBalance: 280000,
+  totalPrincipal: 300000,
+  totalMinimumPayment: 1500,
+  weightedAverageRate: 3.5,
+  interestBearingCount: 1,
+};
+const empty: LiabilityTotals = {
+  count: 0,
+  currency: 'USD',
+  totalBalance: 0,
+  totalPrincipal: 0,
+  totalMinimumPayment: 0,
+  missingPayments: 0,
+  weightedAverageRate: null,
+  interestBearingCount: 0,
+  excludedCurrencies: [],
+};
 
-const mockLiabilitiesEUR: Liability[] = [
-  {
-    ...mockLiabilities[0],
-    currency: 'EUR',
-  },
-];
-
-// Wrapper component for testing with visibility context
 function TestWrapper({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
@@ -103,17 +89,13 @@ import { useVisibility } from '@/context/VisibilityContext';
 describe('LiabilitySummaryCards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthentication();
     (useVisibility as any).mockReturnValue({ isAmountsVisible: true });
   });
 
-  it('uses effective payments and excludes settled debt', () => {
+  it('displays the effective payment returned for unsettled debt', () => {
     renderWithProviders(
-      <LiabilitySummaryCards
-        liabilities={[
-          { ...mockLiabilities[0], currentBalance: 0 },
-          { ...mockLiabilities[1], minimumPayment: undefined, effectiveMonthlyPayment: 1000 },
-        ]}
-      />
+      <LiabilitySummaryCards totals={{ ...mockTotals, totalMinimumPayment: 1000 }} />
     );
     const card = screen.getByText('Monthly Payments').parentElement!;
     expect(within(card).getByText('$1,000.00')).toBeInTheDocument();
@@ -121,11 +103,7 @@ describe('LiabilitySummaryCards', () => {
 
   it('labels unknown payments as incomplete', () => {
     renderWithProviders(
-      <LiabilitySummaryCards
-        liabilities={[
-          { ...mockLiabilities[0], minimumPayment: undefined, effectiveMonthlyPayment: null },
-        ]}
-      />
+      <LiabilitySummaryCards totals={{ ...mortgage, missingPayments: 1, totalMinimumPayment: 0 }} />
     );
     const card = screen.getByText('Monthly Payments').parentElement!;
     expect(within(card).getByText('Incomplete')).toBeInTheDocument();
@@ -136,7 +114,7 @@ describe('LiabilitySummaryCards', () => {
     it('should wrap currency displays with PrivateAmount component', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilities} />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 
@@ -163,7 +141,7 @@ describe('LiabilitySummaryCards', () => {
 
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilities} />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 
@@ -183,7 +161,7 @@ describe('LiabilitySummaryCards', () => {
 
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilities} />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 
@@ -204,7 +182,7 @@ describe('LiabilitySummaryCards', () => {
     it('should render all four summary cards', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilities} />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 
@@ -217,7 +195,7 @@ describe('LiabilitySummaryCards', () => {
     it('should display correct totals for multiple liabilities', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilities} />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 
@@ -234,7 +212,7 @@ describe('LiabilitySummaryCards', () => {
     it('should display liability count', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilities} />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 
@@ -242,14 +220,11 @@ describe('LiabilitySummaryCards', () => {
     });
 
     it('should handle different currencies and show currency count', () => {
-      const mixedCurrencyLiabilities = [
-        ...mockLiabilities,
-        { ...mockLiabilities[0], id: 3, currency: 'EUR' },
-      ];
-
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mixedCurrencyLiabilities} />
+          <LiabilitySummaryCards
+            totals={{ ...mockTotals, count: 3, excludedCurrencies: ['EUR'] }}
+          />
         </TestWrapper>
       );
 
@@ -263,15 +238,12 @@ describe('LiabilitySummaryCards', () => {
       (useVisibility as any).mockReturnValue({ isAmountsVisible: true });
     });
 
-    it('should show filtered totals when filteredLiabilities is provided and different', () => {
-      const filteredLiabilities = [mockLiabilities[0]]; // Only first liability
+    it('should show filtered totals alongside the portfolio', () => {
+      const filteredTotals = mortgage;
 
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards
-            liabilities={mockLiabilities}
-            filteredLiabilities={filteredLiabilities}
-          />
+          <LiabilitySummaryCards totals={mockTotals} filteredTotals={filteredTotals} />
         </TestWrapper>
       );
 
@@ -283,28 +255,30 @@ describe('LiabilitySummaryCards', () => {
       expect(screen.getByText('(1 shown)')).toBeInTheDocument();
     });
 
-    it('should not show filtered totals when filteredLiabilities equals all liabilities', () => {
+    it('should hide comparison amounts when filters are inactive', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards
-            liabilities={mockLiabilities}
-            filteredLiabilities={mockLiabilities}
-          />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 
       expect(screen.queryByText(/Filtered:/)).not.toBeInTheDocument();
     });
 
-    it('should calculate correct weighted average for filtered liabilities', () => {
-      const filteredLiabilities = [mockLiabilities[1]]; // Only car loan with 5.0% interest
+    it('should show the weighted average for filtered liabilities', () => {
+      const filteredTotals = {
+        ...mockTotals,
+        count: 1,
+        interestBearingCount: 1,
+        weightedAverageRate: 5,
+        totalBalance: 15000,
+        totalPrincipal: 25000,
+        totalMinimumPayment: 450,
+      };
 
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards
-            liabilities={mockLiabilities}
-            filteredLiabilities={filteredLiabilities}
-          />
+          <LiabilitySummaryCards totals={mockTotals} filteredTotals={filteredTotals} />
         </TestWrapper>
       );
 
@@ -317,10 +291,10 @@ describe('LiabilitySummaryCards', () => {
       (useVisibility as any).mockReturnValue({ isAmountsVisible: true });
     });
 
-    it('should handle empty liabilities array', () => {
+    it('should show an empty summary', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={[]} />
+          <LiabilitySummaryCards totals={empty} />
         </TestWrapper>
       );
 
@@ -330,11 +304,11 @@ describe('LiabilitySummaryCards', () => {
     });
 
     it('should handle liabilities with zero interest rates', () => {
-      const noInterestLiabilities = mockLiabilities.map(l => ({ ...l, interestRate: undefined }));
-
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={noInterestLiabilities} />
+          <LiabilitySummaryCards
+            totals={{ ...mockTotals, interestBearingCount: 0, weightedAverageRate: null }}
+          />
         </TestWrapper>
       );
 
@@ -342,12 +316,12 @@ describe('LiabilitySummaryCards', () => {
       expect(screen.getByText('No interest rates set')).toBeInTheDocument();
     });
 
-    it('should handle liabilities with zero minimum payments', () => {
-      const noPaymentLiabilities = mockLiabilities.map(l => ({ ...l, minimumPayment: undefined }));
-
+    it('should handle missing payments', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={noPaymentLiabilities} />
+          <LiabilitySummaryCards
+            totals={{ ...mockTotals, missingPayments: 2, totalMinimumPayment: 0 }}
+          />
         </TestWrapper>
       );
 
@@ -355,15 +329,10 @@ describe('LiabilitySummaryCards', () => {
       expect(screen.getByText(/Payment terms are missing/)).toBeInTheDocument();
     });
 
-    it('should prefer USD as primary currency when available', () => {
-      const mixedLiabilities = [
-        ...mockLiabilitiesEUR,
-        mockLiabilities[0], // USD
-      ];
-
+    it('uses the reporting currency and flags unconverted amounts', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mixedLiabilities} />
+          <LiabilitySummaryCards totals={{ ...mortgage, count: 2, excludedCurrencies: ['EUR'] }} />
         </TestWrapper>
       );
 
@@ -377,7 +346,7 @@ describe('LiabilitySummaryCards', () => {
     it('should exclude non-convertible currency liabilities from totals', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilitiesEUR} />
+          <LiabilitySummaryCards totals={{ ...empty, count: 1, excludedCurrencies: ['EUR'] }} />
         </TestWrapper>
       );
 
@@ -397,7 +366,7 @@ describe('LiabilitySummaryCards', () => {
     it('should have hover effects on cards', () => {
       renderWithProviders(
         <TestWrapper>
-          <LiabilitySummaryCards liabilities={mockLiabilities} />
+          <LiabilitySummaryCards totals={mockTotals} />
         </TestWrapper>
       );
 

@@ -59,7 +59,7 @@
 }
 
 .filter-panel select {
-  min-height: 2.75rem;
+  min-height: 2.5rem;
 }
 
 .filter-panel .grid > *,
@@ -68,7 +68,8 @@
 }
 
 @media (max-width: 767px) {
-  .finance-form select {
+  .finance-form select,
+  .filter-panel select {
     min-height: 2.75rem;
   }
 
@@ -148,7 +149,7 @@
   --color-text-primary: #eceff2;
   --color-text-secondary: #a5aeb8;
   --color-text-tertiary: #89929d;
-  --color-text-muted: #7d8691;
+  --color-text-muted: #858f9b;
 
   /* Strengthen labels on tinted controls without changing the fill or focus color. */
   --color-primary-strong: color-mix(in srgb, var(--color-primary) 80%, var(--color-text-primary));
@@ -158,8 +159,9 @@
   --color-muted: #1b1f24;
 
   /* Status Colors — machinery indicators, desaturated mineral tones */
+  --color-info: #87abd0;
   --color-success: #3db28e;
-  --color-error: #e07368;
+  --color-error: #e87c71;
   /* The lighter status red is for text. Filled controls need white-label contrast. */
   --color-error-surface: #b0382c;
   --color-warning: #d29a40;
@@ -167,7 +169,7 @@
   /* shadcn-compat aliases — referenced across the codebase, must resolve */
   --color-muted-foreground: #89929d;
   --color-foreground: #eceff2;
-  --color-destructive: #e07368;
+  --color-destructive: #e87c71;
   --color-primary-foreground: #1a1408;
   --color-secondary-foreground: #f4f6f8;
   --color-accent: #1b1f24;
@@ -186,6 +188,7 @@
     'Inter', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-family-display: 'Marcellus', 'Times New Roman', serif;
   --font-family-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-mono: var(--font-family-mono);
 
   /* ─── Palette re-voicing ──────────────────────────────────────────────────
      Legacy literal classes (text-green-600, bg-red-500/10, ring-blue-500 …)
@@ -293,20 +296,22 @@
 
   --color-text-primary: #191d23;
   --color-text-secondary: #49525d;
-  --color-text-tertiary: #5d6773;
-  --color-text-muted: #5f6975;
+  --color-text-tertiary: #555f6a;
+  --color-text-muted: #586370;
 
   --color-muted: #e2e5e9;
 
-  --color-success: #187a52;
-  --color-error: #b0382c;
+  /* Foreground colors remain legible on the page and the tinted status surfaces. */
+  --color-info: #3b5b80;
+  --color-success: #116347;
+  --color-error: #a62c22;
   --color-error-surface: #b0382c;
-  --color-warning: #8a5f0e;
+  --color-warning: #775009;
 
   /* shadcn-compat aliases — light theme */
-  --color-muted-foreground: #5d6773;
+  --color-muted-foreground: #555f6a;
   --color-foreground: #191d23;
-  --color-destructive: #b0382c;
+  --color-destructive: #a62c22;
   --color-primary-foreground: #fdfaf2;
   --color-secondary-foreground: #191d23;
   --color-accent: #eef0f3;
@@ -429,6 +434,31 @@
 }
 
 @layer components {
+  /* At large text sizes, keep space for the text. Icons, padding and the
+     44px action buttons already have room at the default spacing scale. */
+  .advisor-panel,
+  .page-actions,
+  .record-card {
+    --spacing: min(0.25rem, 4px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .record-value {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+  }
+
+  .record-value > :last-child {
+    min-width: 0;
+    max-width: 100%;
+    text-align: end;
+    margin-inline-start: auto;
+  }
+
   /* Text links and inline actions share one cue. Navigation rows keep their own surface. */
   .text-link {
     /* Standalone links get a touch target. Inline prose keeps its line height. */
@@ -479,12 +509,45 @@ h6 {
 }
 
 /* Instrument numerals: calibrated, tabular, evenly tracked */
-.number-display {
+.number-display,
+.font-mono {
   font-family: var(--font-family-mono);
   font-variant-numeric: tabular-nums;
 }
 
 @layer components {
+  /* Keep the same headings and numeric alignment on fixed, sticky and responsive tables. */
+  .finance-table {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .finance-table > thead th {
+    height: 2.5rem;
+    padding-block: 0.625rem;
+    color: var(--color-text-tertiary);
+    font-size: max(11px, 0.6875rem);
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+
+  .finance-table > thead tr,
+  .finance-table > tbody > tr:not(:last-child) {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .finance-table > tbody > tr:is(:hover, :focus-within) {
+    background-color: var(--color-surface-elevated);
+  }
+
+  .finance-table .numeric-cell {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* Engraved plate label — the vault's small caps, debossed into steel */
   .plate-label {
     font-size: 11px;
@@ -594,6 +657,29 @@ h6 {
 .detail-panel[data-state='closed'] {
   animation: detail-panel-out var(--duration-fast) ease-in both;
   pointer-events: none;
+}
+@keyframes dialog-drawer-in {
+  from {
+    transform: translateX(var(--drawer-offset, -100%));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes dialog-drawer-out {
+  to {
+    transform: translateX(var(--drawer-offset, -100%));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog-drawer[data-state='open'] {
+    animation: dialog-drawer-in var(--duration-normal) var(--ease-out-expo) backwards;
+  }
+  .dialog-drawer[data-state='closed'] {
+    animation: dialog-drawer-out var(--duration-fast) ease-in both;
+  }
 }
 .detail-overlay[data-state='open'] {
   animation: detail-overlay-in var(--duration-normal) ease-out backwards;

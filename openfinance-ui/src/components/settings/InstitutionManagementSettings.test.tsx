@@ -61,13 +61,6 @@ vi.mock('@/components/common/CountrySelector', () => ({
     { code: 'FR', name: 'France' },
   ],
 }));
-vi.mock('@/components/ui/Dialog', () => ({
-  Dialog: ({ children, open }: any) => (open ? <div role="dialog">{children}</div> : null),
-  DialogContent: ({ children }: any) => <div>{children}</div>,
-  DialogHeader: ({ children }: any) => <div>{children}</div>,
-  DialogTitle: ({ children }: any) => <h2>{children}</h2>,
-}));
-
 import { InstitutionManagementSettings } from './InstitutionManagementSettings';
 
 describe('InstitutionManagementSettings', () => {
@@ -254,11 +247,11 @@ describe('InstitutionManagementSettings', () => {
     renderWithProviders(<InstitutionManagementSettings />);
     await user.click(screen.getByRole('button', { name: /add institution/i }));
     await waitFor(() => expect(document.querySelector('input[placeholder*="e.g"]')).toBeTruthy());
-    // Submit button should be disabled when name is empty
-    const buttons = Array.from(document.querySelectorAll('button'));
-    const submitButton = buttons.find(b => b.textContent?.trim() === 'Create');
-    expect(submitButton).toBeTruthy();
-    expect(submitButton).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    const input = screen.getByRole('textbox', { name: /institution name|^name$/i });
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Institution name is required');
   });
 
   it('validates BIC length on blur (not 8 or 11 chars)', async () => {
@@ -480,10 +473,11 @@ describe('InstitutionManagementSettings', () => {
     });
   });
 
-  it('handles delete error with alert', async () => {
+  it('reports deletion failures inside the dialog', async () => {
     const user = userEvent.setup();
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     mockDeleteMutateAsync.mockRejectedValue({
+      isAxiosError: true,
       response: { data: { message: 'Cannot delete' } },
     });
     renderWithProviders(<InstitutionManagementSettings />);
@@ -491,7 +485,8 @@ describe('InstitutionManagementSettings', () => {
     await waitFor(() => expect(screen.getByText(/are you sure/i)).toBeInTheDocument());
     const confirmBtn = screen.getByRole('button', { name: /^delete$/i });
     await user.click(confirmBtn);
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Cannot delete'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot delete');
+    expect(alertSpy).not.toHaveBeenCalled();
     alertSpy.mockRestore();
   });
 });

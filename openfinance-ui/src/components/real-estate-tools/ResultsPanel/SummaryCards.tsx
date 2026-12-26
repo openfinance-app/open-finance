@@ -58,7 +58,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ results, monthlySavi
             </div>
             <div>
               <p className="text-sm text-muted-foreground">{t('results.propertyValue')}</p>
-              <p className="text-lg font-semibold text-green-600">
+              <p className="text-lg font-semibold text-success">
                 <ConvertedAmount
                   amount={decimalValue(buy, 'finalPropertyValue') ?? buy.finalPropertyValue}
                   currency={baseCurrency}
@@ -68,7 +68,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ results, monthlySavi
             </div>
             <div>
               <p className="text-sm text-muted-foreground">{t('results.remainingCapital')}</p>
-              <p className="text-lg font-semibold text-red-600">
+              <p className="text-lg font-semibold text-error">
                 <ConvertedAmount
                   amount={decimalValue(buy, 'remainingCapital') ?? buy.remainingCapital}
                   currency={baseCurrency}
@@ -142,7 +142,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ results, monthlySavi
             </div>
             <div>
               <p className="text-sm text-muted-foreground">{t('results.accumulatedSavings')}</p>
-              <p className="text-lg font-semibold text-green-600">
+              <p className="text-lg font-semibold text-success">
                 <ConvertedAmount
                   amount={decimalValue(rent, 'accumulatedSavings') ?? rent.accumulatedSavings}
                   currency={baseCurrency}
@@ -152,7 +152,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ results, monthlySavi
             </div>
             <div>
               <p className="text-sm text-muted-foreground">{t('results.netExpense')}</p>
-              <p className="text-lg font-semibold text-red-600">
+              <p className="text-lg font-semibold text-error">
                 <ConvertedAmount
                   amount={decimalValue(rent, 'netExpense') ?? rent.netExpense}
                   currency={baseCurrency}
@@ -195,7 +195,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ results, monthlySavi
                 {t('results.netWorthDifference')}
               </p>
               <p
-                className={`text-2xl font-bold ${comparison.netWorthDifference >= 0 ? 'text-green-600' : 'text-red-600'}`}
+                className={`text-2xl font-bold ${comparison.netWorthDifference >= 0 ? 'text-success' : 'text-error'}`}
               >
                 {comparison.netWorthDifference >= 0 ? '+' : ''}
                 <ConvertedAmount
@@ -220,7 +220,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ results, monthlySavi
             <div className="text-center">
               <p className="text-sm text-muted-foreground mb-2">{t('results.expenseDifference')}</p>
               <p
-                className={`text-2xl font-bold ${comparison.netExpenseDifference >= 0 ? 'text-green-600' : 'text-red-600'}`}
+                className={`text-2xl font-bold ${comparison.netExpenseDifference >= 0 ? 'text-success' : 'text-error'}`}
               >
                 {comparison.netExpenseDifference >= 0 ? '+' : ''}
                 <ConvertedAmount
@@ -237,7 +237,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ results, monthlySavi
             <div className="text-center">
               <p className="text-sm text-muted-foreground mb-2">{t('results.monthlyGap')}</p>
               <p
-                className={`text-2xl font-bold ${comparison.monthlyGap >= 0 ? 'text-green-600' : 'text-red-600'}`}
+                className={`text-2xl font-bold ${comparison.monthlyGap >= 0 ? 'text-success' : 'text-error'}`}
               >
                 {comparison.monthlyGap >= 0 ? '+' : ''}
                 <ConvertedAmount

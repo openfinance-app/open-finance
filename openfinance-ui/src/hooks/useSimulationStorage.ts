@@ -23,6 +23,7 @@ export interface UseSimulationStorageReturn {
   isLoading: boolean;
   isSaving: boolean;
   error: string | null;
+  loadError: string | null;
 
   // Actions
   saveSimulation: (
@@ -67,6 +68,17 @@ function validateSimulation(
     : type === 'rental_investment' && isInvestmentInputs(data);
 }
 
+function isImportable(item: unknown): item is SavedSimulation {
+  if (!item || typeof item !== 'object') return false;
+  const { metadata, data } = item as Partial<SavedSimulation>;
+  return (
+    typeof metadata?.name === 'string' &&
+    !!metadata.name.trim() &&
+    metadata.name.trim().length <= 100 &&
+    validateSimulation(data, metadata.type)
+  );
+}
+
 function parseApiSimulation(apiSim: ApiSimulation): SavedSimulation {
   const data: unknown = JSON.parse(apiSim.data);
   if (!validateSimulation(data, apiSim.simulationType)) {
@@ -87,6 +99,7 @@ function parseApiSimulation(apiSim: ApiSimulation): SavedSimulation {
 export function useSimulationStorage(): UseSimulationStorageReturn {
   const [simulations, setSimulations] = useState<SavedSimulation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -104,12 +117,11 @@ export function useSimulationStorage(): UseSimulationStorageReturn {
         }
       }
       setSimulations(parsed);
-      setError(
+      setLoadError(
         parsed.length < response.data.length ? i18n.t('realEstate:storage.partiallyLoaded') : null
       );
-    } catch (err) {
-      console.error('Failed to load simulations:', err);
-      setError(i18n.t('realEstate:storage.loadFailed'));
+    } catch {
+      setLoadError(i18n.t('realEstate:storage.loadFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -149,8 +161,7 @@ export function useSimulationStorage(): UseSimulationStorageReturn {
         setSimulations(prev => [...prev, newSimulation]);
         setError(null);
         return true;
-      } catch (err) {
-        console.error('Failed to save simulation:', err);
+      } catch {
         setError(i18n.t('realEstate:storage.saveFailed'));
         return false;
       } finally {
@@ -173,8 +184,7 @@ export function useSimulationStorage(): UseSimulationStorageReturn {
       setSimulations(prev => prev.filter(s => s.metadata.id !== id));
       setError(null);
       return true;
-    } catch (err) {
-      console.error('Failed to delete simulation:', err);
+    } catch {
       setError(i18n.t('realEstate:storage.deleteFailed'));
       return false;
     }
@@ -219,8 +229,7 @@ export function useSimulationStorage(): UseSimulationStorageReturn {
 
         setError(null);
         return true;
-      } catch (err) {
-        console.error('Failed to rename simulation:', err);
+      } catch {
         setError(i18n.t('realEstate:storage.renameFailed'));
         return false;
       }
@@ -244,21 +253,31 @@ export function useSimulationStorage(): UseSimulationStorageReturn {
   );
 
   const clearAll = useCallback(async (): Promise<boolean> => {
+    if (!window.confirm(i18n.t('realEstate:storage.clearConfirm'))) return false;
+    const deleted = new Set<string>();
+    setIsSaving(true);
     try {
-      if (confirm('Voulez-vous vraiment supprimer toutes les simulations ?')) {
-        // Delete each simulation individually
-        await Promise.all(
-          simulations.map(s => apiClient.delete(`/real-estate-simulations/${s.metadata.id}`))
-        );
-        setSimulations([]);
-        setError(null);
-        return true;
+      // Apply each confirmed deletion once. Keep failed items available for a retry.
+      for (const {
+        metadata: { id },
+      } of simulations) {
+        try {
+          await apiClient.delete(`/real-estate-simulations/${id}`);
+          deleted.add(id);
+        } catch {
+          // A failure on one record does not undo preceding requests.
+        }
       }
-      return false;
-    } catch (err) {
-      console.error('Failed to clear simulations:', err);
-      setError(i18n.t('realEstate:storage.deleteFailed'));
-      return false;
+      setSimulations(current => current.filter(sim => !deleted.has(sim.metadata.id)));
+      const failed = simulations.length - deleted.size;
+      setError(
+        failed
+          ? i18n.t('realEstate:storage.deletePartial', { count: failed, total: simulations.length })
+          : null
+      );
+      return !failed;
+    } finally {
+      setIsSaving(false);
     }
   }, [simulations]);
 
@@ -268,51 +287,48 @@ export function useSimulationStorage(): UseSimulationStorageReturn {
 
   const importAll = useCallback(
     async (jsonString: string): Promise<boolean> => {
+      let parsed: unknown;
       try {
-        const parsed = JSON.parse(jsonString);
+        parsed = JSON.parse(jsonString);
+      } catch {
+        setError(i18n.t('realEstate:storage.importJson'));
+        return false;
+      }
+      if (!Array.isArray(parsed)) {
+        setError(i18n.t('realEstate:storage.importFile'));
+        return false;
+      }
+      if (!parsed.length || !parsed.every(isImportable)) {
+        setError(i18n.t('realEstate:storage.importInvalid'));
+        return false;
+      }
+      if (simulations.length + parsed.length > MAX_SIMULATIONS) {
+        setError(i18n.t('realEstate:storage.limit', { count: MAX_SIMULATIONS }));
+        return false;
+      }
 
-        if (!Array.isArray(parsed)) {
-          setError('Format invalide : un tableau est attendu');
-          return false;
-        }
-
-        const validSimulations = parsed.filter((s): s is SavedSimulation => {
-          return (
-            s &&
-            s.metadata &&
-            typeof s.metadata === 'object' &&
-            typeof s.metadata.name === 'string' &&
-            typeof s.data === 'object' &&
-            validateSimulation(s.data, s.metadata.type)
-          );
-        });
-
-        if (validSimulations.length === 0) {
-          setError('Aucune simulation valide trouvée dans le fichier');
-          return false;
-        }
-
-        if (simulations.length + validSimulations.length > MAX_SIMULATIONS) {
-          setError(`Import impossible : limite de ${MAX_SIMULATIONS} simulations dépassée`);
-          return false;
-        }
-
-        // Save each imported simulation to the backend
-        for (const sim of validSimulations) {
+      let saved = 0;
+      setIsSaving(true);
+      try {
+        for (const sim of parsed) {
           await apiClient.post('/real-estate-simulations', {
-            name: sim.metadata.name,
+            name: sanitizeName(sim.metadata.name),
             simulationType: sim.metadata.type,
             data: JSON.stringify(sim.data),
           });
+          saved++;
         }
-
-        // Refresh the list
-        await refreshSimulations();
+        setError(null);
         return true;
-      } catch (err) {
-        console.error('Failed to import simulations:', err);
-        setError("Erreur lors de l'import : format JSON invalide");
+      } catch {
+        setError(
+          i18n.t('realEstate:storage.importStopped', { count: saved, total: parsed.length })
+        );
         return false;
+      } finally {
+        // Refresh even after a partial import. If the read fails, only the read needs retrying.
+        await refreshSimulations();
+        setIsSaving(false);
       }
     },
     [simulations.length, refreshSimulations]
@@ -323,6 +339,7 @@ export function useSimulationStorage(): UseSimulationStorageReturn {
     isLoading,
     isSaving,
     error,
+    loadError,
 
     saveSimulation,
     loadSimulation,

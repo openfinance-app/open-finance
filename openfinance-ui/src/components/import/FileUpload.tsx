@@ -196,7 +196,7 @@ export function FileUpload({
         onDragOver={handleDragOver}
         onDrop={handleDrop}
         className={`
-          relative border-2 border-dashed rounded-lg p-4 sm:p-8 text-center transition-all
+          record-card relative border-2 border-dashed rounded-lg p-4 sm:p-8 text-center transition-all
           ${
             isDragging
               ? 'border-primary bg-primary/5'
@@ -302,11 +302,11 @@ export function FileUpload({
           <div className="space-y-4">
             <div className="flex justify-center">
               <div className="p-3 bg-green-500/10 rounded-full">
-                <CheckCircle2 className="h-12 w-12 text-green-500" />
+                <CheckCircle2 className="h-12 w-12 text-success" />
               </div>
             </div>
             <div>
-              <p className="text-lg font-medium text-green-500 mb-1">{t('upload.success')}</p>
+              <p className="text-lg font-medium text-success mb-1">{t('upload.success')}</p>
               <p className="text-sm text-text-tertiary">{t('upload.successDesc')}</p>
             </div>
             <Button type="button" variant="secondary" onClick={handleClearFile}>
@@ -319,11 +319,11 @@ export function FileUpload({
           <div className="space-y-4">
             <div className="flex justify-center">
               <div className="p-3 bg-red-500/10 rounded-full">
-                <AlertCircle className="h-12 w-12 text-red-500" />
+                <AlertCircle className="h-12 w-12 text-error" />
               </div>
             </div>
             <div>
-              <p className="text-lg font-medium text-red-500 mb-1">{t('upload.failed')}</p>
+              <p className="text-lg font-medium text-error mb-1">{t('upload.failed')}</p>
               <p
                 role="alert"
                 className="whitespace-pre-line break-words text-sm text-text-secondary"

@@ -1,4 +1,8 @@
 {
+  "nameRequired": "Enter a payee name.",
+  "choosePayee": "Select payee",
+  "typePayee": "Type payee...",
+  "toggleError": "Couldn’t change the visibility of this payee. Try again.",
   "title": "Payees",
   "description": "Manage your payees for easier transaction entry. Default payees can be hidden but not modified.",
   "addPayee": "Add Payee",

@@ -1,3 +1,4 @@
+import { MonetaryChart } from '@/components/ui/MonetaryChart';
 import { decimalValue, decimalField, ExactDecimal } from '@/utils/exact-decimal';
 import { formatDecimal } from '@/utils/format';
 import { useCallback } from 'react';
@@ -74,7 +75,7 @@ export function CompoundInterestCalculator({ className }: CompoundInterestCalcul
             {error && (
               <div
                 role="alert"
-                className="flex items-center gap-2 p-3 text-sm text-red-600 bg-red-50 rounded-md"
+                className="flex items-center gap-2 p-3 text-sm text-error bg-error/10 rounded-md"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 {error}
@@ -196,7 +197,7 @@ export function CompoundInterestCalculator({ className }: CompoundInterestCalcul
 
                 {/* Contribution timing */}
                 <div className="flex flex-col justify-center md:pt-7">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3 [&>span]:flex-[1_1_10rem]">
                     <Switch
                       id="ci-timing"
                       aria-describedby="ci-timing-help"
@@ -251,9 +252,9 @@ function ResultsSection({ result, currency, formatCurrency, t }: ResultsSectionP
   return (
     <div className="space-y-6">
       {/* Summary cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] md:grid-cols-4 gap-4">
         <SummaryCard
-          icon={<TrendingUp className="h-4 w-4 text-green-500" />}
+          icon={<TrendingUp className="h-4 w-4 text-success" />}
           label={t('compoundInterest.results.finalBalance')}
           value={
             <ConvertedAmount
@@ -265,7 +266,7 @@ function ResultsSection({ result, currency, formatCurrency, t }: ResultsSectionP
           highlight
         />
         <SummaryCard
-          icon={<DollarSign className="h-4 w-4 text-blue-500" />}
+          icon={<DollarSign className="h-4 w-4 text-info" />}
           label={t('compoundInterest.results.totalInterest')}
           value={
             <ConvertedAmount
@@ -276,7 +277,7 @@ function ResultsSection({ result, currency, formatCurrency, t }: ResultsSectionP
           }
         />
         <SummaryCard
-          icon={<PiggyBank className="h-4 w-4 text-yellow-500" />}
+          icon={<PiggyBank className="h-4 w-4 text-warning" />}
           label={t('compoundInterest.results.totalInvested')}
           value={
             <ConvertedAmount
@@ -293,9 +294,10 @@ function ResultsSection({ result, currency, formatCurrency, t }: ResultsSectionP
         />
       </div>
 
-      {/* Chart */}
-      <GrowthChart breakdown={result.yearlyBreakdown} formatCurrency={formatCurrency} t={t} />
-
+      <MonetaryChart>
+        {/* Chart */}
+        <GrowthChart breakdown={result.yearlyBreakdown} formatCurrency={formatCurrency} t={t} />
+      </MonetaryChart>
       {/* Breakdown table */}
       <BreakdownTable breakdown={result.yearlyBreakdown} currency={currency} t={t} />
     </div>
@@ -317,14 +319,14 @@ function SummaryCard({
   highlight?: boolean;
 }) {
   return (
-    <Card className={highlight ? 'border-green-200 bg-green-50' : undefined}>
+    <Card className={highlight ? 'border-success/30 bg-success/10' : undefined}>
       <CardContent className="pt-4">
         <div className="flex items-center gap-2 mb-1">
           {icon}
           <p className="text-xs text-text-muted font-medium">{label}</p>
         </div>
         <p
-          className={`text-lg font-bold truncate ${highlight ? 'text-green-700' : 'text-text-primary'}`}
+          className={`number-display text-lg font-bold [overflow-wrap:anywhere] ${highlight ? 'text-success' : 'text-text-primary'}`}
         >
           {value}
         </p>
@@ -454,25 +456,25 @@ function BreakdownTable({
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="finance-table w-full text-sm">
             <thead>
               <tr className="border-b text-text-muted text-left">
-                <th className="pb-2 pr-4 font-medium">
+                <th scope="col" className="pr-4 text-left">
                   {t('compoundInterest.results.table.year')}
                 </th>
-                <th className="pb-2 pr-4 font-medium">
+                <th scope="col" className="pr-4 numeric-cell">
                   {t('compoundInterest.results.table.startBalance')}
                 </th>
-                <th className="pb-2 pr-4 font-medium">
+                <th scope="col" className="pr-4 numeric-cell">
                   {t('compoundInterest.results.table.contributions')}
                 </th>
-                <th className="pb-2 pr-4 font-medium">
+                <th scope="col" className="pr-4 numeric-cell">
                   {t('compoundInterest.results.table.interest')}
                 </th>
-                <th className="pb-2 pr-4 font-medium">
+                <th scope="col" className="pr-4 numeric-cell">
                   {t('compoundInterest.results.table.endBalance')}
                 </th>
-                <th className="pb-2 font-medium">
+                <th scope="col" className="numeric-cell">
                   {t('compoundInterest.results.table.totalInterest')}
                 </th>
               </tr>
@@ -481,35 +483,35 @@ function BreakdownTable({
               {breakdown.map(row => (
                 <tr key={row.year} className="border-b border-border/50 hover:bg-surface/50">
                   <td className="py-2 pr-4 font-medium">{row.year}</td>
-                  <td className="py-2 pr-4">
+                  <td className="py-2 numeric-cell pr-4">
                     <ConvertedAmount
                       amount={decimalValue(row, 'startingBalance') ?? row.startingBalance}
                       currency={currency}
                       inline
                     />
                   </td>
-                  <td className="py-2 pr-4">
+                  <td className="py-2 numeric-cell pr-4">
                     <ConvertedAmount
                       amount={decimalValue(row, 'contributions') ?? row.contributions}
                       currency={currency}
                       inline
                     />
                   </td>
-                  <td className="py-2 pr-4 text-green-600">
+                  <td className="py-2 numeric-cell pr-4 text-success">
                     <ConvertedAmount
                       amount={decimalValue(row, 'interestEarned') ?? row.interestEarned}
                       currency={currency}
                       inline
                     />
                   </td>
-                  <td className="py-2 pr-4 font-medium">
+                  <td className="py-2 pr-4 numeric-cell font-medium">
                     <ConvertedAmount
                       amount={decimalValue(row, 'endingBalance') ?? row.endingBalance}
                       currency={currency}
                       inline
                     />
                   </td>
-                  <td className="py-2 text-green-600">
+                  <td className="py-2 numeric-cell text-success">
                     <ConvertedAmount
                       amount={decimalValue(row, 'cumulativeInterest') ?? row.cumulativeInterest}
                       currency={currency}

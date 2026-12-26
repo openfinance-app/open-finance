@@ -68,6 +68,16 @@ const mockReopenMutateAsync = vi.fn();
 const mockDeleteMutateAsync = vi.fn();
 
 vi.mock('@/hooks/useAccounts', () => ({
+  useAccountTotals: () => ({
+    data: {
+      count: mockPagedResponse?.totalElements ?? 0,
+      currency: 'USD',
+      totalBalance: 0,
+      byCurrency: {},
+    },
+    isLoading: mockIsLoading,
+    error: mockError,
+  }),
   useAccountsSearch: vi.fn(() => ({
     data: mockPagedResponse,
     isLoading: mockIsLoading,

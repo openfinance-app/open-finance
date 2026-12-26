@@ -460,12 +460,15 @@ for (const language of ['en', 'fr'] as const) {
     await expect(projection).toContainText(projectedWithExtraRate('0.025'));
     await visitDashboard(projectedWithExtraRate('0.025'));
     await returnToInterest();
-    page.once('dialog', dialog => dialog.accept());
     await interest
       .getByRole('button', { name: /^Actions / })
       .last()
       .click();
     await page.getByRole('menuitem', { name: a.interest.deleteRate, exact: true }).click();
+    await page
+      .getByRole('dialog', { name: a.interest.deleteRate })
+      .getByRole('button', { name: c.delete, exact: true })
+      .click();
     await expect(projection).toContainText(expectedProjection);
     await visitDashboard(expectedProjection);
     await returnToInterest();

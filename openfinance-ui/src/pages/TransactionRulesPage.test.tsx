@@ -1,10 +1,16 @@
+import type { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import type { RuleList } from '@/components/transaction-rules/RuleList';
+import type { ComponentProps } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication, clearAuthentication } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
 import TransactionRulesPage from '@/pages/TransactionRulesPage';
 
-let mockRules: any[] = [];
+let mockRules: Pick<
+  ComponentProps<typeof RuleList>['rules'][number],
+  'id' | 'name' | 'isEnabled'
+>[] = [];
 let mockIsLoading = false;
 let mockError: Error | null = null;
 const mockCreateMutateAsync = vi.fn();
@@ -21,11 +27,19 @@ vi.mock('@/hooks/useTransactionRules', () => ({
 }));
 
 vi.mock('@/components/transaction-rules/RuleList', () => ({
-  RuleList: ({ rules, onEdit, onDelete, onToggle, onCreateFirst }: any) => (
+  RuleList: ({
+    rules,
+    onEdit,
+    onDelete,
+    onToggle,
+    onCreateFirst,
+    errorFor,
+  }: ComponentProps<typeof RuleList>) => (
     <div data-testid="rule-list">
-      {rules.map((r: any) => (
+      {rules.map(r => (
         <div key={r.id}>
           <span>{r.name}</span>
+          {errorFor?.(r.id) && <p role="alert">{errorFor?.(r.id)}</p>}
           <button data-testid={`edit-${r.id}`} onClick={() => onEdit(r)}>
             Edit
           </button>
@@ -73,9 +87,15 @@ vi.mock('@/components/transaction-rules/RuleForm', () => ({
 }));
 
 vi.mock('@/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: ({ open, onConfirm, onOpenChange }: any) =>
+  ConfirmationDialog: ({
+    open,
+    onConfirm,
+    onOpenChange,
+    error,
+  }: ComponentProps<typeof ConfirmationDialog>) =>
     open ? (
       <div data-testid="confirm-dialog">
+        {error && <p role="alert">{error}</p>}
         <button data-testid="confirm-delete" onClick={onConfirm}>
           Confirm
         </button>
@@ -115,7 +135,9 @@ describe('TransactionRulesPage', () => {
   it('shows error state', () => {
     mockError = new Error('Failed to load');
     renderWithProviders(<TransactionRulesPage />);
-    expect(screen.getByText(/error|failed/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/error|failed/i);
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
 
   it('shows stats with rule counts', () => {
@@ -238,7 +260,7 @@ describe('TransactionRulesPage', () => {
     renderWithProviders(<TransactionRulesPage />);
     await user.click(screen.getByTestId('delete-1'));
     await user.click(screen.getByTestId('confirm-delete'));
-    // Should not throw
+    expect(await screen.findByRole('alert')).toHaveTextContent(/failed to delete/i);
     expect(mockDeleteMutateAsync).toHaveBeenCalled();
   });
 
@@ -248,7 +270,11 @@ describe('TransactionRulesPage', () => {
     mockRules = [{ id: 1, name: 'My Rule', isEnabled: true }];
     renderWithProviders(<TransactionRulesPage />);
     await user.click(screen.getByTestId('toggle-1'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/status of this rule/i);
     expect(mockToggleMutateAsync).toHaveBeenCalled();
+    mockToggleMutateAsync.mockResolvedValueOnce(undefined);
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows submit error on form submit failure', async () => {

@@ -5,7 +5,10 @@
 
 import React from 'react';
 
-interface SliderProps {
+interface SliderProps extends Pick<
+  React.ComponentPropsWithoutRef<'input'>,
+  'aria-label' | 'aria-describedby' | 'aria-valuetext' | 'id'
+> {
   value: number[];
   onValueChange: (value: number[]) => void;
   min?: number;
@@ -21,6 +24,7 @@ export function Slider({
   max = 100,
   step = 1,
   className = '',
+  ...props
 }: SliderProps) {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onValueChange([parseFloat(e.target.value)]);
@@ -28,6 +32,7 @@ export function Slider({
 
   return (
     <input
+      {...props}
       type="range"
       min={min}
       max={max}

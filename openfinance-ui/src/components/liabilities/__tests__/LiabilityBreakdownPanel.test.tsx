@@ -5,10 +5,9 @@
  * Requirement 2.1: Test comprehensive cost breakdown display
  * Requirement 3.2: Test linked transactions summary display
  */
-import { screen, waitFor } from '@testing-library/react';
+import { screen, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import React from 'react';
-import { renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { LiabilityBreakdownPanel } from '../LiabilityBreakdownPanel';
 import * as useLiabilitiesModule from '@/hooks/useLiabilities';
 import type { Liability } from '@/types/liability';
@@ -29,7 +28,6 @@ vi.mock('lucide-react', () => ({
   TrendingDown: () => <div data-testid="trending-down-icon" />,
   DollarSign: () => <div data-testid="dollar-sign-icon" />,
   Shield: () => <div data-testid="shield-icon" />,
-  AlertCircle: () => <div data-testid="alert-circle-icon" />,
   CreditCard: () => <div data-testid="credit-card-icon" />,
   RefreshCcw: () => <div data-testid="refresh-ccw-icon" />,
 }));
@@ -89,6 +87,7 @@ const mockBreakdown = {
 
 describe('LiabilityBreakdownPanel', () => {
   beforeEach(() => {
+    mockAuthentication();
     vi.clearAllMocks();
   });
 
@@ -111,17 +110,20 @@ describe('LiabilityBreakdownPanel', () => {
   });
 
   describe('Error States', () => {
-    it('renders error message when breakdown fails to load', () => {
+    it('retries when the cost breakdown fails to load', () => {
+      const refetch = vi.fn();
       mockUseLiabilityBreakdown.mockReturnValue({
         data: undefined,
         isLoading: false,
         error: new Error('Failed to load breakdown'),
+        refetch,
       } as any);
 
       renderWithProviders(<LiabilityBreakdownPanel liability={mockLiability} />);
 
       expect(screen.getByText('Failed to load breakdown. Please try again.')).toBeInTheDocument();
-      expect(screen.getByTestId('alert-circle-icon')).toBeInTheDocument();
+      fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
+      expect(refetch).toHaveBeenCalledOnce();
     });
   });
 

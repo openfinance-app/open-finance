@@ -88,13 +88,7 @@ public class NetWorthSnapshotWriter {
         }
 
         NetWorth saved = netWorthRepository.save(snapshot);
-        log.info(
-                "Net worth snapshot saved: id={}, userId={}, date={}, netWorth={} {}",
-                saved.getId(),
-                userId,
-                date,
-                saved.getNetWorth(),
-                baseCurrency);
+        log.info("Saved net worth snapshot {} for user {} on {}", saved.getId(), userId, date);
         return saved;
     }
 

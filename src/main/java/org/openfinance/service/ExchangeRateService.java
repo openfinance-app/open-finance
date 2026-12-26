@@ -219,18 +219,9 @@ public class ExchangeRateService {
             throw new IllegalArgumentException("Amount cannot be null");
         }
 
-        log.debug("Converting {} {} to {} on {}", amount, fromCurrency, toCurrency, date);
-
         BigDecimal rate = getExchangeRate(fromCurrency, toCurrency, date);
         BigDecimal converted = amount.multiply(rate).setScale(18, RoundingMode.HALF_UP);
 
-        log.debug(
-                "Converted {} {} = {} {} (rate: {})",
-                amount,
-                fromCurrency,
-                converted,
-                toCurrency,
-                rate);
         return converted;
     }
 

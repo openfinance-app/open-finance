@@ -1,4 +1,8 @@
 {
+  "selectInstitution": "Select institution",
+  "loadingInstitutions": "Loading institutions...",
+  "noMatch": "No institutions match your search",
+  "noInstitutions": "No institutions available",
   "title": "Institutions",
   "description": "Manage your financial institutions. Default EU institutions cannot be modified.",
   "addInstitution": "Add Institution",

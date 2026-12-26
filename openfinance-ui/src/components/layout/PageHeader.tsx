@@ -32,7 +32,9 @@ export function PageHeader({ title, help, description, actions, className }: Pag
         {description && <p className="mt-1 text-sm text-text-secondary">{description}</p>}
       </div>
 
-      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="page-actions flex max-w-full flex-wrap items-center gap-2">{actions}</div>
+      )}
     </div>
   );
 }

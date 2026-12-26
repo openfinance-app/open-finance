@@ -40,9 +40,9 @@ export function SkroogeRulesNotice({
         <dl className="my-4 grid grid-cols-2 gap-4 md:grid-cols-4">
           {[
             { label: 'source', count: rules.sourceRuleCount, color: 'text-text-primary' },
-            { label: 'imported', count: rules.importedRuleCount, color: 'text-green-500' },
+            { label: 'imported', count: rules.importedRuleCount, color: 'text-success' },
             { label: 'existing', count: rules.existingRuleCount, color: 'text-text-secondary' },
-            { label: 'skipped', count: rules.skippedRuleCount, color: 'text-amber-500' },
+            { label: 'skipped', count: rules.skippedRuleCount, color: 'text-warning' },
           ].map(({ label, count, color }) => (
             <div key={label} className="flex flex-col gap-1 text-center">
               <dt className="order-last text-xs text-text-secondary">

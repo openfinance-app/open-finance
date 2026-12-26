@@ -457,10 +457,7 @@ describe('TransactionDetailModal', () => {
       renderWithProviders(
         <TransactionDetailModal transaction={baseTransaction} onClose={onClose} />
       );
-      const backdrop = document.querySelector('.absolute.inset-0');
-      act(() => {
-        fireEvent.click(backdrop!);
-      });
+      await userEvent.click(document.querySelector('.detail-overlay')!);
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
 
@@ -469,7 +466,7 @@ describe('TransactionDetailModal', () => {
         <TransactionDetailModal transaction={baseTransaction} onClose={onClose} />
       );
       act(() => {
-        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
       });
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });

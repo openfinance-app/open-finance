@@ -4,20 +4,19 @@
  *
  * UI for mapping imported categories to existing user categories
  */
+import { CategorySelect } from '@/components/ui/CategorySelect';
 import { useState, useMemo } from 'react';
-import { Plus, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { SimpleSelect } from '@/components/ui/SimpleSelect';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { useCategories, useCreateCategory } from '@/hooks/useTransactions';
-import { categoryPath } from '@/utils/category-path';
+import { useCreateCategory } from '@/hooks/useTransactions';
 import type { ImportTransactionDTO } from '@/types/import';
 
 interface CategoryMappingProps {
   transactions: ImportTransactionDTO[];
-  categoryMappings: Record<string, number>;
+  categoryMappings: Record<string, number | null>;
   onMappingChange: (sourceCategory: string, targetCategoryId: number | null) => void;
 }
 
@@ -29,9 +28,9 @@ export function CategoryMapping({
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [creatingForSource, setCreatingForSource] = useState<string | null>(null);
-  const { t } = useTranslation('import');
+  const { t } = useTranslation(['import', 'categories']);
 
-  const { data: categories = [] } = useCategories();
+  const [createFailed, setCreateFailed] = useState(false);
   const createCategory = useCreateCategory();
 
   // Extract unique categories from transactions
@@ -61,7 +60,8 @@ export function CategoryMapping({
   }, [transactions]);
 
   const handleCreateCategory = async () => {
-    if (!newCategoryName.trim() || !creatingForSource) return;
+    if (!newCategoryName.trim() || !creatingForSource || createCategory.isPending) return;
+    setCreateFailed(false);
 
     try {
       const result = await createCategory.mutateAsync({
@@ -75,25 +75,16 @@ export function CategoryMapping({
       setShowCreateDialog(false);
       setNewCategoryName('');
       setCreatingForSource(null);
-    } catch (error) {
-      console.error('Failed to create category:', error);
+    } catch {
+      setCreateFailed(true);
     }
   };
 
   const openCreateDialog = (sourceCategory: string) => {
+    setCreateFailed(false);
     setCreatingForSource(sourceCategory);
     setNewCategoryName(sourceCategory); // Pre-fill with source category name
     setShowCreateDialog(true);
-  };
-
-  const getMappedCategoryName = (sourceCategory: string): string => {
-    const categoryId = categoryMappings[sourceCategory];
-    if (!categoryId) return t('categoryMapping.notMapped');
-
-    const category = categories.find(c => c.id === categoryId);
-    return category
-      ? categoryPath(categories, category.id, 'display')
-      : t('categoryMapping.unknown');
   };
 
   const unmappedCount = uniqueCategories.filter(uc => !categoryMappings[uc.category]).length;
@@ -107,7 +98,7 @@ export function CategoryMapping({
           <p className="mt-1 text-sm text-text-secondary">{t('categoryMapping.description')}</p>
         </div>
         {unmappedCount > 0 && (
-          <div className="flex items-center space-x-2 text-amber-600">
+          <div className="flex items-center space-x-2 text-warning">
             <AlertCircle className="h-4 w-4" />
             <span className="text-sm font-medium">
               {t('categoryMapping.unmapped', { count: unmappedCount })}
@@ -123,7 +114,7 @@ export function CategoryMapping({
           const isMapped = mappedCategoryId !== undefined && mappedCategoryId !== null;
 
           return (
-            <div key={category} className={`p-4 ${!isMapped ? 'bg-amber-500/5' : ''}`}>
+            <div key={category} className={`p-4 ${!isMapped ? 'bg-warning/5' : ''}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0 sm:space-x-4">
                 {/* Source Category */}
                 <div className="flex-1 min-w-0">
@@ -138,54 +129,20 @@ export function CategoryMapping({
                 {/* Arrow */}
                 <div className="hidden sm:block text-text-tertiary">→</div>
 
-                {/* Target Category Selection */}
-                <div className="flex items-center space-x-2 flex-1 sm:flex-none sm:w-80">
-                  <div className="flex-1">
-                    <SimpleSelect
-                      value={mappedCategoryId?.toString() || ''}
-                      onChange={e => {
-                        const value = e.target.value;
-                        if (value === 'create') {
-                          openCreateDialog(category);
-                        } else if (value === 'skip') {
-                          onMappingChange(category, null);
-                        } else if (value) {
-                          onMappingChange(category, parseInt(value, 10));
-                        }
-                      }}
-                      className={`w-full ${!isMapped ? 'border-amber-500' : ''}`}
-                    >
-                      <option value="">{t('categoryMapping.selectCategory')}</option>
-                      {categories.map(cat => (
-                        <option key={cat.id} value={cat.id}>
-                          {categoryPath(categories, cat.id, 'display')}
-                        </option>
-                      ))}
-                      <option value="create">{t('categoryMapping.createNew')}</option>
-                      <option value="skip">{t('categoryMapping.skip')}</option>
-                    </SimpleSelect>
-                  </div>
-
-                  {!isMapped && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openCreateDialog(category)}
-                      title={t('categoryMapping.createNewTitle')}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  )}
+                <div className="min-w-0 flex-1 sm:flex-none sm:w-80">
+                  <CategorySelect
+                    value={mappedCategoryId ?? undefined}
+                    onValueChange={value => onMappingChange(category, value ?? null)}
+                    aria-label={`${t('categoryMapping.selectCategory')} ${category}`}
+                    placeholder={t('categoryMapping.selectCategory')}
+                    allowNone
+                    noneLabel={mappedCategoryId === null ? t('categoryMapping.skip') : undefined}
+                    allowCreateNew
+                    onCreateNew={() => openCreateDialog(category)}
+                    className={!isMapped ? 'border-warning' : undefined}
+                  />
                 </div>
               </div>
-
-              {/* Show current mapping */}
-              {isMapped && mappedCategoryId && (
-                <div className="mt-2 text-xs text-text-tertiary">
-                  {t('categoryMapping.mappedTo')}{' '}
-                  <span className="text-text-secondary">{getMappedCategoryName(category)}</span>
-                </div>
-              )}
             </div>
           );
         })}
@@ -198,7 +155,7 @@ export function CategoryMapping({
           {t('categoryMapping.summaryFound')}{' '}
           <strong className="text-text-primary">{uniqueCategories.length - unmappedCount}</strong>{' '}
           {t('categoryMapping.summaryMapped')},{' '}
-          <strong className="text-amber-600">{unmappedCount}</strong>{' '}
+          <strong className="text-warning">{unmappedCount}</strong>{' '}
           {t('categoryMapping.summaryUnmapped')}.
         </p>
         <p className="text-xs text-text-tertiary mt-1">{t('categoryMapping.summaryNote')}</p>
@@ -208,7 +165,7 @@ export function CategoryMapping({
       <Dialog
         open={showCreateDialog}
         onOpenChange={open => {
-          if (!open) {
+          if (!open && !createCategory.isPending) {
             setShowCreateDialog(false);
             setNewCategoryName('');
             setCreatingForSource(null);
@@ -221,12 +178,22 @@ export function CategoryMapping({
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-text-primary mb-2">
-                {t('categoryMapping.categoryName')}
-              </label>
               <Input
+                label={t('categoryMapping.categoryName')}
+                autoFocus
                 value={newCategoryName}
-                onChange={e => setNewCategoryName(e.target.value)}
+                error={createFailed ? t('categories:form.saveError') : undefined}
+                disabled={createCategory.isPending}
+                onChange={event => {
+                  setCreateFailed(false);
+                  setNewCategoryName(event.target.value);
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void handleCreateCategory();
+                  }
+                }}
                 placeholder={t('categoryMapping.enterCategoryName')}
               />
             </div>
@@ -234,6 +201,7 @@ export function CategoryMapping({
             <div className="flex justify-end space-x-3 pt-4">
               <Button
                 variant="secondary"
+                disabled={createCategory.isPending}
                 onClick={() => {
                   setShowCreateDialog(false);
                   setNewCategoryName('');

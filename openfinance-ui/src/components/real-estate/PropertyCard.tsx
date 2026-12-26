@@ -1,5 +1,7 @@
+import { PrivateAmount } from '@/components/ui/PrivateAmount';
 import { useArchiveAction } from '@/components/ownership/use-archive-action';
 import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
+import { activateRecord } from '@/utils/activate-record';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { decimalValue } from '@/utils/exact-decimal';
@@ -67,22 +69,22 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
     }
   }, [isHighlighted, property.id]);
 
-  const appreciationColor = (property.appreciation ?? 0) >= 0 ? 'text-green-400' : 'text-red-400';
+  const appreciationColor = (property.appreciation ?? 0) >= 0 ? 'text-success' : 'text-error';
 
   return (
     <>
       <Card
         id={`property-${property.id}`}
         className={cn(
-          'selection-item p-6 hover:bg-surface-elevated transition-all duration-300 group cursor-pointer relative',
+          'selection-item min-w-0 p-4 sm:p-5 lg:p-6 [overflow-wrap:anywhere] hover:bg-surface-elevated transition-all duration-300 group cursor-pointer relative',
           isHighlighted &&
             'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/5 shadow-lg scale-[1.02] z-30'
         )}
-        onClick={() => onView(property.id)}
+        onClick={event => activateRecord(event, () => onView(property.id))}
       >
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
-          <div className="flex items-start gap-3 flex-1 min-w-28">
+          <div className="flex items-start gap-3 flex-1 min-w-[min(100%,7rem)]">
             {/* Icon */}
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
               {getPropertyTypeIcon(property.propertyType)}
@@ -154,9 +156,9 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
         <div className="border-t border-border my-3" />
 
         {/* Property Details Grid */}
-        <div className="space-y-2 text-sm">
+        <div className="space-y-2 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:items-baseline [&>div]:gap-x-2 [&>div>span]:min-w-0 [&>div>span]:max-w-full [&>div>span:last-child]:ml-auto [&>div>span:last-child]:text-right">
           {/* Purchase Date */}
-          <div className="flex justify-between">
+          <div>
             <span className="text-text-secondary">
               {t(
                 property.acquisitionType === 'PLANNED'
@@ -172,7 +174,7 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
           </div>
 
           {/* Purchase Price */}
-          <div className="flex justify-between">
+          <div>
             <span className="text-text-secondary">
               {t(
                 property.acquisitionType === 'PLANNED'
@@ -195,7 +197,7 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
 
           {/* Current Value */}
           {property.acquisitionType !== 'PLANNED' && (
-            <div className="flex justify-between">
+            <div>
               <span className="text-text-secondary">{t('form.currentValue')}</span>
               <span className="text-text-primary font-bold text-base">
                 {/* REQ-10.3: Display property current value with base-currency conversion hint */}
@@ -219,22 +221,31 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
           )}
           {/* Appreciation */}
           {property.appreciation != null && property.appreciationPercentage != null && (
-            <div className="flex justify-between">
+            <div>
               <span className="text-text-secondary">{t('card.appreciation')}</span>
-              <span className={cn('font-medium flex items-center gap-1', appreciationColor)}>
-                <span>{property.appreciationPercentage >= 0 ? '+' : ''}</span>
-                <CurrencyAmount
-                  amount={decimalValue(property, 'appreciation') ?? property.appreciation}
-                  currency={property.currency}
-                  baseCurrency={property.baseCurrency}
-                  exchangeRate={decimalValue(property, 'exchangeRate') ?? property.exchangeRate}
-                  isConverted={property.isConverted}
-                  inline
-                />
-                <span>
+              <span
+                className={cn(
+                  'font-medium flex flex-wrap items-baseline justify-end gap-x-1',
+                  appreciationColor
+                )}
+              >
+                <span className="flex min-w-0 max-w-full items-baseline">
+                  <PrivateAmount inline>
+                    {property.appreciationPercentage >= 0 ? '+' : ''}
+                  </PrivateAmount>
+                  <CurrencyAmount
+                    amount={decimalValue(property, 'appreciation') ?? property.appreciation}
+                    currency={property.currency}
+                    baseCurrency={property.baseCurrency}
+                    exchangeRate={decimalValue(property, 'exchangeRate') ?? property.exchangeRate}
+                    isConverted={property.isConverted}
+                    inline
+                  />
+                </span>
+                <PrivateAmount inline>
                   ({property.appreciationPercentage >= 0 ? '+' : ''}
                   {formatDecimal(property.appreciationPercentage, 2)}%)
-                </span>
+                </PrivateAmount>
               </span>
             </div>
           )}
@@ -243,10 +254,10 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
           {property.acquisitionType !== 'PLANNED' &&
             (property.mortgageId || property.allocatedDebt > 0) &&
             property.equity != null && (
-              <div className="flex justify-between">
+              <div>
                 <span className="text-text-secondary">{t('card.equity')}</span>
                 <span
-                  className={`font-medium ${property.equity < 0 ? 'text-error' : 'text-green-400'}`}
+                  className={`font-medium ${property.equity < 0 ? 'text-error' : 'text-success'}`}
                 >
                   <CurrencyAmount
                     amount={decimalValue(property, 'equity') ?? property.equity}
@@ -261,7 +272,7 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
 
           {/* Rental Income */}
           {property.rentalIncome && property.rentalIncome > 0 && (
-            <div className="flex justify-between">
+            <div>
               <span className="text-text-secondary">{t('card.monthlyRent')}</span>
               <span className="text-primary font-medium">
                 <CurrencyAmount
@@ -277,7 +288,7 @@ export function PropertyCard({ property, onEdit, onView, isHighlighted }: Proper
                   exchangeRate={decimalValue(property, 'exchangeRate') ?? property.exchangeRate}
                   isConverted={property.isConverted}
                 />
-                /mo
+                {t('purchaseSection.perMonth')}
               </span>
             </div>
           )}

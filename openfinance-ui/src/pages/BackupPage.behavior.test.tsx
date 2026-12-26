@@ -108,6 +108,22 @@ describe('backup dialog lifecycle', () => {
     expect(state.upload).not.toHaveBeenCalled();
   });
 
+  it('clears the previous valid archive after an invalid replacement', () => {
+    renderWithProviders(<BackupPage />);
+    const input = openUpload();
+    selectFile(input);
+    const restore = screen.getByRole('button', { name: 'Upload & Restore' });
+    expect(restore).toBeEnabled();
+    fireEvent.change(input, { target: { files: [new File(['other'], 'wrong.txt')] } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/invalid file type/i);
+    expect(screen.queryByText('chosen.ofbak')).not.toBeInTheDocument();
+    expect(restore).toBeDisabled();
+    expect(state.upload).not.toHaveBeenCalled();
+    selectFile(input);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(restore).toBeEnabled();
+  });
+
   it('disables duplicate creation and cancellation while a backup is being created', () => {
     state.creating = true;
     renderWithProviders(<BackupPage />);
@@ -137,7 +153,11 @@ describe('backup dialog lifecycle', () => {
     await waitFor(() =>
       expect(state.upload).toHaveBeenCalledWith({ file, masterPassword: undefined })
     );
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Your data has been restored.'));
+    expect(await screen.findByText('Your data has been restored.')).toHaveAttribute(
+      'role',
+      'status'
+    );
+    expect(window.alert).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

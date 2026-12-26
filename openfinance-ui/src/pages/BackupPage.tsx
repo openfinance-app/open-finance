@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { Alert } from '@/components/ui/Alert';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 /**
@@ -61,7 +63,10 @@ export default function BackupPage() {
   const [restoringBackup, setRestoringBackup] = useState<BackupResponse | null>(null);
 
   // API hooks
-  const { data: backups, isLoading, error } = useListBackups();
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ message: string; success: boolean } | null>(null);
+  const [downloadErrorId, setDownloadErrorId] = useState<number | null>(null);
+  const { data: backups, isLoading, error, refetch, isFetching } = useListBackups();
   const createBackup = useCreateBackup();
   const restoreBackup = useRestoreBackup();
   const uploadAndRestore = useUploadAndRestoreBackup();
@@ -102,25 +107,31 @@ export default function BackupPage() {
       if (settings.language) await setLocale(settings.language);
     } catch {
       // The restore committed successfully even if refreshing the view fails.
-      alert(t('alerts.restoreRefreshFailed'));
+      setNotice({ message: t('alerts.restoreRefreshFailed'), success: false });
       return;
     }
-    alert(t('alerts.restoreSuccess'));
+    setNotice({ message: t('alerts.restoreSuccess'), success: true });
   };
 
   const handleCreateBackup = async () => {
+    if (createBackup.isPending) return;
+    setDialogError(null);
+    setNotice(null);
     try {
       await createBackup.mutateAsync(backupDescription || undefined);
       setIsCreateDialogOpen(false);
       setBackupDescription('');
-    } catch (error) {
-      console.error('Failed to create backup:', error);
+    } catch {
+      setDialogError(t('alerts.createFailed'));
     }
   };
 
   const handleRestoreBackup = async () => {
     if (!restoringBackup) return;
 
+    if (restoreBackup.isPending) return;
+    setDialogError(null);
+    setNotice(null);
     try {
       await restoreBackup.mutateAsync({
         backupId: restoringBackup.id,
@@ -129,15 +140,17 @@ export default function BackupPage() {
       setMasterPassword('');
       setRestoringBackup(null);
       await refreshRestoredPreferences();
-    } catch (error) {
-      console.error('Failed to restore backup:', error);
-      alert(t('alerts.restoreFailed'));
+    } catch {
+      setDialogError(t('alerts.restoreFailed'));
     }
   };
 
   const handleUploadAndRestore = async () => {
     if (!selectedFile) return;
 
+    if (uploadAndRestore.isPending) return;
+    setDialogError(null);
+    setNotice(null);
     try {
       await uploadAndRestore.mutateAsync({
         file: selectedFile,
@@ -147,44 +160,52 @@ export default function BackupPage() {
       setIsUploadDialogOpen(false);
       setSelectedFile(null);
       await refreshRestoredPreferences();
-    } catch (error) {
-      console.error('Failed to upload and restore backup:', error);
-      alert(t('alerts.restoreFailed'));
+    } catch {
+      setDialogError(t('alerts.restoreFailed'));
     }
   };
 
   const handleDeleteBackup = async () => {
     if (!deletingBackup) return;
 
+    if (deleteBackup.isPending) return;
+    setDialogError(null);
+    setNotice(null);
     try {
       await deleteBackup.mutateAsync(deletingBackup.id);
       setDeletingBackup(null);
-    } catch (error) {
-      console.error('Failed to delete backup:', error);
+    } catch {
+      setDialogError(t('common:errors.deleteFailed'));
     }
   };
 
   const handleDownloadBackup = async (backup: BackupResponse) => {
+    if (downloadBackup.isPending) return;
+    setDownloadErrorId(null);
+    setNotice(null);
     try {
       await downloadBackup.mutateAsync({ backupId: backup.id, filename: backup.filename });
-    } catch (error) {
-      console.error('Failed to download backup:', error);
-      alert(t('alerts.downloadFailed'));
+    } catch {
+      setDownloadErrorId(backup.id);
     }
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    setSelectedFile(null);
+    setDialogError(null);
     if (file) {
       // Validate file extension
       if (!file.name.endsWith('.ofbak')) {
-        alert(t('alerts.invalidFileType'));
+        e.target.value = '';
+        setDialogError(t('alerts.invalidFileType'));
         return;
       }
       // Validate file size (max 100 MB)
       const maxSize = 100 * 1024 * 1024; // 100 MB
       if (file.size > maxSize) {
-        alert(t('alerts.fileTooLarge'));
+        e.target.value = '';
+        setDialogError(t('alerts.fileTooLarge'));
         return;
       }
       setSelectedFile(file);
@@ -192,6 +213,8 @@ export default function BackupPage() {
   };
 
   const handleUploadDialogChange = (open: boolean) => {
+    if (!open && uploadAndRestore.isPending) return;
+    setDialogError(null);
     setIsUploadDialogOpen(open);
     if (!open) {
       setMasterPassword('');
@@ -226,16 +249,12 @@ export default function BackupPage() {
     }
   };
 
-  if (error) {
-    return (
-      <div className="xl:p-8">
-        <PageHeader title={t('title')} />
-        <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-          {t('loadError')}
-        </div>
-      </div>
-    );
-  }
+  const handleCreateDialogChange = (open: boolean) => {
+    if (!open && createBackup.isPending) return;
+    setDialogError(null);
+    setIsCreateDialogOpen(open);
+    if (!open) setBackupDescription('');
+  };
 
   return (
     <div className="xl:p-8">
@@ -245,11 +264,11 @@ export default function BackupPage() {
         description={t('description')}
         actions={
           <>
-            <Button variant="outline" onClick={() => setIsUploadDialogOpen(true)}>
+            <Button variant="outline" onClick={() => handleUploadDialogChange(true)}>
               <Upload className="h-4 w-4 mr-2" />
               {t('uploadBackup')}
             </Button>
-            <Button variant="primary" onClick={() => setIsCreateDialogOpen(true)}>
+            <Button variant="primary" onClick={() => handleCreateDialogChange(true)}>
               <Database className="h-4 w-4 mr-2" />
               {t('createBackup')}
             </Button>
@@ -257,6 +276,16 @@ export default function BackupPage() {
         }
       />
 
+      {notice && (
+        <Alert
+          className="mb-4"
+          role={notice.success ? 'status' : 'alert'}
+          variant={notice.success ? 'success' : 'warning'}
+        >
+          {notice.message}
+        </Alert>
+      )}
+      {error && <QueryError message={t('loadError')} onRetry={refetch} retrying={isFetching} />}
       {/* Loading State */}
       {isLoading && (
         <div className="space-y-4">
@@ -267,39 +296,39 @@ export default function BackupPage() {
       )}
 
       {/* Empty State */}
-      {!isLoading && backups && backups.length === 0 && (
+      {!error && !isLoading && backups && backups.length === 0 && (
         <EmptyState
           title={t('empty.noBackups')}
           description={t('empty.description')}
           action={{
             label: t('empty.createCta'),
-            onClick: () => setIsCreateDialogOpen(true),
+            onClick: () => handleCreateDialogChange(true),
           }}
         />
       )}
 
       {/* Backups Table */}
-      {!isLoading && backups && backups.length > 0 && (
+      {!error && !isLoading && backups && backups.length > 0 && (
         <div className="bg-card rounded-lg border border-border overflow-x-auto">
-          <table className="w-full min-w-[640px]">
+          <table className="finance-table w-full min-w-[640px]">
             <thead className="bg-muted/50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-6 text-left">
                   {t('table.filename')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-6 text-left">
                   {t('table.size')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-6 text-left">
                   {t('table.date')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-6 text-left">
                   {t('table.type')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="px-6 text-left">
                   {t('table.status')}
                 </th>
-                <th className="sticky right-0 bg-surface-elevated px-2 py-3 text-center text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th scope="col" className="sticky right-0 bg-surface-elevated px-2 text-center">
                   {t('table.actions')}
                 </th>
               </tr>
@@ -314,6 +343,11 @@ export default function BackupPage() {
                         <span className="text-xs text-muted-foreground mt-1">
                           <LinkedText text={backup.description} />
                         </span>
+                      )}
+                      {downloadErrorId === backup.id && (
+                        <p role="alert" className="mt-1 text-sm text-error">
+                          {t('alerts.downloadFailed')}
+                        </p>
                       )}
                       {backup.errorMessage && (
                         <div className="flex items-center gap-1 mt-1 text-xs text-error">
@@ -343,18 +377,24 @@ export default function BackupPage() {
                             label: t('actions.download'),
                             icon: Download,
                             onSelect: () => handleDownloadBackup(backup),
-                            disabled: backup.status !== 'COMPLETED',
+                            disabled: backup.status !== 'COMPLETED' || downloadBackup.isPending,
                           },
                           {
                             label: t('actions.restore'),
                             icon: RefreshCw,
-                            onSelect: () => setRestoringBackup(backup),
+                            onSelect: () => {
+                              setDialogError(null);
+                              setRestoringBackup(backup);
+                            },
                             disabled: backup.status !== 'COMPLETED',
                           },
                           {
                             label: t('actions.delete'),
                             icon: Trash2,
-                            onSelect: () => setDeletingBackup(backup),
+                            onSelect: () => {
+                              setDialogError(null);
+                              setDeletingBackup(backup);
+                            },
                             destructive: true,
                           },
                         ]}
@@ -369,7 +409,7 @@ export default function BackupPage() {
       )}
 
       {/* Create Backup Dialog */}
-      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+      <Dialog open={isCreateDialogOpen} onOpenChange={handleCreateDialogChange}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>{t('createDialog.title')}</DialogTitle>
@@ -385,6 +425,11 @@ export default function BackupPage() {
             />
             <LinkedText text={backupDescription} linksOnly />
           </div>
+          {dialogError && (
+            <p role="alert" className="text-sm text-error">
+              {dialogError}
+            </p>
+          )}
           <DialogFooter>
             <Button
               variant="ghost"
@@ -455,6 +500,11 @@ export default function BackupPage() {
             </div>
           </div>
           {passwordField}
+          {dialogError && (
+            <p role="alert" className="text-sm text-error">
+              {dialogError}
+            </p>
+          )}
           <DialogFooter>
             <Button
               variant="ghost"
@@ -485,6 +535,7 @@ export default function BackupPage() {
           }
         }}
         onConfirm={handleRestoreBackup}
+        error={dialogError}
         title={t('restoreDialog.title')}
         description={t('restoreDialog.description', {
           date: restoringBackup ? formatDate(restoringBackup.createdAt) : '',
@@ -501,6 +552,7 @@ export default function BackupPage() {
         open={!!deletingBackup}
         onOpenChange={open => !open && setDeletingBackup(null)}
         onConfirm={handleDeleteBackup}
+        error={dialogError}
         title={t('deleteDialog.title')}
         description={t('deleteDialog.description', { filename: deletingBackup?.filename })}
         confirmText={t('deleteDialog.confirmText')}

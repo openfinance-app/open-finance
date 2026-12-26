@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { expect, test } from '@playwright/test';
 import { createRecordSession } from './helpers/record-session';
 
@@ -36,7 +37,7 @@ test('saving a property cost opens its group and cancelling keeps the previous s
     await dialog.getByLabel('What was this cost for?', { exact: true }).selectOption(type);
     await dialog.getByLabel('Description', { exact: true }).fill(description);
     await dialog.getByLabel('Amount (EUR)', { exact: true }).fill('200');
-    await dialog.getByLabel('Paid from', { exact: true }).selectOption(String(account.id));
+    await chooseRecord(dialog.getByLabel('Paid from', { exact: true }), account.name);
     await button('Save expense').tap();
     await expect(dialog.getByRole('link', { name: new RegExp(description) })).toBeInViewport();
   };

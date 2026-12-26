@@ -14,11 +14,11 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
  * Follows the same hand-rolled overlay pattern as AssetDetailModal /
  * AccountDetailModal.
  */
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ArrowDownLeft, ArrowRightLeft, Calendar, Paperclip } from 'lucide-react';
 import { parseISO, formatDistanceToNow } from 'date-fns';
-import { DetailPanel, DetailFooter } from '@/components/ui/DetailPanel';
+import { DetailPanel, detailTitleClass, DetailFooter } from '@/components/ui/DetailPanel';
 import { Badge } from '@/components/ui/Badge';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
@@ -97,15 +97,6 @@ export function RecurringTransactionDetailModal({
       : undefined;
   const isConverted = isSameCurrency || (exchangeRate != null && convertedAmount !== undefined);
 
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
   const typeConfig = TYPE_CONFIG[recurringTransaction.type];
   const statusText = (() => {
     if (recurringTransaction.isEnded) return tr('status.ended');
@@ -153,7 +144,7 @@ export function RecurringTransactionDetailModal({
             {typeConfig.icon}
           </div>
           <div className="min-w-0">
-            <h2 className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-lg font-semibold text-foreground">
+            <h2 className={detailTitleClass}>
               <LinkedText text={recurringTransaction.description} />
             </h2>
             <p className="line-clamp-2 break-words text-sm text-muted-foreground">

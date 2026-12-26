@@ -4,15 +4,17 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { CategoryCombobox } from '@/components/ui/CategorySelect';
 import { DateInput } from '@/components/ui/DateInput';
-import { Input } from '@/components/ui/Input';
+import { BulkTagInput } from '@/components/bulk/BulkTagInput';
+import {
+  ReviewCategorySelector,
+  ReviewPayeeSelector,
+} from '@/components/transactions/ReviewSelectors';
 import { NumberInput } from '@/components/ui/NumberInput';
-import { PayeeCombobox } from '@/components/ui/PayeeSelector';
 import type { ImportTransactionDTO } from '@/types/import';
-import { categoryPath, type CategoryPathNode } from '@/utils/category-path';
 import { equalDecimals } from '@/utils/exact-decimal';
 import { getCurrencySymbol } from '@/utils/currency';
+import { hasOverlongTag } from '@/utils/transaction-tags';
 import {
   hasMixedAllocation,
   MAX_IMPORT_AMOUNT,
@@ -30,7 +32,7 @@ interface Props {
   onCategory: (name: string, id?: number) => void;
   onClear: () => void;
   onRemove?: () => void;
-  postedCategories?: CategoryPathNode[];
+  posted: boolean;
   onDraftChange?: (editing: boolean) => void;
 }
 
@@ -93,14 +95,14 @@ export function ImportReviewBulkEdit({
   onCategory,
   onClear,
   onRemove,
-  postedCategories,
+  posted,
   onDraftChange,
 }: Props) {
   const { t } = useTranslation('import');
   const id = useId();
   const [category, setCategory] = useState<{ name: string; id?: number }>({ name: '' });
   const [payee, setPayee] = useState('');
-  const [tagText, setTagText] = useState('');
+  const [draftTags, setDraftTags] = useState<string[]>([]);
   const [date, setDate] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState<BulkTextDraft>({ text: '', clear: false });
@@ -108,16 +110,11 @@ export function ImportReviewBulkEdit({
 
   const rows = Array.from(selected, index => transactions[index]);
   const hasTransactions = rows.some(row => !row.openingBalance);
-  const tags = hasTransactions
-    ? tagText
-        .split(',')
-        .map(tag => tag.trim())
-        .filter(Boolean)
-    : [];
+  const tags = hasTransactions ? draftTags : [];
   const mergedTags = (row: ImportTransactionDTO) => [...new Set([...(row.tags ?? []), ...tags])];
   const invalidTags =
     tags.length > 0 &&
-    (tags.some(tag => tag.length > 50) ||
+    (hasOverlongTag(tags) ||
       rows.some(row => !row.openingBalance && mergedTags(row).join(',').length > 500));
   const mixed = [...selected].some(index => {
     const other = partners.get(index);
@@ -129,7 +126,7 @@ export function ImportReviewBulkEdit({
   const invalidZero = hasTransactions && !mixed && equalDecimals(amount, 0);
   const editDescription = hasTransactions && (description.clear || !!description.text.trim());
   const editNotes = hasTransactions && (notes.clear || !!notes.text.trim());
-  const hasPostedSplits = postedCategories && rows.some(row => row.splits.length);
+  const hasPostedSplits = posted && rows.some(row => row.splits.length);
   const allSplit = !!hasPostedSplits && rows.every(row => row.splits.length);
   const canApply =
     !invalidZero &&
@@ -183,7 +180,7 @@ export function ImportReviewBulkEdit({
       return {
         ...updateReviewedDateAndAmount(row, date || row.transactionDate, amountChange),
         ...(category.name.trim() &&
-          !(postedCategories && row.splits.length) && { category: category.name.trim() }),
+          !(posted && row.splits.length) && { category: category.name.trim() }),
         ...(payee.trim() && { payee: payee.trim() }),
         ...(editDescription &&
           !row.openingBalance && { description: description.clear ? '' : description.text }),
@@ -233,41 +230,42 @@ export function ImportReviewBulkEdit({
             {t('review.table.category')}
             {hasPostedSplits && <HelpTooltip text={t('bank:postedReview.splitHint')} />}
           </div>
-          <CategoryCombobox
+          <ReviewCategorySelector
+            label={t('review.table.category')}
             value={category.name}
+            categoryId={category.id}
             disabled={allSplit}
-            onValueChange={(name, id) =>
-              setCategory({
-                name: (postedCategories && categoryPath(postedCategories, id, 'display')) || name,
-                id,
-              })
-            }
+            onChange={(name, id) => setCategory({ name, id })}
             placeholder={t('review.bulkAction.setCategory')}
-            className="w-full h-10"
           />
         </div>
         <div>
           <span className="review-bulk-label">{t('review.table.payee')}</span>
-          <PayeeCombobox
+          <ReviewPayeeSelector
+            label={t('review.table.payee')}
             value={payee}
-            onValueChange={setPayee}
+            onChange={setPayee}
             placeholder={t('review.bulkAction.setPayee')}
-            className="w-full h-10"
           />
         </div>
         <div>
           <label className="review-bulk-label" htmlFor={`${id}-tags`}>
             {t('review.details.tags')}
           </label>
-          <Input
+          <BulkTagInput
+            className="min-h-10 bg-surface px-3 py-2"
             id={`${id}-tags`}
             disabled={!hasTransactions}
             aria-label={t('review.bulkAction.addTags')}
-            placeholder={t('review.bulkAction.addTags')}
-            value={tagText}
-            onChange={e => setTagText(e.target.value)}
-            error={invalidTags ? t('review.details.tagLength') : undefined}
+            onChange={setDraftTags}
+            aria-invalid={invalidTags}
+            aria-describedby={invalidTags ? id + '-tag-error' : undefined}
           />
+          {invalidTags && (
+            <p id={id + '-tag-error'} role="alert" className="mt-1 text-xs text-error">
+              {t('review.details.tagLength')}
+            </p>
+          )}
         </div>
         <BulkTextField
           label={t('review.table.description')}

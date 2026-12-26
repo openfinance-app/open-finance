@@ -38,7 +38,9 @@ describe('sale opened directly from an asset action', () => {
     const { rerender } = renderWithProviders(form);
     accounts = [{ id: 2, name: 'Broker', currency: 'EUR', type: 'INVESTMENT' } as Account];
     rerender(<AssetSaleForm {...form.props} />);
-    expect(screen.getByRole('combobox', { name: 'Receive payment in' })).toHaveValue('2');
+    expect(screen.getByRole('combobox', { name: 'Receive payment in' })).toHaveTextContent(
+      'Broker'
+    );
     await userEvent.setup().click(screen.getByRole('button', { name: 'Confirm sale' }));
     await waitFor(() =>
       expect(sale).toHaveBeenCalledWith({

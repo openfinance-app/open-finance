@@ -257,7 +257,7 @@ export default function InsightsCard() {
             </p>
           )}
           {mutationError && (
-            <p role="alert" className="mb-3 text-sm text-red-600">
+            <p role="alert" className="mb-3 text-sm text-error">
               {mutationError}
             </p>
           )}
@@ -292,13 +292,13 @@ export default function InsightsCard() {
             </p>
           )}
           {mutationError && (
-            <p role="alert" className="mb-3 text-sm text-red-600">
+            <p role="alert" className="mb-3 text-sm text-error">
               {mutationError}
             </p>
           )}
           <div className="text-center py-8">
-            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-3" />
-            <p className="text-red-500 font-semibold mb-4">{t('insightsCard.loadFailed')}</p>
+            <AlertCircle className="h-12 w-12 text-error mx-auto mb-3" />
+            <p className="text-error font-semibold mb-4">{t('insightsCard.loadFailed')}</p>
             <Button onClick={handleRetry} variant="secondary" size="sm">
               <RefreshCw className="h-4 w-4 mr-2" />
               {t('insightsCard.retry')}
@@ -416,7 +416,7 @@ export default function InsightsCard() {
           </p>
         )}
         {mutationError && !confirmClear && (
-          <p role="alert" className="mb-3 text-sm text-red-600">
+          <p role="alert" className="mb-3 text-sm text-error">
             {mutationError}
           </p>
         )}

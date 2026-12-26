@@ -41,7 +41,7 @@ function InterestLogo({ src }: { src?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-8 shrink-0 items-center justify-center rounded bg-blue-500/10 text-blue-500"
+      className="flex size-8 shrink-0 items-center justify-center rounded bg-blue-500/10 text-info"
     >
       <PiggyBank className="size-4" />
     </span>
@@ -135,7 +135,7 @@ export default function EstimatedInterestCard({
               </option>
             </SimpleSelect>
           </div>
-          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-green-500/10 text-green-500 shrink-0">
+          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-green-500/10 text-success shrink-0">
             <PiggyBank className="w-5 h-5" />
           </div>
         </div>
@@ -145,7 +145,7 @@ export default function EstimatedInterestCard({
         {/* Total Earned - Main metric */}
         <div className="text-center p-4 bg-surface-elevated rounded-lg border border-border">
           <p className="text-sm text-text-secondary mb-1">{t('estimatedInterest.totalEarned')}</p>
-          <p className="text-3xl font-bold text-green-500">
+          <p className="text-3xl font-bold text-success">
             <ConvertedAmount
               amount={displayEarned}
               currency={summary.currency || DEFAULT_CURRENCY}
@@ -158,7 +158,7 @@ export default function EstimatedInterestCard({
             />
           </p>
           <div className="mt-2 flex items-baseline justify-center text-xs text-text-secondary gap-1">
-            <TrendingUp className="w-3 h-3 shrink-0 text-blue-400" />
+            <TrendingUp className="w-3 h-3 shrink-0 text-info" />
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {t('estimatedInterest.projectedCurrentYear', { year: Number(today.slice(0, 4)) })}:{' '}
               <span className="text-text-primary font-medium">
@@ -206,7 +206,7 @@ export default function EstimatedInterestCard({
                   </span>
                 </div>
                 <div className="min-w-0 max-w-full ml-auto text-right [overflow-wrap:anywhere]">
-                  <div className="text-sm font-bold text-green-500">
+                  <div className="text-sm font-bold text-success">
                     <ConvertedAmount
                       amount={decimalValue(account, 'interestEarned') ?? account.interestEarned}
                       currency={summary.currency || DEFAULT_CURRENCY}

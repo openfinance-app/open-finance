@@ -1,3 +1,6 @@
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
+import { useRecordAction } from '@/hooks/useRecordAction';
+import { QueryError } from '@/components/ui/QueryError';
 import { LogoUploadField } from '@/components/settings/LogoUploadField';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
@@ -34,7 +37,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { FormDialog, FormDismissButton } from '@/components/ui/FormDialog';
+import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { CategorySelect } from '@/components/ui/CategorySelect';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
@@ -72,7 +76,7 @@ export function PayeeManagementSettings() {
     secondaryCurrency: secCurrency,
     secondaryExchangeRate,
   } = useSecondaryConversion(baseCurrency);
-  const { data: payees, isLoading, error } = usePayees();
+  const { data: payees, isLoading, error, refetch, isFetching } = usePayees();
   const createPayee = useCreatePayee();
   const updatePayee = useUpdatePayee();
   const deletePayee = useDeletePayee();
@@ -91,6 +95,7 @@ export function PayeeManagementSettings() {
   const [logoError, setLogoError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useViewState(`payees:showInactive`, false);
   const [sortBy, setSortBy] = useViewState<SortOption>(`payees:sortBy`, 'name');
+  const [nameError, setNameError] = useState<string>();
   const [formError, setFormError] = useState<string | null>(null);
   const [showAllSystem, setShowAllSystem] = useViewState(`payees:showAllSystem`, false);
   const [showAllCustom, setShowAllCustom] = useViewState(`payees:showAllCustom`, false);
@@ -159,6 +164,7 @@ export function PayeeManagementSettings() {
     setFormData({ name: '', logo: '', categoryId: undefined });
     setLogoPreview(null);
     setLogoError(null);
+    setNameError(undefined);
     setFormError(null);
     setIsFormOpen(true);
   };
@@ -172,31 +178,44 @@ export function PayeeManagementSettings() {
     });
     setLogoPreview(payee.logo || null);
     setLogoError(null);
+    setNameError(undefined);
     setFormError(null);
     setIsFormOpen(true);
   };
 
+  const busy = createPayee.isPending || updatePayee.isPending;
+  const dirty =
+    formData.name !== (editingPayee?.name ?? '') ||
+    (formData.logo ?? '') !== (editingPayee?.logo ?? '') ||
+    (formData.categoryId ?? null) !== (editingPayee?.categoryId ?? null);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const name = formData.name.trim();
+    if (!name) {
+      setFormError(null);
+      setNameError(t('nameRequired'));
+      return;
+    }
+    setNameError(undefined);
     setFormError(null);
 
     try {
       if (editingPayee) {
         await updatePayee.mutateAsync({
           id: editingPayee.id,
-          data: { ...formData, categoryId: formData.categoryId ?? null },
+          data: { ...formData, name, categoryId: formData.categoryId ?? null },
         });
       } else {
-        await createPayee.mutateAsync(formData);
+        await createPayee.mutateAsync({ ...formData, name });
       }
       setIsFormOpen(false);
       setEditingPayee(null);
     } catch (error: unknown) {
-      console.error('Failed to save payee:', error);
       const axiosError = error as { response?: { status?: number; data?: { message?: string } } };
       const status = axiosError?.response?.status;
       if (status === 409) {
-        setFormError(t('form.duplicateName'));
+        setNameError(t('form.duplicateName'));
       } else {
         const serverMsg = axiosError?.response?.data?.message;
         setFormError(serverMsg || t('form.saveFailed'));
@@ -204,44 +223,12 @@ export function PayeeManagementSettings() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deletingPayee) return;
-
-    try {
-      await deletePayee.mutateAsync(deletingPayee.id);
-      setDeletingPayee(null);
-    } catch (error: unknown) {
-      console.error('Failed to delete payee:', error);
-      const axiosError = error as { response?: { data?: { message?: string } } };
-      alert(axiosError?.response?.data?.message || t('deleteDialog.error'));
-    }
+  const deletion = useRecordAction(deletePayee, t('deleteDialog.error'));
+  const handleDelete = () => {
+    if (deletingPayee) void deletion.run(deletingPayee.id, () => setDeletingPayee(null));
   };
 
-  const handleToggleActive = async (payee: Payee) => {
-    try {
-      await togglePayeeActive.mutateAsync(payee.id);
-    } catch (error) {
-      console.error('Failed to toggle payee visibility:', error);
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <LoadingSkeleton className="h-12" />
-        <LoadingSkeleton className="h-24" />
-        <LoadingSkeleton className="h-24" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-        {t('loadError')}
-      </div>
-    );
-  }
+  const toggle = useRecordAction(togglePayeeActive, t('toggleError'));
 
   const systemPayees = filteredPayees?.filter(p => p.isSystem) || [];
   const customPayees = filteredPayees?.filter(p => !p.isSystem) || [];
@@ -273,6 +260,7 @@ export function PayeeManagementSettings() {
           <Input
             type="text"
             placeholder={t('searchPlaceholder')}
+            aria-label={t('searchPlaceholder')}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="pl-10"
@@ -334,38 +322,150 @@ export function PayeeManagementSettings() {
 
       <BulkToolbar />
 
-      {/* Custom Payees Section */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-medium text-text-primary">{t('custom.title')}</h3>
-        {customPayees.length === 0 ? (
-          <Card className="p-6 text-center">
-            <User className="h-12 w-12 mx-auto text-text-muted mb-3" />
-            {searchQuery ? (
-              <p className="text-text-secondary">
-                {t('custom.noSearchResults', { query: searchQuery })}
-              </p>
+      {error ? (
+        <QueryError message={t('loadError')} onRetry={refetch} retrying={isFetching} />
+      ) : isLoading ? (
+        <div className="space-y-4">
+          <LoadingSkeleton className="h-12" />
+          <LoadingSkeleton className="h-24" />
+          <LoadingSkeleton className="h-24" />
+        </div>
+      ) : (
+        <>
+          {/* Custom Payees Section */}
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium text-text-primary">{t('custom.title')}</h3>
+            {customPayees.length === 0 ? (
+              <Card className="p-6 text-center">
+                <User className="h-12 w-12 mx-auto text-text-muted mb-3" />
+                {searchQuery ? (
+                  <p className="text-text-secondary">
+                    {t('custom.noSearchResults', { query: searchQuery })}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-text-secondary">{t('custom.empty')}</p>
+                    <Button variant="secondary" className="mt-4" onClick={openCreateForm}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      {t('custom.addFirst')}
+                    </Button>
+                  </>
+                )}
+              </Card>
             ) : (
               <>
-                <p className="text-text-secondary">{t('custom.empty')}</p>
-                <Button variant="secondary" className="mt-4" onClick={openCreateForm}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('custom.addFirst')}
-                </Button>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
+                  {customPayees.slice(0, showAllCustom ? undefined : 12).map(payee => (
+                    <Card key={payee.id} className="selection-item record-card p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                        <div
+                          className={cn(
+                            'flex flex-[1_1_10rem] min-w-0 items-start gap-3',
+                            !payee.isActive && 'opacity-50'
+                          )}
+                        >
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                            {payee.logo ? (
+                              <img
+                                src={payee.logo}
+                                alt=""
+                                className="h-8 w-8 rounded object-contain bg-white"
+                              />
+                            ) : (
+                              <User className="h-5 w-5 text-primary" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="font-display text-base uppercase tracking-[0.06em] text-text-primary break-words">
+                              {payee.name}
+                            </h4>
+                            {payee.categoryName ? (
+                              <p className="text-xs text-text-muted flex items-center gap-1">
+                                <FolderOpen className="h-3 w-3" />
+                                {payee.categoryName}
+                              </p>
+                            ) : null}
+
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <Link
+                                className="text-link inline-flex min-h-6 items-center text-xs"
+                                to={buildTransactionsLink({ payee: payee.name, payeeExact: true })}
+                                aria-label={t('viewTransactions', { name: payee.name })}
+                              >
+                                {t('transactions', { count: payee.transactionCount || 0 })}
+                              </Link>
+                              <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/5 text-primary border border-primary/10">
+                                <ConvertedAmount
+                                  amount={
+                                    (decimalValue(payee, 'totalAmount') ?? payee.totalAmount) || 0
+                                  }
+                                  currency={baseCurrency}
+                                  isConverted={false}
+                                  secondaryAmount={convert(
+                                    (decimalValue(payee, 'totalAmount') ?? payee.totalAmount) || 0
+                                  )}
+                                  secondaryCurrency={secCurrency}
+                                  secondaryExchangeRate={secondaryExchangeRate}
+                                  inline
+                                />
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="selection-actions ml-auto flex shrink-0 items-center gap-1">
+                          <SelectionCheckbox id={payee.id} />
+                          <RecordActionsMenu
+                            name={payee.name}
+                            actions={[
+                              {
+                                label: t('common:edit'),
+                                icon: Pencil,
+                                onSelect: () => openEditForm(payee),
+                              },
+                              {
+                                label: t('common:delete'),
+                                icon: Trash2,
+                                onSelect: () => setDeletingPayee(payee),
+                                destructive: true,
+                              },
+                            ]}
+                          />
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+                {customPayees.length > 12 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full text-primary"
+                    aria-expanded={showAllCustom}
+                    type="button"
+                    onClick={() => setShowAllCustom(prev => !prev)}
+                  >
+                    {showAllCustom
+                      ? t('custom.showFewer')
+                      : t('custom.andMore', { count: customPayees.length - 12 })}
+                  </Button>
+                )}
               </>
             )}
-          </Card>
-        ) : (
-          <>
+          </div>
+
+          {/* System Payees Section */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-1">
+              <h3 className="text-lg font-medium text-text-primary">
+                {t('system.title', { count: systemPayees.length })}
+              </h3>
+              <HelpTooltip text={t('system.description')} />
+            </div>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
-              {customPayees.slice(0, showAllCustom ? undefined : 12).map(payee => (
-                <Card key={payee.id} className="selection-item p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                    <div
-                      className={cn(
-                        'flex flex-1 min-w-0 items-start gap-3',
-                        !payee.isActive && 'opacity-50'
-                      )}
-                    >
+              {systemPayees.slice(0, showAllSystem ? undefined : 12).map(payee => (
+                <Card key={payee.id} className="record-card p-4">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                         {payee.logo ? (
                           <img
@@ -378,17 +478,19 @@ export function PayeeManagementSettings() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="font-display text-base uppercase tracking-[0.06em] text-text-primary break-words">
+                        <h4
+                          className={
+                            payee.isActive
+                              ? 'font-medium text-text-primary'
+                              : 'font-medium text-text-secondary'
+                          }
+                        >
                           {payee.name}
                         </h4>
-                        {payee.categoryName ? (
-                          <p className="text-xs text-text-muted flex items-center gap-1">
-                            <FolderOpen className="h-3 w-3" />
-                            {payee.categoryName}
-                          </p>
-                        ) : null}
-
-                        <div className="mt-2 flex flex-wrap gap-2">
+                        {payee.categoryName && (
+                          <p className="text-xs text-text-muted">{payee.categoryName}</p>
+                        )}
+                        <div className="mt-1.5 flex flex-wrap gap-2">
                           <Link
                             className="text-link inline-flex min-h-6 items-center text-xs"
                             to={buildTransactionsLink({ payee: payee.name, payeeExact: true })}
@@ -396,7 +498,7 @@ export function PayeeManagementSettings() {
                           >
                             {t('transactions', { count: payee.transactionCount || 0 })}
                           </Link>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/5 text-primary border border-primary/10">
+                          <span className="text-xs text-text-muted">
                             <ConvertedAmount
                               amount={
                                 (decimalValue(payee, 'totalAmount') ?? payee.totalAmount) || 0
@@ -414,135 +516,52 @@ export function PayeeManagementSettings() {
                         </div>
                       </div>
                     </div>
-                    <div className="selection-actions ml-auto flex shrink-0 items-center gap-1">
-                      <SelectionCheckbox id={payee.id} />
-                      <RecordActionsMenu
-                        name={payee.name}
-                        actions={[
-                          {
-                            label: t('common:edit'),
-                            icon: Pencil,
-                            onSelect: () => openEditForm(payee),
-                          },
-                          {
-                            label: t('common:delete'),
-                            icon: Trash2,
-                            onSelect: () => setDeletingPayee(payee),
-                            destructive: true,
-                          },
-                        ]}
-                      />
-                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => void toggle.run(payee.id)}
+                      disabled={togglePayeeActive.isPending}
+                      isLoading={toggle.pendingId === payee.id}
+                      aria-label={payee.isActive ? t('system.hidePayee') : t('system.showPayee')}
+                      title={payee.isActive ? t('system.hidePayee') : t('system.showPayee')}
+                    >
+                      {payee.isActive ? (
+                        <Eye className="h-4 w-4 text-text-muted" />
+                      ) : (
+                        <EyeOff className="h-4 w-4 text-text-muted" />
+                      )}
+                    </Button>
                   </div>
+                  {toggle.errorFor(payee.id) && (
+                    <p role="alert" className="mt-2 text-sm text-error">
+                      {toggle.errorFor(payee.id)}
+                    </p>
+                  )}
                 </Card>
               ))}
             </div>
-            {customPayees.length > 12 && (
+            {systemPayees.length > 12 && (
               <Button
                 variant="ghost"
                 size="sm"
                 className="w-full text-primary"
-                aria-expanded={showAllCustom}
+                aria-expanded={showAllSystem}
                 type="button"
-                onClick={() => setShowAllCustom(prev => !prev)}
+                onClick={() => setShowAllSystem(prev => !prev)}
               >
-                {showAllCustom
-                  ? t('custom.showFewer')
-                  : t('custom.andMore', { count: customPayees.length - 12 })}
+                {showAllSystem
+                  ? t('system.showFewer')
+                  : t('system.andMore', { count: systemPayees.length - 12 })}
               </Button>
             )}
-          </>
-        )}
-      </div>
-
-      {/* System Payees Section */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-1">
-          <h3 className="text-lg font-medium text-text-primary">
-            {t('system.title', { count: systemPayees.length })}
-          </h3>
-          <HelpTooltip text={t('system.description')} />
-        </div>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
-          {systemPayees.slice(0, showAllSystem ? undefined : 12).map(payee => (
-            <Card key={payee.id} className={cn('p-4', !payee.isActive && 'opacity-50')}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                    {payee.logo ? (
-                      <img
-                        src={payee.logo}
-                        alt=""
-                        className="h-8 w-8 rounded object-contain bg-white"
-                      />
-                    ) : (
-                      <User className="h-5 w-5 text-primary" />
-                    )}
-                  </div>
-                  <div>
-                    <h4 className="font-medium text-text-primary">{payee.name}</h4>
-                    {payee.categoryName && (
-                      <p className="text-xs text-text-muted">{payee.categoryName}</p>
-                    )}
-                    <div className="mt-1.5 flex flex-wrap gap-2">
-                      <Link
-                        className="text-link inline-flex min-h-6 items-center text-xs"
-                        to={buildTransactionsLink({ payee: payee.name, payeeExact: true })}
-                        aria-label={t('viewTransactions', { name: payee.name })}
-                      >
-                        {t('transactions', { count: payee.transactionCount || 0 })}
-                      </Link>
-                      <span className="text-[10px] text-text-muted">
-                        <ConvertedAmount
-                          amount={(decimalValue(payee, 'totalAmount') ?? payee.totalAmount) || 0}
-                          currency={baseCurrency}
-                          isConverted={false}
-                          secondaryAmount={convert(
-                            (decimalValue(payee, 'totalAmount') ?? payee.totalAmount) || 0
-                          )}
-                          secondaryCurrency={secCurrency}
-                          secondaryExchangeRate={secondaryExchangeRate}
-                          inline
-                        />
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => handleToggleActive(payee)}
-                  aria-label={payee.isActive ? t('system.hidePayee') : t('system.showPayee')}
-                  title={payee.isActive ? t('system.hidePayee') : t('system.showPayee')}
-                >
-                  {payee.isActive ? (
-                    <Eye className="h-4 w-4 text-text-muted" />
-                  ) : (
-                    <EyeOff className="h-4 w-4 text-text-muted" />
-                  )}
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
-        {systemPayees.length > 12 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full text-primary"
-            aria-expanded={showAllSystem}
-            type="button"
-            onClick={() => setShowAllSystem(prev => !prev)}
-          >
-            {showAllSystem
-              ? t('system.showFewer')
-              : t('system.andMore', { count: systemPayees.length - 12 })}
-          </Button>
-        )}
-      </div>
+          </div>
+        </>
+      )}
 
       {/* Create/Edit Form Dialog */}
-      <Dialog
+      <FormDialog
+        dirty={dirty}
+        busy={busy}
         open={isFormOpen}
         onOpenChange={open => {
           setIsFormOpen(open);
@@ -553,7 +572,7 @@ export function PayeeManagementSettings() {
           <DialogHeader>
             <DialogTitle>{editingPayee ? t('form.editTitle') : t('form.addTitle')}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <ValidatedForm noValidate onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="payeeName"
@@ -563,8 +582,13 @@ export function PayeeManagementSettings() {
               </label>
               <Input
                 id="payeeName"
+                error={nameError}
                 value={formData.name}
-                onChange={e => setFormData({ ...formData, name: e.target.value })}
+                onChange={e => {
+                  setNameError(undefined);
+                  setFormError(null);
+                  setFormData({ ...formData, name: e.target.value });
+                }}
                 placeholder={t('form.namePlaceholder')}
                 maxLength={100}
                 required
@@ -602,26 +626,35 @@ export function PayeeManagementSettings() {
             />
 
             <div className="flex justify-end gap-3 pt-4">
-              {formError && <p className="flex-1 text-sm text-error self-center">{formError}</p>}
-              <Button type="button" variant="ghost" onClick={() => setIsFormOpen(false)}>
-                {t('form.cancel')}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                isLoading={createPayee.isPending || updatePayee.isPending}
-                disabled={!formData.name.trim()}
+              {formError && (
+                <p role="alert" className="flex-1 text-sm text-error self-center">
+                  {formError}
+                </p>
+              )}
+              <FormDismissButton
+                variant="ghost"
+                onDismiss={() => setIsFormOpen(false)}
+                disabled={busy}
               >
+                {t('form.cancel')}
+              </FormDismissButton>
+              <Button type="submit" variant="primary" isLoading={busy}>
                 {editingPayee ? t('form.update') : t('form.create')}
               </Button>
             </div>
-          </form>
+          </ValidatedForm>
         </DialogContent>
-      </Dialog>
+      </FormDialog>
 
       <ConfirmationDialog
         open={!!deletingPayee}
-        onOpenChange={open => !open && setDeletingPayee(null)}
+        onOpenChange={open => {
+          if (!open) {
+            deletion.clearError();
+            setDeletingPayee(null);
+          }
+        }}
+        error={deletion.errorFor(deletingPayee?.id)}
         title={t('deleteDialog.title')}
         description={t('deleteDialog.description', { name: deletingPayee?.name })}
         confirmText={t('deleteDialog.confirm')}

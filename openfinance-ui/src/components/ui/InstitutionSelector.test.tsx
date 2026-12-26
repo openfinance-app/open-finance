@@ -1,23 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { I18nextProvider } from 'react-i18next';
-import i18n from '@/test/i18n-test';
+import { renderWithProviders, mockAuthentication, screen, fireEvent } from '@/test/test-utils';
 
 vi.mock('@/hooks/useInstitutions', () => ({
   useInstitutions: vi.fn(),
-}));
-
-vi.mock('@/components/ui/Select', () => ({
-  Select: ({ children, disabled }: any) => <div data-disabled={disabled}>{children}</div>,
-  SelectContent: ({ children, headerSlot }: any) => (
-    <div>
-      {headerSlot}
-      {children}
-    </div>
-  ),
-  SelectItem: ({ children, value }: any) => <div data-testid={`item-${value}`}>{children}</div>,
-  SelectTrigger: ({ children }: any) => <div>{children}</div>,
-  SelectValue: ({ children, placeholder }: any) => <div>{children ?? placeholder}</div>,
 }));
 
 import { InstitutionSelector } from './InstitutionSelector';
@@ -31,13 +16,11 @@ const mockInstitutions = [
   { id: 3, name: 'Chase', country: 'US', logo: null, bic: 'CHAS' },
 ];
 
-function Wrapper({ children }: { children: React.ReactNode }) {
-  return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
-}
-
 describe('InstitutionSelector', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthentication();
+    Element.prototype.scrollIntoView = vi.fn();
     mockUseInstitutions.mockReturnValue({
       data: mockInstitutions,
       isLoading: false,
@@ -47,62 +30,65 @@ describe('InstitutionSelector', () => {
 
   it('renders loading state', () => {
     mockUseInstitutions.mockReturnValue({ data: undefined, isLoading: true, isError: false });
-    render(<InstitutionSelector onValueChange={vi.fn()} />, { wrapper: Wrapper });
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} />);
     expect(screen.getByText(/loading/i)).toBeInTheDocument();
   });
 
   it('renders error state', () => {
     mockUseInstitutions.mockReturnValue({ data: undefined, isLoading: false, isError: true });
-    render(<InstitutionSelector onValueChange={vi.fn()} />, { wrapper: Wrapper });
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} />);
     expect(screen.getByText(/failed|error/i)).toBeInTheDocument();
   });
 
   it('renders institutions when loaded', () => {
-    render(<InstitutionSelector onValueChange={vi.fn()} />, { wrapper: Wrapper });
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('combobox'));
     expect(screen.getByText('BNP Paribas')).toBeInTheDocument();
     expect(screen.getByText('Deutsche Bank')).toBeInTheDocument();
     expect(screen.getByText('Chase')).toBeInTheDocument();
   });
 
   it('shows None option when allowNone is true', () => {
-    render(<InstitutionSelector onValueChange={vi.fn()} allowNone={true} />, { wrapper: Wrapper });
-    expect(screen.getByTestId('item-__none__')).toBeInTheDocument();
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} allowNone={true} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('option', { name: 'None' })).toBeInTheDocument();
   });
 
   it('hides None option when allowNone is false', () => {
-    render(<InstitutionSelector onValueChange={vi.fn()} allowNone={false} />, { wrapper: Wrapper });
-    expect(screen.queryByTestId('item-__none__')).not.toBeInTheDocument();
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} allowNone={false} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    expect(screen.queryByRole('option', { name: 'None' })).not.toBeInTheDocument();
   });
 
   it('shows search input', () => {
-    render(<InstitutionSelector onValueChange={vi.fn()} />, { wrapper: Wrapper });
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('combobox', { name: /search/i })).toBeInTheDocument();
   });
 
   it('groups institutions by country', () => {
-    render(<InstitutionSelector onValueChange={vi.fn()} />, { wrapper: Wrapper });
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('combobox'));
     expect(screen.getByText('France')).toBeInTheDocument();
     expect(screen.getByText('Germany')).toBeInTheDocument();
     expect(screen.getByText('United States')).toBeInTheDocument();
   });
 
   it('renders with disabled state', () => {
-    render(<InstitutionSelector onValueChange={vi.fn()} disabled={true} />, { wrapper: Wrapper });
-    expect(screen.getByText('BNP Paribas').closest('[data-disabled]')).toHaveAttribute(
-      'data-disabled',
-      'true'
-    );
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} disabled={true} />);
+    expect(screen.getByRole('combobox')).toBeDisabled();
   });
 
   it('renders None text when no value selected', () => {
-    render(<InstitutionSelector onValueChange={vi.fn()} />, { wrapper: Wrapper });
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} />);
     expect(screen.getAllByText('None').length).toBeGreaterThanOrEqual(1);
   });
 
   it('renders empty institutions list', () => {
     mockUseInstitutions.mockReturnValue({ data: [], isLoading: false, isError: false });
-    render(<InstitutionSelector onValueChange={vi.fn()} />, { wrapper: Wrapper });
+    renderWithProviders(<InstitutionSelector onValueChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('combobox'));
     // Should still render the None option
-    expect(screen.getByTestId('item-__none__')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'None' })).toBeInTheDocument();
   });
 });

@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { useTranslation } from 'react-i18next';
 import { useProperties } from '@/hooks/useRealEstate';
 import { useAssets } from '@/hooks/useAssets';
@@ -26,8 +28,10 @@ export function MovementSection({
   date,
 }: Props) {
   const { t } = useTranslation('transactions');
-  const { data: properties = [] } = useProperties();
-  const { data: assets = [] } = useAssets();
+  const propertiesQuery = useProperties();
+  const { data: properties = [] } = propertiesQuery;
+  const assetsQuery = useAssets();
+  const { data: assets = [] } = assetsQuery;
   const physicalAssets = assets.filter(asset => asset.isPhysical);
   const unavailable = (target: {
     acquisitionType?: string;
@@ -42,19 +46,51 @@ export function MovementSection({
         ? t('linkedOperation.acquireFirst')
         : undefined;
   const value = realEstateId ? `property:${realEstateId}` : assetId ? `asset:${assetId}` : '';
+  const targetOption = (
+    kind: 'property' | 'asset',
+    target: (typeof properties)[number] | (typeof physicalAssets)[number]
+  ) => {
+    const reason = unavailable(target);
+    return {
+      value: `${kind}:${target.id}`,
+      label: reason ? `${target.name} — ${reason}` : target.name,
+      disabled: !!reason,
+      group:
+        kind === 'property' ? t('linkedOperation.properties') : t('linkedOperation.physicalAssets'),
+      keywords: [target.currency, 'address' in target ? target.address : target.symbol],
+    };
+  };
   return (
     <div className="space-y-1.5">
       <label htmlFor="operationTarget" className="block text-sm font-medium text-text-secondary">
         {t('linkedOperation.target')}
       </label>
-      <select
+      <SearchableSelect
         id="operationTarget"
         value={value}
-        disabled={disabled}
+        disabled={disabled || propertiesQuery.isLoading || assetsQuery.isLoading}
         aria-invalid={!!error}
         aria-describedby={error ? 'operation-target-error' : undefined}
-        onChange={event => {
-          const [kind, id] = event.target.value.split(':');
+        options={[
+          { value: '', label: t('linkedOperation.selectTarget') },
+          ...(realEstateId && !properties.some(property => property.id === realEstateId)
+            ? [{ value, label: t('linkedOperation.existingProperty') }]
+            : []),
+          ...(assetId && !physicalAssets.some(asset => asset.id === assetId)
+            ? [
+                {
+                  value,
+                  label:
+                    assets.find(asset => asset.id === assetId)?.name ??
+                    t('linkedOperation.existingAsset'),
+                },
+              ]
+            : []),
+          ...properties.map(property => targetOption('property', property)),
+          ...physicalAssets.map(asset => targetOption('asset', asset)),
+        ]}
+        onValueChange={target => {
+          const [kind, id] = target.split(':');
           onChange(
             kind === 'property'
               ? { realEstateId: Number(id) }
@@ -63,42 +99,21 @@ export function MovementSection({
                 : {}
           );
         }}
-        className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-      >
-        <option value="">{t('linkedOperation.selectTarget')}</option>
-        {realEstateId && !properties.some(property => property.id === realEstateId) && (
-          <option value={value}>{t('linkedOperation.existingProperty')}</option>
-        )}
-        {assetId && !physicalAssets.some(asset => asset.id === assetId) && (
-          <option value={value}>
-            {assets.find(asset => asset.id === assetId)?.name ?? t('linkedOperation.existingAsset')}
-          </option>
-        )}
-        {properties.length > 0 && (
-          <optgroup label={t('linkedOperation.properties')}>
-            {properties.map(property => (
-              <option
-                key={property.id}
-                value={`property:${property.id}`}
-                disabled={!!unavailable(property)}
-              >
-                {property.name}
-                {unavailable(property) ? ` — ${unavailable(property)}` : ''}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {physicalAssets.length > 0 && (
-          <optgroup label={t('linkedOperation.physicalAssets')}>
-            {physicalAssets.map(asset => (
-              <option key={asset.id} value={`asset:${asset.id}`} disabled={!!unavailable(asset)}>
-                {asset.name}
-                {unavailable(asset) ? ` — ${unavailable(asset)}` : ''}
-              </option>
-            ))}
-          </optgroup>
-        )}
-      </select>
+      />
+      {propertiesQuery.isError && (
+        <QueryError
+          message={t('realEstate:loadError')}
+          onRetry={propertiesQuery.refetch}
+          retrying={propertiesQuery.isFetching}
+        />
+      )}
+      {assetsQuery.isError && (
+        <QueryError
+          message={t('assets:loadError')}
+          onRetry={assetsQuery.refetch}
+          retrying={assetsQuery.isFetching}
+        />
+      )}
       {error && (
         <p id="operation-target-error" className="text-sm text-error" role="alert">
           {error}

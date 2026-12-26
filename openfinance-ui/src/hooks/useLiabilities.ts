@@ -1,3 +1,4 @@
+import { usePortfolioTotals } from '@/hooks/usePortfolioTotals';
 import { parseISO } from 'date-fns';
 import { getToday } from '@/utils/date';
 /**
@@ -18,7 +19,6 @@ import type {
   LiabilityRequest,
   LiabilityFilters,
   AmortizationSchedule,
-  LiabilityTotals,
   LiabilityBreakdown,
 } from '@/types/liability';
 import type { Transaction } from '@/types/transaction';
@@ -44,6 +44,28 @@ export function useLiabilities(filters?: LiabilityFilters) {
   });
 }
 
+function liabilitySearchParams(filters: LiabilityFilters) {
+  const { type, search, searchRegex } = filters;
+  const params = new URLSearchParams();
+  if (filters?.recordId) params.set('recordId', String(filters.recordId));
+  if (filters.archiveStatus && filters.archiveStatus !== 'all')
+    params.set('archived', String(filters.archiveStatus === 'archived'));
+  if (type) params.append('type', type);
+  if (search) params.append('search', search);
+  if (search && searchRegex) params.append('searchRegex', 'true');
+  if (filters.balanceMin !== undefined) params.append('balanceMin', String(filters.balanceMin));
+  if (filters.balanceMax !== undefined) params.append('balanceMax', String(filters.balanceMax));
+  if (filters.balanceExact !== undefined)
+    params.append('balanceExact', String(filters.balanceExact));
+  if (filters.amountCurrencyMode) params.append('amountCurrencyMode', filters.amountCurrencyMode);
+
+  return params;
+}
+
+export function useLiabilityTotals(filters: LiabilityFilters = {}, enabled = true) {
+  return usePortfolioTotals('liabilities', liabilitySearchParams(filters), enabled);
+}
+
 /**
  * Fetch liabilities with pagination for the current user
  */
@@ -52,31 +74,18 @@ export function useLiabilitiesPaged(
   fetchAll = false,
   enabled = true
 ) {
-  const { page = 0, size = 20, type, search, searchRegex, sort = 'createdAt,desc' } = filters;
+  const { page = 0, size = 20, sort = 'createdAt,desc' } = filters;
 
   return useQuery({
     queryKey: fetchAll
       ? ['liabilities', 'paged', filters, 'all-pages']
       : ['liabilities', 'paged', filters],
     enabled,
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (filters?.recordId) params.set('recordId', String(filters.recordId));
-      if (filters.archiveStatus && filters.archiveStatus !== 'all')
-        params.set('archived', String(filters.archiveStatus === 'archived'));
+    queryFn: async ({ signal }) => {
+      const params = liabilitySearchParams(filters);
       params.append('page', String(fetchAll ? 0 : page));
       params.append('size', String(size));
       params.append('sort', sort);
-      if (type) params.append('type', type);
-      if (search) params.append('search', search);
-      if (search && searchRegex) params.append('searchRegex', 'true');
-      if (filters.balanceMin !== undefined) params.append('balanceMin', String(filters.balanceMin));
-      if (filters.balanceMax !== undefined) params.append('balanceMax', String(filters.balanceMax));
-      if (filters.balanceExact !== undefined)
-        params.append('balanceExact', String(filters.balanceExact));
-      if (filters.amountCurrencyMode)
-        params.append('amountCurrencyMode', filters.amountCurrencyMode);
-
       const response = await apiClient.get<{
         content: Liability[];
         totalElements: number;
@@ -85,6 +94,7 @@ export function useLiabilitiesPaged(
         size: number;
       }>(`/liabilities/paged?${params.toString()}`, {
         headers: buildEncryptionHeaders(),
+        signal,
       });
       if (!fetchAll || response.data.totalPages <= 1) return response.data;
       const content = [...response.data.content];
@@ -92,6 +102,7 @@ export function useLiabilitiesPaged(
         params.set('page', String(nextPage));
         const next = await apiClient.get<typeof response.data>(`/liabilities/paged?${params}`, {
           headers: buildEncryptionHeaders(),
+          signal,
         });
         content.push(...next.data.content);
       }
@@ -328,21 +339,6 @@ export function useAmortizationSchedule(liability: Liability | null) {
       };
     },
     enabled: !!liability,
-  });
-}
-
-/**
- * Fetch total liabilities summary by currency
- */
-export function useLiabilityTotals() {
-  return useQuery<LiabilityTotals>({
-    queryKey: ['liabilities', 'totals'],
-    queryFn: async () => {
-      const response = await apiClient.get<LiabilityTotals>('/liabilities/totals', {
-        headers: buildEncryptionHeaders(),
-      });
-      return response.data;
-    },
   });
 }
 

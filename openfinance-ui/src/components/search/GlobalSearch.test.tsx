@@ -6,7 +6,7 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { renderWithProviders } from '@/test/test-utils';
+import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { GlobalSearch } from './GlobalSearch';
 import * as useSearchHook from '../../hooks/useSearch';
 import type { GlobalSearchResponse } from '../../types/search';
@@ -33,6 +33,7 @@ describe('GlobalSearch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    mockAuthentication();
   });
 
   it('renders search input with correct placeholder', () => {
@@ -44,7 +45,7 @@ describe('GlobalSearch', () => {
 
   it('shows recent searches when input is focused with no query', async () => {
     // Add recent searches to localStorage
-    localStorage.setItem('recent-searches', JSON.stringify(['investment', 'groceries']));
+    localStorage.setItem('recent-searches:1', JSON.stringify(['investment', 'groceries']));
 
     renderWithProviders(<GlobalSearch />, { queryClient });
 

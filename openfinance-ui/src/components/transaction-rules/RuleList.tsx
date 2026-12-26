@@ -1,3 +1,4 @@
+import { useVisibility } from '@/context/VisibilityContext';
 import { SortButton } from '@/components/ui/SortButton';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { Switch } from '@/components/ui/Switch';
@@ -18,12 +19,7 @@ import { Edit2, Trash2, Sliders } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/layout/EmptyState';
-import type {
-  TransactionRule,
-  RuleConditionField,
-  RuleConditionOperator,
-  RuleActionType,
-} from '@/types/transactionRules';
+import type { TransactionRule } from '@/types/transactionRules';
 
 // ---------------------------------------------------------------------------
 // Sorting
@@ -73,6 +69,8 @@ interface RuleListProps {
   onCreateFirst: () => void;
   /** Whether any toggle/delete mutations are in progress */
   isMutating?: boolean;
+  pendingId?: number;
+  errorFor?: (id: number) => string | null;
 }
 
 /**
@@ -86,6 +84,8 @@ export function RuleList({
   onToggle,
   onCreateFirst,
   isMutating,
+  pendingId,
+  errorFor,
 }: RuleListProps) {
   const { t } = useTranslation('rules');
   const [sortKey, setSortKey] = useViewState<SortKey | null>(`rules:sortKey`, null);
@@ -143,6 +143,8 @@ export function RuleList({
             onDelete={onDelete}
             onToggle={onToggle}
             isMutating={isMutating}
+            pending={pendingId === rule.id}
+            error={errorFor?.(rule.id)}
           />
         ))}
       </div>
@@ -160,49 +162,35 @@ interface RuleRowProps {
   onDelete: (rule: TransactionRule) => void;
   onToggle: (rule: TransactionRule) => void;
   isMutating?: boolean;
+  pending?: boolean;
+  error?: string | null;
 }
 
-// Human-readable labels for condition fields and operators (used in tooltips)
-const FIELD_SHORT: Record<RuleConditionField, string> = {
-  DESCRIPTION: 'Desc.',
-  PAYEE: 'Payee',
-  MEMO: 'Memo',
-  AMOUNT: 'Amount',
-  TRANSACTION_TYPE: 'Type',
-};
-
-const OP_SHORT: Record<RuleConditionOperator, string> = {
-  CONTAINS: '∋',
-  NOT_CONTAINS: '∌',
-  EQUALS: '=',
-  NOT_EQUALS: '≠',
-  GREATER_THAN: '>',
-  LESS_THAN: '<',
-  GREATER_OR_EQUAL: '≥',
-  LESS_OR_EQUAL: '≤',
-};
-
-const ACTION_SHORT: Record<RuleActionType, string> = {
-  SET_CATEGORY: 'Cat.',
-  SET_PAYEE: 'Payee',
-  ADD_TAG: 'Tag',
-  SET_DESCRIPTION: 'Desc.',
-  SET_AMOUNT: 'Amount',
-  ADD_SPLIT: 'Split',
-  SKIP_TRANSACTION: 'Skip',
-};
-
-function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating }: RuleRowProps) {
+function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating, pending, error }: RuleRowProps) {
   const { t } = useTranslation('rules');
 
+  const { isAmountsVisible } = useVisibility();
   const conditionTooltip = rule.conditions
-    .map(c => `${FIELD_SHORT[c.field]} ${OP_SHORT[c.operator]} "${c.value}"`)
+    .map(condition => {
+      const { field, operator, value } = condition;
+      const displayed =
+        field === 'AMOUNT' && !isAmountsVisible
+          ? '••••'
+          : field === 'TRANSACTION_TYPE'
+            ? t(
+                `form.conditions.typeValues.${value === 'INCOME' ? 'CREDIT' : value === 'EXPENSE' ? 'DEBIT' : value}`,
+                value
+              )
+            : value;
+      return `${t(`form.conditions.fields.${field}`)} ${t(`form.conditions.operators.${operator}`)} “${displayed}”`;
+    })
     .join('\n');
 
   const actionTooltip = rule.actions
-    .map(a => {
-      const base = ACTION_SHORT[a.actionType];
-      return a.actionValue ? `${base}: ${a.actionValue}` : base;
+    .map(({ actionType, actionValue }) => {
+      const action = t(`form.actions.types.${actionType}`);
+      const value = actionType === 'SET_AMOUNT' && !isAmountsVisible ? '••••' : actionValue;
+      return value ? `${action} · ${value}` : action;
     })
     .join('\n');
 
@@ -249,6 +237,7 @@ function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating }: RuleRowProps)
         {/* Toggle enabled */}
         <Switch
           checked={rule.isEnabled}
+          aria-busy={pending}
           aria-label={rule.isEnabled ? t('list.disableRule') : t('list.enableRule')}
           disabled={isMutating}
           onCheckedChange={() => onToggle(rule)}
@@ -273,6 +262,16 @@ function RuleRow({ rule, onEdit, onDelete, onToggle, isMutating }: RuleRowProps)
           ]}
         />
       </div>
+      {pending && (
+        <p role="status" className="col-span-full text-sm text-text-secondary">
+          {t('common:loading')}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="col-span-full text-sm text-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

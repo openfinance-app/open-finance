@@ -8,6 +8,7 @@ import org.openfinance.dto.AccountRequest;
 import org.openfinance.dto.AccountResponse;
 import org.openfinance.dto.AccountSearchCriteria;
 import org.openfinance.dto.AccountSummaryResponse;
+import org.openfinance.dto.PortfolioTotals;
 import org.openfinance.entity.User;
 import org.openfinance.exception.AccountHasTransactionsException;
 import org.openfinance.service.AccountService;
@@ -20,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -286,14 +288,6 @@ public class AccountController {
                     Pageable pageable,
             Authentication authentication) {
 
-        log.info(
-                "Searching accounts for user: keyword={}, type={}, currency={}, isActive={}, page={}, size={}",
-                keyword,
-                type,
-                currency,
-                isActive,
-                pageable.getPageNumber(),
-                pageable.getPageSize());
         User user = (User) authentication.getPrincipal();
         // Build search criteria
         AccountSearchCriteria criteria =
@@ -325,6 +319,14 @@ public class AccountController {
                 results.getTotalElements());
 
         return ResponseEntity.ok(results);
+    }
+
+    /** All matching records, independent of the visible page and sorting. */
+    @GetMapping("/totals")
+    public PortfolioTotals.Accounts totals(
+            @ModelAttribute AccountSearchCriteria criteria, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return accountService.totals(user.getId(), criteria);
     }
 
     /**
@@ -600,8 +602,6 @@ public class AccountController {
         User user = (User) authentication.getPrincipal();
 
         java.math.BigDecimal balance = accountService.getAccountBalance(accountId, user.getId());
-
-        log.info("Balance retrieved successfully: id={}, balance={}", accountId, balance);
 
         return ResponseEntity.ok(new BalanceResponse(balance));
     }

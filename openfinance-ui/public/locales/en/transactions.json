@@ -450,6 +450,8 @@
     "selectedTransaction": "Selected transaction"
   },
   "tagInput": {
+    "placeholder": "Add tags (press Enter or comma)",
+    "totalLength": "Use up to 500 characters for all tags, including commas.",
     "tooLong": "Use up to 50 characters per tag.",
     "remove": "Remove tag {{tag}}",
     "limit": "Maximum {{count}} tags reached"

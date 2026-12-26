@@ -150,6 +150,7 @@ describe('useTransactions', () => {
       });
 
       expect(mockedApiClient.get).toHaveBeenCalledWith('/transactions/search?sort=date%2Cdesc', {
+        signal: expect.any(AbortSignal),
         headers: {
           'X-Encryption-Session': 'test-encryption-key',
         },
@@ -199,6 +200,7 @@ describe('useTransactions', () => {
         'sort=amount%2Casc';
 
       expect(mockedApiClient.get).toHaveBeenCalledWith(expectedUrl, {
+        signal: expect.any(AbortSignal),
         headers: {
           'X-Encryption-Session': 'test-encryption-key',
         },
@@ -230,6 +232,7 @@ describe('useTransactions', () => {
       expect(mockedApiClient.get).toHaveBeenCalledWith(
         '/transactions/search?keyword=test&sort=date%2Cdesc',
         {
+          signal: expect.any(AbortSignal),
           headers: {
             'X-Encryption-Session': 'test-encryption-key',
           },
@@ -263,6 +266,7 @@ describe('useTransactions', () => {
       expect(mockedApiClient.get).toHaveBeenCalledWith(
         '/transactions/search?accountId=1&page=0&sort=date%2Cdesc',
         {
+          signal: expect.any(AbortSignal),
           headers: {
             'X-Encryption-Session': 'test-encryption-key',
           },

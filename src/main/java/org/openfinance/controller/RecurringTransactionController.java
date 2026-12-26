@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.openfinance.dto.RecurringTransactionCounts;
 import org.openfinance.dto.RecurringTransactionRequest;
 import org.openfinance.dto.RecurringTransactionResponse;
 import org.openfinance.entity.RecurringFrequency;
@@ -155,11 +156,6 @@ public class RecurringTransactionController {
             @Valid @RequestBody RecurringTransactionRequest request,
             Authentication authentication) {
 
-        log.info(
-                "Creating recurring transaction for user: type={}, frequency={}, amount={}",
-                request.getType(),
-                request.getFrequency(),
-                request.getAmount());
         User user = (User) authentication.getPrincipal();
         RecurringTransactionResponse response =
                 recurringTransactionService.createRecurringTransaction(user.getId(), request);
@@ -297,16 +293,6 @@ public class RecurringTransactionController {
             @RequestParam(value = "sort", defaultValue = "nextOccurrence,asc") String sort,
             Authentication authentication) {
 
-        log.info(
-                "Retrieving recurring transactions paged for user: page={}, size={}, type={}, frequency={}, isActive={}, accountId={}, search={}, sort={}",
-                page,
-                size,
-                type,
-                frequency,
-                isActive,
-                accountId,
-                search,
-                sort);
         User user = (User) authentication.getPrincipal();
         // Parse sort parameter
         String[] sortParts = sort.split(",");
@@ -336,6 +322,21 @@ public class RecurringTransactionController {
                 recurringTransactionsPage.getTotalElements());
 
         return ResponseEntity.ok(recurringTransactionsPage);
+    }
+
+    @GetMapping("/counts")
+    public RecurringTransactionCounts getCounts(
+            @RequestParam(value = "type", required = false) TransactionType type,
+            @RequestParam(value = "frequency", required = false) RecurringFrequency frequency,
+            @RequestParam(value = "isActive", required = false) Boolean isActive,
+            @RequestParam(value = "accountId", required = false) Long accountId,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "searchRegex", required = false, defaultValue = "false")
+                    boolean searchRegex,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return recurringTransactionService.getCounts(
+                user.getId(), type, frequency, isActive, accountId, search, searchRegex);
     }
 
     /**

@@ -34,6 +34,7 @@ vi.mock('@/hooks/useLiabilities', async original => ({
     data: state.transactions,
     isLoading: state.loading,
     error: state.error,
+    refetch: state.retry,
   }),
   useAmortizationSchedule: (liability: Liability | null) => {
     state.scheduleQuery(liability);
@@ -269,13 +270,22 @@ describe('Liability details preserve recorded payments and incomplete schedules'
     );
   });
 
+  it('retries failed linked payments in the open detail dialog', () => {
+    state.error = true;
+    mount({}, 'payments');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(label('detail.paymentsError'));
+    fireEvent.click(within(alert).getByRole('button', { name: i18n.t('common:retry') }));
+    expect(state.retry).toHaveBeenCalledOnce();
+  });
+
   it('retries a failed schedule without showing stale schedule data', () => {
     state.scheduleError = true;
     state.schedule = schedule;
     mount({}, 'schedule');
     expect(screen.getByRole('alert')).toHaveTextContent(label('detail.scheduleError'));
     expect(screen.queryByRole('region', { name: 'Payment schedule' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: label('detail.retry') }));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common:retry') }));
     expect(state.retry).toHaveBeenCalledTimes(1);
   });
 

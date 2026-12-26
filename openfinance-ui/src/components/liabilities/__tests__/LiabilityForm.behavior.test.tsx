@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/picker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { LiabilityForm } from '@/components/liabilities/LiabilityForm';
@@ -217,8 +218,11 @@ describe('Liability form decision paths', () => {
     renderForm({ initialType: 'CREDIT_CARD' });
     fireEvent.change(screen.getByLabelText(/liability name/i), { target: { value: 'Card debt' } });
     const selector = screen.getByLabelText(/debt already tracked/i);
-    expect(within(selector).queryByRole('option', { name: 'Checking' })).not.toBeInTheDocument();
-    fireEvent.change(selector, { target: { value: '7' } });
+    fireEvent.click(selector);
+    expect(
+      within(screen.getByRole('listbox')).queryByRole('option', { name: /Checking/ })
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /Card/ }));
     fireEvent.change(screen.getByLabelText(/credit limit/i), { target: { value: '5000.25' } });
     await save();
     expect(submit).toHaveBeenCalledWith(
@@ -241,8 +245,8 @@ describe('Liability form decision paths', () => {
       target: { value: 'Independent card' },
     });
     const selector = screen.getByLabelText(/debt already tracked/i);
-    fireEvent.change(selector, { target: { value: '7' } });
-    fireEvent.change(selector, { target: { value: '' } });
+    chooseOption(selector, /Card/);
+    chooseOption(selector, 'Track balance with this liability');
     await save();
     expect(submit).toHaveBeenCalledWith(
       expect.objectContaining({ currentBalance: '125', representedByAccountId: undefined })
@@ -268,12 +272,13 @@ describe('Liability form decision paths', () => {
     renderForm({ initialType: 'MORTGAGE' });
     fillRequired();
     const selector = screen.getByLabelText(/link to property/i);
+    fireEvent.click(selector);
     expect(
-      within(selector)
+      within(screen.getByRole('listbox'))
         .getAllByRole('option')
         .map(option => option.textContent)
     ).toEqual(['No property linked', 'Eligible']);
-    fireEvent.change(selector, { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Eligible' }));
     await save();
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ realEstateId: 1 }));
   });
@@ -281,14 +286,16 @@ describe('Liability form decision paths', () => {
   it('allows clearing a property link and handles a still-loading property list', async () => {
     const { rerender } = renderForm({ initialType: 'MORTGAGE' });
     const selector = screen.getByLabelText(/link to property/i);
-    expect(within(selector).getAllByRole('option')).toHaveLength(1);
+    fireEvent.click(selector);
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('option', { name: 'No property linked' }));
     sources.properties = [{ id: 1, name: 'House' }];
     rerender(
       <LiabilityForm initialType="MORTGAGE" onSubmit={submit} onCancel={cancel} isLoading={false} />
     );
     fillRequired();
-    fireEvent.change(selector, { target: { value: '1' } });
-    fireEvent.change(selector, { target: { value: '' } });
+    chooseOption(selector, 'House');
+    chooseOption(selector, 'No property linked');
     await save();
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ realEstateId: null }));
   });
@@ -303,13 +310,14 @@ describe('Liability form decision paths', () => {
     renderForm();
     fillRequired();
     const selector = screen.getByLabelText(/financed possession/i);
+    fireEvent.click(selector);
     expect(
-      within(selector)
+      within(screen.getByRole('listbox'))
         .getAllByRole('option')
         .map(option => option.textContent)
     ).toEqual(['No linked possession', 'Car']);
-    fireEvent.change(selector, { target: { value: '1' } });
-    if (!keep) fireEvent.change(selector, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Car' }));
+    if (!keep) chooseOption(selector, 'No linked possession');
     await save();
     expect(submit).toHaveBeenCalledWith(
       expect.objectContaining({ financedAssetId: keep ? 1 : undefined })

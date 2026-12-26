@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { LiabilitySummaryCards } from '@/components/liabilities/LiabilitySummaryCards';
-import type { Liability } from '@/types/liability';
+import type { LiabilityTotals } from '@/types/portfolio-totals';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import i18n from '@/test/i18n-test';
 
@@ -9,19 +9,18 @@ vi.mock('@/context/AuthContext', async original => ({
   ...(await original<typeof import('@/context/AuthContext')>()),
   useAuthContext: () => ({ baseCurrency: 'EUR' }),
 }));
-const debt: Liability = {
-  id: 1,
-  name: 'Loan',
-  type: 'PERSONAL_LOAN',
+const totals: LiabilityTotals = {
   currency: 'EUR',
-  principal: 1000,
-  currentBalance: 100,
-  interestRate: 4,
-  minimumPayment: 10,
-  startDate: '2025-01-01',
-  createdAt: '',
-  updatedAt: '',
+  count: 1,
+  totalBalance: 100,
+  totalPrincipal: 1000,
+  totalMinimumPayment: 10,
+  missingPayments: 0,
+  interestBearingCount: 1,
+  weightedAverageRate: 4,
+  excludedCurrencies: [],
 };
+
 function card(key: string) {
   return screen.getByText(i18n.t(`summary.${key}`, { ns: 'liabilities' })).parentElement!;
 }
@@ -32,144 +31,46 @@ describe('Debt totals distinguish known payments, missing rates and filtered amo
     mockAuthentication();
   });
 
-  it.each([
-    [undefined, undefined, 'incomplete'],
-    [undefined, 0, 'incomplete'],
-    [undefined, -10, 'incomplete'],
-    [undefined, 10, '10.00'],
-    [0, 10, '0.00'],
-    [15, 10, '15.00'],
-    [null, 10, 'incomplete'],
-  ] as const)(
-    'uses effective payment %s ahead of minimum %s without masking unknown amounts',
-    (effectiveMonthlyPayment, minimumPayment, expected) => {
-      renderWithProviders(
-        <LiabilitySummaryCards
-          liabilities={[{ ...debt, effectiveMonthlyPayment, minimumPayment }]}
-        />
-      );
-      expect(card('monthlyPayments')).toHaveTextContent(
-        expected === 'incomplete'
-          ? i18n.t('summary.incompletePayments', { ns: 'liabilities' })
-          : `€${expected}`
-      );
-      if (expected === 'incomplete')
-        expect(card('monthlyPayments')).toHaveTextContent(
-          i18n.t('summary.missingPayments', { ns: 'liabilities', count: 1 })
-        );
-    }
-  );
-
-  it.each([0, -10])(
-    'a settled or credit-balance debt (%s) has no upcoming payment',
-    currentBalance => {
-      renderWithProviders(
-        <LiabilitySummaryCards
-          liabilities={[
-            {
-              ...debt,
-              currentBalance,
-              effectiveMonthlyPayment: undefined,
-              minimumPayment: undefined,
-            },
-          ]}
-        />
-      );
-      expect(card('monthlyPayments')).toHaveTextContent('€0.00');
+  it.each([0, 10, 15])('shows a known monthly payment of %s including zero', payment => {
+    renderWithProviders(
+      <LiabilitySummaryCards totals={{ ...totals, totalMinimumPayment: payment }} />
+    );
+    expect(card('monthlyPayments')).toHaveTextContent(`€${payment.toFixed(2)}`);
+    if (!payment)
       expect(card('monthlyPayments')).toHaveTextContent(
         i18n.t('summary.noPaymentsSet', { ns: 'liabilities' })
       );
-    }
-  );
-
-  it.each([undefined, 120])(
-    'converts a foreign balance using the recorded value %s or the rate',
-    balanceInBaseCurrency => {
-      renderWithProviders(
-        <LiabilitySummaryCards
-          liabilities={[
-            {
-              ...debt,
-              currency: 'USD',
-              isConverted: true,
-              exchangeRate: 1.2,
-              balanceInBaseCurrency,
-            },
-          ]}
-        />
-      );
-      expect(card('totalLiabilities')).toHaveTextContent('€120.00');
-      expect(card('originalPrincipal')).toHaveTextContent('€1,200.00');
-      expect(card('monthlyPayments')).toHaveTextContent('€12.00');
-      expect(card('avgInterestRate')).toHaveTextContent('4.00%');
-    }
-  );
-
-  it.each([false, true, undefined])(
-    'excludes foreign liabilities without a usable rate (converted=%s)',
-    isConverted => {
-      renderWithProviders(
-        <LiabilitySummaryCards
-          liabilities={[
-            debt,
-            { ...debt, id: 2, currency: 'USD', isConverted, exchangeRate: undefined },
-            { ...debt, id: 3, currency: 'GBP' },
-          ]}
-        />
-      );
-      expect(card('totalLiabilities')).toHaveTextContent('€100.00');
-      expect(card('totalLiabilities')).toHaveTextContent('Excl. USD, GBP (no rate)');
-      expect(card('originalPrincipal')).toHaveTextContent('€1,000.00');
-      expect(card('monthlyPayments')).toHaveTextContent('€10.00');
-    }
-  );
-
-  it('preserves exact base-currency totals and payments through conversion and summation', () => {
-    renderWithProviders(
-      <LiabilitySummaryCards
-        liabilities={[
-          {
-            ...debt,
-            currentBalance: 9007199254740992,
-            principal: 9007199254740992,
-            minimumPayment: 9007199254740992,
-            exactValues: {
-              currentBalance: '9007199254740992.01',
-              principal: '9007199254740992.01',
-              minimumPayment: '9007199254740992.01',
-            },
-          },
-          {
-            ...debt,
-            id: 2,
-            currency: 'USD',
-            isConverted: true,
-            exchangeRate: 0.5,
-            currentBalance: 0.02,
-            principal: 0.02,
-            effectiveMonthlyPayment: 0.02,
-            exactValues: {
-              currentBalance: '0.02',
-              principal: '0.02',
-              effectiveMonthlyPayment: '0.02',
-              exchangeRate: '0.5',
-            },
-          },
-        ]}
-      />
-    );
-    for (const key of ['totalLiabilities', 'originalPrincipal', 'monthlyPayments'])
-      expect(card(key)).toHaveTextContent('€9,007,199,254,740,992.02');
   });
 
-  it('weights interest by converted debt and omits interest-free balances from that average', () => {
+  it('displays all excluded currencies and keeps converted totals separate', () => {
+    renderWithProviders(
+      <LiabilitySummaryCards totals={{ ...totals, count: 3, excludedCurrencies: ['GBP', 'USD'] }} />
+    );
+    expect(card('totalLiabilities')).toHaveTextContent('€100.00');
+    expect(card('totalLiabilities')).toHaveTextContent('Excl. GBP, USD (no rate)');
+    expect(card('originalPrincipal')).toHaveTextContent('€1,000.00');
+    expect(card('monthlyPayments')).toHaveTextContent('€10.00');
+  });
+
+  it('keeps global and filtered payments and debt exact beyond safe integer precision', () => {
+    const exact = '9007199254740992.02';
+    const large = {
+      ...totals,
+      totalBalance: Number(exact),
+      totalPrincipal: Number(exact),
+      totalMinimumPayment: Number(exact),
+      exactValues: { totalBalance: exact, totalPrincipal: exact, totalMinimumPayment: exact },
+    };
+    renderWithProviders(<LiabilitySummaryCards totals={large} filteredTotals={large} />);
+    for (const key of ['totalLiabilities', 'originalPrincipal', 'monthlyPayments']) {
+      expect(within(card(key)).getAllByText('€9,007,199,254,740,992.02')).toHaveLength(2);
+    }
+  });
+
+  it('shows how many positive balances contribute to the weighted rate', () => {
     renderWithProviders(
       <LiabilitySummaryCards
-        liabilities={[
-          debt,
-          { ...debt, id: 2, currency: 'USD', isConverted: true, exchangeRate: 2, interestRate: 10 },
-          { ...debt, id: 3, currentBalance: 10000, interestRate: 0 },
-        ]}
+        totals={{ ...totals, count: 3, interestBearingCount: 2, weightedAverageRate: 8 }}
       />
     );
     expect(card('avgInterestRate')).toHaveTextContent('8.00%');
@@ -178,47 +79,42 @@ describe('Debt totals distinguish known payments, missing rates and filtered amo
     );
   });
 
-  it.each([
-    { liabilities: [] },
-    { liabilities: [{ ...debt, interestRate: 0 }] },
-    { liabilities: [{ ...debt, currentBalance: 0 }] },
-  ])('does not divide by zero when no positive balance bears interest', ({ liabilities }) => {
-    renderWithProviders(<LiabilitySummaryCards liabilities={liabilities} />);
-    expect(card('avgInterestRate')).toHaveTextContent('N/A');
-    expect(card('avgInterestRate')).not.toHaveTextContent(/NaN|Infinity/);
+  it('preserves filtered amounts when both counts match', () => {
+    renderWithProviders(
+      <LiabilitySummaryCards totals={totals} filteredTotals={{ ...totals, totalBalance: 25 }} />
+    );
+    expect(card('totalLiabilities')).toHaveTextContent('€100.00');
+    expect(within(card('totalLiabilities')).getByText('€25.00')).toBeInTheDocument();
   });
 
-  it.each([undefined, false, true])(
-    'uses the explicit filter state %s even when result counts match',
-    isActiveFilter => {
-      renderWithProviders(
-        <LiabilitySummaryCards
-          liabilities={[debt]}
-          filteredLiabilities={[
-            { ...debt, currentBalance: 25, principal: 50, minimumPayment: undefined },
-          ]}
-          isActiveFilter={isActiveFilter}
-        />
-      );
-      expect(card('totalLiabilities')).toHaveTextContent('€100.00');
-      if (isActiveFilter === true)
-        expect(within(card('totalLiabilities')).getByText('€25.00')).toBeInTheDocument();
-      else expect(within(card('totalLiabilities')).queryByText('€25.00')).not.toBeInTheDocument();
-    }
-  );
-
   it('shows the empty filtered set without erasing the global totals', () => {
-    renderWithProviders(<LiabilitySummaryCards liabilities={[debt]} filteredLiabilities={[]} />);
+    renderWithProviders(
+      <LiabilitySummaryCards
+        totals={totals}
+        filteredTotals={{
+          ...totals,
+          count: 0,
+          totalBalance: 0,
+          totalPrincipal: 0,
+          totalMinimumPayment: 0,
+          weightedAverageRate: null,
+          interestBearingCount: 0,
+        }}
+      />
+    );
     expect(card('totalLiabilities')).toHaveTextContent('€100.00');
     expect(card('totalLiabilities')).toHaveTextContent('€0.00');
     expect(card('avgInterestRate')).toHaveTextContent('N/A');
+    expect(card('avgInterestRate')).not.toHaveTextContent(/NaN|Infinity/);
     expect(card('monthlyPayments')).toHaveTextContent('€0.00');
   });
 
   it('marks a filtered payment total as incomplete independently of global display', () => {
-    const unknown = { ...debt, id: 2, minimumPayment: undefined };
     renderWithProviders(
-      <LiabilitySummaryCards liabilities={[debt, unknown]} filteredLiabilities={[unknown]} />
+      <LiabilitySummaryCards
+        totals={{ ...totals, count: 2, missingPayments: 1 }}
+        filteredTotals={{ ...totals, totalMinimumPayment: 0, missingPayments: 1 }}
+      />
     );
     expect(
       within(card('monthlyPayments')).getAllByText(
@@ -226,5 +122,9 @@ describe('Debt totals distinguish known payments, missing rates and filtered amo
         { exact: false }
       )
     ).toHaveLength(2);
+    expect(card('monthlyPayments')).toHaveTextContent(
+      i18n.t('summary.missingPayments', { ns: 'liabilities', count: 1 })
+    );
+    expect(card('monthlyPayments')).not.toHaveTextContent('€10.00');
   });
 });

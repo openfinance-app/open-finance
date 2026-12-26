@@ -61,9 +61,8 @@ apiClient.interceptors.response.use(
     return response;
   },
   (error: AxiosError) => {
-    // A provider setup request can contain a bank login or a one-time token.
-    const logError =
-      import.meta.env.MODE !== 'test' && !error.config?.url?.startsWith('/bank-connections');
+    // Requests and responses can contain private records, credentials and session tokens.
+    // Return the error to the caller for safe, localized feedback.
     if (error.response) {
       // Server responded with error status
       const status = error.response.status;
@@ -103,26 +102,6 @@ apiClient.interceptors.response.use(
         }
         // If it IS a login request or a profile update with wrong password,
         // fall through and let the rejection propagate to the calling component.
-      } else if (status === 403) {
-        // Forbidden — silent in tests to keep vitest output minimal
-        if (logError) {
-          console.error('Access forbidden:', error.response.data);
-        }
-      } else if (status >= 500) {
-        // Server error — silent in tests to keep vitest output minimal
-        if (logError) {
-          console.error('Server error:', error.response.data);
-        }
-      }
-    } else if (error.request) {
-      // Request was made but no response received — silent in tests (MSW)
-      if (logError) {
-        console.error('No response from server:', error.request);
-      }
-    } else {
-      // Something else happened — silent in tests
-      if (logError) {
-        console.error('Request error:', error.message);
       }
     }
 

@@ -368,6 +368,7 @@ export default function CashflowSankeyCard({
   const { incLayout, expLayout, incFan, expFan, svgH, midY, surplusY } = layout;
   const hasSurplus = data.surplus > 0;
   const surplusColor = hasSurplus ? SURPLUS_COLOR : DEFICIT_COLOR;
+  const surplusText = hasSurplus ? 'var(--color-success)' : 'var(--color-error)';
 
   const surplusRatio = Math.min(Math.abs(data.surplus) / Math.max(data.totalExpenses, 1), 1);
   const surplusBarW = Math.max(BAR_W * 2, surplusRatio * SURPLUS_MAX);
@@ -379,11 +380,22 @@ export default function CashflowSankeyCard({
     if (!showComparison || node.previousAmount == null) return null;
     const { change, percent } = flowVariation(node.amount, node.previousAmount);
     const favorable = type === 'EXPENSE' ? change < 0 : change > 0;
-    const color = change === 0 ? '#9ca3af' : favorable ? SURPLUS_COLOR : DEFICIT_COLOR;
+    const color =
+      change === 0
+        ? 'var(--color-text-secondary)'
+        : favorable
+          ? 'var(--color-success)'
+          : 'var(--color-error)';
     const signedAmount = `${change > 0 ? '+' : ''}${format(change, currency)}`;
     const percentSuffix = percent == null ? '' : `/${percentFormatter.format(percent)}%`;
     const label = ` (${signedAmount}${percentSuffix})`;
-    return html ? <span style={{ color }}>{label}</span> : <tspan fill={color}>{label}</tspan>;
+    return html ? (
+      <span className="font-mono" style={{ color }}>
+        {label}
+      </span>
+    ) : (
+      <tspan fill={color}>{label}</tspan>
+    );
   };
 
   return (
@@ -458,7 +470,7 @@ export default function CashflowSankeyCard({
           <div className="text-xs text-text-secondary mb-0.5">
             {hasSurplus ? t('cashflowSankey.surplus') : t('cashflowSankey.deficit')}
           </div>
-          <div className="text-sm font-bold font-mono" style={{ color: surplusColor }}>
+          <div className="text-sm font-bold font-mono" style={{ color: surplusText }}>
             {hasSurplus ? '+' : '-'}
             <ConvertedAmount
               amount={new ExactDecimal(decimalValue(data, 'surplus') ?? data.surplus)
@@ -590,7 +602,7 @@ export default function CashflowSankeyCard({
                   textAnchor="end"
                   dominantBaseline="auto"
                   fontSize={10}
-                  fill="#e5e7eb"
+                  fill="var(--color-text-primary)"
                   fontWeight={500}
                 >
                   <title>{n.name}</title>
@@ -603,7 +615,8 @@ export default function CashflowSankeyCard({
                   textAnchor="end"
                   dominantBaseline="hanging"
                   fontSize={9}
-                  fill="#9ca3af"
+                  fill="var(--color-text-secondary)"
+                  className="font-mono"
                 >
                   {isAmountsVisible
                     ? format(decimalValue(n, 'amount') ?? n.amount, currency)
@@ -649,7 +662,7 @@ export default function CashflowSankeyCard({
                   textAnchor="start"
                   dominantBaseline="auto"
                   fontSize={10}
-                  fill="#e5e7eb"
+                  fill="var(--color-text-primary)"
                   fontWeight={500}
                 >
                   <title>{n.name}</title>
@@ -662,7 +675,8 @@ export default function CashflowSankeyCard({
                   textAnchor="start"
                   dominantBaseline="hanging"
                   fontSize={9}
-                  fill="#9ca3af"
+                  fill="var(--color-text-secondary)"
+                  className="font-mono"
                 >
                   {isAmountsVisible
                     ? format(decimalValue(n, 'amount') ?? n.amount, currency)
@@ -714,9 +728,11 @@ export default function CashflowSankeyCard({
                     textAnchor="middle"
                     dominantBaseline="middle"
                     fontSize={8}
-                    fill="white"
+                    fill={surplusText}
+                    paintOrder="stroke"
+                    stroke="var(--color-surface)"
+                    strokeWidth={2}
                     fontWeight={700}
-                    opacity={0.92}
                   >
                     {hasSurplus
                       ? `▲ ${t('cashflowSankey.surplus')}`
@@ -776,7 +792,7 @@ export default function CashflowSankeyCard({
                   disabled={node.isOther}
                   onClick={() => navToFlow(node, type)}
                   aria-label={t('cashflowSankey.viewFlow', { name: node.name })}
-                  className="w-full flex flex-wrap items-baseline gap-x-1 py-1 text-left hover:bg-surface-elevated rounded"
+                  className="w-full flex min-h-11 flex-wrap items-center gap-x-1 py-1 text-left [overflow-wrap:anywhere] hover:bg-surface-elevated rounded"
                 >
                   <span
                     className="inline-block w-2 h-2 rounded-sm shrink-0"

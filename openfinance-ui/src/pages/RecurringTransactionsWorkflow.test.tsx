@@ -29,6 +29,7 @@ const request: RecurringTransactionRequest = {
   nextOccurrence: '2027-01-01',
 };
 vi.mock('@/hooks/useRecurringTransactions', () => ({
+  useRecurringTransactionCounts: () => ({ data: { active: 1, paused: 0, ended: 0, due: 1 } }),
   useRecurringTransactionsPaged: (filters: RecurringTransactionFilters) => {
     state.search(filters);
     return {

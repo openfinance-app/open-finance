@@ -717,6 +717,17 @@ describe('BudgetsPage', () => {
     });
 
     it('opens edit dialog when edit button is clicked', () => {
+      mockUseBudget.mockReturnValue({
+        data: {
+          id: 1,
+          categoryId: 1,
+          amount: '500',
+          currency: 'USD',
+          period: 'MONTHLY',
+          ...currentBudgetDates,
+        },
+        isLoading: false,
+      } as ReturnType<typeof useBudget>);
       renderWithProviders(<BudgetsPage />, { queryClient });
       fireEvent.click(screen.getByTestId('edit-1'));
       expect(screen.getByTestId('budget-form')).toBeInTheDocument();
@@ -814,7 +825,7 @@ describe('BudgetsPage', () => {
       renderWithProviders(<BudgetsPage />, { queryClient });
       const dismissBtns = screen.getAllByTestId('dismiss-alert');
       fireEvent.click(dismissBtns[0]);
-      expect(setItemSpy).toHaveBeenCalledWith('dismissed_budget_alerts', expect.any(String));
+      expect(setItemSpy).toHaveBeenCalledWith('dismissed_budget_alerts:1', expect.any(String));
       setItemSpy.mockRestore();
     });
   });
@@ -879,20 +890,21 @@ describe('BudgetsPage', () => {
       isLoading: false,
       error: new Error('No rate'),
     } as ReturnType<typeof useBudgetSummary>);
-    vi.mocked(useBudgets).mockReturnValue({
-      data: [
-        {
-          id: 44,
-          categoryName: 'Pets',
-          amount: 100,
-          currency: 'FRF',
-          period: 'MONTHLY',
-          startDate: '2026-01-01',
-          endDate: '2026-01-31',
-        },
-      ],
-      isLoading: false,
-    } as ReturnType<typeof useBudgets>);
+    const nativeBudget = {
+      id: 44,
+      categoryName: 'Pets',
+      amount: 100,
+      currency: 'FRF',
+      period: 'MONTHLY',
+      startDate: '2026-01-01',
+      endDate: '2026-01-31',
+    };
+    vi.mocked(useBudgets).mockReturnValue({ data: [nativeBudget], isLoading: false } as ReturnType<
+      typeof useBudgets
+    >);
+    mockUseBudget.mockReturnValue({ data: nativeBudget, isLoading: false } as ReturnType<
+      typeof useBudget
+    >);
     mockUseCreateBudget.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as ReturnType<
       typeof useCreateBudget
     >);

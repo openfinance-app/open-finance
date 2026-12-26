@@ -1,3 +1,6 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { AssetPicker } from '@/components/ui/AssetPicker';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import { useToday } from '@/hooks/useReportingCalendar';
 /**
  * DisburseForm Component (tranche drawdown action)
@@ -38,8 +41,10 @@ export function DisburseForm({ liability, tranche, onDone }: DisburseFormProps) 
   const today = useToday();
   const { t } = useTranslation('liabilities');
   const disburse = useDisburseLiability();
-  const { data: accounts = [] } = useAccounts('active');
-  const { data: assets = [] } = useAssets();
+  const accountsQuery = useAccounts('active');
+  const { data: accounts = [] } = accountsQuery;
+  const assetsQuery = useAssets();
+  const { data: assets = [] } = assetsQuery;
   const { data: links = [] } = useQuery<{ assetId: number; relationship: string }[]>({
     queryKey: ['assetFinancing', 'liability', liability.id],
     queryFn: async () => (await apiClient.get(`/liabilities/${liability.id}/asset-links`)).data,
@@ -196,6 +201,13 @@ export function DisburseForm({ liability, tranche, onDone }: DisburseFormProps) 
           <label htmlFor="disburse-route" className="block text-sm font-medium mb-1.5">
             {t('drawdowns.disburseForm.route')}
           </label>
+          {assetsQuery.isError && (
+            <QueryError
+              message={t('assets:loadError')}
+              onRetry={assetsQuery.refetch}
+              retrying={assetsQuery.isFetching}
+            />
+          )}
           <select
             id="disburse-route"
             value={route}
@@ -217,21 +229,22 @@ export function DisburseForm({ liability, tranche, onDone }: DisburseFormProps) 
             <label htmlFor="disburse-account" className="block text-sm font-medium mb-1.5">
               {t('drawdowns.disburseForm.account')} *
             </label>
-            <select
+            <AccountPicker
               id="disburse-account"
-              value={accountId ?? ''}
-              onChange={e => setAccountId(e.target.value ? Number(e.target.value) : undefined)}
-              className={selectClass}
-            >
-              <option value="">--</option>
-              {accounts
-                .filter(account => account.currency === liability.currency)
-                .map(account => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-            </select>
+              accounts={accounts.filter(account => account.currency === liability.currency)}
+              value={String(accountId ?? '')}
+              onValueChange={id => setAccountId(id ? Number(id) : undefined)}
+              noneLabel={t('recordPayment.chooseAccount')}
+              disabled={accountsQuery.isLoading || accountsQuery.isError}
+              aria-required
+            />
+            {accountsQuery.isError && (
+              <QueryError
+                message={t('accounts:loadError')}
+                onRetry={accountsQuery.refetch}
+                retrying={accountsQuery.isFetching}
+              />
+            )}
           </div>
         )}
       </div>
@@ -240,25 +253,20 @@ export function DisburseForm({ liability, tranche, onDone }: DisburseFormProps) 
           <label htmlFor="disburse-target" className="block text-sm font-medium">
             {t('drawdowns.disburseForm.target')}
           </label>
-          <select
+          <AssetPicker
             id="disburse-target"
-            className={selectClass}
-            value={selectedAssetId ?? linkedPropertyAsset?.id ?? ''}
-            onChange={event => {
-              setSelectedAssetId(Number(event.target.value) || undefined);
+            assets={eligibleAssets}
+            disabled={assetsQuery.isLoading || assetsQuery.isError}
+            value={String(selectedAssetId ?? linkedPropertyAsset?.id ?? '')}
+            noneLabel={
+              linkedPropertyAsset ? undefined : (liability.linkedPropertyName ?? t('form.noAsset'))
+            }
+            onValueChange={value => {
+              setSelectedAssetId(Number(value) || undefined);
               setCapitalizePropertyCost(false);
               setIncreasePropertyValue(false);
             }}
-          >
-            {!linkedPropertyAsset && (
-              <option value="">{liability.linkedPropertyName ?? t('form.noAsset')}</option>
-            )}
-            {eligibleAssets.map(asset => (
-              <option key={asset.id} value={asset.id}>
-                {asset.name}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       )}
       {directPropertyId != null ? (

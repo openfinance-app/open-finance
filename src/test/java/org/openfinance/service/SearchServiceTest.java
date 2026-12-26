@@ -350,6 +350,34 @@ class SearchServiceTest {
     }
 
     @Test
+    void globalAndAdvancedSearchDistinguishCategoriesWithTheSameName() {
+        when(categories.findByUserId(USER_ID))
+                .thenReturn(
+                        List.of(
+                                Category.builder().id(1L).name("Business").build(),
+                                Category.builder().id(2L).parentId(1L).name("Travel").build(),
+                                Category.builder().id(3L).parentId(2L).name("Rail").build(),
+                                Category.builder().id(4L).name("City").build(),
+                                Category.builder().id(5L).parentId(4L).name("Rail").build(),
+                                Category.builder().id(6L).parentId(99L).name("Rail").build(),
+                                Category.builder().id(7L).parentId(7L).name("Rail pass").build()));
+        GlobalSearchResponse global = service.globalSearch(USER_ID, "Rail", 20, false);
+        GlobalSearchResponse advanced =
+                service.advancedSearch(
+                        USER_ID,
+                        AdvancedSearchRequest.builder()
+                                .query("Rail")
+                                .entityTypes(List.of(SearchResultType.CATEGORY))
+                                .build());
+        for (GlobalSearchResponse response : List.of(global, advanced)) {
+            assertThat(response.getResultsByType().get("CATEGORY"))
+                    .extracting(SearchResultDto::getTitle)
+                    .containsExactlyInAnyOrder(
+                            "Business / Travel / Rail", "City / Rail", "Rail", "Rail pass");
+        }
+    }
+
+    @Test
     void rejectsMissingAdvancedRequest() {
         assertThatThrownBy(() -> service.advancedSearch(USER_ID, null))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -406,6 +434,10 @@ class SearchServiceTest {
                 .isEqualByComparingTo("250.50");
         assertThat(result(response, SearchResultType.RECURRING_TRANSACTION).getDate())
                 .isEqualTo(DATE);
+        SearchResultDto schedule = result(response, SearchResultType.RECURRING_TRANSACTION);
+        assertThat(schedule.getFrequency()).isEqualTo(RecurringFrequency.MONTHLY);
+        assertThat(schedule.getTransactionType()).isEqualTo(TransactionType.EXPENSE);
+        assertThat(schedule.getSubtitle()).isNull();
         assertThat(result(response, SearchResultType.CATEGORY).getIcon()).isEqualTo("Tag");
     }
 
@@ -512,6 +544,27 @@ class SearchServiceTest {
         GlobalSearchResponse response = service.globalSearch(USER_ID, "trip", 20, false);
         assertThat(response.getTotalResults()).isEqualTo(3);
         assertThat(response.getResultsByType()).containsOnlyKeys("ACCOUNT", "ASSET", "REAL_ESTATE");
+        assertThat(response.getIncompleteTypes())
+                .containsExactlyInAnyOrder(
+                        SearchResultType.ASSET,
+                        SearchResultType.REAL_ESTATE,
+                        SearchResultType.LIABILITY);
+    }
+
+    @Test
+    void advancedSearchReportsFailedSourcesEvenWithNoMatchesAndRetriesIndependently() {
+        when(categories.findByUserId(USER_ID))
+                .thenThrow(new IllegalStateException("private details"))
+                .thenReturn(List.of());
+        AdvancedSearchRequest request =
+                AdvancedSearchRequest.builder()
+                        .query("Trip")
+                        .entityTypes(List.of(SearchResultType.CATEGORY))
+                        .build();
+        GlobalSearchResponse incomplete = service.advancedSearch(USER_ID, request);
+        assertThat(incomplete.getTotalResults()).isZero();
+        assertThat(incomplete.getIncompleteTypes()).containsExactly(SearchResultType.CATEGORY);
+        assertThat(service.advancedSearch(USER_ID, request).getIncompleteTypes()).isEmpty();
     }
 
     @Test

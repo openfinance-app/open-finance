@@ -303,8 +303,10 @@ class BudgetServiceAnalyzeTest {
 
         List<BudgetRequest> requests = Arrays.asList(request1, request2);
 
-        Budget budget1 = Budget.builder().id(1L).build();
-        Budget budget2 = Budget.builder().id(2L).build();
+        Budget budget1 =
+                Budget.builder().id(1L).amount(request1.getAmount().toPlainString()).build();
+        Budget budget2 =
+                Budget.builder().id(2L).amount(request2.getAmount().toPlainString()).build();
 
         BudgetResponse response1 = BudgetResponse.builder().id(1L).build();
         BudgetResponse response2 = BudgetResponse.builder().id(2L).build();
@@ -322,7 +324,9 @@ class BudgetServiceAnalyzeTest {
         BudgetBulkCreateResponse response = budgetService.bulkCreateBudgets(1L, requests);
 
         // Then
-        assertThat(response.getCreated()).hasSize(2);
+        assertThat(response.getCreated())
+                .extracting(BudgetResponse::getAmount)
+                .containsExactly(request1.getAmount(), request2.getAmount());
         assertThat(response.getSuccessCount()).isEqualTo(2);
         assertThat(response.getSkippedCount()).isEqualTo(0);
         assertThat(response.getErrors()).isEmpty();

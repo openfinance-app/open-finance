@@ -106,11 +106,6 @@ public class FinancialFreedomService {
      * @return Response containing timeline, projections, and sensitivity analysis
      */
     public FreedomCalculatorResponse calculateTimeToFreedom(FreedomCalculatorRequest request) {
-        log.info(
-                "Calculating financial freedom timeline: savings={}, expenses={}, return={}%",
-                request.getCurrentSavings(),
-                request.getMonthlyExpenses(),
-                request.getExpectedAnnualReturn());
 
         // Validate inputs
         validateRequest(request);
@@ -137,7 +132,6 @@ public class FinancialFreedomService {
 
         // Calculate target savings amount
         BigDecimal targetAmount = calculateTargetAmount(annualExpenses, withdrawalRate);
-        log.debug("Target savings amount: {}", targetAmount);
 
         // Adjust return rate for inflation if needed
         BigDecimal effectiveReturnRate = request.getExpectedAnnualReturn();
@@ -229,10 +223,6 @@ public class FinancialFreedomService {
     public SavingsLongevityResult calculateSavingsLongevity(
             BigDecimal currentSavings, BigDecimal monthlyExpenses, BigDecimal annualReturnRate) {
 
-        log.info(
-                "Calculating savings longevity: savings={}, expenses={}, return={}%",
-                currentSavings, monthlyExpenses, annualReturnRate);
-
         // Validate inputs
         if (currentSavings == null || currentSavings.compareTo(BigDecimal.ZERO) < 0) {
             throw CalculationValidationException.negativeValue(
@@ -259,9 +249,7 @@ public class FinancialFreedomService {
         final int MAX_MONTHS = MAX_LONGEVITY_YEARS * MONTHS_PER_YEAR;
         int projectionIndex = 0;
 
-        if (infinite) {
-            log.info("Savings will last indefinitely - returns exceed expenses");
-        } else {
+        if (!infinite) {
             // Calculate month-by-month depletion
             while (balance.compareTo(BigDecimal.ZERO) > 0 && months < MAX_MONTHS) {
                 // Record yearly projection

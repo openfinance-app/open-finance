@@ -1,3 +1,5 @@
+import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { QueryError } from '@/components/ui/QueryError';
 import { Label } from '@/components/ui/Label';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -81,11 +83,19 @@ export function InterestRateVariationsSection({
   );
 
   type VariationFormData = z.infer<typeof variationSchema>;
-  const { data: variations, isLoading } = useInterestRateVariations(accountId);
+  const {
+    data: variations,
+    isLoading,
+    error: ratesError,
+    refetch,
+    isFetching,
+  } = useInterestRateVariations(accountId);
   const {
     data: interestEstimate,
     isLoading: estimateLoading,
     isError: estimateError,
+    refetch: retryEstimate,
+    isFetching: fetchingEstimate,
   } = useInterestEstimate(accountId);
   const createVariation = useCreateVariation();
   const updateVariation = useUpdateVariation();
@@ -137,10 +147,18 @@ export function InterestRateVariationsSection({
     setIsAddDialogOpen(true);
   };
 
-  const handleDelete = (variationId: number) => {
-    if (confirm(t('interest.deleteConfirm'))) {
-      deleteVariation.mutate({ accountId, variationId });
-    }
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletionFailed, setDeletionFailed] = useState(false);
+  const handleDelete = () => {
+    if (deletingId == null || deleteVariation.isPending) return;
+    setDeletionFailed(false);
+    deleteVariation.mutate(
+      { accountId, variationId: deletingId },
+      {
+        onSuccess: () => setDeletingId(null),
+        onError: () => setDeletionFailed(true),
+      }
+    );
   };
 
   const orderedVariations = useMemo(
@@ -211,24 +229,40 @@ export function InterestRateVariationsSection({
       </div>
 
       {estimateError && (
-        <p role="alert" className="mb-4 text-sm text-error">
-          {t('interest.loadError')}
-        </p>
+        <QueryError
+          message={t('interest.loadError')}
+          onRetry={retryEstimate}
+          retrying={fetchingEstimate}
+        />
       )}
 
-      {orderedVariations.length > 0 ? (
+      {ratesError ? (
+        <QueryError
+          message={t('common:errors.loadFailed')}
+          onRetry={refetch}
+          retrying={isFetching}
+        />
+      ) : orderedVariations.length > 0 ? (
         <div className="border border-border rounded-lg overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="finance-table w-full text-left text-sm">
             <thead className="bg-surface-elevated text-text-secondary">
               <tr>
-                <th className="px-4 py-3 font-medium">{t('interest.cols.effectiveDate')}</th>
-                <th className="px-4 py-3 font-medium">{t('interest.cols.interestRate')}</th>
-                <th className="px-4 py-3 font-medium">{t('interest.cols.taxRate')}</th>
-                <th className="px-4 py-3 font-medium">{t('interest.cols.periodActive')}</th>
-                <th className="px-4 py-3 font-medium text-right">
+                <th scope="col" className="px-4">
+                  {t('interest.cols.effectiveDate')}
+                </th>
+                <th scope="col" className="px-4">
+                  {t('interest.cols.interestRate')}
+                </th>
+                <th scope="col" className="px-4">
+                  {t('interest.cols.taxRate')}
+                </th>
+                <th scope="col" className="px-4">
+                  {t('interest.cols.periodActive')}
+                </th>
+                <th scope="col" className="px-4 numeric-cell">
                   {t('interest.cols.interestProduced')}
                 </th>
-                <th className="sticky right-0 w-12 bg-surface-elevated px-1 py-3"></th>
+                <th scope="col" className="sticky right-0 w-12 bg-surface-elevated px-1"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -268,7 +302,7 @@ export function InterestRateVariationsSection({
                       <span>{variation.activeDays ?? 0}d</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 numeric-cell">
                     {(variation.interestProduced ?? 0) > 0 ? (
                       <span className="font-mono font-semibold text-success">
                         +
@@ -298,7 +332,10 @@ export function InterestRateVariationsSection({
                         {
                           label: t('interest.deleteRate'),
                           icon: Trash2,
-                          onSelect: () => handleDelete(variation.id),
+                          onSelect: () => {
+                            setDeletionFailed(false);
+                            setDeletingId(variation.id);
+                          },
                           disabled: deleteVariation.isPending,
                           destructive: true,
                         },
@@ -315,6 +352,19 @@ export function InterestRateVariationsSection({
           {t('interest.noVariations')}
         </div>
       )}
+
+      <ConfirmationDialog
+        open={deletingId != null}
+        onOpenChange={open => {
+          if (!open) setDeletingId(null);
+        }}
+        title={t('interest.deleteRate')}
+        description={t('interest.deleteConfirm')}
+        confirmText={t('common:delete')}
+        onConfirm={handleDelete}
+        loading={deleteVariation.isPending}
+        error={deletionFailed ? t('common:errors.deleteFailed') : null}
+      />
 
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent>

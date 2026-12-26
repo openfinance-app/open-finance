@@ -139,12 +139,6 @@ public class BudgetService {
         if (request == null) {
             throw new IllegalArgumentException("Budget request cannot be null");
         }
-        log.debug(
-                "Creating budget for user {}: category={}, period={}, amount={}",
-                userId,
-                request.getCategoryId(),
-                request.getPeriod(),
-                request.getAmount());
 
         Category category = validateCategory(request.getCategoryId(), userId);
 
@@ -164,12 +158,7 @@ public class BudgetService {
         createDefaultAlerts(savedBudget);
         events.publishEvent(new BudgetChanged(userId));
         indexBudgetSearchTokens(savedBudget, request.getNotes());
-        log.info(
-                "Budget created successfully: id={}, userId={}, category={}, period={}",
-                savedBudget.getId(),
-                userId,
-                category.getName(),
-                savedBudget.getPeriod());
+        log.info("Created budget {} for user {}", savedBudget.getId(), userId);
 
         // Decrypt and return response
         BudgetResponse budgetCreateResponse = toResponseWithDecryption(savedBudget, category);
@@ -248,7 +237,7 @@ public class BudgetService {
                         || request.getPeriod() != budget.getPeriod()
                         || !request.getCategoryId().equals(budget.getCategoryId())
                         || !request.getCurrency().equals(budget.getCurrency())
-                        || request.getAmount().compareTo(new BigDecimal(budget.getAmount())) != 0
+                        || request.getAmount().compareTo(beforeSnapshot.getAmount()) != 0
                         || !Objects.equals(request.getRollover(), budget.getRollover())
                         || !Objects.equals(request.getRecurring(), budget.getRecurring())
                         || !Objects.equals(
@@ -414,7 +403,10 @@ public class BudgetService {
                                                     () ->
                                                             new CategoryNotFoundException(
                                                                     budget.getCategoryId()));
-                            return toResponseWithDecryption(budget, category);
+                            return toResponse(
+                                    budget,
+                                    category,
+                                    BudgetSchedule.readAmount(budget).orElse(null));
                         })
                 .collect(Collectors.toList());
     }
@@ -458,7 +450,10 @@ public class BudgetService {
                                                     () ->
                                                             new CategoryNotFoundException(
                                                                     budget.getCategoryId()));
-                            return toResponseWithDecryption(budget, category);
+                            return toResponse(
+                                    budget,
+                                    category,
+                                    BudgetSchedule.readAmount(budget).orElse(null));
                         })
                 .collect(Collectors.toList());
     }
@@ -705,7 +700,7 @@ public class BudgetService {
         return BudgetHistoryResponse.builder()
                 .budgetId(budget.getId())
                 .categoryName(getDecryptedCategoryName(category))
-                .amount(new BigDecimal(budget.getAmount()))
+                .amount(BudgetSchedule.amount(budget))
                 .currency(budget.getCurrency())
                 .period(budget.getPeriod())
                 .startDate(budget.getStartDate())
@@ -1341,48 +1336,14 @@ public class BudgetService {
         }
     }
 
-    /**
-     * Helper method to decrypt amount and map Budget to BudgetResponse DTO.
-     *
-     * @param budget the budget entity with encrypted amount
-     * @param category the category entity for denormalization
-     * @param encryptionKey the encryption key for decryption
-     * @return the budget response with decrypted amount and category details
-     */
     private BudgetResponse toResponseWithDecryption(Budget budget, Category category) {
-        // Amount already decrypted by JPA converter
-        String decryptedAmount;
-        try {
-            decryptedAmount = budget.getAmount();
-        } catch (Exception e) {
-            log.warn(
-                    "Failed to decrypt budget amount for budget {}: {} - treating stored value as plaintext",
-                    budget.getId(),
-                    e.getMessage());
-            decryptedAmount = budget.getAmount();
-        }
+        return toResponse(budget, category, BudgetSchedule.amount(budget));
+    }
 
-        // Safely parse to BigDecimal
-        BigDecimal amountValue;
-        if (decryptedAmount == null || decryptedAmount.isBlank()) {
-            amountValue = BigDecimal.ZERO;
-        } else {
-            try {
-                amountValue = new BigDecimal(decryptedAmount);
-            } catch (NumberFormatException nfe) {
-                log.warn(
-                        "Stored budget amount for budget {} is not a valid number: '{}' - defaulting to 0",
-                        budget.getId(),
-                        decryptedAmount);
-                amountValue = BigDecimal.ZERO;
-            }
-        }
-
-        // Create response with decrypted/parsed data
+    private BudgetResponse toResponse(Budget budget, Category category, BigDecimal amount) {
         BudgetResponse response = budgetMapper.toResponse(budget);
-        response.setAmount(amountValue);
+        response.setAmount(amount);
         response.setCategoryName(getDecryptedCategoryName(category));
-
         return response;
     }
 

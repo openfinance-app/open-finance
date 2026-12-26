@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { expect, test } from '@playwright/test';
 
 // Isolate the UI journeys from live balances. API behavior is covered by backend tests.
@@ -86,6 +87,20 @@ for (const width of [1280, 390]) {
           { code: 'EUR', name: 'Euro', symbol: '€', decimalPlaces: 2 },
         ];
       else if (path === '/assets/search') body = paged([car]);
+      else if (path === '/assets/totals')
+        body = {
+          count: 1,
+          assetCount: 1,
+          currency: car.currency,
+          totalValue: car.totalValue,
+          totalCost: car.totalCost,
+          totalGain: car.unrealizedGain,
+          gainPct: car.gainPercentage,
+          hasPerformance: true,
+          excludedFromPerformance: 0,
+          missingCurrencies: [],
+          priceUpdates: { count: 0, staleCount: 0 },
+        };
       else if (path === '/assets') body = [car];
       else if (path === '/assets/1') body = car;
       else if (path === '/assets/1/liabilities') body = links;
@@ -152,7 +167,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Add cost', exact: true }).click();
     await page.getByLabel('Description', { exact: true }).fill('New tires');
     await page.getByLabel('Amount (USD)', { exact: true }).fill('600');
-    await page.getByLabel('Paid from', { exact: true }).selectOption('1');
+    await chooseRecord(page.getByLabel('Paid from', { exact: true }), 'Everyday account');
     await page.getByRole('button', { name: 'Save expense', exact: true }).click();
     await expect(page.getByText('New tires', { exact: true })).toBeVisible();
     expect(costs[0]).toMatchObject({
@@ -165,10 +180,10 @@ for (const width of [1280, 390]) {
 
     await page.getByRole('button', { name: 'Linked debt', exact: true }).click();
     await page.getByRole('button', { name: 'Link a loan', exact: true }).click();
-    await page.getByRole('combobox', { name: 'Loan', exact: true }).selectOption('9');
-    await expect(page.getByRole('combobox', { name: 'Asset / property', exact: true })).toHaveValue(
-      '1'
-    );
+    await chooseRecord(page.getByRole('combobox', { name: 'Loan', exact: true }), 'Car loan');
+    await expect(
+      page.getByRole('combobox', { name: 'Asset / property', exact: true })
+    ).toContainText('Family car');
     await expect(page.getByLabel('Share of loan (%)', { exact: true })).toHaveValue('100');
     await page.screenshot({ path: testInfo.outputPath(`loan-links-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: 'Save links', exact: true }).click();

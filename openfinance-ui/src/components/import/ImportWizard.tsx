@@ -11,6 +11,8 @@
  *   4. Confirm Import  — summary + skip-duplicates toggle
  *   5. Importing       — live progress feedback
  */
+import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { QueryError } from '@/components/ui/QueryError';
 import { apiErrorMessage } from '@/utils/api-error';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useBeforeUnload } from 'react-router';
@@ -29,7 +31,7 @@ import { getImportReviewCounts } from '@/utils/import-review';
 import { ImportReview } from '@/components/import/ImportReview';
 import { ImportProgress } from '@/components/import/ImportProgress';
 import { Button } from '@/components/ui/Button';
-import { SimpleSelect } from '@/components/ui/SimpleSelect';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import {
   ChevronLeft,
   ChevronRight,
@@ -152,7 +154,8 @@ export function ImportWizard() {
   );
 
   // ── Remote data & mutations ───────────────────────────────────────────────
-  const { data: accounts = [] } = useAccounts();
+  const accountsQuery = useAccounts();
+  const { data: accounts = [] } = accountsQuery;
   const importConfig = useImportConfig();
   const skroogeJsonEnabled = resolveSkroogeJsonEnabled(importConfig.data, importConfig.isError);
   const acceptedFormats = skroogeJsonEnabled
@@ -287,8 +290,7 @@ export function ImportWizard() {
         requests.length > 1 ? { files: requests } : requests[0]
       );
       setSessionId(result.id);
-    } catch (error) {
-      console.error('Failed to start import:', error);
+    } catch {
       setStepError('errors.start');
     }
   };
@@ -334,8 +336,7 @@ export function ImportWizard() {
           : {}),
       });
       setLocalTransactions(null); // Use review recalculated for the selected destination.
-    } catch (err) {
-      console.error('Failed to update account:', err);
+    } catch {
       setStepError('errors.account');
       return;
     }
@@ -355,8 +356,7 @@ export function ImportWizard() {
         skipDuplicates,
       });
       setCurrentStep('progress');
-    } catch (error) {
-      console.error('Failed to confirm import:', error);
+    } catch {
       setStepError('errors.confirm');
     }
   };
@@ -393,8 +393,7 @@ export function ImportWizard() {
     if (sessionId && session?.cancellable) {
       try {
         await cancelImport.mutateAsync(sessionId);
-      } catch (error) {
-        console.error('Failed to cancel import:', error);
+      } catch {
         setCancelFailed(true);
         return;
       }
@@ -415,7 +414,13 @@ export function ImportWizard() {
         // readyForReview is true once the backend status is PARSED or REVIEWING.
         // Also disable if startImport itself errored before creating a session.
         if (startImport.isError && !sessionId) return false;
-        return !!session && session.readyForReview;
+        return (
+          !!session &&
+          session.readyForReview &&
+          !accountsQuery.isLoading &&
+          !accountsQuery.isError &&
+          !updateAccount.isPending
+        );
       case 'review':
         return localTransactions.length > 0 && !isFetchingTransactions && !isLoadingTransactions;
       case 'confirm':
@@ -451,8 +456,7 @@ export function ImportWizard() {
           reviewOptions: { categoryMappings, skipDuplicates },
         })
         .then(() => setCurrentStep(nextStep))
-        .catch(e => {
-          console.error('Failed to update transactions', e);
+        .catch(() => {
           setStepError('errors.reviewSave');
         });
       return;
@@ -481,8 +485,7 @@ export function ImportWizard() {
           reviewOptions: { categoryMappings, skipDuplicates },
         })
         .then(() => setCurrentStep(STEPS[prevIndex]))
-        .catch(e => {
-          console.error('Failed to persist transactions before navigating back', e);
+        .catch(() => {
           setStepError('errors.reviewSave');
         });
       return;
@@ -494,57 +497,39 @@ export function ImportWizard() {
   // ── Render ──────────────────────────────────────────────────────────────
 
   const StepIcon = STEP_INFO[currentStep].icon;
+  const showSteps =
+    currentStep !== 'progress' ||
+    !session ||
+    !['COMPLETED', 'FAILED', 'CANCELLED'].includes(session.status);
 
   return (
     <div className={currentStep === 'review' ? 'w-full min-w-0' : 'max-w-5xl mx-auto'}>
       {stepError && currentStep !== 'progress' && (
         <div
           role="alert"
-          className="mb-4 rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-500"
+          className="mb-4 rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-sm text-error"
         >
           {t(stepError)}
         </div>
       )}
-      {/* ── Cancel-confirmation overlay ─────────────────────────────────── */}
-      {showCancelConfirm && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="cancel-confirm-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-        >
-          <div className="bg-surface border border-border rounded-xl shadow-xl p-6 max-w-sm w-full mx-4">
-            <div className="flex items-start gap-3 mb-4">
-              <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5 flex-shrink-0" />
-              <div>
-                <h3 id="cancel-confirm-title" className="plate-label ">
-                  {t('wizard.cancelConfirm.title')}
-                </h3>
-                <p className="text-sm text-text-secondary mt-1">
-                  {t('wizard.cancelConfirm.description')}
-                </p>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setShowCancelConfirm(false)}>
-                {t('wizard.cancelConfirm.stay')}
-              </Button>
-              {cancelFailed && <p role="alert">{t('wizard.cancelConfirm.failed')}</p>}
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleCancelConfirmed}
-                disabled={cancelImport.isPending}
-              >
-                {t('wizard.cancelConfirm.leave')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmationDialog
+        open={showCancelConfirm}
+        onOpenChange={open => {
+          setShowCancelConfirm(open);
+          if (!open) setCancelFailed(false);
+        }}
+        variant="danger"
+        title={t('wizard.cancelConfirm.title')}
+        description={t('wizard.cancelConfirm.description')}
+        confirmText={t('wizard.cancelConfirm.leave')}
+        cancelText={t('wizard.cancelConfirm.stay')}
+        onConfirm={handleCancelConfirmed}
+        loading={cancelImport.isPending}
+        error={cancelFailed ? t('wizard.cancelConfirm.failed') : null}
+      />
 
       {sessionError && (
-        <div role="alert" className="mb-4 rounded-lg border border-red-200 p-4 text-red-600">
+        <div role="alert" className="mb-4 rounded-lg border border-error/30 p-4 text-error">
           <p>{t('errors.session')}</p>
           <Button variant="outline" onClick={resetWizard} className="mt-2">
             {t('wizard.accountSelection.startOver')}
@@ -573,103 +558,102 @@ export function ImportWizard() {
         )}
 
       {/* ── Stepper header ─────────────────────────────────────────────── */}
-      <div className="mb-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <h2 className="text-xl font-semibold text-text-primary flex items-center gap-2">
-            <StepIcon className="size-5 shrink-0 text-primary" aria-hidden="true" />
-            <span>
-              {t(
-                isMultiFile && currentStep === 'account'
-                  ? 'wizard.files.title'
-                  : STEP_INFO[currentStep].title
-              )}
-            </span>
-          </h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleCancel}
-            disabled={
-              isUploading ||
-              startImport.isPending ||
-              confirmImport.isPending ||
-              session?.status === 'IMPORTING'
-            }
-          >
-            <X className="h-4 w-4 mr-2" />
-            {t('common:buttons.cancel')}
-          </Button>
-        </div>
-        <p className="mb-4 text-sm text-text-secondary">
-          {currentStep === 'account'
-            ? t(isMultiFile ? 'wizard.files.description' : 'wizard.accountSelection.description')
-            : currentStep === 'upload' && !skroogeJsonEnabled
-              ? t('wizard.upload.descriptionNoJson')
-              : t(STEP_INFO[currentStep].description)}
-        </p>
+      {showSteps && (
+        <div className="record-card mb-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <h2 className="text-xl font-semibold text-text-primary flex items-center gap-2">
+              <StepIcon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                {t(
+                  isMultiFile && currentStep === 'account'
+                    ? 'wizard.files.title'
+                    : STEP_INFO[currentStep].title
+                )}
+              </span>
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCancel}
+              disabled={
+                isUploading ||
+                startImport.isPending ||
+                confirmImport.isPending ||
+                session?.status === 'IMPORTING'
+              }
+            >
+              <X className="h-4 w-4 mr-2" />
+              {t('common:buttons.cancel')}
+            </Button>
+          </div>
+          <p className="mb-4 text-sm text-text-secondary">
+            {currentStep === 'account'
+              ? t(isMultiFile ? 'wizard.files.description' : 'wizard.accountSelection.description')
+              : currentStep === 'upload' && !skroogeJsonEnabled
+                ? t('wizard.upload.descriptionNoJson')
+                : t(STEP_INFO[currentStep].description)}
+          </p>
 
-        {/* Progress steps */}
-        <div className="flex items-center space-x-2">
-          {(() => {
-            // The "progress" step is the last one — it can never satisfy
-            // `index < currentStepIndex`. We treat it as completed once the
-            // session has reached a terminal state so it turns green.
-            const isImportTerminal =
-              !!session?.status && ['COMPLETED', 'FAILED', 'CANCELLED'].includes(session.status);
-
-            return STEPS.map((step, index) => {
-              const isActive = step === currentStep && !isImportTerminal;
-              const isCompleted =
-                index < currentStepIndex || (step === 'progress' && isImportTerminal);
-              const StepIconComp = STEP_INFO[step].icon;
-
+          <ol className="grid grid-cols-5">
+            {STEPS.map((step, index) => {
+              const active = step === currentStep;
+              const completed = index < currentStepIndex;
+              const StepIconComp = completed ? CheckCircle : STEP_INFO[step].icon;
               return (
-                <div key={step} className="flex items-center flex-1">
-                  <div className="flex flex-col items-center flex-1">
-                    <div
-                      className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all ${
-                        isCompleted
-                          ? 'border-green-500 bg-green-500 text-white'
-                          : isActive
-                            ? 'border-primary bg-primary text-white'
-                            : 'border-border bg-surface text-text-tertiary'
-                      }`}
-                    >
-                      <StepIconComp
-                        className={`h-5 w-5 ${isActive && step === 'progress' ? 'animate-spin' : ''}`}
-                      />
-                    </div>
-                    <div className="text-xs mt-2 text-center hidden sm:block text-text-secondary">
-                      {t(
-                        isMultiFile && step === 'account'
-                          ? 'wizard.files.title'
-                          : STEP_INFO[step].title
-                      )}
-                    </div>
-                  </div>
+                <li
+                  key={step}
+                  aria-current={active ? 'step' : undefined}
+                  className="relative flex min-w-0 flex-col items-center text-center"
+                >
                   {index < STEPS.length - 1 && (
-                    <div
-                      className={`h-0.5 flex-1 transition-all ${
-                        isCompleted ? 'bg-green-500' : 'bg-border'
-                      }`}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-5 left-1/2 h-0.5 w-full ${completed ? 'bg-success' : 'bg-border'}`}
                     />
                   )}
-                </div>
+                  <span
+                    className={`relative flex size-10 max-w-full items-center justify-center rounded-full border-2 ${
+                      completed
+                        ? 'border-success bg-surface text-success'
+                        : active
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-surface text-text-tertiary'
+                    }`}
+                  >
+                    <StepIconComp
+                      aria-hidden="true"
+                      className={`size-5 ${active && step === 'progress' ? 'motion-safe:animate-spin' : ''}`}
+                    />
+                  </span>
+                  <span className="sr-only text-xs text-text-secondary sm:not-sr-only sm:mt-2 sm:px-1">
+                    {t(
+                      isMultiFile && step === 'account'
+                        ? 'wizard.files.title'
+                        : STEP_INFO[step].title
+                    )}
+                  </span>
+                </li>
               );
-            });
-          })()}
+            })}
+          </ol>
         </div>
-      </div>
+      )}
 
       {/* ── Step content ───────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-plate p-6 has-[.import-review]:p-3 sm:has-[.import-review]:p-5 mb-6 min-h-[400px]">
+      <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-plate p-[min(1rem,16px)] sm:p-6 has-[.import-review]:p-3 sm:has-[.import-review]:p-5 mb-6 min-h-[400px]">
+        {currentStep === 'account' && accountsQuery.isError && (
+          <QueryError
+            message={t('accounts:loadError')}
+            onRetry={accountsQuery.refetch}
+            retrying={accountsQuery.isFetching}
+          />
+        )}
         {/* Step 1 — Upload */}
         {currentStep === 'upload' && (
           <FileUpload
             key={uploadSelectionKey}
             onUploadingChange={setIsUploading}
             onUploadSuccess={handleUploadSuccess}
-            onUploadError={error => console.error(error)}
             acceptedFormats={acceptedFormats}
           />
         )}
@@ -685,8 +669,8 @@ export function ImportWizard() {
               <>
                 {/* Scenario 1: account detected AND matched to an existing account */}
                 {session?.accountId && session?.suggestedAccountName && (
-                  <div className="flex items-start gap-3 p-3 rounded-lg border border-green-200 bg-green-50 text-sm text-green-800">
-                    <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0 text-green-600" />
+                  <div className="flex items-start gap-3 p-3 rounded-lg border border-success/30 bg-success/10 text-sm text-success">
+                    <CheckCircle className="h-4 w-4 mt-0.5 flex-shrink-0 text-success" />
                     <div>
                       <span className="font-semibold">{t('wizard.accountSelection.matched')}</span>{' '}
                       <span className="font-mono">{session.suggestedAccountName}</span>{' '}
@@ -697,8 +681,8 @@ export function ImportWizard() {
 
                 {/* Scenario 2: account detected but NOT matched to any existing account */}
                 {!session?.accountId && session?.suggestedAccountName && (
-                  <div className="flex items-start gap-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800">
-                    <Users className="h-4 w-4 mt-0.5 flex-shrink-0 text-amber-600" />
+                  <div className="flex items-start gap-3 p-3 rounded-lg border border-warning/30 bg-warning/10 text-sm text-warning">
+                    <Users className="h-4 w-4 mt-0.5 flex-shrink-0 text-warning" />
                     <div>
                       <span className="font-semibold">{t('wizard.accountSelection.detected')}</span>{' '}
                       <span className="font-mono">{session.suggestedAccountName}</span>.{' '}
@@ -730,7 +714,9 @@ export function ImportWizard() {
                 onChange={(id, value) =>
                   setFileAccountOverrides(current => ({ ...current, [id]: value }))
                 }
-                disabled={updateAccount.isPending}
+                disabled={
+                  updateAccount.isPending || accountsQuery.isLoading || accountsQuery.isError
+                }
               />
             )}
 
@@ -745,9 +731,9 @@ export function ImportWizard() {
 
             {/* ── Start Import Error (network/server error before session exists) ── */}
             {startImport.isError && !sessionId && (
-              <div className="flex flex-col gap-2 text-sm text-red-800 bg-red-50 p-4 rounded-lg border border-red-200">
+              <div className="flex flex-col gap-2 text-sm text-error bg-error/10 p-4 rounded-lg border border-error/30">
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-5 w-5 text-red-600 mt-0.5" />
+                  <AlertTriangle className="h-5 w-5 text-error mt-0.5" />
                   <div>
                     <span className="font-semibold block">
                       {t('wizard.accountSelection.uploadFailed')}
@@ -779,9 +765,9 @@ export function ImportWizard() {
 
             {/* ── Parsing Error ────────────────────────────────────────────── */}
             {session?.status === 'FAILED' && (
-              <div className="flex flex-col gap-2 text-sm text-red-800 bg-red-50 p-4 rounded-lg border border-red-200">
+              <div className="flex flex-col gap-2 text-sm text-error bg-error/10 p-4 rounded-lg border border-error/30">
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-5 w-5 text-red-600 mt-0.5" />
+                  <AlertTriangle className="h-5 w-5 text-error mt-0.5" />
                   <div>
                     <span className="font-semibold block">
                       {t('wizard.accountSelection.parsingFailed')}
@@ -809,14 +795,21 @@ export function ImportWizard() {
                     ({t('common:labels.optional')})
                   </span>
                 </label>
-                <SimpleSelect
+                <AccountPicker
                   id="import-destination-account"
-                  value={accountId?.toString() ?? ''}
-                  onChange={e => setAccountId(e.target.value ? parseInt(e.target.value, 10) : null)}
-                  disabled={isLoadingSession || startImport.isPending || updateAccount.isPending}
-                >
-                  <option value="">
-                    {session?.suggestedAccountName
+                  accounts={accounts}
+                  showType
+                  value={String(accountId ?? '')}
+                  onValueChange={value => setAccountId(value ? Number(value) : null)}
+                  disabled={
+                    accountsQuery.isLoading ||
+                    accountsQuery.isError ||
+                    isLoadingSession ||
+                    startImport.isPending ||
+                    updateAccount.isPending
+                  }
+                  noneLabel={
+                    session?.suggestedAccountName
                       ? t('wizard.accountSelection.autoCreateLabel', {
                           name: session.suggestedAccountName,
                         })
@@ -824,14 +817,9 @@ export function ImportWizard() {
                         ? t('wizard.accountSelection.autoCreateLabel', {
                             name: fileName.replace(/\.[^.]+$/, '') || 'Imported',
                           })
-                        : t('wizard.accountSelection.leaveBlank')}
-                  </option>
-                  {accounts.map(account => (
-                    <option key={account.id} value={account.id}>
-                      {account.name} ({account.type})
-                    </option>
-                  ))}
-                </SimpleSelect>
+                        : t('wizard.accountSelection.leaveBlank')
+                  }
+                />
               </div>
             )}
 
@@ -920,7 +908,7 @@ export function ImportWizard() {
                     <div className="text-sm text-text-secondary">{t('summary.account')}</div>
                     <div className="text-base font-medium text-text-primary mt-1">
                       {accountId
-                        ? (accounts.find(a => a.id === accountId)?.name ?? 'Unknown')
+                        ? (accounts.find(a => a.id === accountId)?.name ?? t('unknownAccount'))
                         : session?.suggestedAccountName
                           ? t('wizard.accountSelection.autoCreateLabel', {
                               name: session.suggestedAccountName,

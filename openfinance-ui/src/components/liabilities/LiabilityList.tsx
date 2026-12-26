@@ -1,5 +1,6 @@
 import { useArchiveAction } from '@/components/ownership/use-archive-action';
 import { ArchiveDialog } from '@/components/ownership/ArchiveDialog';
+import { activateRecord } from '@/utils/activate-record';
 import { RecordTitleButton } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
@@ -108,17 +109,13 @@ export function LiabilityList({
             <div
               key={liability.id}
               id={`liability-${liability.id}`}
-              onClick={event => {
-                const target = event.target as Element;
-                if (
-                  !event.currentTarget.contains(target) ||
-                  target.closest('button, a, label, input')
-                )
-                  return;
-                onViewDetails?.(liability);
-              }}
+              onClick={
+                onViewDetails
+                  ? event => activateRecord(event, () => onViewDetails(liability))
+                  : undefined
+              }
               className={cn(
-                'selection-item p-5 bg-surface border border-border rounded-lg hover:border-primary/50 transition-all duration-300 relative',
+                'selection-item record-card @container p-5 bg-surface border border-border rounded-lg hover:border-primary/50 transition-all duration-300 relative',
                 onViewDetails && 'cursor-pointer',
                 highlightedId === liability.id &&
                   'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/5 shadow-lg scale-[1.01] z-30'
@@ -126,7 +123,7 @@ export function LiabilityList({
             >
               {/* Header */}
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
-                <div className="flex items-start gap-3 flex-1 min-w-0">
+                <div className="flex items-start gap-3 flex-[1_1_10rem] min-w-0">
                   {liability.institution?.logo && (
                     <img
                       src={liability.institution.logo}
@@ -196,7 +193,7 @@ export function LiabilityList({
               </div>
 
               {/* Balance Information */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+              <div className="grid grid-cols-2 @max-[14rem]:grid-cols-1 @min-[38rem]:grid-cols-4 gap-4 mb-4">
                 <div>
                   <div className="text-xs text-text-secondary mb-1">{t('list.currentBalance')}</div>
                   {/* REQ-10.2: Display liability balance with base-currency conversion hint */}

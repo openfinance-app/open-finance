@@ -6,6 +6,7 @@ import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { useViewStateStore } from '@/stores/viewState';
 import i18n from '@/test/i18n-test';
 import type {
+  BudgetListItem,
   BudgetProgressResponse,
   BudgetRequest,
   BudgetResponse,
@@ -15,10 +16,11 @@ import BudgetsPage from '@/pages/BudgetsPage';
 
 const state = vi.hoisted(() => ({
   summary: undefined as BudgetSummaryResponse | undefined,
-  native: undefined as BudgetResponse[] | undefined,
+  native: undefined as BudgetListItem[] | undefined,
   error: null as unknown,
   nativeLoading: false,
   editLoading: false,
+  retryEdit: vi.fn(),
   createPending: false,
   updatePending: false,
   removePending: false,
@@ -40,6 +42,7 @@ vi.mock('@/hooks/useBudgets', () => ({
   useBudget: (id: number | null) => ({
     data: id ? state.native?.find(b => b.id === id) : undefined,
     isLoading: state.editLoading,
+    refetch: state.retryEdit,
   }),
   useCreateBudget: () => ({ mutateAsync: state.create, isPending: state.createPending }),
   useUpdateBudget: () => ({ mutateAsync: state.update, isPending: state.updatePending }),
@@ -186,6 +189,7 @@ describe('Budget page mutations and recovery boundaries', () => {
     useViewStateStore.getState().clear();
     window.history.replaceState({}, '', '/budgets');
     localStorage.removeItem('dismissed_budget_alerts');
+    localStorage.removeItem('dismissed_budget_alerts:1');
     state.summary = summary([progress(1), progress(2)]);
     state.native = [native(1), native(2)];
     state.error = null;
@@ -265,6 +269,21 @@ describe('Budget page mutations and recovery boundaries', () => {
     expect(screen.queryByText('amount: Too high')).not.toBeInTheDocument();
   });
 
+  it('retries a missing edit without allowing a blank replacement', () => {
+    state.native = undefined;
+    const { rerender } = mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Category 1' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByLabelText('Budget editor')).not.toBeInTheDocument();
+    expect(dialog.getByRole('alert')).toHaveTextContent(i18n.t('budgets:editUnavailable'));
+    fireEvent.click(dialog.getByRole('button', { name: i18n.t('common:retry') }));
+    expect(state.retryEdit).toHaveBeenCalledOnce();
+    expect(state.update).not.toHaveBeenCalled();
+    state.native = [native(1)];
+    rerender(<BudgetsPage />);
+    expect(dialog.getByText('Editing 1')).toBeInTheDocument();
+  });
+
   it('shows a loading state instead of a blank edit form while fetching the selected budget', () => {
     state.editLoading = true;
     mount();
@@ -301,7 +320,10 @@ describe('Budget page mutations and recovery boundaries', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: i18n.t('budgets:dialogs.delete.confirmText') })
     );
-    await waitFor(() => expect(state.remove).toHaveBeenCalledTimes(1));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      i18n.t('common:errors.deleteFailed')
+    );
+    expect(state.remove).toHaveBeenCalledTimes(1);
     expect(dialog).toBeInTheDocument();
     fireEvent.click(
       within(dialog).getByRole('button', { name: i18n.t('budgets:dialogs.delete.confirmText') })
@@ -317,13 +339,26 @@ describe('Budget page mutations and recovery boundaries', () => {
       state.nativeLoading = mode === 'loading';
       state.native = mode === 'empty' ? [] : undefined;
       mount();
-      expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('budgets:summaryUnavailable'));
+      expect(
+        screen.getByText(i18n.t('budgets:summaryUnavailable')).closest('[role=alert]')
+      ).toBeInTheDocument();
       if (mode === 'loading') expect(screen.getByText('Loading budget data')).toBeInTheDocument();
       if (mode === 'unavailable')
         expect(screen.getByText(i18n.t('budgets:loadError'))).toBeInTheDocument();
       expect(state.nativeQuery).toHaveBeenLastCalledWith(undefined, true);
     }
   );
+
+  it('keeps healthy budgets available and avoids offering writes for unreadable amounts', () => {
+    state.error = new Error('Missing amount');
+    state.native = [{ ...native(1), amount: null }, native(2)];
+    mount();
+    const unavailable = screen.getByText(i18n.t('budgets:amountUnavailable')).parentElement!;
+    expect(unavailable).toHaveTextContent('Category 1');
+    expect(within(unavailable).queryByRole('button')).not.toBeInTheDocument();
+    const valid = screen.getByRole('heading', { name: 'Category 2' }).parentElement!;
+    expect(within(valid).getByRole('button')).toBeEnabled();
+  });
 
   it('filters native fallback budgets and identifies the selected deletion by name', async () => {
     state.error = new Error('Missing FX');
@@ -335,10 +370,43 @@ describe('Budget page mutations and recovery boundaries', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Category 2');
   });
 
+  it('keeps new warnings visible across profiles, periods and severity changes', () => {
+    localStorage.setItem('dismissed_budget_alerts', '[1,2]');
+    localStorage.setItem('dismissed_budget_alerts:2', '["1:2020-01-01:2099-12-31:WARNING"]');
+    const { rerender } = mount();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    for (const alert of screen.getAllByRole('alert')) {
+      fireEvent.click(
+        within(alert).getByRole('button', { name: i18n.t('common:aria.dismissAlert') })
+      );
+    }
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    state.summary = summary([
+      progress(1, { status: 'EXCEEDED' }),
+      progress(2, { startDate: '2021-01-01' }),
+    ]);
+    rerender(<BudgetsPage />);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+
+  it('dismisses the alert for this view and warns when storage is blocked', () => {
+    mount();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    fireEvent.click(
+      within(screen.getAllByRole('alert')[0]).getByRole('button', {
+        name: i18n.t('common:aria.dismissAlert'),
+      })
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(i18n.t('budgets:dismissalTemporary'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Category 2');
+  });
+
   it.each(['not-json', '{}', 'null'])(
     'recovers from corrupt dismissed-alert storage %s',
     stored => {
-      localStorage.setItem('dismissed_budget_alerts', stored);
+      localStorage.setItem('dismissed_budget_alerts:1', stored);
       mount();
       expect(screen.getAllByRole('alert')).toHaveLength(2);
     }
@@ -346,7 +414,10 @@ describe('Budget page mutations and recovery boundaries', () => {
 
   it('honors stored dismissals and limits visible alerts to three', () => {
     state.summary = summary(Array.from({ length: 6 }, (_, i) => progress(i + 1)));
-    localStorage.setItem('dismissed_budget_alerts', '[1,2]');
+    localStorage.setItem(
+      'dismissed_budget_alerts:1',
+      JSON.stringify(['1:2020-01-01:2099-12-31:WARNING', '2:2020-01-01:2099-12-31:WARNING'])
+    );
     mount();
     const alerts = screen.getAllByRole('alert');
     expect(alerts).toHaveLength(3);

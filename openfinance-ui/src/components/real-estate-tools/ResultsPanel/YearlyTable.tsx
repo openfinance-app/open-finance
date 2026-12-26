@@ -53,15 +53,15 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-16">{t('yearlyTable.year')}</TableHead>
-                <TableHead>{t('yearlyTable.buyCost')}</TableHead>
-                <TableHead>{t('yearlyTable.buyCumulative')}</TableHead>
-                <TableHead>{t('yearlyTable.propertyValue')}</TableHead>
-                <TableHead>{t('yearlyTable.remainingCapital')}</TableHead>
-                <TableHead>{t('yearlyTable.minResalePrice')}</TableHead>
-                <TableHead>{t('yearlyTable.rentCost')}</TableHead>
-                <TableHead>{t('yearlyTable.rentCumulative')}</TableHead>
-                <TableHead>{t('yearlyTable.savings')}</TableHead>
-                <TableHead>{t('results.buySavings')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.buyCost')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.buyCumulative')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.propertyValue')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.remainingCapital')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.minResalePrice')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.rentCost')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.rentCumulative')}</TableHead>
+                <TableHead className="text-right">{t('yearlyTable.savings')}</TableHead>
+                <TableHead className="text-right">{t('results.buySavings')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -99,14 +99,14 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
                           {year.year}
                         </Button>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <ConvertedAmount
                           amount={decimalValue(year.buy, 'annualCost') ?? year.buy.annualCost}
                           currency={baseCurrency}
                           inline
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <ConvertedAmount
                           amount={
                             decimalValue(year.buy, 'cumulativeCost') ?? year.buy.cumulativeCost
@@ -115,14 +115,14 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
                           inline
                         />
                       </TableCell>
-                      <TableCell className="text-green-600">
+                      <TableCell className="text-right text-success">
                         <ConvertedAmount
                           amount={decimalValue(year.buy, 'propertyValue') ?? year.buy.propertyValue}
                           currency={baseCurrency}
                           inline
                         />
                       </TableCell>
-                      <TableCell className="text-red-600">
+                      <TableCell className="text-right text-error">
                         <ConvertedAmount
                           amount={
                             decimalValue(year.buy, 'remainingCapital') ?? year.buy.remainingCapital
@@ -131,7 +131,11 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
                           inline
                         />
                       </TableCell>
-                      <TableCell className={showWarning ? 'text-red-600 font-semibold' : ''}>
+                      <TableCell
+                        className={
+                          showWarning ? 'text-right text-error font-semibold' : 'text-right'
+                        }
+                      >
                         <ConvertedAmount
                           amount={
                             decimalValue(year.buy, 'minimumResalePrice') ??
@@ -142,14 +146,14 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
                         />
                         {showWarning && ' ⚠️'}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <ConvertedAmount
                           amount={decimalValue(year.rent, 'annualCost') ?? year.rent.annualCost}
                           currency={baseCurrency}
                           inline
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <ConvertedAmount
                           amount={
                             decimalValue(year.rent, 'cumulativeCost') ?? year.rent.cumulativeCost
@@ -158,14 +162,14 @@ export const YearlyTable: React.FC<YearlyTableProps> = ({ results }) => {
                           inline
                         />
                       </TableCell>
-                      <TableCell className="text-green-600">
+                      <TableCell className="text-right text-success">
                         <ConvertedAmount
                           amount={decimalValue(year.rent, 'savings') ?? year.rent.savings}
                           currency={baseCurrency}
                           inline
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <ConvertedAmount
                           amount={decimalValue(year.buy, 'savings') ?? year.buy.savings ?? 0}
                           currency={baseCurrency}

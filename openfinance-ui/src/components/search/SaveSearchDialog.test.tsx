@@ -28,6 +28,18 @@ describe('SaveSearchDialog', () => {
     expect(defaultProps.onSave).toHaveBeenCalledWith('My search name');
   });
 
+  it('keeps the submitted name and reports a storage failure', () => {
+    defaultProps.onSave.mockReturnValueOnce(false);
+    renderWithProviders(<SaveSearchDialog {...defaultProps} />);
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'Family shopping' } });
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/storage settings/i);
+    expect(input).toHaveValue('Family shopping');
+    expect(input).toHaveAccessibleDescription(/storage settings/i);
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+  });
+
   it('shows error for empty name', () => {
     renderWithProviders(<SaveSearchDialog {...defaultProps} />);
     fireEvent.click(screen.getByRole('button', { name: /save/i }));

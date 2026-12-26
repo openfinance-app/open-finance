@@ -49,7 +49,7 @@ export function SkroogeInterestNotice({
             {
               label: 'imported',
               count: interestRates.importedInterestRateCount,
-              color: 'text-green-500',
+              color: 'text-success',
             },
             {
               label: 'existing',
@@ -59,7 +59,7 @@ export function SkroogeInterestNotice({
             {
               label: 'skipped',
               count: interestRates.skippedInterestRateCount,
-              color: 'text-amber-500',
+              color: 'text-warning',
             },
           ].map(({ label, count, color }) => (
             <div key={label} className="flex flex-col gap-1 text-center">

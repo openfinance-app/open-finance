@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { waitFor } from '@testing-library/react';
 /**
  * Unit tests for RecurringTransactionDetailModal component
@@ -376,10 +377,7 @@ describe('RecurringTransactionDetailModal', () => {
       renderWithProviders(
         <RecurringTransactionDetailModal recurringTransaction={activeExpense} onClose={onClose} />
       );
-      const backdrop = document.querySelector('.absolute.inset-0');
-      act(() => {
-        fireEvent.click(backdrop!);
-      });
+      await userEvent.click(document.querySelector('.detail-overlay')!);
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
 
@@ -388,7 +386,7 @@ describe('RecurringTransactionDetailModal', () => {
         <RecurringTransactionDetailModal recurringTransaction={activeExpense} onClose={onClose} />
       );
       act(() => {
-        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
       });
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });

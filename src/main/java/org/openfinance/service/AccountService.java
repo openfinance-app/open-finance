@@ -15,6 +15,7 @@ import org.openfinance.dto.AccountSearchCriteria;
 import org.openfinance.dto.AccountSummaryResponse;
 import org.openfinance.dto.AmountCurrencyMode;
 import org.openfinance.dto.MetadataUpdateRequest;
+import org.openfinance.dto.PortfolioTotals;
 import org.openfinance.entity.Account;
 import org.openfinance.entity.AccountType;
 import org.openfinance.entity.EntityType;
@@ -42,6 +43,7 @@ import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -546,11 +548,7 @@ public class AccountService {
         if (transactionCount > 0) {
             // Account name already decrypted by JPA converter
             String nameToLog = account.getName();
-            log.warn(
-                    "Cannot delete account {} ('{}') - has {} active transactions",
-                    accountId,
-                    nameToLog,
-                    transactionCount);
+            log.warn("Cannot delete account {} with {} transactions", accountId, transactionCount);
             throw AccountHasTransactionsException.forAccount(nameToLog, transactionCount);
         }
 
@@ -1036,13 +1034,6 @@ public class AccountService {
         if (pageable == null) {
             throw new IllegalArgumentException("Pageable cannot be null");
         }
-        log.debug(
-                "Searching accounts for user {}: keyword={}, type={}, currency={}, isActive={}",
-                userId,
-                criteria.getKeyword(),
-                criteria.getType(),
-                criteria.getCurrency(),
-                criteria.getIsActive());
 
         // Build dynamic specification. Balance is an AES-encrypted column, so balance filtering
         // and balance/name sorting cannot run at the DB level (ciphertext comparisons are
@@ -1100,6 +1091,8 @@ public class AccountService {
                             .collect(Collectors.toList());
         }
 
+        if (pageable.isUnpaged()) return new PageImpl<>(results);
+
         // Sort in-memory: balance and name are encrypted (DB ORDER BY would sort ciphertext);
         // createdAt is handled here too so all requested sorts are applied consistently.
         Comparator<AccountResponse> comparator =
@@ -1126,6 +1119,13 @@ public class AccountService {
 
         return new org.springframework.data.domain.PageImpl<>(
                 pageContent, pageable, results.size());
+    }
+
+    @Transactional(readOnly = true)
+    public PortfolioTotals.Accounts totals(Long userId, AccountSearchCriteria criteria) {
+        return PortfolioTotalsCalculator.accounts(
+                searchAccounts(userId, criteria, Pageable.unpaged()).getContent(),
+                defaultCurrencyProvider.resolveForUser(userId));
     }
 
     /** Comparable account-card value, including portfolio holdings and available conversions. */
@@ -1289,12 +1289,7 @@ public class AccountService {
         // Final balance = openingBalance + transactionsBalance
         java.math.BigDecimal newBalance = account.getOpeningBalance().add(transactionsBalance);
 
-        log.info(
-                "Account {}: openingBalance={}, transactionsBalance={}, totalBalance={}",
-                accountId,
-                account.getOpeningBalance(),
-                transactionsBalance,
-                newBalance);
+        log.info("Recalculated balance for account {}", accountId);
 
         // Update and save
         account.setBalance(newBalance);

@@ -64,11 +64,15 @@ const mockUpdateMutateAsync = vi.fn();
 const mockUpdateTransferMutateAsync = vi.fn();
 const mockDeleteMutateAsync = vi.fn();
 const mockUseTransactions = vi.fn();
+const retryRows = vi.fn();
+const retrySummary = vi.fn();
+let summaryError: Error | null = null;
 const mockUseTransaction =
   vi.fn<(id: number | null) => { data: unknown; error: Error | null; refetch?: () => void }>();
 const mockGetTransferSource = vi.fn();
 
 beforeEach(() => {
+  summaryError = null;
   mockUseTransaction.mockReset().mockReturnValue({ data: undefined, error: null });
 });
 
@@ -83,7 +87,8 @@ vi.mock('@/hooks/useTransactions', () => ({
       netAmount: 2949.25,
     },
     isLoading: false,
-    error: null,
+    error: summaryError,
+    refetch: retrySummary,
   }),
   getTransferSource: (id: string) => mockGetTransferSource(id),
   useTransactions: (filters?: TransactionFilters) => mockUseTransactions(filters),
@@ -227,7 +232,12 @@ vi.mock('@/components/ConfirmationDialog', () => ({
 // and capture the filters the page queries with (used by the deep-link tests below).
 function defaultUseTransactions(filters?: TransactionFilters) {
   lastCapturedFilters = filters;
-  return { data: mockPagedResponse, isLoading: mockIsLoading, error: mockError };
+  return {
+    data: mockPagedResponse,
+    isLoading: mockIsLoading,
+    error: mockError,
+    refetch: retryRows,
+  };
 }
 
 describe('TransactionsPage', () => {
@@ -248,6 +258,20 @@ describe('TransactionsPage', () => {
     lastCapturedFilters = undefined;
     mockUseTransactions.mockReset();
     mockUseTransactions.mockImplementation(defaultUseTransactions);
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('retries only unavailable transaction reads (list %s, totals %s)', async (rows, totals) => {
+    mockError = rows ? new Error('Rows offline') : null;
+    summaryError = totals ? new Error('Totals offline') : null;
+    renderWithProviders(<TransactionsPage />);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryRows).toHaveBeenCalledTimes(rows ? 1 : 0);
+    expect(retrySummary).toHaveBeenCalledTimes(totals ? 1 : 0);
   });
 
   it('renders page heading', () => {

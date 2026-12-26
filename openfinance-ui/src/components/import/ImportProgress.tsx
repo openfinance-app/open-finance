@@ -83,19 +83,19 @@ export function ImportProgress({
 
         {isComplete && (
           <div className="p-4 bg-green-500/10 rounded-full">
-            <CheckCircle2 className="h-12 w-12 text-green-500" />
+            <CheckCircle2 className="h-12 w-12 text-success" />
           </div>
         )}
 
         {isFailed && (
           <div className="p-4 bg-red-500/10 rounded-full">
-            <XCircle className="h-12 w-12 text-red-500" />
+            <XCircle className="h-12 w-12 text-error" />
           </div>
         )}
 
         {isCancelled && (
           <div className="p-4 bg-amber-500/10 rounded-full">
-            <AlertTriangle className="h-12 w-12 text-amber-500" />
+            <AlertTriangle className="h-12 w-12 text-warning" />
           </div>
         )}
 
@@ -142,17 +142,17 @@ export function ImportProgress({
         </div>
 
         <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-plate p-4 text-center">
-          <div className="text-2xl font-bold text-green-500">{session.importedCount}</div>
+          <div className="text-2xl font-bold text-success">{session.importedCount}</div>
           <div className="text-xs text-text-secondary mt-1">{t('progress.stats.imported')}</div>
         </div>
 
         <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-plate p-4 text-center">
-          <div className="text-2xl font-bold text-amber-500">{session.duplicateCount}</div>
+          <div className="text-2xl font-bold text-warning">{session.duplicateCount}</div>
           <div className="text-xs text-text-secondary mt-1">{t('progress.stats.duplicates')}</div>
         </div>
 
         <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-plate p-4 text-center">
-          <div className="text-2xl font-bold text-red-500">{session.errorCount}</div>
+          <div className="text-2xl font-bold text-error">{session.errorCount}</div>
           <div className="text-xs text-text-secondary mt-1">{t('progress.stats.errors')}</div>
         </div>
       </div>
@@ -180,7 +180,7 @@ export function ImportProgress({
       {/* Error Message */}
       {isFailed && (
         <div className="bg-red-500/5 border border-red-500/20 rounded-lg p-4">
-          <p className="text-sm text-red-500">{t('progress.failedHelp')}</p>
+          <p className="text-sm text-error">{t('progress.failedHelp')}</p>
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import { chooseRecord } from './helpers/record-picker';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { registerUser, signIn } from './helpers/auth';
@@ -17,7 +18,7 @@ async function newUser(page: Page, amountDisplayMode: 'base' | 'native' = 'base'
   await registerUser(page, user);
   await signIn(page, user);
   await page.getByRole('heading', { name: 'Welcome to Open Finance!', exact: true }).waitFor();
-  await page.getByRole('button', { name: /USD —/ }).click();
+  await page.getByRole('combobox', { name: 'Base Currency', exact: true }).click();
   await page.getByRole('option', { name: 'EUR Euro', exact: true }).click();
   await page.getByRole('button', { name: 'DD/MM/YYYY', exact: true }).click();
   if (amountDisplayMode === 'native') {
@@ -53,7 +54,7 @@ async function account(page: Page, name: string, amount: string, currency = 'EUR
   await page.getByRole('button', { name: 'Add Account', exact: true }).first().click();
   await page.getByLabel('Account Name *', { exact: true }).fill(name);
   if (currency !== 'EUR') {
-    await page.getByRole('button', { name: 'Currency *', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Currency *', exact: true }).click();
     await page.getByRole('combobox', { name: 'Search currency', exact: true }).fill(currency);
     await page.getByRole('option', { name: new RegExp(`^${currency} `) }).click();
   }
@@ -76,7 +77,7 @@ async function liability(
   await page.getByLabel('Original or approved principal *', { exact: true }).fill(principal);
   await page.getByLabel('Current Balance *', { exact: true }).fill(balance);
   if (currency !== 'EUR') {
-    await page.getByRole('button', { name: 'Currency *', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Currency *', exact: true }).click();
     await page.getByRole('combobox', { name: 'Search currency', exact: true }).fill(currency);
     await page.getByRole('option', { name: new RegExp(`^${currency} `) }).click();
   }
@@ -246,7 +247,7 @@ test('dedicated drawdown form preserves a small BTC amount', async ({ page }, in
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Draw', exact: true }).click();
   await page.getByLabel('Amount *', { exact: true }).fill('0.001000000000000001');
-  await page.getByLabel('Account *', { exact: true }).selectOption({ label: 'Bitcoin account' });
+  await chooseRecord(page.getByRole('combobox', { name: /^Account\s*\*?$/ }), 'Bitcoin account');
   const result = page.waitForResponse(
     r => r.url().endsWith('/disburse') && r.request().method() === 'POST'
   );
@@ -405,7 +406,7 @@ test('interest-only payment card includes current interest without scheduled pri
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Draw', exact: true }).click();
   await page.getByLabel('Amount *', { exact: true }).fill('300000');
-  await page.getByLabel('Account *', { exact: true }).selectOption({ label: 'Draw account' });
+  await chooseRecord(page.getByRole('combobox', { name: /^Account\s*\*?$/ }), 'Draw account');
   await page.getByRole('button', { name: 'Confirm disbursement', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Confirm disbursement', exact: true })

@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, dialogTitleClass } from '@/components/ui/Dialog';
 import type { RecordAction } from '@/components/ui/RecordActionsMenu';
 import type { AnimationEventHandler, ReactNode } from 'react';
 import { Edit, Trash2, X } from 'lucide-react';
@@ -9,6 +10,10 @@ import { cn } from '@/lib/utils';
 // Keep the frame stationary across tabs. Stacked phone layouts can use more vertical space.
 export const detailFrameClass =
   'flex h-[calc(100dvh-2rem)] max-h-[54rem] min-w-0 flex-col gap-0 overflow-hidden p-0 md:max-h-[40rem]';
+
+export const detailTitleClass = `${dialogTitleClass} line-clamp-2 min-w-0 [overflow-wrap:anywhere] [@media(max-height:480px)]:line-clamp-1`;
+export const detailHeaderClass =
+  'min-w-0 shrink-0 py-3 pl-4 pr-14 text-left sm:pl-6 [@media(max-height:480px)]:py-1';
 
 interface DetailPanelProps {
   label: string;
@@ -30,42 +35,29 @@ export function DetailPanel({
   className,
 }: DetailPanelProps) {
   const { t } = useTranslation('common');
-  const state = closing ? 'closed' : 'open';
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        data-state={state}
-        className="detail-overlay absolute inset-0 bg-background/80 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <div
-        data-state={state}
+    <Dialog
+      open={!closing}
+      onOpenChange={open => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
         onAnimationEnd={onAnimationEnd}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        className={cn(
-          'detail-panel relative w-full max-w-4xl rounded-[var(--radius-card)] border border-border-strong bg-surface shadow-plate-lift',
-          detailFrameClass,
-          className
-        )}
+        className={cn(detailFrameClass, 'max-w-4xl', className)}
+        closeLabel={t('aria.closeModal')}
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 sm:px-6 [@media(max-height:480px)]:pt-1">
-          {header}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            className="shrink-0 text-text-secondary hover:text-text-primary"
-            aria-label={t('aria.closeModal')}
-          >
-            <X className="size-5" />
-          </Button>
-        </header>
+        <DialogTitle
+          asChild
+          className="font-sans text-base font-normal normal-case tracking-normal"
+        >
+          <header aria-label={label} className={cn(detailHeaderClass, 'flex items-center gap-3')}>
+            {header}
+          </header>
+        </DialogTitle>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -93,7 +85,7 @@ export function DetailFooter({
   editHint,
 }: DetailFooterProps) {
   const { t } = useTranslation('common');
-  const compact = !!ownershipActions && 'max-[410px]:size-11 max-[410px]:p-0';
+  const compact = 'max-[410px]:size-[44px] max-[410px]:p-0';
   return (
     <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3 max-[410px]:gap-1 max-[410px]:px-3 sm:gap-3 sm:px-6 [@media(max-height:480px)]:py-1">
       {(onDelete || ownershipActions) && (
@@ -102,7 +94,7 @@ export function DetailFooter({
             <Button
               type="button"
               variant="danger-ghost"
-              className="gap-2 max-sm:size-11 max-sm:p-0"
+              className="gap-2 max-sm:size-[44px] max-sm:p-0"
               aria-haspopup="dialog"
               title={t('delete')}
               disabled={deleteDisabled}
@@ -122,8 +114,8 @@ export function DetailFooter({
         onClick={onClose}
         title={t('close')}
       >
-        {ownershipActions && <X className="size-4 min-[410px]:hidden" aria-hidden="true" />}
-        <span className={ownershipActions ? 'max-[410px]:sr-only' : undefined}>{t('close')}</span>
+        <X className="size-4 min-[410px]:hidden" aria-hidden="true" />
+        <span className="max-[410px]:sr-only">{t('close')}</span>
       </Button>
       {onEdit && (
         <Button
@@ -134,14 +126,8 @@ export function DetailFooter({
           onClick={onEdit}
           disabled={editDisabled}
         >
-          <Edit
-            className={cn(
-              'size-4 sm:mr-2',
-              ownershipActions ? 'min-[410px]:max-sm:hidden' : 'max-sm:hidden'
-            )}
-            aria-hidden="true"
-          />
-          <span className={ownershipActions ? 'max-[410px]:sr-only' : undefined}>{t('edit')}</span>
+          <Edit className="size-4 sm:mr-2 min-[410px]:max-sm:hidden" aria-hidden="true" />
+          <span className="max-[410px]:sr-only">{t('edit')}</span>
         </Button>
       )}
       {editHint && <HelpTooltip text={editHint} />}
@@ -157,7 +143,7 @@ export function DetailAction({ action }: { action?: RecordAction }) {
       type="button"
       variant="ghost"
       aria-haspopup="dialog"
-      className="gap-2 max-md:size-11 max-md:p-0"
+      className="gap-2 max-md:size-[44px] max-md:p-0"
       title={label}
       onClick={onSelect}
     >

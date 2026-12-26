@@ -260,7 +260,9 @@ describe('Institution editing, upload boundaries and recovery', () => {
     async detail => {
       const alert = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
       state.remove.mockRejectedValueOnce(
-        detail ? { response: { data: { message: 'Still has accounts' } } } : new Error('Network')
+        detail
+          ? { isAxiosError: true, response: { data: { message: 'Still has accounts' } } }
+          : new Error('Network')
       );
       renderWithProviders(<InstitutionManagementSettings />);
       await chooseRecordAction('Delete', 0, `Actions for ${custom.name}`);
@@ -269,11 +271,10 @@ describe('Institution editing, upload boundaries and recovery', () => {
           name: label('deleteDialog.confirm'),
         })
       );
-      await waitFor(() =>
-        expect(alert).toHaveBeenCalledWith(
-          detail ? 'Still has accounts' : label('deleteDialog.error')
-        )
+      expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+        detail ? 'Still has accounts' : label('deleteDialog.error')
       );
+      expect(alert).not.toHaveBeenCalled();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     }
   );

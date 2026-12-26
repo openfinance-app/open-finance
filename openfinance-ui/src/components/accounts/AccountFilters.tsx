@@ -1,3 +1,4 @@
+import { useFilterDraft } from '@/hooks/useFilterDraft';
 import { AccountScope } from '@/components/accounts/AccountScope';
 import { FilterPanel } from '@/components/ui/FilterPanel';
 import { getAccountFilterCounts } from '@/utils/filter-utils';
@@ -6,7 +7,6 @@ import { getAccountFilterCounts } from '@/utils/filter-utils';
  *
  * Filter controls for accounts (keyword, type, currency, balance range, institution)
  */
-import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui';
@@ -20,7 +20,11 @@ interface AccountFiltersProps {
   onFiltersChange: (filters: AccountFilters) => void;
 }
 
-export function AccountFilters({ filters, onFiltersChange }: AccountFiltersProps) {
+export function AccountFilters({
+  filters: applied,
+  onFiltersChange: onApply,
+}: AccountFiltersProps) {
+  const { filters, apply: onFiltersChange, textField } = useFilterDraft(applied, onApply);
   const { t } = useTranslation('accounts');
 
   const accountTypes: { value: AccountType | ''; label: string }[] = [
@@ -36,42 +40,6 @@ export function AccountFilters({ filters, onFiltersChange }: AccountFiltersProps
     { value: 'createdAt,desc', label: t('filters.sort.newestFirst') },
     { value: 'createdAt,asc', label: t('filters.sort.oldestFirst') },
   ];
-  const [localKeyword, setLocalKeyword] = useState<string>(filters.keyword || '');
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const latestFilters = useRef(filters);
-
-  useEffect(() => {
-    latestFilters.current = filters;
-  }, [filters]);
-
-  useEffect(
-    () => () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    },
-    []
-  );
-
-  // Sync if external filter changes (e.g., cleared by the 'Clear' button)
-  useEffect(() => {
-    if (filters.keyword === undefined) {
-      setLocalKeyword('');
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    }
-  }, [filters.keyword]);
-
-  const handleKeywordChange = (val: string) => {
-    setLocalKeyword(val);
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => {
-      timeoutRef.current = null;
-      onFiltersChange({
-        ...latestFilters.current,
-        keyword: val || undefined,
-        page: 0,
-      });
-    }, 400);
-  };
-
   const handleChange = (
     key: keyof AccountFilters,
     value: string | number | boolean | undefined
@@ -83,18 +51,13 @@ export function AccountFilters({ filters, onFiltersChange }: AccountFiltersProps
   };
 
   const clearFilters = () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setLocalKeyword('');
     onFiltersChange({
       sort: 'name,asc',
       page: 0,
     });
   };
 
-  const { activeCount, additionalCount } = getAccountFilterCounts({
-    ...filters,
-    keyword: localKeyword,
-  });
+  const { activeCount, additionalCount } = getAccountFilterCounts(filters);
 
   return (
     <FilterPanel
@@ -105,7 +68,7 @@ export function AccountFilters({ filters, onFiltersChange }: AccountFiltersProps
       additionalDescription={t('common:formLayout.accountFiltersHint')}
       additional={
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2">
             {' '}
             {/* Currency filter */}
             <div>
@@ -134,10 +97,7 @@ export function AccountFilters({ filters, onFiltersChange }: AccountFiltersProps
                 id="institution"
                 type="text"
                 placeholder={t('form.searchInstitutionPlaceholder')}
-                value={filters.institution || ''}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  handleChange('institution', e.target.value)
-                }
+                {...textField('institution')}
               />
             </div>
           </div>
@@ -165,10 +125,10 @@ export function AccountFilters({ filters, onFiltersChange }: AccountFiltersProps
     >
       <div className="space-y-4">
         {' '}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2 @min-[60rem]/workspace:grid-cols-5">
           {' '}
           {/* Search keyword */}
-          <div className="col-span-full lg:col-span-2">
+          <div className="col-span-full @min-[60rem]/workspace:col-span-2">
             <label htmlFor="keyword" className="block text-sm font-medium text-text-primary mb-1.5">
               {t('filters.search')}
             </label>
@@ -178,10 +138,7 @@ export function AccountFilters({ filters, onFiltersChange }: AccountFiltersProps
                 id="keyword"
                 type="text"
                 placeholder={t('form.searchPlaceholder')}
-                value={localKeyword}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  handleKeywordChange(e.target.value)
-                }
+                {...textField('keyword')}
                 className="pl-10 pr-10"
               />
               <RegexToggle

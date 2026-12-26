@@ -1,13 +1,4 @@
-/**
- * Tests for FloatingAIChat component
- *
- * Verifies floating action button behavior, chat panel open/close,
- * message sending, suggested prompts, new conversation, and Escape key handling.
- *
- * @since Sprint 11+ — Floating AI Chat Widget
- */
-
-import { screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { FloatingAIChat } from './FloatingAIChat';
@@ -105,6 +96,48 @@ describe('FloatingAIChat', () => {
     expect(screen.getAllByText(question)).toHaveLength(1);
   });
 
+  it('keeps edited search terms private across resizing and reopening until approved', async () => {
+    const response = { conversation_id: '53', timestamp: '2026-03-19T10:00:00Z' };
+    mockMutateAsync
+      .mockResolvedValueOnce({
+        ...response,
+        response: 'Review the search terms.',
+        search_review: { id: 'check-terms', query: 'Personal lender rates' },
+      })
+      .mockResolvedValueOnce({ ...response, response: 'Search complete.' });
+    const dock = document.createElement('div');
+    document.body.appendChild(dock);
+    try {
+      const { rerender } = renderWithProviders(<FloatingAIChat dock={dock} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Open AI Assistant' }));
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Compare rates' } });
+      fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+      const terms = await screen.findByRole('textbox', { name: 'Search terms' });
+      fireEvent.change(terms, { target: { value: 'Public rates only' } });
+
+      rerender(<FloatingAIChat />);
+      expect(screen.getByRole('textbox', { name: 'Search terms' })).toHaveValue(
+        'Public rates only'
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Open AI Assistant' }));
+      expect(screen.getByRole('textbox', { name: 'Search terms' })).toHaveValue(
+        'Public rates only'
+      );
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Accept once' }));
+      expect(await screen.findByText('Search complete.')).toBeVisible();
+      expect(mockMutateAsync).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          search_decision: { id: 'check-terms', query: 'Public rates only', scope: 'once' },
+        })
+      );
+    } finally {
+      dock.remove();
+    }
+  });
+
   it('closes an approval already consumed in another tab', async () => {
     mockMutateAsync
       .mockResolvedValueOnce({
@@ -125,15 +158,16 @@ describe('FloatingAIChat', () => {
     expect(screen.getByText(/This search review has closed/)).toBeVisible();
   });
 
-  it('renders FAB button when AI is available', () => {
+  it('renders the advisor launcher when AI is available', () => {
     renderWithProviders(<FloatingAIChat />);
 
-    const fab = screen.getByRole('button', { name: /open ai assistant/i });
-    expect(fab).toBeInTheDocument();
-    expect(fab).toHaveAttribute('aria-expanded', 'false');
+    const launcher = screen.getByRole('button', { name: /open ai assistant/i });
+    expect(launcher).toBeInTheDocument();
+    expect(launcher).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('keeps history accessible while AI is unavailable', () => {
+    const refetchHealth = vi.fn();
     vi.spyOn(useAIChatHook, 'useAIChat').mockReturnValue({
       isOllamaAvailable: false,
       isCheckingHealth: false,
@@ -145,16 +179,19 @@ describe('FloatingAIChat', () => {
       conversationError: null,
       healthError: null,
       refetchConversation: vi.fn(),
-      refetchHealth: vi.fn(),
+      refetchHealth,
     } as any);
 
     renderWithProviders(<FloatingAIChat />);
     fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
     expect(screen.getByRole('combobox', { name: /conversation history/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('AI is unavailable');
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /retry connection/i }));
+    expect(refetchHealth).toHaveBeenCalledOnce();
   });
 
-  it('renders FAB while health check is still loading', () => {
+  it('renders the launcher while health check is still loading', () => {
     vi.spyOn(useAIChatHook, 'useAIChat').mockReturnValue({
       isOllamaAvailable: false,
       isCheckingHealth: true,
@@ -170,52 +207,69 @@ describe('FloatingAIChat', () => {
     } as any);
 
     renderWithProviders(<FloatingAIChat />);
-    const fab = screen.getByRole('button', { name: /open ai assistant/i });
-    expect(fab).toBeInTheDocument();
+    const launcher = screen.getByRole('button', { name: /open ai assistant/i });
+    expect(launcher).toBeInTheDocument();
   });
 
   // ====== Open / Close ======
 
-  it('opens chat panel when FAB is clicked', () => {
+  it('opens a named right drawer with a single close action on small screens', () => {
     renderWithProviders(<FloatingAIChat />);
+    const launcher = screen.getByRole('button', { name: 'Open AI Assistant' });
+    fireEvent.click(launcher);
 
-    const fab = screen.getByRole('button', { name: /open ai assistant/i });
-    fireEvent.click(fab);
-
-    // Panel should appear as a dialog
-    const panel = screen.getByRole('dialog');
-    expect(panel).toBeInTheDocument();
-
-    // FAB label should flip to "close"
-    const closeBtn = screen.getByRole('button', { name: /close chat/i });
-    expect(closeBtn).toHaveAttribute('aria-expanded', 'true');
+    const panel = screen.getByRole('dialog', { name: 'AI Financial Advisor' });
+    expect(panel).toHaveAttribute('aria-modal', 'true');
+    expect(panel).toHaveClass('dialog-drawer', 'right-0');
+    expect(launcher).toHaveAttribute('aria-expanded', 'true');
+    expect(launcher).toHaveAttribute('aria-controls', panel.id);
+    expect(within(panel).queryByRole('button', { name: /minimize/i })).not.toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close chat' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(launcher).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('closes chat panel when FAB is clicked again', () => {
+  it('preserves the draft when the drawer closes and reopens', () => {
     renderWithProviders(<FloatingAIChat />);
-
-    const fab = screen.getByRole('button', { name: /open ai assistant/i });
-    // Open
-    fireEvent.click(fab);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    // Close
-    const closeBtn = screen.getByRole('button', { name: /close chat/i });
-    fireEvent.click(closeBtn);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const launcher = screen.getByRole('button', { name: 'Open AI Assistant' });
+    fireEvent.click(launcher);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Compare this month' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+    fireEvent.click(launcher);
+    expect(screen.getByRole('textbox')).toHaveValue('Compare this month');
+    expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 
-  it('closes chat panel when minimize button is clicked', () => {
-    renderWithProviders(<FloatingAIChat />);
+  it('docks beside the page and keeps the same draft across layout changes', async () => {
+    const dock = document.createElement('div');
+    document.body.appendChild(dock);
+    try {
+      const { rerender } = renderWithProviders(<FloatingAIChat dock={dock} />);
+      const launcher = screen.getByRole('button', { name: 'Open AI Assistant' });
+      fireEvent.click(launcher);
+      const panel = within(dock).getByRole('complementary', { name: 'AI Financial Advisor' });
+      expect(launcher).toHaveAttribute('aria-controls', panel.id);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const draft = within(panel).getByRole('textbox');
+      expect(draft).toHaveFocus();
+      fireEvent.change(draft, { target: { value: 'Compare these accounts' } });
+      fireEvent.click(document.body);
+      expect(panel).toBeVisible();
 
-    // Open panel
-    fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    // Click minimize
-    const minimizeBtn = screen.getByRole('button', { name: /minimize/i });
-    fireEvent.click(minimizeBtn);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      rerender(<FloatingAIChat dock={null} />);
+      const drawer = screen.getByRole('dialog', { name: 'AI Financial Advisor' });
+      expect(within(drawer).getByRole('textbox')).toHaveValue('Compare these accounts');
+      rerender(<FloatingAIChat dock={dock} />);
+      const restored = within(dock).getByRole('textbox');
+      expect(restored).toHaveValue('Compare these accounts');
+      fireEvent.keyDown(restored, { key: 'Escape' });
+      expect(within(dock).queryByRole('complementary')).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Open AI Assistant' })).toHaveFocus()
+      );
+    } finally {
+      dock.remove();
+    }
   });
 
   it('closes chat panel on Escape key', () => {
@@ -248,7 +302,7 @@ describe('FloatingAIChat', () => {
     expect(screen.getByText(/savings tips/i)).toBeInTheDocument();
   });
 
-  it('fills input when a suggested prompt is clicked', () => {
+  it('fills and focuses the composer when a suggested prompt is clicked', () => {
     renderWithProviders(<FloatingAIChat />);
 
     fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
@@ -256,11 +310,10 @@ describe('FloatingAIChat', () => {
     const spendingBtn = screen.getByText(/analyze my spending/i);
     fireEvent.click(spendingBtn);
 
-    // The ChatInput component receives the value — just verify state change by
-    // checking the internal input (ChatInput renders an input/textarea)
-    // Since ChatInput is a child component with controlled value, the state is set.
-    // We verify indirectly that no error is thrown and the interaction works.
-    expect(spendingBtn).toBeInTheDocument();
+    const composer = screen.getByRole('textbox');
+    expect(composer).toHaveFocus();
+    expect((composer as HTMLTextAreaElement).value).toMatch(/spending/i);
+    expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 
   // ====== Sending messages ======
@@ -276,7 +329,7 @@ describe('FloatingAIChat', () => {
     fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
 
     // ChatInput renders a textarea with the placeholder from ai.json
-    const input = screen.getByPlaceholderText(/ask me about your finances/i);
+    const input = screen.getByRole('textbox', { name: /ask a question/i });
     fireEvent.change(input, { target: { value: 'How is my spending?' } });
 
     // Submit via form
@@ -301,7 +354,7 @@ describe('FloatingAIChat', () => {
     renderWithProviders(<FloatingAIChat />);
     fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
 
-    const input = screen.getByPlaceholderText(/ask me about your finances/i);
+    const input = screen.getByRole('textbox', { name: /ask a question/i });
     // Leave empty and try to submit
     const form = input.closest('form');
     if (form) {
@@ -323,11 +376,10 @@ describe('FloatingAIChat', () => {
     renderWithProviders(<FloatingAIChat />);
     fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
 
-    // Initially no "new conversation" button
     expect(screen.getByRole('button', { name: /new conversation/i })).toBeInTheDocument();
 
     // Send a message to create history
-    const input = screen.getByPlaceholderText(/ask me about your finances/i);
+    const input = screen.getByRole('textbox', { name: /ask a question/i });
     fireEvent.change(input, { target: { value: 'Summary please' } });
     const form = input.closest('form');
     if (form) {
@@ -350,7 +402,7 @@ describe('FloatingAIChat', () => {
     );
     renderWithProviders(<FloatingAIChat />);
     fireEvent.click(screen.getByRole('button', { name: /open ai assistant/i }));
-    fireEvent.change(screen.getByPlaceholderText(/ask me about your finances/i), {
+    fireEvent.change(screen.getByRole('textbox', { name: /ask a question/i }), {
       target: { value: 'Old question' },
     });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));

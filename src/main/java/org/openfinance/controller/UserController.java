@@ -100,7 +100,7 @@ public class UserController {
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUser(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        log.info("Retrieving profile for user: {}", user.getUsername());
+        log.info("Retrieving profile for user: {}", user.getId());
 
         UserResponse response = userService.getUserProfile(user.getId());
         return ResponseEntity.ok(response);
@@ -134,7 +134,7 @@ public class UserController {
     @GetMapping("/me/base-currency")
     public ResponseEntity<Map<String, String>> getBaseCurrency(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        log.info("Retrieving base currency for user: {}", user.getUsername());
+        log.info("Retrieving base currency for user: {}", user.getId());
 
         String baseCurrency = userService.getBaseCurrency(user.getId());
         return ResponseEntity.ok(Map.of("baseCurrency", baseCurrency));
@@ -205,7 +205,7 @@ public class UserController {
         User user = (User) authentication.getPrincipal();
         String baseCurrency = request.get("baseCurrency");
 
-        log.info("Updating base currency for user {} to: {}", user.getUsername(), baseCurrency);
+        log.info("Updating base currency for user {} to: {}", user.getId(), baseCurrency);
 
         UserResponse response = userService.updateBaseCurrency(user.getId(), baseCurrency);
         return ResponseEntity.ok(response);
@@ -270,7 +270,7 @@ public class UserController {
 
         User user = (User) authentication.getPrincipal();
 
-        log.info("Updating password for user: {}", user.getUsername());
+        log.info("Updating password for user: {}", user.getId());
 
         userService.updatePassword(user.getId(), request.currentPassword(), request.newPassword());
 
@@ -341,7 +341,7 @@ public class UserController {
 
         User user = (User) authentication.getPrincipal();
 
-        log.info("Updating master password for user: {}", user.getUsername());
+        log.info("Updating master password for user: {}", user.getId());
 
         String session =
                 userService.updateMasterPassword(
@@ -398,7 +398,7 @@ public class UserController {
     @GetMapping("/me/settings")
     public ResponseEntity<UserSettingsResponse> getUserSettings(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        log.info("Retrieving settings for user: {}", user.getUsername());
+        log.info("Retrieving settings for user: {}", user.getId());
 
         UserSettingsResponse settings = userSettingsService.getUserSettings(user.getId());
         return ResponseEntity.ok(settings);
@@ -477,7 +477,7 @@ public class UserController {
 
         User user = (User) authentication.getPrincipal();
 
-        log.info("Updating settings for user: {}", user.getUsername());
+        log.info("Updating settings for user: {}", user.getId());
 
         UserSettingsResponse settings =
                 userSettingsService.updateUserSettings(user.getId(), request);
@@ -523,7 +523,7 @@ public class UserController {
             Authentication authentication, @RequestParam("image") MultipartFile image) {
 
         User user = (User) authentication.getPrincipal();
-        log.info("Uploading profile image for user: {}", user.getUsername());
+        log.info("Uploading profile image for user: {}", user.getId());
 
         UserResponse response = userService.uploadProfileImage(user.getId(), image);
         return ResponseEntity.ok(response);
@@ -541,7 +541,7 @@ public class UserController {
     @DeleteMapping("/me/profile-image")
     public ResponseEntity<UserResponse> deleteProfileImage(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
-        log.info("Deleting profile image for user: {}", user.getUsername());
+        log.info("Deleting profile image for user: {}", user.getId());
 
         UserResponse response = userService.deleteProfileImage(user.getId());
         return ResponseEntity.ok(response);
@@ -564,12 +564,12 @@ public class UserController {
             @Valid @RequestBody OnboardingRequest request, Authentication authentication) {
 
         User user = (User) authentication.getPrincipal();
-        log.info("Completing onboarding for user: {}", user.getUsername());
+        log.info("Completing onboarding for user: {}", user.getId());
 
         UserSettingsResponse response =
                 userSettingsService.completeOnboarding(user.getId(), request);
 
-        log.info("Onboarding completed for user: {}", user.getUsername());
+        log.info("Onboarding completed for user: {}", user.getId());
         return ResponseEntity.ok(response);
     }
 }

@@ -5,7 +5,7 @@ import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { FloatingAIChat } from '@/components/ai/FloatingAIChat';
 import { STORAGE_KEYS } from '@/constants/storage';
-import { useIsMobile } from '@/hooks/useBreakpoint';
+import { useBreakpointValue } from '@/hooks/useBreakpoint';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import { useLocale } from '@/context/LocaleContext';
 import { SidebarProvider } from '@/context/SidebarContext';
@@ -22,7 +22,8 @@ export interface AppLayoutProps {
  * Inner shell — rendered inside SidebarProvider so hooks can access the context.
  */
 function AppLayoutInner({ children }: AppLayoutProps) {
-  const isMobile = useIsMobile();
+  const canDockAdvisor = useBreakpointValue('xl', '2xl');
+  const [advisorDock, setAdvisorDock] = useState<HTMLDivElement | null>(null);
   const scrollRef = useViewScroll();
   const location = useLocation();
   const { data: settings, isLoading: settingsLoading } = useUserSettings();
@@ -69,18 +70,19 @@ function AppLayoutInner({ children }: AppLayoutProps) {
 
       {/* Main content area */}
       <div className="flex flex-col flex-1 min-w-0">
-        <TopBar searchRef={searchRef} />
+        <TopBar searchRef={searchRef}>
+          <FloatingAIChat dock={canDockAdvisor ? advisorDock : null} />
+        </TopBar>
 
         {/* Scrollable content */}
         <main
           ref={scrollRef}
           className={cn(
-            'flex-1 overflow-y-auto overflow-x-hidden scroll-pb-20 md:scroll-pb-24',
-            'bg-background',
-            isMobile ? 'p-4 pb-28' : 'p-6 lg:p-8'
+            'flex-1 overflow-y-auto overflow-x-hidden scroll-pb-4',
+            'bg-background p-[min(1rem,16px)] md:p-[min(1.5rem,24px)] lg:p-[min(2rem,32px)]'
           )}
         >
-          <div className="mx-auto max-w-7xl has-[.import-review]:max-w-none">
+          <div className="@container/workspace mx-auto max-w-7xl has-[.import-review]:max-w-none">
             {/* Keyed by pathname so each route re-runs the entrance animation */}
             <div key={location.pathname} className="page-enter">
               {children}
@@ -88,9 +90,8 @@ function AppLayoutInner({ children }: AppLayoutProps) {
           </div>
         </main>
       </div>
-
-      {/* Floating AI chat widget — available globally on all authenticated pages */}
-      <FloatingAIChat />
+      {/* Only an open advisor takes space. The page and its scroll position stay mounted. */}
+      <div ref={setAdvisorDock} className="shrink-0" />
     </div>
   );
 }

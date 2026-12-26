@@ -163,10 +163,10 @@ export default function InstitutionBreakdown({
     return (
       <div className="bg-surface rounded-lg p-6 border border-red-500/50">
         <div className="flex items-center gap-2 mb-4">
-          <InstitutionIcon className="size-5 text-red-500" aria-hidden="true" />
+          <InstitutionIcon className="size-5 text-error" aria-hidden="true" />
           <h3 className="plate-label ">{t('institutionBreakdown.title')}</h3>
         </div>
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-error">
           {t('institutionBreakdown.loadError')}
         </p>
       </div>
@@ -208,10 +208,10 @@ export default function InstitutionBreakdown({
                   key={row.id ?? 'none'}
                   type="button"
                   onClick={() => open(row.name, row.contributors, baseCurrency)}
-                  className="w-full text-left py-1 rounded-lg px-2 -mx-2 transition-colors hover:bg-surface-elevated focus-visible:outline-primary"
+                  className="w-full text-left py-1 rounded-lg px-2 transition-colors hover:bg-surface-elevated focus-visible:outline-primary"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-2">
+                    <div className="flex min-w-0 max-w-full items-center gap-2">
                       {row.logo ? (
                         <img
                           src={row.logo}
@@ -224,7 +224,7 @@ export default function InstitutionBreakdown({
                         </span>
                       )}
                       <span
-                        className="truncate text-sm font-semibold text-text-primary"
+                        className="min-w-0 [overflow-wrap:anywhere] text-sm font-semibold text-text-primary"
                         title={row.name}
                       >
                         {row.name}
@@ -233,7 +233,7 @@ export default function InstitutionBreakdown({
                         ({count} {t('currencyBreakdown.item', { count })})
                       </span>
                     </div>
-                    <span className="shrink-0 text-right text-sm font-mono text-text-primary">
+                    <span className="ml-auto min-w-0 max-w-full text-right text-sm font-mono text-text-primary">
                       {row.totalBalance == null ? '—' : amount(row.totalBalance)}
                     </span>
                   </div>

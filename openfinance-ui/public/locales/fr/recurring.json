@@ -1,4 +1,7 @@
 {
+  "countsUnavailable": "Le décompte des opérations récurrentes est indisponible.",
+  "pauseError": "Impossible de suspendre cette opération récurrente. Réessayez.",
+  "resumeError": "Impossible de reprendre cette opération récurrente. Réessayez.",
   "title": "Transactions récurrentes",
   "description": "Gérez les transactions automatisées qui se répètent selon un calendrier",
   "addRecurring": "Ajouter une transaction récurrente",

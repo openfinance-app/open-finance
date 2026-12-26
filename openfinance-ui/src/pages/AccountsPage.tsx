@@ -1,9 +1,12 @@
+import { useLogout } from '@/hooks/useAuth';
+import { listQueries } from '@/utils/query-group';
+import { QueryError } from '@/components/ui/QueryError';
 import { ActiveFilterRow } from '@/components/ui/FilterChip';
 import { AccountScope } from '@/components/accounts/AccountScope';
 import { getAccountFilterCounts, selectedRecordId } from '@/utils/filter-utils';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { apiErrorMessage } from '@/utils/api-error';
-import { decimalValue, exactSum } from '@/utils/exact-decimal';
+import { decimalValue } from '@/utils/exact-decimal';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { useViewState } from '@/hooks/useViewState';
 import { BulkSelection, BulkToolbar } from '@/components/bulk/BulkSelection';
@@ -15,7 +18,7 @@ import { BulkSelection, BulkToolbar } from '@/components/bulk/BulkSelection';
  *
  * Main page for managing user accounts with filters and pagination
  */
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -37,9 +40,9 @@ import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useCurrencyDisplay } from '@/context/CurrencyDisplayContext';
-import { accountBalanceTotal } from '@/utils/account-summary';
-import { useAuthContext } from '@/context/AuthContext';
+import type { CurrencyBalance } from '@/types/portfolio-totals';
 import {
+  useAccountTotals,
   useAccountsSearch,
   useCreateAccount,
   useUpdateAccount,
@@ -67,12 +70,23 @@ function hasActiveFilters(filters: Filters): boolean {
   );
 }
 
+function currencyAmount(currency: string, totals: CurrencyBalance, baseCurrency: string) {
+  const convertedAmount = decimalValue(totals, 'baseCurrencyTotal');
+  return {
+    amount: decimalValue(totals, 'nativeTotal') ?? totals.nativeTotal,
+    currency,
+    baseCurrency,
+    convertedAmount,
+    isConverted: currency !== baseCurrency && convertedAmount != null,
+  };
+}
+
 export default function AccountsPage() {
+  const logout = useLogout();
   const { t } = useTranslation('accounts');
   const addAccountButton = React.useRef<HTMLButtonElement>(null);
   const dialogOpener = React.useRef<number | HTMLElement | null>(null);
   const { displayMode } = useCurrencyDisplay();
-  const { baseCurrency } = useAuthContext();
   const { data: bankOverview, demo, linked } = useBankConnections();
   useDocumentTitle(t('title'));
   const [searchParams, setSearchParams] = useSearchParams();
@@ -144,24 +158,16 @@ export default function AccountsPage() {
   >(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const { data: accountsPage, isLoading: isSearchLoading, error } = useAccountsSearch(filters);
-  // Fetch all accounts (unfiltered) for global totals in the summary card
-  const { data: allAccountsPage } = useAccountsSearch(
-    {
-      page: 0,
-      size: FETCH_ALL_PAGE_SIZE,
-      sort: 'name,asc',
-    },
-    true
-  );
-  // Fetch all filtered accounts for correct totals
-  const { data: allFilteredAccountsPage, isLoading: isFilteredLoading } = useAccountsSearch(
-    {
-      ...filters,
-      page: 0,
-      size: FETCH_ALL_PAGE_SIZE,
-    },
-    true
+  const isFiltered = hasActiveFilters(filters);
+  const listQuery = useAccountsSearch(filters);
+  const { data: accountsPage, isLoading, error } = listQuery;
+  const totalsQuery = useAccountTotals();
+  const matchingQuery = useAccountTotals(filters, isFiltered);
+  // Only the editor needs names outside the current page to check for duplicates.
+  const names = useAccountsSearch(
+    { page: 0, size: FETCH_ALL_PAGE_SIZE, sort: 'name,asc' },
+    true,
+    isFormOpen
   );
   const createAccount = useCreateAccount();
   const updateAccount = useUpdateAccount();
@@ -180,11 +186,15 @@ export default function AccountsPage() {
     setFilters(current => ({ ...current, page: Math.max(0, accountsPage.totalPages - 1) }));
   }
 
-  const accounts = accountsPage?.content || [];
-  const allAccounts = allAccountsPage?.content || [];
-  const allFilteredAccounts = allFilteredAccountsPage?.content || [];
-
-  const isLoading = isSearchLoading || isFilteredLoading;
+  const summary = totalsQuery.data;
+  const matching = isFiltered ? matchingQuery.data : summary;
+  const reads = listQueries(listQuery, totalsQuery, isFiltered && matchingQuery);
+  const accounts = accountsPage?.content ?? [];
+  const totalBalance = decimalValue(summary, 'totalBalance');
+  const filteredBalance = decimalValue(matching, 'totalBalance');
+  const currencies = Object.entries(summary?.byCurrency ?? {});
+  const showCurrencies =
+    currencies.length > 1 || currencies[0]?.[0] !== summary?.currency || totalBalance == null;
 
   const handleFiltersChange = (newFilters: Filters) => {
     setFilters({ ...newFilters, page: 0, size: filters.size || DEFAULT_PAGE_SIZE });
@@ -269,7 +279,6 @@ export default function AccountsPage() {
       setActionAccount(null);
       setActionType(null);
     } catch (error) {
-      console.error(`Failed to ${actionType} account:`, error);
       setActionError(apiErrorMessage(error, t(`actionFailed.${actionType}`)));
     }
   };
@@ -287,136 +296,19 @@ export default function AccountsPage() {
     (error as any).response?.status === 400 &&
     (error as any).response?.data?.message?.includes('Decryption failed');
 
-  // Calculate total balances grouped by currency — all accounts (global) and current filtered page
-  // NOTE: These useMemo hooks MUST be declared before any early return to satisfy React's Rules of Hooks
-
-  /**
-   * Per-currency summary: native total + converted (base-currency) total.
-   * Used so ConvertedAmount can show base vs native according to user display preference.
-   */
-  const allTotalsByCurrency = useMemo(
-    () =>
-      allAccounts.reduce(
-        (acc, account) => {
-          const currency = account.currency;
-          if (!acc[currency]) {
-            acc[currency] = {
-              nativeTotal: '0',
-              baseCurrencyTotal: '0',
-              baseCurrency: account.baseCurrency,
-              hasConversion: true,
-            };
-          }
-          acc[currency].nativeTotal = exactSum([
-            acc[currency].nativeTotal,
-            decimalValue(account, 'balance') ?? 0,
-          ]);
-          if (account.isConverted && account.balanceInBaseCurrency != null) {
-            acc[currency].baseCurrencyTotal = exactSum([
-              acc[currency].baseCurrencyTotal,
-              decimalValue(account, 'balanceInBaseCurrency') ?? 0,
-            ]);
-            if (account.baseCurrency) acc[currency].baseCurrency = account.baseCurrency;
-          } else {
-            acc[currency].hasConversion = false;
-          }
-          return acc;
-        },
-        {} as Record<
-          string,
-          {
-            nativeTotal: string;
-            baseCurrencyTotal: string;
-            baseCurrency?: string;
-            hasConversion: boolean;
-          }
-        >
-      ),
-    [allAccounts]
-  );
-
-  /**
-   * Filtered-page per-currency native totals (shown as secondary when filters are active).
-   * Now calculated from allFilteredAccounts instead of just the current page.
-   */
-  const filteredTotalsByCurrency = useMemo(
-    () =>
-      allFilteredAccounts.reduce(
-        (acc, account) => {
-          const currency = account.currency;
-          if (!acc[currency]) {
-            acc[currency] = {
-              nativeTotal: '0',
-              baseCurrencyTotal: '0',
-              baseCurrency: account.baseCurrency,
-              hasConversion: true,
-            };
-          }
-          acc[currency].nativeTotal = exactSum([
-            acc[currency].nativeTotal,
-            decimalValue(account, 'balance') ?? 0,
-          ]);
-          if (account.isConverted && account.balanceInBaseCurrency != null) {
-            acc[currency].baseCurrencyTotal = exactSum([
-              acc[currency].baseCurrencyTotal,
-              decimalValue(account, 'balanceInBaseCurrency') ?? 0,
-            ]);
-            if (account.baseCurrency) acc[currency].baseCurrency = account.baseCurrency;
-          } else {
-            acc[currency].hasConversion = false;
-          }
-          return acc;
-        },
-        {} as Record<
-          string,
-          {
-            nativeTotal: string;
-            baseCurrencyTotal: string;
-            baseCurrency?: string;
-            hasConversion: boolean;
-          }
-        >
-      ),
-    [allFilteredAccounts]
-  );
-
-  const isFiltered = hasActiveFilters(filters);
-  const totalBalance =
-    allAccountsPage?.totalElements === allAccounts.length
-      ? accountBalanceTotal(allAccounts, baseCurrency)
-      : null;
-  const filteredBalance =
-    allFilteredAccountsPage?.totalElements === allFilteredAccounts.length
-      ? accountBalanceTotal(allFilteredAccounts, baseCurrency)
-      : null;
-
-  // Early return for error states — placed AFTER all hooks to satisfy React's Rules of Hooks
-  if (error) {
+  if (isDecryptionError) {
     return (
-      <div className="xl:p-8">
+      <div className="@min-[60rem]/workspace:p-8">
         <PageHeader title={t('title')} />
-        {isDecryptionError ? (
-          <div className="mt-6 p-6 bg-error/10 border border-error/20 rounded-lg">
-            <h3 className="text-lg font-semibold text-error mb-2">{t('decryptError.title')}</h3>
-            <p className="text-text-secondary mb-4">{t('decryptError.description')}</p>
-            <div className="flex gap-3">
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  sessionStorage.clear();
-                  localStorage.clear();
-                  window.location.href = '/login';
-                }}
-              >
-                {t('decryptError.logoutButton')}
-              </Button>
-            </div>
+        <div role="alert" className="mt-6 p-6 bg-error/10 border border-error/20 rounded-lg">
+          <h3 className="text-lg font-semibold text-error mb-2">{t('decryptError.title')}</h3>
+          <p className="text-text-secondary mb-4">{t('decryptError.description')}</p>
+          <div className="flex gap-3">
+            <Button variant="destructive" onClick={logout}>
+              {t('decryptError.logoutButton')}
+            </Button>
           </div>
-        ) : (
-          <div className="mt-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-            {t('loadError')}
-          </div>
-        )}
+        </div>
       </div>
     );
   }
@@ -482,7 +374,7 @@ export default function AccountsPage() {
       resource="accounts"
       items={accounts.map(item => ({ id: item.id, label: item.name }))}
       scopeKey={JSON.stringify(filters)}
-      className="xl:p-8"
+      className="@min-[60rem]/workspace:p-8"
     >
       {/* Header */}
       <PageHeader
@@ -519,21 +411,32 @@ export default function AccountsPage() {
       )}
 
       {/* Total Balance Summary */}
-      {!isLoading && allAccounts && allAccounts.length > 0 && (
-        <div className="mb-6 p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-plate">
+      {!error && reads.totalsFailed && (
+        <QueryError
+          message={t('common:totalsUnavailable')}
+          onRetry={reads.retry}
+          retrying={reads.retrying}
+        />
+      )}
+      {reads.totalsReady && summary && matching && summary.count > 0 && (
+        <div className="record-card @container mb-6 p-4 sm:p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-plate">
           <h3 className="plate-label mb-4">{t('totalBalance')}</h3>
           <div className="flex flex-wrap gap-x-10 gap-y-3">
-            <div className="min-w-0 border-r border-border pr-10">
+            <div
+              className={
+                showCurrencies ? 'min-w-0 sm:border-r sm:border-border sm:pr-10' : 'min-w-0'
+              }
+            >
               <div className="plate-label mb-1">
-                {t('allAccountsTotal', { currency: baseCurrency })}
+                {t('allAccountsTotal', { currency: summary.currency })}
               </div>
               {totalBalance == null ? (
                 <p className="text-sm text-text-secondary">{t('totalUnavailable')}</p>
               ) : (
                 <ConvertedAmount
                   amount={totalBalance}
-                  currency={baseCurrency}
-                  className="text-2xl font-mono font-semibold text-text-primary"
+                  currency={summary.currency}
+                  className="text-2xl @max-[13rem]:text-xl font-mono font-semibold text-text-primary"
                 />
               )}
               {isFiltered && (
@@ -542,70 +445,51 @@ export default function AccountsPage() {
                   {filteredBalance == null ? (
                     t('totalUnavailable')
                   ) : (
-                    <ConvertedAmount amount={filteredBalance} currency={baseCurrency} inline />
-                  )}
+                    <ConvertedAmount amount={filteredBalance} currency={matching.currency} inline />
+                  )}{' '}
+                  <span>
+                    {t('filteredCount', { filtered: matching.count, total: summary.count })}
+                  </span>
                 </div>
               )}
             </div>
-            {Object.entries(allTotalsByCurrency).map(([currency, totals]) => (
-              <div key={currency}>
-                <div className="flex items-center gap-1.5 mb-1">
-                  <span className="plate-label">
-                    {totals.hasConversion && displayMode === 'base'
-                      ? `${currency} → ${totals.baseCurrency}`
-                      : currency}
-                  </span>
-                </div>
-                <div>
-                  {/* Global total is always the primary figure */}
-                  <ConvertedAmount
-                    className="text-2xl font-mono font-semibold text-text-primary"
-                    amount={decimalValue(totals, 'nativeTotal') ?? totals.nativeTotal}
-                    currency={currency}
-                    convertedAmount={totals.hasConversion ? totals.baseCurrencyTotal : undefined}
-                    baseCurrency={totals.baseCurrency}
-                    isConverted={totals.hasConversion}
-                  />
-                  {/* Show filtered subtotal as secondary when a filter is active */}
-                  {isFiltered && filteredTotalsByCurrency[currency] && (
-                    <div className="text-sm font-mono text-text-tertiary mt-0.5">
-                      {t('filtered')}&nbsp;
-                      <ConvertedAmount
-                        className="text-sm font-mono text-text-tertiary"
-                        amount={
-                          decimalValue(filteredTotalsByCurrency[currency], 'nativeTotal') ??
-                          filteredTotalsByCurrency[currency].nativeTotal
-                        }
-                        currency={currency}
-                        convertedAmount={
-                          filteredTotalsByCurrency[currency].hasConversion
-                            ? filteredTotalsByCurrency[currency].baseCurrencyTotal
-                            : undefined
-                        }
-                        baseCurrency={filteredTotalsByCurrency[currency].baseCurrency}
-                        isConverted={filteredTotalsByCurrency[currency].hasConversion}
-                        inline
-                      />
-                      {allFilteredAccountsPage && allAccounts && (
-                        <span className="ml-1">
-                          {t('filteredCount', {
-                            filtered: allFilteredAccountsPage.totalElements,
-                            total: allAccounts.length,
-                          })}
-                        </span>
-                      )}
+            {showCurrencies &&
+              currencies.map(([currency, totals]) => {
+                const amount = currencyAmount(currency, totals, summary.currency);
+                const subtotal = matching.byCurrency[currency];
+                return (
+                  <div className="min-w-0" key={currency}>
+                    <div className="plate-label mb-1">
+                      {amount.isConverted && displayMode === 'base'
+                        ? `${currency} → ${summary.currency}`
+                        : currency}
                     </div>
-                  )}
-                </div>
-              </div>
-            ))}
+                    <ConvertedAmount
+                      className="text-2xl @max-[13rem]:text-xl font-mono font-semibold text-text-primary"
+                      {...amount}
+                    />
+                    {isFiltered && subtotal && (
+                      <div className="mt-0.5 text-sm text-text-tertiary">
+                        {t('filtered')}{' '}
+                        <ConvertedAmount
+                          {...currencyAmount(currency, subtotal, matching.currency)}
+                          inline
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
           </div>
         </div>
       )}
 
+      {error && (
+        <QueryError message={t('loadError')} onRetry={reads.retry} retrying={reads.retrying} />
+      )}
       {/* Loading State */}
       {isLoading && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 @2xl/workspace:grid-cols-2 gap-4">
           {[...Array(6)].map((_, i) => (
             <LoadingSkeleton key={i} className="h-48" />
           ))}
@@ -613,7 +497,7 @@ export default function AccountsPage() {
       )}
 
       {/* Empty State */}
-      {!isLoading && accounts && accounts.length === 0 && (
+      {!error && !isLoading && accounts && accounts.length === 0 && (
         <EmptyState
           title={t('empty.noResults')}
           description={isFiltered ? t('empty.noMatch') : t('empty.noAccounts')}
@@ -627,13 +511,13 @@ export default function AccountsPage() {
       <BulkToolbar />
 
       {/* Accounts Grid */}
-      {!isLoading && accounts && accounts.length > 0 && (
+      {!error && !isLoading && accounts && accounts.length > 0 && (
         <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-1 @2xl/workspace:grid-cols-2 gap-4 mb-6">
             {accounts.map((account, index) => (
               <AccountCard
                 key={account.id}
-                className="stagger-item lg:row-span-2 lg:grid-rows-subgrid lg:gap-y-0"
+                className="stagger-item @2xl/workspace:row-span-2 @2xl/workspace:grid-rows-subgrid @2xl/workspace:gap-y-0"
                 style={{ '--stagger-index': index } as React.CSSProperties}
                 account={account}
                 bankStatus={linked.get(account.id)?.status}
@@ -671,13 +555,20 @@ export default function AccountsPage() {
               {editingAccount ? t('dialogs.editTitle') : t('dialogs.createTitle')}
             </DialogTitle>
           </DialogHeader>
+          {names.error && (
+            <QueryError
+              message={t('loadError')}
+              onRetry={names.refetch}
+              retrying={names.isFetching}
+            />
+          )}
           <AccountForm
             serverError={saveError}
             account={editingAccount || undefined}
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}
             isLoading={createAccount.isPending || updateAccount.isPending}
-            existingAccountNames={allAccounts
+            existingAccountNames={(names.data?.content ?? [])
               .filter(a => a.id !== editingAccount?.id)
               .map(a => a.name)}
           />

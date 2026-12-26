@@ -5,6 +5,7 @@
  * Requirements: REQ-5.1, REQ-5.2
  */
 
+import { formatExactNumber } from '@/utils/format';
 import type {
   BuyRentInputs,
   InvestmentInputs,
@@ -473,11 +474,18 @@ export function validateInvestmentInputs(inputs: InvestmentInputs): ValidationEr
   const errors: ValidationError[] = [];
 
   const check = (field: string, value: number, min: number, max: number): void => {
-    if (!Number.isFinite(value) || value < min || value > max)
-      errors.push({
-        field,
-        message: i18n.t('validation.amountRange', { ns: 'realEstate', min, max }),
-      });
+    if (Number.isFinite(value) && value >= min && value <= max) return;
+    errors.push({
+      field,
+      message:
+        field === 'property.totalPrice' && value <= 0
+          ? i18n.t('validation.priceRequired', { ns: 'realEstate' })
+          : i18n.t('validation.amountRange', {
+              ns: 'realEstate',
+              min: formatExactNumber(min),
+              max: formatExactNumber(max),
+            }),
+    });
   };
   check('revenue.monthlyRent', inputs.revenue.monthlyRent, 0, 50000);
   check('revenue.recoverableCharges', inputs.revenue.recoverableCharges, 0, 1000000);

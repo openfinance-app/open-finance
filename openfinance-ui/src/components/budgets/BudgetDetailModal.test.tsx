@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { waitFor } from '@testing-library/react';
 /**
  * Unit tests for BudgetDetailModal component
@@ -7,7 +8,6 @@ import { waitFor } from '@testing-library/react';
  */
 import { screen, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { act } from '@testing-library/react';
 import React from 'react';
 import { mockAuthentication, renderWithProviders } from '@/test/test-utils';
 import { BudgetDetailModal } from './BudgetDetailModal';
@@ -204,8 +204,8 @@ describe('BudgetDetailModal', () => {
       renderWithProviders(<BudgetDetailModal {...defaultProps} />);
       expect(screen.getByText(/Monthly budget/)).toBeInTheDocument();
       // Dates appear in both the subtitle and the history table, so use getAllByText
-      expect(screen.getAllByText(/2024-01-01/).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/2024-12-31/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/01\/01\/2024/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/12\/31\/2024/).length).toBeGreaterThan(0);
     });
 
     it('renders the four summary cards', () => {
@@ -419,19 +419,14 @@ describe('BudgetDetailModal', () => {
     it('calls onClose when backdrop is clicked', async () => {
       const onClose = vi.fn();
       renderWithProviders(<BudgetDetailModal {...defaultProps} onClose={onClose} />);
-      const backdrop = document.querySelector('.absolute.inset-0');
-      act(() => {
-        fireEvent.click(backdrop!);
-      });
+      await userEvent.click(document.querySelector('.detail-overlay')!);
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
 
     it('calls onClose when Escape key is pressed', async () => {
       const onClose = vi.fn();
       renderWithProviders(<BudgetDetailModal {...defaultProps} onClose={onClose} />);
-      act(() => {
-        fireEvent.keyDown(window, { key: 'Escape' });
-      });
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
       await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
   });

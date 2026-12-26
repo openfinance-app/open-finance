@@ -366,13 +366,13 @@ describe('formatCurrencyWithColor', () => {
 
   it('marks positive amounts green and forces a leading sign', () => {
     const result = formatCurrencyWithColor('12.5', 'EUR');
-    expect(result.className).toBe('text-green-500');
+    expect(result.className).toBe('text-success');
     expect(result.formatted).toContain('+');
     expect(result.formatted).toContain('12.50');
   });
 
   it('marks negative amounts red', () => {
-    expect(formatCurrencyWithColor(-3, 'EUR').className).toBe('text-red-500');
+    expect(formatCurrencyWithColor(-3, 'EUR').className).toBe('text-error');
   });
 
   it('marks exact zero as muted in every representation', () => {
@@ -383,14 +383,14 @@ describe('formatCurrencyWithColor', () => {
 
   it('colours sub-cent amounts by their true sign, not the rounded display', () => {
     // Displays as -0.00 at 2dp but must still read as a loss.
-    expect(formatCurrencyWithColor('-0.001', 'EUR').className).toBe('text-red-500');
-    expect(formatCurrencyWithColor('0.001', 'EUR').className).toBe('text-green-500');
+    expect(formatCurrencyWithColor('-0.001', 'EUR').className).toBe('text-error');
+    expect(formatCurrencyWithColor('0.001', 'EUR').className).toBe('text-success');
   });
 
   it('defaults the currency when omitted, null or undefined', () => {
     expect(formatCurrencyWithColor(5).formatted).toContain('5.00');
-    expect(formatCurrencyWithColor(5, null).className).toBe('text-green-500');
-    expect(formatCurrencyWithColor(5, undefined).className).toBe('text-green-500');
+    expect(formatCurrencyWithColor(5, null).className).toBe('text-success');
+    expect(formatCurrencyWithColor(5, undefined).className).toBe('text-success');
   });
 
   it('honours caller formatting options but always shows the sign', () => {

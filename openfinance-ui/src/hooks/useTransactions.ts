@@ -118,9 +118,10 @@ export function useTransactionSummary(filters?: TransactionFilters) {
   const params = transactionSearchParams(filters, false).toString();
   return useQuery<TransactionSummary>({
     queryKey: ['transactions', 'summary', params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<TransactionSummary>(`/transactions/summary?${params}`, {
         headers: buildEncryptionHeaders(),
+        signal,
       });
       return response.data;
     },
@@ -136,13 +137,14 @@ export function useTransactions(filters?: TransactionFilters) {
     queryKey: ['transactions', filters],
     // Review must start from the latest ledger revision, including changes in another tab.
     refetchOnMount: filters?.bankReviewPending ? 'always' : true,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const endpoint = `/transactions/search?${transactionSearchParams(filters)}`;
 
       const response = await apiClient.get<PaginatedResponse<Transaction> | Transaction[]>(
         endpoint,
         {
           headers: buildEncryptionHeaders(),
+          signal,
         }
       );
       return normalizeTransactionsResponse(response.data);

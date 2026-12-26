@@ -28,7 +28,7 @@
     "savings": "Conseils d'épargne"
   },
   "suggestedQuestions": "Questions suggérées",
-  "inputPlaceholder": "Posez-moi une question sur vos finances...",
+  "inputPlaceholder": "Votre question…",
   "sendError": "Impossible d'envoyer le message. Veuillez réessayer.",
   "processingError": "Je n’ai pas pu répondre à cette question. Réessayez.",
   "networkError": "Le service IA est temporairement inaccessible. Veuillez vérifier votre connexion et réessayer.",

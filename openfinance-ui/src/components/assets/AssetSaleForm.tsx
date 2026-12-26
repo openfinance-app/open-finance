@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import { useToday } from '@/hooks/useReportingCalendar';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,8 +32,8 @@ export function AssetSaleForm({ target, onClose }: { target: SaleTarget; onClose
   const today = useToday();
   const { t } = useTranslation('assets');
   const id = useId();
-  const { data: accounts = [] } = useAccounts();
-  const eligible = accounts.filter(
+  const accounts = useAccounts();
+  const eligible = (accounts.data ?? []).filter(
     account =>
       account.currency === target.currency && (!target.financial || account.id === target.accountId)
   );
@@ -141,20 +143,28 @@ export function AssetSaleForm({ target, onClose }: { target: SaleTarget; onClose
             name="accountId"
             control={control}
             render={({ field }) => (
-              <select
+              <AccountPicker
                 id={`${id}-account`}
-                {...field}
-                className="h-11 w-full rounded-lg border border-border bg-background p-2 text-base md:h-10 md:text-sm"
-              >
-                <option value="">{t('ownership.chooseAccount')}</option>
-                {eligible.map(account => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-              </select>
+                accounts={eligible}
+                value={field.value}
+                onValueChange={field.onChange}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                aria-required
+                aria-invalid={!!errors.accountId}
+                aria-describedby={errors.accountId ? `${id}-accountId-error` : undefined}
+                disabled={accounts.isLoading || accounts.isError}
+                placeholder={t('ownership.chooseAccount')}
+              />
             )}
           />
+          {accounts.isError && (
+            <QueryError
+              message={t('costEntry.accountsError')}
+              onRetry={accounts.refetch}
+              retrying={accounts.isFetching}
+            />
+          )}
         </div>
         <div className="space-y-1 text-sm">
           <label className="block" htmlFor={`${id}-date`}>
@@ -196,7 +206,7 @@ export function AssetSaleForm({ target, onClose }: { target: SaleTarget; onClose
           ))}
       </fieldset>
       {Object.entries(errors).map(([key, error]) => (
-        <p key={key} role="alert" className="text-sm text-error">
+        <p key={key} id={`${id}-${key}-error`} role="alert" className="text-sm text-error">
           {error.message}
         </p>
       ))}
@@ -243,7 +253,7 @@ export function AssetSaleForm({ target, onClose }: { target: SaleTarget; onClose
         <Button
           type="button"
           variant="secondary"
-          disabled={sale.isPending || !!pending}
+          disabled={sale.isPending || !!pending || accounts.isLoading || accounts.isError}
           onClick={onClose}
         >
           {t('ownership.cancel')}

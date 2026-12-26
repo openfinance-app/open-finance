@@ -98,12 +98,43 @@ vi.mock('@/context/AuthContext', async importOriginal => {
   };
 });
 
+const preference = vi.hoisted(() => ({ dateFormat: 'MM/DD/YYYY' }));
+vi.mock('@/hooks/useUserSettings', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/useUserSettings')>()),
+  useUserSettings: () => ({ data: preference }),
+}));
+
 describe('HistoryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clearAuthentication();
     mockAuthentication();
+    preference.dateFormat = 'MM/DD/YYYY';
     Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it.each([
+    ['DD/MM/YYYY', '2024-05-04'],
+    ['MM/DD/YYYY', '2024-04-05'],
+  ])('uses the saved %s day order for ambiguous dates', async (dateFormat, iso) => {
+    preference.dateFormat = dateFormat;
+    const { historyService } = await import('@/services/historyService');
+    renderWithProviders(<HistoryPage />);
+    const from = screen.getByLabelText(i18n.t('history:fromDate'));
+    expect(from).toHaveAttribute('placeholder', dateFormat);
+    fireEvent.change(from, { target: { value: '04/05/2024' } });
+    await waitFor(() =>
+      expect(historyService.getHistory).toHaveBeenLastCalledWith(
+        0,
+        20,
+        undefined,
+        new Date(`${iso}T00:00:00`).toISOString(),
+        undefined,
+        undefined
+      )
+    );
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('common:formLayout.reset') }));
+    expect(from).toHaveValue('');
   });
 
   it.each(['2024-03-31', '2024-10-27'])(

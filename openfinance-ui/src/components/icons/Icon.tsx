@@ -18,8 +18,8 @@ export function Icon({ icon, name, size = 20, className }: IconProps) {
 
   if (!IconComponent && name) {
     const icons = LucideIcons.icons as Partial<Record<string, LucideIcon>>;
-    IconComponent =
-      icons[name] || icons[name.charAt(0).toUpperCase() + name.slice(1)] || LucideIcons.HelpCircle;
+    const key = Object.hasOwn(icons, name) ? name : name.charAt(0).toUpperCase() + name.slice(1);
+    if (Object.hasOwn(icons, key)) IconComponent = icons[key];
   }
 
   if (!IconComponent) {

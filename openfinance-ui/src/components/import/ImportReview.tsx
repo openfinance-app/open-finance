@@ -565,8 +565,8 @@ export function ImportReview({
               <span
                 className={
                   stats.categorized === stats.total
-                    ? 'text-green-600 font-semibold'
-                    : 'font-semibold text-amber-600'
+                    ? 'text-success font-semibold'
+                    : 'font-semibold text-warning'
                 }
               >
                 {stats.categorized}
@@ -578,7 +578,7 @@ export function ImportReview({
           {stats.duplicates > 0 && (
             <>
               <span className="text-text-tertiary">·</span>
-              <span className="font-semibold text-amber-600">
+              <span className="font-semibold text-warning">
                 {stats.duplicates} {t('review.stats.duplicates', { count: stats.duplicates })}
               </span>
             </>
@@ -586,7 +586,7 @@ export function ImportReview({
           {stats.errors > 0 && (
             <>
               <span className="text-text-tertiary">·</span>
-              <span className="font-semibold text-red-600">
+              <span className="font-semibold text-error">
                 {stats.errors} {t('review.stats.errors', { count: stats.errors })}
               </span>
             </>
@@ -695,6 +695,7 @@ export function ImportReview({
                         <div className="flex items-center gap-1 w-full">
                           <div className="flex-1 min-w-0">
                             <CategorySelect
+                              aria-label={`${t('categoryMapping.mappedTo')} · ${name}`}
                               value={mappedId ?? undefined}
                               onValueChange={val => {
                                 const next = { ...categoryMappings };
@@ -756,11 +757,11 @@ export function ImportReview({
                       )}
                     </div>
                     {isMapped ? (
-                      <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                      <Check className="h-4 w-4 text-success flex-shrink-0" />
                     ) : isToCreate ? (
                       <Sparkles className="h-4 w-4 text-primary flex-shrink-0" />
                     ) : (
-                      <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0" />
+                      <AlertCircle className="h-4 w-4 text-warning flex-shrink-0" />
                     )}
                   </div>
                 </div>
@@ -802,7 +803,7 @@ export function ImportReview({
       {selectedRows.size > 0 && !assignments && (
         <ImportReviewBulkEdit
           key={bulkRevision}
-          postedCategories={posted ? categories : undefined}
+          posted={posted}
           onDraftChange={posted ? setBulkEditing : undefined}
           transactions={transactions}
           selected={selectedRows}
@@ -840,7 +841,7 @@ export function ImportReview({
         <div className="review-scroll">
           <table
             role="table"
-            className="w-full table-fixed"
+            className="finance-table w-full table-fixed"
             aria-label={
               assignments?.title ??
               (posted ? t('bank:postedReview.title') : t('wizard.review.title'))
@@ -1094,7 +1095,7 @@ export function ImportReview({
                           ) : (
                             <span
                               className={
-                                Number(transaction.amount) >= 0 ? 'text-green-600' : 'text-red-500'
+                                Number(transaction.amount) >= 0 ? 'text-success' : 'text-error'
                               }
                             >
                               <ConvertedAmount
@@ -1115,8 +1116,7 @@ export function ImportReview({
                             <CategoryCombobox
                               value={editState.category}
                               onValueChange={(name, id) => {
-                                const value =
-                                  (posted && categoryPath(categories, id, 'display')) || name;
+                                const value = categoryPath(categories, id, 'display') || name;
                                 setEditState(s => ({ ...s, category: value }));
                                 rememberCategorySelection(value, id);
                               }}
@@ -1438,12 +1438,12 @@ export function ImportReview({
                         <tr role="row">
                           <td role="cell" colSpan={showSource ? 10 : 9} className="px-4 py-3">
                             <div className="flex items-start space-x-2 text-sm">
-                              <AlertCircle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                              <AlertCircle className="h-4 w-4 text-error mt-0.5 flex-shrink-0" />
                               <div>
-                                <div className="font-medium text-red-600 mb-1">
+                                <div className="font-medium text-error mb-1">
                                   {t('review.table.validationErrors')}
                                 </div>
-                                <ul className="list-disc list-inside text-red-600 space-y-0.5">
+                                <ul className="list-disc list-inside text-error space-y-0.5">
                                   {transaction.validationErrors
                                     .filter(
                                       err => !INFO_PREFIXES.some(prefix => err.startsWith(prefix))

@@ -39,6 +39,8 @@ describe('LiabilityFilters', () => {
     const onFiltersChange = vi.fn();
     renderWithProviders(<LiabilityFilters filters={{}} onFiltersChange={onFiltersChange} />);
     fireEvent.change(screen.getByLabelText(/search/i), { target: { value: 'mortgage' } });
+    expect(onFiltersChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByLabelText(/search/i), { key: 'Enter' });
     expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ search: 'mortgage' }));
   });
 
@@ -60,7 +62,7 @@ describe('LiabilityFilters', () => {
     const onFiltersChange = vi.fn();
     renderWithProviders(
       <LiabilityFilters
-        filters={{ search: 'test', type: 'LOAN' as any, size: 20, sort: 'createdAt,desc' }}
+        filters={{ search: 'test', type: 'PERSONAL_LOAN', size: 20, sort: 'interestRate,asc' }}
         onFiltersChange={onFiltersChange}
       />
     );

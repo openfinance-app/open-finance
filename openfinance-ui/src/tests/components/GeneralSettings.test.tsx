@@ -7,6 +7,7 @@
  * - Error and success notifications
  * - Account information (read-only)
  */
+import { chooseOption } from '@/test/picker';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -45,61 +46,9 @@ vi.mock('@/context/CurrencyDisplayContext', async importOriginal => {
   };
 });
 
-// Mock CurrencySelector to a simple select element to keep tests lightweight
-vi.mock('@/components/ui/CurrencySelector', () => ({
-  CurrencySelector: ({ value, onValueChange, placeholder, className }: any) => (
-    <select
-      aria-label={placeholder ?? 'Select base currency'}
-      value={value}
-      className={className}
-      onChange={e => onValueChange(e.target.value)}
-      data-testid="currency-selector"
-    >
-      <option value="USD">USD</option>
-      <option value="EUR">EUR</option>
-      <option value="GBP">GBP</option>
-    </select>
-  ),
-}));
-
-// Mock useCurrencies for SecondaryCurrencySelector
 const mockUseCurrencies = vi.fn();
 vi.mock('@/hooks/useCurrency', () => ({
   useCurrencies: () => mockUseCurrencies(),
-}));
-
-// Mock Radix Select primitives used by SecondaryCurrencySelector
-vi.mock('@/components/ui/Select', () => ({
-  Select: ({ children, onValueChange, value, disabled, onOpenChange }: any) => (
-    <div data-testid="secondary-currency-select" data-value={value} data-disabled={disabled}>
-      <button
-        type="button"
-        onClick={() => onOpenChange?.(true)}
-        aria-label="Secondary currency"
-        disabled={disabled}
-      >
-        {value && value !== '__none__' ? value : 'None'}
-      </button>
-      {/* Simulate items as buttons for testing */}
-      <button type="button" data-option="__none__" onClick={() => onValueChange('__none__')}>
-        None
-      </button>
-      <button type="button" data-option="EUR" onClick={() => onValueChange('EUR')}>
-        EUR
-      </button>
-      <button type="button" data-option="GBP" onClick={() => onValueChange('GBP')}>
-        GBP
-      </button>
-    </div>
-  ),
-  SelectTrigger: ({ children, className, 'aria-label': ariaLabel }: any) => (
-    <div className={className} aria-label={ariaLabel}>
-      {children}
-    </div>
-  ),
-  SelectValue: ({ children, placeholder }: any) => <span>{children || placeholder}</span>,
-  SelectContent: ({ children }: any) => <div>{children}</div>,
-  SelectItem: ({ children, value }: any) => <div data-value={value}>{children}</div>,
 }));
 
 // ---------------------------------------------------------------------------
@@ -213,8 +162,7 @@ describe('GeneralSettings', () => {
     it('should enable Save button when currency is changed', async () => {
       renderWithProviders(<GeneralSettings />);
 
-      const selector = screen.getByTestId('currency-selector');
-      await user.selectOptions(selector, 'EUR');
+      chooseOption(screen.getByRole('combobox', { name: /base currency/i }), /EUR/);
 
       const saveButton = screen.getByRole('button', { name: /save changes/i });
       expect(saveButton).not.toBeDisabled();
@@ -230,8 +178,7 @@ describe('GeneralSettings', () => {
 
       renderWithProviders(<GeneralSettings />);
 
-      const selector = screen.getByTestId('currency-selector');
-      await user.selectOptions(selector, 'EUR');
+      chooseOption(screen.getByRole('combobox', { name: /base currency/i }), /EUR/);
 
       const saveButton = screen.getByRole('button', { name: /save changes/i });
       await user.click(saveButton);
@@ -249,8 +196,7 @@ describe('GeneralSettings', () => {
 
       renderWithProviders(<GeneralSettings />);
 
-      const selector = screen.getByTestId('currency-selector');
-      await user.selectOptions(selector, 'EUR');
+      chooseOption(screen.getByRole('combobox', { name: /base currency/i }), /EUR/);
       await user.click(screen.getByRole('button', { name: /save changes/i }));
 
       await waitFor(() => {
@@ -266,7 +212,7 @@ describe('GeneralSettings', () => {
       });
 
       renderWithProviders(<GeneralSettings />);
-      expect(screen.getByText(/failed to update base currency/i)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/failed to update base currency/i);
     });
   });
 
@@ -277,14 +223,13 @@ describe('GeneralSettings', () => {
   describe('Secondary Currency', () => {
     it('should render the secondary currency selector', () => {
       renderWithProviders(<GeneralSettings />);
-      // The SecondaryCurrencySelector renders with aria-label "Secondary currency"
-      const selectButton = screen.getByRole('button', { name: /secondary currency/i });
+      const selectButton = screen.getByRole('combobox', { name: /secondary currency/i });
       expect(selectButton).toBeInTheDocument();
     });
 
     it('should show "None" as the selected value when no secondary currency is set', () => {
       renderWithProviders(<GeneralSettings />);
-      const selectButton = screen.getByRole('button', { name: /secondary currency/i });
+      const selectButton = screen.getByRole('combobox', { name: /secondary currency/i });
       expect(selectButton).toHaveTextContent('None');
     });
 
@@ -295,7 +240,7 @@ describe('GeneralSettings', () => {
       });
 
       renderWithProviders(<GeneralSettings />);
-      const selectButton = screen.getByRole('button', { name: /secondary currency/i });
+      const selectButton = screen.getByRole('combobox', { name: /secondary currency/i });
       expect(selectButton).toHaveTextContent('EUR');
     });
 
@@ -308,9 +253,7 @@ describe('GeneralSettings', () => {
 
       renderWithProviders(<GeneralSettings />);
 
-      // Click the EUR option button rendered by our mock Select
-      const eurOption = screen.getByRole('button', { name: 'EUR' });
-      await user.click(eurOption);
+      chooseOption(screen.getByRole('combobox', { name: /secondary currency/i }), /EUR/);
 
       expect(mockSetSecondaryCurrency).toHaveBeenCalledWith('EUR');
     });
@@ -324,8 +267,7 @@ describe('GeneralSettings', () => {
 
       renderWithProviders(<GeneralSettings />);
 
-      const noneOption = screen.getAllByRole('button', { name: 'None' })[0];
-      await user.click(noneOption);
+      chooseOption(screen.getByRole('combobox', { name: /secondary currency/i }), 'None');
 
       expect(mockSetSecondaryCurrency).toHaveBeenCalledWith(null);
     });
@@ -336,8 +278,8 @@ describe('GeneralSettings', () => {
         setSecondaryCurrency: vi.fn().mockResolvedValue(undefined),
       });
       renderWithProviders(<GeneralSettings />);
-      await user.click(screen.getByRole('button', { name: 'EUR' }));
-      expect(screen.getByText('Secondary currency cleared')).toBeInTheDocument();
+      chooseOption(screen.getByRole('combobox', { name: /secondary currency/i }), /EUR/);
+      expect(await screen.findByText('Secondary currency updated to EUR')).toBeVisible();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -347,7 +289,7 @@ describe('GeneralSettings', () => {
         setSecondaryCurrency: vi.fn().mockRejectedValue(new Error('Offline')),
       });
       renderWithProviders(<GeneralSettings />);
-      await user.click(screen.getByRole('button', { name: 'EUR' }));
+      chooseOption(screen.getByRole('combobox', { name: /secondary currency/i }), /EUR/);
       expect(await screen.findByRole('alert')).toHaveTextContent(/failed|unable|error/i);
     });
 
@@ -445,8 +387,7 @@ describe('GeneralSettings', () => {
       const mockOnHasChanges = vi.fn();
       renderWithProviders(<GeneralSettings onHasChanges={mockOnHasChanges} />);
 
-      const selector = screen.getByTestId('currency-selector');
-      await user.selectOptions(selector, 'EUR');
+      chooseOption(screen.getByRole('combobox', { name: /base currency/i }), /EUR/);
 
       expect(mockOnHasChanges).toHaveBeenCalledWith(true);
     });
@@ -475,10 +416,8 @@ describe('GeneralSettings', () => {
 
     it('should show new currency indicator after change', async () => {
       renderWithProviders(<GeneralSettings />);
-      const selector = screen.getByTestId('currency-selector');
-      await user.selectOptions(selector, 'EUR');
+      chooseOption(screen.getByRole('combobox', { name: /base currency/i }), /EUR/);
 
-      // EUR appears in multiple places (selector option, secondary mock, new currency indicator)
       const eurElements = screen.getAllByText('EUR');
       expect(eurElements.length).toBeGreaterThanOrEqual(2);
     });
@@ -489,7 +428,7 @@ describe('GeneralSettings', () => {
   // -------------------------------------------------------------------------
 
   describe('Error handling', () => {
-    it('should log error when save fails', async () => {
+    it('keeps the selection for retry without logging a rejected request', async () => {
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const mockMutateAsync = vi.fn().mockRejectedValue(new Error('Network error'));
       mockUseUpdateBaseCurrency.mockReturnValue({
@@ -500,16 +439,12 @@ describe('GeneralSettings', () => {
 
       renderWithProviders(<GeneralSettings />);
 
-      const selector = screen.getByTestId('currency-selector');
-      await user.selectOptions(selector, 'EUR');
+      chooseOption(screen.getByRole('combobox', { name: /base currency/i }), /EUR/);
       await user.click(screen.getByRole('button', { name: /save changes/i }));
 
-      await waitFor(() => {
-        expect(consoleSpy).toHaveBeenCalledWith(
-          'Failed to update base currency:',
-          expect.any(Error)
-        );
-      });
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledWith('EUR'));
+      expect(screen.getByRole('combobox', { name: /base currency/i })).toHaveTextContent('EUR');
+      expect(consoleSpy).not.toHaveBeenCalled();
       consoleSpy.mockRestore();
     });
   });

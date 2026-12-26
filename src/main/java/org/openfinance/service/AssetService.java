@@ -21,6 +21,7 @@ import org.openfinance.dto.AssetSummaryResponse;
 import org.openfinance.dto.AssetValuationHistory;
 import org.openfinance.dto.AssetValuationRequest;
 import org.openfinance.dto.MetadataUpdateRequest;
+import org.openfinance.dto.PortfolioTotals;
 import org.openfinance.entity.Account;
 import org.openfinance.entity.AcquisitionType;
 import org.openfinance.entity.Asset;
@@ -220,11 +221,6 @@ public class AssetService {
         if (request == null) {
             throw new IllegalArgumentException("Asset request cannot be null");
         }
-        log.debug(
-                "Creating asset for user {}: type={}, symbol={}",
-                userId,
-                request.getType(),
-                request.getSymbol());
 
         // Validate account ownership if accountId is provided
         if (request.getAccountId() != null) {
@@ -264,12 +260,7 @@ public class AssetService {
                 savedAsset.getCurrency(),
                 "MANUAL");
         indexAssetSearchTokens(savedAsset, request.getName());
-        log.info(
-                "Asset created successfully: id={}, userId={}, type={}, symbol={}",
-                savedAsset.getId(),
-                userId,
-                savedAsset.getType(),
-                savedAsset.getSymbol());
+        log.info("Created asset {} for user {}", savedAsset.getId(), userId);
         invalidateSnapshotsFrom(userId, savedAsset.getPurchaseDate());
 
         // Manually load account if accountId is present (for accountName in response)
@@ -602,11 +593,7 @@ public class AssetService {
         } else if (request.getCurrentPrice() != null
                 && request.getCurrentPrice().compareTo(oldPrice) != 0) {
             asset.setLastUpdated(LocalDateTime.now());
-            log.debug(
-                    "Asset price updated: id={}, oldPrice={}, newPrice={}",
-                    assetId,
-                    oldPrice,
-                    request.getCurrentPrice());
+            log.debug("Updated price for asset {}", assetId);
         }
 
         // Save changes
@@ -713,11 +700,7 @@ public class AssetService {
         asset.setLastUpdated(LocalDateTime.now());
         assetRepository.save(asset);
         invalidateSnapshotsFrom(userId, movementDate);
-        log.info(
-                "Capital improvement of {} applied to asset {}: new unit price {}",
-                amount,
-                assetId,
-                updated);
+        log.info("Applied capital improvement to asset {}", assetId);
     }
 
     /**
@@ -777,11 +760,7 @@ public class AssetService {
         asset.setLastUpdated(LocalDateTime.now());
         assetRepository.save(asset);
         invalidateSnapshotsFrom(userId, movementDate);
-        log.info(
-                "Capital improvement of {} reversed on asset {}: new unit price {}",
-                amount,
-                assetId,
-                updated);
+        log.info("Reversed capital improvement on asset {}", assetId);
     }
 
     private boolean improvementAffectsValue(Asset asset, LocalDate date, LocalDateTime recordedAt) {
@@ -1041,12 +1020,6 @@ public class AssetService {
         if (pageable == null) {
             throw new IllegalArgumentException("Pageable cannot be null");
         }
-        log.debug(
-                "Searching assets for user {}: keyword={}, type={}, accountId={}",
-                userId,
-                criteria.getKeyword(),
-                criteria.getType(),
-                criteria.getAccountId());
 
         boolean hasKeyword =
                 criteria.getKeyword() != null && !criteria.getKeyword().trim().isEmpty();
@@ -1109,6 +1082,8 @@ public class AssetService {
                                                     criteria.getValueExact()))
                             .collect(Collectors.toList());
 
+            if (pageable.isUnpaged()) return new PageImpl<>(results);
+
             // Sort in-memory (name/value are encrypted or computed; other fields handled too).
             Comparator<AssetResponse> comparator =
                     buildAssetComparator(pageable.getSort(), criteria.getAmountCurrencyMode());
@@ -1149,6 +1124,13 @@ public class AssetService {
 
         // Decrypt and map to responses (preserving pagination metadata)
         return assetPage.map(asset -> toResponseWithDecryption(asset));
+    }
+
+    @Transactional(readOnly = true)
+    public PortfolioTotals.Assets totals(Long userId, AssetSearchCriteria criteria) {
+        return PortfolioTotalsCalculator.assets(
+                searchAssets(userId, criteria, Pageable.unpaged()).getContent(),
+                defaultCurrencyProvider.resolveForUser(userId));
     }
 
     /**
@@ -1386,8 +1368,6 @@ public class AssetService {
                                                 Asset::getTotalValue,
                                                 BigDecimal::add)));
 
-        log.debug("Total asset value for user {}: {}", userId, valuesByCurrency);
-
         return valuesByCurrency;
     }
 
@@ -1430,8 +1410,6 @@ public class AssetService {
                                                 BigDecimal.ZERO,
                                                 Asset::getTotalCost,
                                                 BigDecimal::add)));
-
-        log.debug("Total cost basis for user {}: {}", userId, costsByCurrency);
 
         return costsByCurrency;
     }
@@ -1663,7 +1641,6 @@ public class AssetService {
                 asset.getAccount());
         if (asset.getAccount() != null && asset.getAccount().getName() != null) {
             response.setAccountName(asset.getAccount().getName());
-            log.debug("Account name set: {}", asset.getAccount().getName());
         } else if (asset.getAccountId() != null) {
             log.warn(
                     "Account relationship not loaded for asset id={}, accountId={}",

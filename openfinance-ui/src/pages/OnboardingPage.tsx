@@ -293,6 +293,7 @@ export default function OnboardingPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Section title={t('country.label')}>
                 <CountrySelector
+                  aria-label={t('country.label')}
                   value={country}
                   onValueChange={setCountry}
                   placeholder={t('country.placeholder')}
@@ -321,6 +322,7 @@ export default function OnboardingPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Section title={t('baseCurrency.label')} hint={t('baseCurrency.hint')}>
                 <CurrencySelector
+                  aria-label={t('baseCurrency.label')}
                   value={baseCurrency}
                   onValueChange={setBaseCurrency}
                   placeholder={t('baseCurrency.placeholder')}
@@ -329,8 +331,9 @@ export default function OnboardingPage() {
 
               <Section title={t('secondaryCurrency.label')} hint={t('secondaryCurrency.hint')}>
                 <CurrencySelector
+                  aria-label={t('secondaryCurrency.label')}
                   value={secondaryCurrency}
-                  onValueChange={(v: string) => setSecondaryCurrency(v || undefined)}
+                  onValueChange={setSecondaryCurrency}
                   placeholder={t('secondaryCurrency.placeholder')}
                   allowNone
                 />

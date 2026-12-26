@@ -25,22 +25,22 @@ export function SensitivityAnalysis({ scenarios }: SensitivityAnalysisProps) {
   const getScenarioIcon = (scenarioType: string) => {
     switch (scenarioType) {
       case 'optimistic':
-        return <TrendingUp className="h-4 w-4 text-green-600" />;
+        return <TrendingUp className="h-4 w-4 text-success" />;
       case 'pessimistic':
-        return <TrendingDown className="h-4 w-4 text-red-600" />;
+        return <TrendingDown className="h-4 w-4 text-error" />;
       default:
-        return <Minus className="h-4 w-4 text-blue-600" />;
+        return <Minus className="h-4 w-4 text-info" />;
     }
   };
 
   const getScenarioColor = (scenarioType: string) => {
     switch (scenarioType) {
       case 'optimistic':
-        return 'bg-green-50 border-green-200';
+        return 'bg-success/10 border-success/30';
       case 'pessimistic':
-        return 'bg-red-50 border-red-200';
+        return 'bg-error/10 border-error/30';
       default:
-        return 'bg-blue-50 border-blue-200';
+        return 'bg-info/10 border-info/30';
     }
   };
 

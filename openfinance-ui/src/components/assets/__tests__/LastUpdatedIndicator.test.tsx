@@ -4,9 +4,9 @@ import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { LastUpdatedIndicator, BatchUpdateIndicator } from '../LastUpdatedIndicator';
 
 vi.mock('@/utils/time', () => ({
-  formatRelativeTime: vi.fn((ts: string) => '5 minutes ago'),
-  isStalePrice: vi.fn((ts: string) => false),
-  getTimestampColor: vi.fn((ts: string) => 'text-green-500'),
+  formatRelativeTime: vi.fn(() => '5 minutes ago'),
+  isStalePrice: vi.fn(() => false),
+  getTimestampColor: vi.fn(() => 'text-success'),
 }));
 
 import { isStalePrice } from '@/utils/time';
@@ -15,7 +15,7 @@ describe('LastUpdatedIndicator', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthentication();
-    (isStalePrice as any).mockReturnValue(false);
+    vi.mocked(isStalePrice).mockReturnValue(false);
   });
 
   it('renders relative time text', () => {
@@ -29,9 +29,9 @@ describe('LastUpdatedIndicator', () => {
   });
 
   it('shows warning icon when stale', () => {
-    (isStalePrice as any).mockReturnValue(true);
+    vi.mocked(isStalePrice).mockReturnValue(true);
     renderWithProviders(<LastUpdatedIndicator lastUpdated="2020-01-01T00:00:00Z" />);
-    expect(document.querySelector('.text-yellow-500')).toBeInTheDocument();
+    expect(document.querySelector('.text-warning')).toBeInTheDocument();
   });
 
   it('hides warning when showWarning is false', () => {
@@ -40,7 +40,7 @@ describe('LastUpdatedIndicator', () => {
       <LastUpdatedIndicator lastUpdated="2020-01-01T00:00:00Z" showWarning={false} />
     );
     expect(screen.getByText(/5 minutes ago/)).toHaveClass('text-muted-foreground');
-    expect(document.querySelector('.text-yellow-500')).not.toBeInTheDocument();
+    expect(document.querySelector('.text-warning')).not.toBeInTheDocument();
   });
 
   it('applies sm size class', () => {
@@ -58,30 +58,26 @@ describe('BatchUpdateIndicator', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthentication();
-    (isStalePrice as any).mockReturnValue(false);
+    vi.mocked(isStalePrice).mockReturnValue(false);
   });
 
-  it('returns null for empty array', () => {
-    const { container } = renderWithProviders(<BatchUpdateIndicator assets={[]} />);
+  it('hides the price status when there are no eligible quotes', () => {
+    const { container } = renderWithProviders(
+      <BatchUpdateIndicator updates={{ count: 0, staleCount: 0 }} />
+    );
     expect(container.textContent).toBe('');
   });
 
-  it('renders with assets', () => {
-    const assets = [
-      { lastUpdated: '2024-01-01T00:00:00Z' },
-      { lastUpdated: '2024-01-02T00:00:00Z' },
-    ];
-    renderWithProviders(<BatchUpdateIndicator assets={assets} />);
+  it('renders the latest quote in the portfolio', () => {
+    renderWithProviders(
+      <BatchUpdateIndicator updates={{ count: 2, staleCount: 0, latest: '2024-01-02T00:00:00Z' }} />
+    );
     expect(screen.getByText(/5 minutes ago/)).toBeInTheDocument();
   });
 
-  it('shows stale count when assets are stale', () => {
-    (isStalePrice as any).mockReturnValue(true);
-    const assets = [
-      { lastUpdated: '2020-01-01T00:00:00Z' },
-      { lastUpdated: '2020-01-02T00:00:00Z' },
-    ];
-    renderWithProviders(<BatchUpdateIndicator assets={assets} />);
+  it('shows stale quotes even when none have a last update', () => {
+    renderWithProviders(<BatchUpdateIndicator updates={{ count: 2, staleCount: 2 }} />);
     expect(screen.getByText(/2/)).toBeInTheDocument();
+    expect(screen.queryByText(/5 minutes ago/)).not.toBeInTheDocument();
   });
 });

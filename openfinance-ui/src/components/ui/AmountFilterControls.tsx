@@ -50,7 +50,7 @@ export function AmountFilterControls({
   };
 
   return (
-    <div className="col-span-full grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="col-span-full grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2 @4xl/workspace:grid-cols-4">
       <div className="min-w-0">
         <label
           htmlFor={`${id}-currency`}

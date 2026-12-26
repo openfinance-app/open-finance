@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/ui/QueryError';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { decimalValue } from '@/utils/exact-decimal';
 /**
  * PropertySelector Component
@@ -6,15 +8,8 @@ import { decimalValue } from '@/utils/exact-decimal';
  * Uses a search-enabled dropdown pattern consistent with AccountSelector and LiabilitySelector.
  */
 
-import React, { useState, useMemo, useRef } from 'react';
-import { Building2, Search, Loader2, MapPin } from 'lucide-react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/Select';
+import React, { useState, useRef } from 'react';
+import { Loader2, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useConvertCurrency } from '@/hooks/useCurrency';
 import { useCountryToolConfig } from '@/hooks/useCountryToolConfig';
@@ -24,9 +19,6 @@ import { useAuthContext } from '@/context/AuthContext';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { getPropertyTypeName } from '@/types/realEstate';
 import type { BuyRentInputs } from '@/types/realEstateTools';
-import { handleSelectSearchKeyDown } from '@/utils/select-keyboard';
-import { createSearchMatcher } from '@/utils/searchMatch';
-
 export interface PropertySelectorProps {
   onPropertySelect: (propertyData: Partial<BuyRentInputs>) => void;
   placeholder?: string;
@@ -41,30 +33,13 @@ export const PropertySelector: React.FC<PropertySelectorProps> = ({
   const { t } = useTranslation('realEstate');
   const { t: tc } = useTranslation('common');
   const resolvedPlaceholder = placeholder ?? t('propertySelector.selectProperty');
-  const { data: properties, isLoading, isError } = useProperties();
+  const { data: properties, isLoading, isError, isFetching, refetch } = useProperties();
   const { baseCurrency } = useAuthContext();
   const conversion = useConvertCurrency();
   const { buyVsRentInitialInputs } = useCountryToolConfig();
   const [conversionError, setConversionError] = useState<string | null>(null);
   const selection = useRef(0);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isOpen, setIsOpen] = useState(false);
-
-  // Filter properties by search query
-  const filteredProperties = useMemo(() => {
-    if (!properties) return [];
-    if (!searchQuery.trim()) return properties;
-    const matches = createSearchMatcher(searchQuery);
-    return properties.filter(property =>
-      matches(
-        property.name,
-        property.notes,
-        property.address,
-        property.propertyType && getPropertyTypeName(property.propertyType)
-      )
-    );
-  }, [properties, searchQuery]);
-
+  const [selectedId, setSelectedId] = useState<string>();
   const handlePropertySelect = async (propertyId: string) => {
     const currentSelection = ++selection.current;
     const property = (properties || []).find(p => String(p.id) === propertyId);
@@ -88,6 +63,7 @@ export const PropertySelector: React.FC<PropertySelectorProps> = ({
         property.rentalIncome == null
           ? buyVsRentInitialInputs.rental.monthlyRent
           : multiply(property.rentalIncome, rate);
+      setSelectedId(propertyId);
       onPropertySelect({
         ...buyVsRentInitialInputs,
         purchase: {
@@ -111,14 +87,8 @@ export const PropertySelector: React.FC<PropertySelectorProps> = ({
     );
   }
 
-  if (isError) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-error">
-        <Building2 className="h-4 w-4" />
-        {tc('loadError')}
-      </div>
-    );
-  }
+  if (isError)
+    return <QueryError message={tc('loadError')} onRetry={refetch} retrying={isFetching} />;
 
   if (!properties || properties.length === 0) {
     return null;
@@ -131,73 +101,47 @@ export const PropertySelector: React.FC<PropertySelectorProps> = ({
           {conversionError}
         </p>
       )}
-      <Select
-        disabled={conversion.isPending}
+      <SearchableSelect
+        className={className}
+        aria-label={t('propertySelector.selectProperty')}
+        placeholder={resolvedPlaceholder}
+        searchPlaceholder={t('propertySelector.searchProperties')}
+        noMatchText={t('propertySelector.noMatch')}
+        value={selectedId}
         onValueChange={handlePropertySelect}
-        onOpenChange={open => {
-          setIsOpen(open);
-          if (!open) setSearchQuery('');
-        }}
-      >
-        <SelectTrigger className={className}>
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-primary shrink-0" />
-            <SelectValue placeholder={resolvedPlaceholder} />
-          </div>
-        </SelectTrigger>
-        <SelectContent>
-          {/* Search Input */}
-          {isOpen && (
-            <div className="flex items-center gap-2 px-2 pb-2 border-b border-border">
-              <Search className="h-4 w-4 text-text-tertiary shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={t('propertySelector.searchProperties')}
-                className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-tertiary outline-none"
-                onClick={e => e.stopPropagation()}
-                onKeyDown={handleSelectSearchKeyDown}
-              />
-            </div>
-          )}
-
-          {filteredProperties.length === 0 ? (
-            <div className="py-4 text-center text-sm text-text-tertiary">
-              {t('propertySelector.noMatch')}
-            </div>
-          ) : (
-            filteredProperties.map(property => (
-              <SelectItem key={property.id} value={String(property.id)}>
-                <div className="flex flex-col gap-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{property.name}</span>
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
-                      {getPropertyTypeName(property.propertyType)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>
-                      <ConvertedAmount
-                        amount={decimalValue(property, 'purchasePrice') ?? property.purchasePrice}
-                        currency={property.currency || baseCurrency}
-                        inline
-                      />
-                    </span>
-                    {property.address && (
-                      <>
-                        <span>•</span>
-                        <MapPin className="h-3 w-3 shrink-0" />
-                        <span className="truncate max-w-[200px]">{property.address}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </SelectItem>
-            ))
-          )}
-        </SelectContent>
-      </Select>
+        disabled={conversion.isPending}
+        options={properties.map(property => {
+          const type = getPropertyTypeName(property.propertyType);
+          return {
+            value: String(property.id),
+            label: property.name,
+            keywords: [property.notes, property.address, type, property.currency],
+            content: (
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{property.name}</span>
+                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
+                    {type}
+                  </span>
+                </span>
+                <span className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                  <ConvertedAmount
+                    amount={decimalValue(property, 'purchasePrice') ?? property.purchasePrice}
+                    currency={property.currency || baseCurrency}
+                    inline
+                  />
+                  {property.address && (
+                    <>
+                      <MapPin className="size-3 shrink-0" aria-hidden />
+                      {property.address}
+                    </>
+                  )}
+                </span>
+              </span>
+            ),
+          };
+        })}
+      />
     </div>
   );
 };

@@ -1,3 +1,5 @@
+import { activateRecord } from '@/utils/activate-record';
+import { LinkedRecordTitle } from '@/components/RecordTitleButton';
 import { RecordActionsMenu } from '@/components/ui/RecordActionsMenu';
 import { LinkedText } from '@/components/ui/LinkedText';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -15,6 +17,7 @@ import {
   Pause,
   Play,
   Edit,
+  Eye,
   Trash2,
   TrendingUp,
   TrendingDown,
@@ -39,6 +42,8 @@ interface RecurringTransactionCardProps {
   onViewDetail?: (recurringTransaction: RecurringTransaction) => void;
   isPausing?: boolean;
   isResuming?: boolean;
+  pending?: boolean;
+  error?: string | null;
 }
 
 export function RecurringTransactionCard({
@@ -50,6 +55,8 @@ export function RecurringTransactionCard({
   onViewDetail,
   isPausing = false,
   isResuming = false,
+  pending,
+  error,
 }: RecurringTransactionCardProps) {
   const today = useToday();
   const { baseCurrency } = useAuthContext();
@@ -87,14 +94,14 @@ export function RecurringTransactionCard({
 
   const getTypeIcon = () => {
     if (isTransfer) return <ArrowRightLeft className="h-5 w-5" />;
-    if (isIncome) return <TrendingUp className="h-5 w-5 text-green-500" />;
-    return <TrendingDown className="h-5 w-5 text-red-500" />;
+    if (isIncome) return <TrendingUp className="h-5 w-5 text-success" />;
+    return <TrendingDown className="h-5 w-5 text-error" />;
   };
 
   const getAmountColor = () => {
-    if (isIncome) return 'text-green-500';
-    if (isExpense) return 'text-red-500';
-    return 'text-blue-500';
+    if (isIncome) return 'text-success';
+    if (isExpense) return 'text-error';
+    return 'text-info';
   };
 
   const formatNextOccurrence = () => {
@@ -110,12 +117,11 @@ export function RecurringTransactionCard({
   };
 
   return (
-    <Card className="selection-item p-4 hover:shadow-md transition-shadow">
+    <Card className="selection-item record-card p-4 hover:shadow-md transition-shadow">
       <div
         className="flex flex-wrap items-start justify-between gap-4 cursor-pointer"
         onClick={e => {
-          if ((e.target as HTMLElement).closest('button')) return;
-          onViewDetail?.(recurringTransaction);
+          if (onViewDetail) activateRecord(e, () => onViewDetail(recurringTransaction));
         }}
       >
         {/* Left: Icon and Details */}
@@ -125,7 +131,10 @@ export function RecurringTransactionCard({
           <div className="flex-1 min-w-0">
             {/* Description */}
             <h3 className="font-display text-base uppercase tracking-[0.06em] text-text-primary truncate">
-              <LinkedText text={recurringTransaction.description} />
+              <LinkedRecordTitle
+                text={recurringTransaction.description || t('common:noDescription')}
+                onActivate={onViewDetail ? () => onViewDetail(recurringTransaction) : undefined}
+              />
             </h3>
 
             {/* Account and Category Info */}
@@ -182,9 +191,11 @@ export function RecurringTransactionCard({
         </div>
 
         {/* Right: Amount and Actions */}
-        <div className="ml-auto flex flex-col items-end gap-2 flex-shrink-0">
+        <div className="ml-auto flex max-w-full flex-col items-end gap-2 flex-shrink-0">
           {/* Amount */}
-          <div className={`text-lg font-semibold ${getAmountColor()}`}>
+          <div
+            className={`number-display max-w-full text-right text-lg font-semibold ${getAmountColor()}`}
+          >
             {isIncome && '+'}
             {isExpense && '-'}
             <ConvertedAmount
@@ -202,8 +213,13 @@ export function RecurringTransactionCard({
           <div className="selection-actions flex items-center gap-1">
             <SelectionCheckbox id={recurringTransaction.id} />
             <RecordActionsMenu
-              name={recurringTransaction.description}
+              name={recurringTransaction.description || t('common:noDescription')}
               actions={[
+                onViewDetail && {
+                  label: t('common:view'),
+                  icon: Eye,
+                  onSelect: () => onViewDetail(recurringTransaction),
+                },
                 !recurringTransaction.isEnded &&
                   recurringTransaction.isActive && {
                     label: t('card.aria.pause'),
@@ -234,6 +250,16 @@ export function RecurringTransactionCard({
           </div>
         </div>
       </div>
+      {pending && (
+        <p role="status" className="mt-2 text-sm text-text-secondary">
+          {t('common:loading')}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-error">
+          {error}
+        </p>
+      )}
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { useLogout } from '@/hooks/useAuth';
 import { apiErrorMessage } from '@/utils/api-error';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { useToday } from '@/hooks/useReportingCalendar';
@@ -269,12 +270,12 @@ function DashboardGrid({
                   data-grid={
                     mobileNetWorth ? { ...position, h: Math.max(position.h, 7), minH: 7 } : position
                   }
-                  className="relative group flex flex-col h-full rounded-[var(--radius-card)] overflow-hidden"
+                  className="record-card @container relative group flex flex-col h-full rounded-[var(--radius-card)] overflow-hidden"
                 >
                   <div className="drag-handle absolute right-3 top-3 z-10 p-1 bg-surface/80 rounded cursor-grab active:cursor-grabbing text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity hover:text-primary">
                     <GripVertical className="h-4 w-4" />
                   </div>
-                  <div className="flex-1 h-full w-full min-h-0 min-w-0">
+                  <div className="flex-1 h-full w-full min-h-0 min-w-0 overflow-y-auto @max-[15rem]:[&>*]:h-auto @max-[15rem]:[&>*]:min-h-full">
                     {card.isLoading ? (
                       <div className="h-full animate-pulse rounded-lg bg-surface-elevated" />
                     ) : (
@@ -300,6 +301,7 @@ function DashboardGrid({
 }
 
 export default function DashboardPage() {
+  const logout = useLogout();
   const { date: formatDate } = useDateFormatter();
   const { t } = useTranslation('dashboard');
   useDocumentTitle(t('title'));
@@ -694,7 +696,7 @@ export default function DashboardPage() {
         isAvailable: Boolean(historyError || netWorthHistory),
         render: () =>
           historyError ? (
-            <p role="alert" className="text-red-500 p-4">
+            <p role="alert" className="text-error p-4">
               {apiErrorMessage(historyError, t('errors.loadFailed'))}
             </p>
           ) : netWorthHistory ? (
@@ -881,7 +883,7 @@ export default function DashboardPage() {
   ) {
     return (
       <div className="animate-pulse space-y-6">
-        <div className="h-8 bg-surface-elevated rounded w-48"></div>
+        <div className="h-8 bg-surface-elevated rounded w-48 max-w-full"></div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <div className="h-64 bg-surface-elevated rounded-lg"></div>
           <div className="h-64 bg-surface-elevated rounded-lg"></div>
@@ -903,20 +905,12 @@ export default function DashboardPage() {
 
     if (isDecryptionError) {
       return (
-        <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-6">
-          <h3 className="text-xl font-semibold text-red-500 mb-2">
+        <div role="alert" className="mt-6 p-6 bg-error/10 border border-error/20 rounded-lg">
+          <h3 className="text-lg font-semibold text-error mb-2">
             {t('errors.cannotDecrypt.title')}
           </h3>
           <p className="text-text-secondary mb-4">{t('errors.cannotDecrypt.description')}</p>
-          <Button
-            type="button"
-            variant="danger"
-            onClick={() => {
-              sessionStorage.clear();
-              localStorage.clear();
-              window.location.href = '/login';
-            }}
-          >
+          <Button type="button" variant="destructive" onClick={logout}>
             {t('logoutAndTryAgain', { ns: 'common' })}
           </Button>
         </div>
@@ -924,7 +918,7 @@ export default function DashboardPage() {
     }
     return (
       <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-6 text-center">
-        <p className="text-red-500 font-semibold mb-2">{t('errors.loadFailed')}</p>
+        <p className="text-error font-semibold mb-2">{t('errors.loadFailed')}</p>
         <p className="text-text-secondary text-sm mb-4">{message}</p>
       </div>
     );
@@ -1048,7 +1042,7 @@ export default function DashboardPage() {
       />
 
       {/* ── Summary stats strip — engraved register of the vault's contents ── */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] lg:grid-cols-4 gap-4 mt-6">
+      <div className="grid grid-cols-1 @md/workspace:grid-cols-2 @4xl/workspace:grid-cols-4 gap-4 mt-6">
         <div className="min-w-0 bg-surface rounded-[var(--radius-card)] p-4 border border-border shadow-plate">
           <div className="plate-label mb-1.5">{t('stats.totalAccounts')}</div>
           <div className="text-lg sm:text-xl xl:text-2xl font-bold text-text-primary font-mono">

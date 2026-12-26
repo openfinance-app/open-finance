@@ -114,7 +114,6 @@ public class CategoryService {
         if (request == null) {
             throw new IllegalArgumentException("Category request cannot be null");
         }
-        log.debug("Creating category for user {}: name={}", userId, request.getName());
 
         // Validate parent-child relationship if parent is specified
         if (request.getParentId() != null) {

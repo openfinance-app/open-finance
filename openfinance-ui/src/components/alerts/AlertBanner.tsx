@@ -52,7 +52,7 @@ export function AlertBanner() {
           {/* Header with "Mark all as read" */}
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-red-500" />
+              <AlertTriangle className="w-5 h-5 text-error" />
               <span className="text-sm font-semibold text-text-primary">
                 {t('notifications.budgetUnread', { count: alerts.length })}
               </span>

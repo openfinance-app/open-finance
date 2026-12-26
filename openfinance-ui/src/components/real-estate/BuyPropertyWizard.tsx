@@ -1,3 +1,5 @@
+import { ValidatedForm } from '@/components/ui/ValidatedForm';
+import { useFormDraft } from '@/hooks/useFormDraft';
 import { useToday } from '@/hooks/useReportingCalendar';
 /** A purchase commits once on the server; retries keep the same operation identifier and payload. */
 import { useState } from 'react';
@@ -63,6 +65,12 @@ export function BuyPropertyWizard({
   const [pendingRequest, setPendingRequest] = useState<PropertyPurchaseRequest | null>(null);
   const { data: liabilities = [] } = useLiabilities();
   const purchase = usePurchaseProperty();
+  const [initial] = useState(() => JSON.stringify([property, funding]));
+  const cancel = useFormDraft(
+    step > 0 || pendingRequest !== null || JSON.stringify([property, funding]) !== initial,
+    isSubmitting,
+    onClose
+  );
 
   const remainingPayment = (price: string, loan: string): string =>
     isValidDecimalString(price) && isValidDecimalString(loan || '0')
@@ -242,7 +250,15 @@ export function BuyPropertyWizard({
   };
 
   return (
-    <div className="space-y-6" data-testid="buy-property-wizard">
+    <ValidatedForm
+      className="space-y-6"
+      data-testid="buy-property-wizard"
+      noValidate
+      onSubmit={event => {
+        event.preventDefault();
+        if (step < 2 && stepValid) setStep(step + 1);
+      }}
+    >
       {/* Stepper */}
       <ol className="flex flex-wrap items-center gap-2 text-sm">
         {['property', 'funding', 'review'].map((key, i) => {
@@ -310,18 +326,13 @@ export function BuyPropertyWizard({
         <Button
           variant="ghost"
           type="button"
-          onClick={step === 0 ? onClose : () => setStep(s => s - 1)}
+          onClick={step === 0 ? cancel : () => setStep(s => s - 1)}
           disabled={isSubmitting || fundingLocked}
         >
           {step === 0 ? t('form.cancel') : t('wizard.back')}
         </Button>
         {step < 2 ? (
-          <Button
-            variant="primary"
-            type="button"
-            disabled={!stepValid}
-            onClick={() => setStep(s => s + 1)}
-          >
+          <Button variant="primary" type="submit" disabled={!stepValid}>
             {t('wizard.next')}
           </Button>
         ) : (
@@ -331,6 +342,6 @@ export function BuyPropertyWizard({
           </Button>
         )}
       </div>
-    </div>
+    </ValidatedForm>
   );
 }

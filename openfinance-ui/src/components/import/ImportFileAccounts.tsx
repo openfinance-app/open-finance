@@ -1,10 +1,11 @@
+import type { Account } from '@/types/account';
 import { useTranslation } from 'react-i18next';
-import { SimpleSelect } from '@/components/ui/SimpleSelect';
+import { AccountPicker } from '@/components/ui/AccountPicker';
 import type { ImportSourceFile } from '@/types/import';
 
 interface ImportFileAccountsProps {
   files: ImportSourceFile[];
-  accounts: { id: number; name: string; isActive?: boolean }[];
+  accounts: Account[];
   overrides: Record<string, number | null>;
   onChange?: (uploadId: string, accountId: number | null) => void;
   disabled?: boolean;
@@ -42,23 +43,15 @@ export function ImportFileAccounts({
                 >
                   {t('wizard.files.accountFor', { name: file.fileName })}
                 </label>
-                <SimpleSelect
+                <AccountPicker
                   id={`account-${file.uploadId}`}
-                  value={accountId?.toString() ?? ''}
+                  accounts={accounts.filter(account => account.isActive !== false)}
+                  value={String(accountId ?? '')}
                   disabled={disabled}
-                  onChange={event =>
-                    onChange(file.uploadId, event.target.value ? Number(event.target.value) : null)
-                  }
-                >
-                  <option value="">{fallback}</option>
-                  {accounts
-                    .filter(account => account.isActive !== false)
-                    .map(account => (
-                      <option key={account.id} value={account.id}>
-                        {account.name}
-                      </option>
-                    ))}
-                </SimpleSelect>
+                  onValueChange={value => onChange(file.uploadId, value ? Number(value) : null)}
+                  noneLabel={fallback}
+                  showType
+                />
               </div>
             ) : (
               <p className="break-words text-sm text-text-secondary">

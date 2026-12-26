@@ -462,10 +462,8 @@ describe('CategorySelect', () => {
       fireEvent.change(searchInput, { target: { value: '5411' } });
 
       await waitFor(() => {
-        // At least one of the 5411 MCC categories should appear
-        const shoppingOrGroceries =
-          screen.queryByText('Shopping') || screen.queryByText('Groceries');
-        expect(shoppingOrGroceries).not.toBeNull();
+        expect(screen.getByRole('option', { name: /Groceries Shopping/ })).toBeVisible();
+        expect(screen.getByRole('option', { name: /^Shopping MCC/ })).toBeVisible();
       });
     });
   });
@@ -525,34 +523,24 @@ describe('CategorySelect — allowCreateInline', () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
 
-  it('renders sr-only create-inline-trigger when allowCreateInline is true', () => {
+  it('only offers creation after the user enters a new name', () => {
+    mockAuthentication();
     mockUseCategoryTree.mockReturnValue(loadedResult());
-
-    const { onValueChange } = renderSelect({ allowCreateInline: true });
-    const trigger = document.querySelector('[data-testid="create-inline-trigger"]');
-    expect(trigger).not.toBeNull();
-    void onValueChange; // used in next test
-  });
-
-  it('calls onValueChange with new category id on successful creation', async () => {
-    mockUseCategoryTree.mockReturnValue(loadedResult());
-
     const onValueChange = vi.fn();
     render(
-      <CategorySelect onValueChange={onValueChange} allowCreateInline inferredType="EXPENSE" />
+      <CategorySelect
+        onValueChange={onValueChange}
+        allowCreateInline
+        searchPlaceholder="Find a category"
+      />
     );
-
-    const trigger = document.querySelector<HTMLButtonElement>(
-      '[data-testid="create-inline-trigger"]'
-    );
-    expect(trigger).not.toBeNull();
-    fireEvent.click(trigger!);
-
-    // searchQuery is '' by default, so the handler returns early — no call expected
-    // (This tests that the guard works: empty searchQuery prevents creation)
-    await waitFor(() => {
-      expect(onValueChange).not.toHaveBeenCalled();
-    });
+    fireEvent.click(screen.getByRole('combobox'));
+    const search = screen.getByRole('combobox', { name: 'Find a category' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.queryByRole('option', { name: /Create/ })).not.toBeInTheDocument();
+    expect(onValueChange).not.toHaveBeenCalled();
+    fireEvent.change(search, { target: { value: 'Something new' } });
+    expect(screen.getByRole('option', { name: /Create.*Something new/ })).toBeVisible();
   });
 });
 
@@ -577,7 +565,7 @@ describe('Category selection and concurrent inline creation', () => {
     });
     expect(screen.getByRole('option', { name: /Groceries/ })).toBeVisible();
     expect(screen.queryByRole('option', { name: /Salary|Create/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('option', { name: /Vélo/ }));
+    fireEvent.click(screen.getByRole('option', { name: /^Vélo MCC/ }));
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith(1);
   });
 
@@ -586,7 +574,7 @@ describe('Category selection and concurrent inline creation', () => {
     const onValueChange = vi.fn();
     render(<CategoryCombobox value="" onValueChange={onValueChange} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'VELO' } });
-    fireEvent.mouseDown(screen.getByRole('option', { name: 'Vélo' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Vélo' }));
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith('Vélo', 2);
   });
 
@@ -645,7 +633,7 @@ describe('Category selection and concurrent inline creation', () => {
         await waitFor(() => expect(onValueChange).toHaveBeenCalledExactlyOnceWith(42));
         expect(screen.queryByRole('combobox', { name: 'Find category' })).not.toBeInTheDocument();
       } else {
-        await waitFor(() => expect(logged).toHaveBeenCalled());
+        expect(await screen.findByRole('alert')).toBeVisible();
         expect(onValueChange).not.toHaveBeenCalled();
         expect(screen.getByRole('combobox', { name: 'Find category' })).toHaveValue(
           '  New category  '

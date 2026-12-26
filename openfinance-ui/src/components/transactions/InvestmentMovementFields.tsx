@@ -1,3 +1,4 @@
+import { AssetPicker } from '@/components/ui/AssetPicker';
 import { useTranslation } from 'react-i18next';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Button } from '@/components/ui/Button';
@@ -57,39 +58,25 @@ export function InvestmentMovementFields({
         <label htmlFor="investmentAsset" className="block text-sm font-medium text-text-secondary">
           {t('investment.holding')}
         </label>
-        <select
+        <AssetPicker
           id="investmentAsset"
-          className={selectClass}
-          value={value?.assetId ?? ''}
+          assets={eligible}
+          value={String(value?.assetId ?? '')}
           disabled={disabled}
           aria-invalid={!value && !!error}
           aria-describedby={!value && error ? 'investment-error' : undefined}
-          onChange={event =>
+          noneLabel={t('linkedOperation.selectHolding')}
+          existingLabel={
+            missingSelection
+              ? (selected?.name ?? originalAssetName ?? t('investment.linkedHolding'))
+              : undefined
+          }
+          onValueChange={id =>
             onChange(
-              event.target.value
-                ? {
-                    assetId: Number(event.target.value),
-                    operation,
-                    pricing: 'QUANTITY',
-                    quantity: '',
-                  }
-                : null
+              id ? { assetId: Number(id), operation, pricing: 'QUANTITY', quantity: '' } : null
             )
           }
-        >
-          <option value="">{t('linkedOperation.selectHolding')}</option>
-          {missingSelection && (
-            <option value={value.assetId}>
-              {selected?.name ?? originalAssetName ?? t('investment.linkedHolding')}
-            </option>
-          )}
-          {eligible.map(asset => (
-            <option key={asset.id} value={asset.id}>
-              {asset.name}
-              {asset.symbol ? ` (${asset.symbol})` : ''}
-            </option>
-          ))}
-        </select>
+        />
         {!eligible.length && !value && (
           <p className="text-sm text-text-secondary">{t('investment.noHoldings')}</p>
         )}

@@ -11,7 +11,6 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { ParameterSection } from '@/components/real-estate-tools/ParameterSection';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Label } from '@/components/ui/Label';
-import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { Separator } from '@/components/ui/Separator';
 import { useTranslation } from 'react-i18next';
 import type { OwnerExpensesInputs, ValidationError } from '@/types/realEstateTools';
@@ -194,18 +193,12 @@ export const ExpensesSection: React.FC<ExpensesSectionProps> = ({
             </Label>
             <NumberInput
               id="marginalTaxRate"
+              error={getFieldError('marginalTaxRate')}
               value={String(inputs.marginalTaxRate)}
               onChange={value => onUpdate('marginalTaxRate', parseFloat(value) || 0)}
               min={0}
               max={60}
             />
-            {getFieldError('marginalTaxRate') && (
-              <Alert variant="error" className="py-2">
-                <AlertDescription className="text-xs">
-                  {getFieldError('marginalTaxRate')}
-                </AlertDescription>
-              </Alert>
-            )}
           </div>
 
           {/* Expenses Summary */}

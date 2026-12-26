@@ -51,7 +51,7 @@ public class BudgetResponse {
     private String categoryName;
 
     /**
-     * Budget amount (decrypted).
+     * Budget amount (decrypted). A list item can have a null amount if it cannot be read.
      *
      * <p>The total amount allocated for this category during the period. Requirement REQ-2.9.1.1:
      * Display budget amount

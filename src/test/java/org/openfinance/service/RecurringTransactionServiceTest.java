@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openfinance.dto.RecurringTransactionCounts;
 import org.openfinance.dto.RecurringTransactionRequest;
 import org.openfinance.dto.RecurringTransactionResponse;
 import org.openfinance.entity.*;
@@ -79,6 +80,42 @@ class RecurringTransactionServiceTest {
     private Category testIncomeCategory;
     private RecurringTransaction testRecurringTransaction;
     private RecurringTransactionRequest testRequest;
+
+    @Test
+    @DisplayName(
+            "Status totals respect filters, exclude ended schedules from due and avoid label lookups")
+    void countsAcrossSchedules() {
+        testRecurringTransaction.setNextOccurrence(LocalDate.of(2000, 1, 1));
+        testRecurringTransaction.setEndDate(null);
+        testRecurringTransaction.setIsActive(true);
+        RecurringTransaction paused =
+                RecurringTransaction.builder().isActive(false).payee("Rent").build();
+        RecurringTransaction ended =
+                RecurringTransaction.builder()
+                        .isActive(true)
+                        .notes("Rent")
+                        .endDate(LocalDate.of(2001, 1, 1))
+                        .nextOccurrence(LocalDate.of(2000, 1, 1))
+                        .build();
+        RecurringTransaction other =
+                RecurringTransaction.builder().isActive(false).description("Bills").build();
+        when(recurringTransactionRepository.findByUserIdWithFilters(
+                        1L, TransactionType.EXPENSE, null, null, 100L))
+                .thenReturn(List.of(testRecurringTransaction, paused, ended, other));
+        assertThat(
+                        recurringTransactionService.getCounts(
+                                1L, TransactionType.EXPENSE, null, null, 100L, "rent", false))
+                .isEqualTo(new RecurringTransactionCounts(1, 1, 1, 1));
+        assertThat(
+                        recurringTransactionService.getCounts(
+                                1L, TransactionType.EXPENSE, null, null, 100L, "^Bills$", true))
+                .isEqualTo(new RecurringTransactionCounts(0, 1, 0, 0));
+        assertThat(
+                        recurringTransactionService.getCounts(
+                                1L, TransactionType.EXPENSE, null, null, 100L, "no matches", false))
+                .isEqualTo(new RecurringTransactionCounts(0, 0, 0, 0));
+        verifyNoInteractions(accountRepository, categoryRepository);
+    }
 
     @BeforeEach
     void setUp() {

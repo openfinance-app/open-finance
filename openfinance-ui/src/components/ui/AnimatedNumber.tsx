@@ -8,14 +8,14 @@
  * Accessibility: honours prefers-reduced-motion (jumps straight to the
  * target value) and keeps the full final value in the accessible text.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface AnimatedNumberProps {
   /** Target numeric value */
   value: number;
   /** Formats the animated value for display each frame */
-  format: (value: number) => string;
+  format: (value: number) => ReactNode;
   /** Animation duration in ms (default 900) */
   duration?: number;
   className?: string;

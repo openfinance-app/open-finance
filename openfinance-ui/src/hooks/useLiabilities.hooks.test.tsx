@@ -14,6 +14,7 @@ import {
 import apiClient from '@/services/apiClient';
 
 vi.mock('@/services/apiClient');
+vi.mock('@/context/AuthContext', () => ({ useAuthContext: () => ({ baseCurrency: 'EUR' }) }));
 const mockedApiClient = apiClient as any;
 
 const mockSessionStorage = {
@@ -165,7 +166,17 @@ describe('useLiabilities hooks', () => {
     it('fetches liability totals', async () => {
       mockSessionStorage.getItem.mockReturnValue('test-key');
       mockedApiClient.get.mockResolvedValue({
-        data: { totalBalance: 50000, totalMinPayment: 1000 },
+        data: {
+          count: 1,
+          currency: 'EUR',
+          totalBalance: 50000,
+          totalPrincipal: 60000,
+          totalMinimumPayment: 1000,
+          missingPayments: 0,
+          interestBearingCount: 1,
+          weightedAverageRate: 3,
+          excludedCurrencies: [],
+        },
       });
 
       const { result } = renderHook(() => useLiabilityTotals(), { wrapper });

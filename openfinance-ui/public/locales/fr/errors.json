@@ -5,6 +5,7 @@
     "retry": "Réessayer"
   },
   "search": {
+    "partial": "Certains résultats peuvent manquer pour {{types}}.",
     "failed": "Recherche échouée",
     "error": "Vérifiez votre connexion et relancez la recherche.",
     "noResults": "Aucun résultat trouvé",

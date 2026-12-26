@@ -15,6 +15,7 @@ import org.openfinance.dto.BudgetSuggestionRequest;
 import org.openfinance.dto.BudgetSummaryResponse;
 import org.openfinance.entity.BudgetPeriod;
 import org.openfinance.entity.User;
+import org.openfinance.exception.BudgetDataException;
 import org.openfinance.service.BudgetService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -133,11 +134,7 @@ public class BudgetController {
         User user = (User) authentication.getPrincipal();
         BudgetResponse response = budgetService.createBudget(request, user.getId());
 
-        log.info(
-                "Budget created successfully: id={}, category={}, period={}",
-                response.getId(),
-                response.getCategoryName(),
-                response.getPeriod());
+        log.info("Created budget {}", response.getId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -388,10 +385,9 @@ public class BudgetController {
         BudgetProgressResponse progress =
                 budgetService.calculateBudgetProgress(budgetId, user.getId());
 
-        log.info(
-                "Budget progress retrieved: id={}, status={}, percentageSpent={}%",
-                budgetId, progress.getStatus(), progress.getPercentageSpent());
-
+        if (progress == null) {
+            throw new BudgetDataException("Budget progress unavailable");
+        }
         return ResponseEntity.ok(progress);
     }
 
@@ -529,12 +525,9 @@ public class BudgetController {
                                 ? budgetService.getAllBudgetsSummary(user.getId(), true)
                                 : budgetService.getAllBudgetsSummary(user.getId()));
 
-        log.info(
-                "Budget summary retrieved: period={}, totalBudgets={}, totalSpent={}",
-                period,
-                summary.getTotalBudgets(),
-                summary.getTotalSpent());
-
+        if (summary == null) {
+            throw new BudgetDataException("Budget summary unavailable");
+        }
         return ResponseEntity.ok(summary);
     }
 

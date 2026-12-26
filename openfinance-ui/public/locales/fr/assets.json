@@ -1,4 +1,10 @@
 {
+  "noAllocation": "Aucune donnée de répartition disponible",
+  "allocationValue": "Valeur : {{value}}",
+  "allocationShare": "Part : {{value}}",
+  "allocationAssets": "Actifs : {{value}}",
+  "pricesIncomplete": "{{updated}} cours sur {{count}} ont été actualisés. Les autres actifs conservent leur dernier cours. Réessayez.",
+  "pricesFailed": "Impossible d’actualiser les cours. Réessayez.",
   "title": "Actifs",
   "description": "Suivez vos placements, vos possessions et vos biens immobiliers",
   "addAsset": "Ajouter un actif",

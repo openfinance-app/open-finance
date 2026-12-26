@@ -95,7 +95,7 @@ export default function CurrencyBreakdown({
             {t('currencyBreakdown.title')}
           </h3>
         </div>
-        <p className="text-sm text-red-500">{t('currencyBreakdown.loadError')}</p>
+        <p className="text-sm text-error">{t('currencyBreakdown.loadError')}</p>
       </div>
     );
   }

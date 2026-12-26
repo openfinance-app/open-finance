@@ -11,6 +11,7 @@ let mockIsLoading = false;
 let mockError: Error | null = null;
 
 vi.mock('@/hooks/useRecurringTransactions', () => ({
+  useRecurringTransactionCounts: () => ({ data: { active: 1, paused: 0, ended: 0, due: 1 } }),
   useRecurringTransactionsPaged: () => ({
     data: mockData,
     isLoading: mockIsLoading,

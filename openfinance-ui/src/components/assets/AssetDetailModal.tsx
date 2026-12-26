@@ -1,3 +1,4 @@
+import { MonetaryChart } from '@/components/ui/MonetaryChart';
 import { assetChartTooltipStyle } from '@/components/assets/asset-chart';
 import { FilterChoice } from '@/components/ui/FilterChoice';
 import { DetailTabs } from '@/components/ui/DetailTabs';
@@ -24,7 +25,7 @@ import { AssetFinancingSection } from '@/components/assets/AssetFinancingSection
  *
  * Modal displaying detailed asset information with historical price chart
  */
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TrendingUp, TrendingDown, Calendar, DollarSign, Hash } from 'lucide-react';
 import {
@@ -43,7 +44,12 @@ import { canRefreshAssetPrice } from '@/utils/asset-symbol';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useSecondaryConversion } from '@/hooks/useSecondaryConversion';
 import { LastUpdatedIndicator } from './LastUpdatedIndicator';
-import { DetailPanel, DetailFooter, DetailAction } from '@/components/ui/DetailPanel';
+import {
+  DetailPanel,
+  detailTitleClass,
+  DetailFooter,
+  DetailAction,
+} from '@/components/ui/DetailPanel';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
 import { LoadingSkeleton } from '@/components/LoadingComponents';
 import { AttachmentList, AttachmentUpload } from '@/components/attachments';
@@ -91,7 +97,6 @@ export function AssetDetailModal({
   >(`asset:${asset.id}:tab`, 'overview');
   const archive = useArchiveAction('assets', onClosed);
   const [removal, setRemoval] = useState<'delete' | 'undo' | null>(null);
-  const confirming = archive.open || removal != null;
 
   // Calculate date range based on selection
   const getDateRange = () => {
@@ -144,15 +149,6 @@ export function AssetDetailModal({
     isError: isHistoryError,
   } = useHistoricalPrices(historySymbol || null, startDate, endDate, chartCurrency);
 
-  // Close modal on Escape key
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !confirming) onClose();
-    };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [onClose, confirming]);
-
   const handleEdit = () => {
     onEdit?.(asset);
     onClose();
@@ -179,10 +175,7 @@ export function AssetDetailModal({
         onClose={onClose}
         header={
           <div className="min-w-0">
-            <h2
-              className="truncate font-display text-lg uppercase tracking-[0.06em] text-foreground"
-              title={asset.name}
-            >
+            <h2 className={detailTitleClass} title={asset.name}>
               {asset.name}
             </h2>
             {asset.acquisitionType && asset.acquisitionType !== 'PURCHASE' && (
@@ -347,9 +340,9 @@ export function AssetDetailModal({
                   <div className="bg-background border border-border rounded-lg p-4">
                     <div className="flex items-center gap-2 mb-2">
                       {(asset.unrealizedGain ?? 0) >= 0 ? (
-                        <TrendingUp className="h-4 w-4 text-green-600" />
+                        <TrendingUp className="h-4 w-4 text-success" />
                       ) : (
-                        <TrendingDown className="h-4 w-4 text-red-600" />
+                        <TrendingDown className="h-4 w-4 text-error" />
                       )}
                       <span className="text-sm text-muted-foreground">
                         {t('detail.metrics.gainLoss')}
@@ -366,86 +359,88 @@ export function AssetDetailModal({
                 )}
               </div>
 
-              {/* Historical Price Chart */}
-              {symbol && (
-                <div className="min-w-0 overflow-x-clip rounded-lg border border-border bg-background p-4 sm:p-6">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-                      {t('detail.sections.priceHistory')}
-                      <HelpTooltip text={t('detail.historyHint', { currency: chartCurrency })} />
-                    </h3>
-                    <div className="grid w-full grid-cols-4 gap-1 sm:w-auto sm:gap-2">
-                      {(['1M', '3M', '6M', '1Y'] as const).map(range => (
-                        <FilterChoice
-                          key={range}
-                          className="max-sm:px-1"
-                          selected={timeRange === range}
-                          onClick={() => setTimeRange(range)}
-                        >
-                          {range}
-                        </FilterChoice>
-                      ))}
+              <MonetaryChart>
+                {/* Historical Price Chart */}
+                {symbol && (
+                  <div className="min-w-0 overflow-x-clip rounded-lg border border-border bg-background p-4 sm:p-6">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                        {t('detail.sections.priceHistory')}
+                        <HelpTooltip text={t('detail.historyHint', { currency: chartCurrency })} />
+                      </h3>
+                      <div className="grid w-full grid-cols-4 gap-1 sm:w-auto sm:gap-2">
+                        {(['1M', '3M', '6M', '1Y'] as const).map(range => (
+                          <FilterChoice
+                            key={range}
+                            className="max-sm:px-1"
+                            selected={timeRange === range}
+                            onClick={() => setTimeRange(range)}
+                          >
+                            {range}
+                          </FilterChoice>
+                        ))}
+                      </div>
                     </div>
-                  </div>
 
-                  {isLoadingHistory && (
-                    <LoadingSkeleton className="h-[clamp(10rem,30dvh,18.75rem)]" />
-                  )}
+                    {isLoadingHistory && (
+                      <LoadingSkeleton className="h-[clamp(10rem,30dvh,18.75rem)]" />
+                    )}
 
-                  {!isLoadingHistory && historyUnavailable && (
-                    <p role="alert" className="text-sm text-error py-8">
-                      {t('detail.historyError', { currency: chartCurrency })}
-                    </p>
-                  )}
-
-                  {!isLoadingHistory && hasHistoricalData && (
-                    <div className="h-[clamp(10rem,30dvh,18.75rem)]">
-                      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                        <LineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                          <XAxis
-                            dataKey="date"
-                            stroke="var(--color-text-secondary)"
-                            tick={{ fontSize: 12 }}
-                          />
-                          <YAxis
-                            stroke="var(--color-text-secondary)"
-                            tick={{ fontSize: 12 }}
-                            tickFormatter={value =>
-                              formatCurrency(value, chartCurrency, { compact: true })
-                            }
-                          />
-                          <Tooltip
-                            contentStyle={assetChartTooltipStyle}
-                            formatter={(value: number | undefined) => [
-                              value != null ? formatCurrency(value, chartCurrency) : 'N/A',
-                              t('detail.closingPrice'),
-                            ]}
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey="price"
-                            stroke="var(--color-primary)"
-                            strokeWidth={2}
-                            dot={false}
-                            activeDot={{ r: 6 }}
-                          />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
-
-                  {!isLoadingHistory && !historyUnavailable && !hasHistoricalData && (
-                    <div className="flex h-[clamp(10rem,30dvh,18.75rem)] items-center justify-center text-muted-foreground">
-                      <p className="text-sm">
-                        {asset.symbol
-                          ? t('detail.noHistoricalData')
-                          : t('detail.addSymbolForHistory')}
+                    {!isLoadingHistory && historyUnavailable && (
+                      <p role="alert" className="text-sm text-error py-8">
+                        {t('detail.historyError', { currency: chartCurrency })}
                       </p>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+
+                    {!isLoadingHistory && hasHistoricalData && (
+                      <div className="h-[clamp(10rem,30dvh,18.75rem)]">
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                          <LineChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                            <XAxis
+                              dataKey="date"
+                              stroke="var(--color-text-secondary)"
+                              tick={{ fontSize: 12 }}
+                            />
+                            <YAxis
+                              stroke="var(--color-text-secondary)"
+                              tick={{ fontSize: 12 }}
+                              tickFormatter={value =>
+                                formatCurrency(value, chartCurrency, { compact: true })
+                              }
+                            />
+                            <Tooltip
+                              contentStyle={assetChartTooltipStyle}
+                              formatter={(value: number | undefined) => [
+                                value != null ? formatCurrency(value, chartCurrency) : 'N/A',
+                                t('detail.closingPrice'),
+                              ]}
+                            />
+                            <Line
+                              type="monotone"
+                              dataKey="price"
+                              stroke="var(--color-primary)"
+                              strokeWidth={2}
+                              dot={false}
+                              activeDot={{ r: 6 }}
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+
+                    {!isLoadingHistory && !historyUnavailable && !hasHistoricalData && (
+                      <div className="flex h-[clamp(10rem,30dvh,18.75rem)] items-center justify-center text-muted-foreground">
+                        <p className="text-sm">
+                          {asset.symbol
+                            ? t('detail.noHistoricalData')
+                            : t('detail.addSymbolForHistory')}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </MonetaryChart>
 
               {/* Asset Details */}
               <div className="bg-background border border-border rounded-lg p-6">

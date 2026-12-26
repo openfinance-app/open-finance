@@ -245,10 +245,10 @@ export default function FinancialMap({ baseCurrency = DEFAULT_CURRENCY }: Financ
     return (
       <div className="bg-surface rounded-lg p-6 border border-red-500/50 h-full">
         <div className="flex items-center gap-2 mb-4">
-          <Globe2 className="h-5 w-5 text-red-500" />
+          <Globe2 className="h-5 w-5 text-error" />
           <h3 className="plate-label ">{t('financialMap.title')}</h3>
         </div>
-        <p className="text-sm text-red-500">{t('financialMap.loadError')}</p>
+        <p className="text-sm text-error">{t('financialMap.loadError')}</p>
       </div>
     );
   }
@@ -462,7 +462,7 @@ export default function FinancialMap({ baseCurrency = DEFAULT_CURRENCY }: Financ
               {tooltip.code && <span className={countryFlagClass(tooltip.code)} />}
               <span className="font-semibold text-text-primary">{tooltip.name}</span>
               {tooltip.code && tooltip.code === userCountry && (
-                <span className="text-[10px] text-primary">{t('financialMap.you')}</span>
+                <span className="text-xs text-primary">{t('financialMap.you')}</span>
               )}
             </div>
             {tooltipDatum && (
