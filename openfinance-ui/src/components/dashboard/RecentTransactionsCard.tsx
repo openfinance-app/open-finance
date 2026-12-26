@@ -8,6 +8,7 @@ import type { Transaction } from '../../types/transaction';
 import type { Payee } from '../../types/payee';
 import { formatDate } from '../../utils/date';
 import { Badge } from '@/components/ui/Badge';
+import { AIEditBadge } from '@/components/transactions/AIEditBadge';
 import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { useActivePayees } from '@/hooks/usePayees';
@@ -193,7 +194,7 @@ export default function RecentTransactionsCard({
             <div
               key={transaction.id}
               onClick={() => navigate(`/transactions?recordId=${transaction.id}`)}
-              className="flex flex-wrap cursor-pointer items-center gap-x-3 gap-y-1 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
+              className="flex flex-wrap cursor-pointer items-center gap-x-2.5 gap-y-1 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
             >
               {/* Payee avatar / type icon */}
               <button
@@ -207,17 +208,17 @@ export default function RecentTransactionsCard({
               {/* Description + payee · category sub-line */}
               <div className="flex-[1_1_6rem] min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <div className="text-sm text-text-primary truncate">
-                    <LinkedText
-                      text={
-                        transaction.description || transaction.payee || t('common:noDescription')
-                      }
-                    />
+                  <div className="flex min-w-0 items-center">
+                    <span className="truncate text-sm text-text-primary">
+                      <LinkedText
+                        text={
+                          transaction.description || transaction.payee || t('common:noDescription')
+                        }
+                      />
+                    </span>
+                    {transaction.aiReviewPending && <AIEditBadge />}
                   </div>
                   {transaction.bankReviewPending && <BankSyncBadge />}
-                  {transaction.aiReviewPending && (
-                    <Badge variant="info">{t('transactions:aiReview.badge')}</Badge>
-                  )}
                   {isFutureDate(transaction.date, today) && (
                     <Badge
                       variant="warning"
@@ -263,10 +264,8 @@ export default function RecentTransactionsCard({
               </div>
 
               {/* Date */}
-              <div className="hidden sm:block shrink-0 w-16 text-right">
-                <div className="text-xs text-text-muted">
-                  {formatDate(transaction.date, settings?.dateFormat)}
-                </div>
+              <div className="hidden shrink-0 text-right text-xs whitespace-nowrap text-text-muted sm:block">
+                {formatDate(transaction.date, settings?.dateFormat)}
               </div>
 
               {/* Amount */}

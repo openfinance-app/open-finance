@@ -39,7 +39,7 @@ async function purchaseFixture(page: Page, language: 'en' | 'fr') {
     country: 'FR',
     baseCurrency: 'EUR',
     language,
-    dateFormat: 'YYYY-MM-DD',
+    dateFormat: french ? 'DD/MM/YYYY' : 'YYYY-MM-DD',
     numberFormat: french ? '1 234,56' : '1,234.56',
     amountDisplayMode: 'base',
   });
@@ -150,7 +150,7 @@ for (const language of ['en', 'fr'] as const) {
       'Uses the local browser model fixture'
     );
     test.setTimeout(150_000);
-    const { french, errors, button, suggest, verifyPosting } = await purchaseFixture(
+    const { french, errors, button, purchase, suggest, verifyPosting } = await purchaseFixture(
       page,
       language
     );
@@ -162,9 +162,28 @@ for (const language of ['en', 'fr'] as const) {
     await verifyPosting('Initial reference', 990, false);
     await suggest('Ticket B-574', '17.22');
     await verifyPosting('Initial reference', 990, true);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/dashboard');
+    const hint = button(marker);
+    await expect(hint.locator('svg')).toBeVisible();
+    await expect(hint).toHaveText('');
+    const card = page.locator('.react-grid-item').filter({ has: hint });
+    const date = french ? purchase.date.split('-').reverse().join('/') : purchase.date;
+    const dateText = card.getByText(date, { exact: true });
+    await expect(dateText).toBeVisible();
+    expect(
+      await dateText.evaluate(label => {
+        const lineHeight = parseFloat(getComputedStyle(label).lineHeight);
+        return Math.round(label.getBoundingClientRect().height / lineHeight);
+      })
+    ).toBe(1);
+    await hint.hover();
+    await expect(page.getByRole('tooltip', { name: marker })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip', { name: marker })).toBeHidden();
+
     await page.goto('/transactions');
-    await expect(page.getByText(marker, { exact: true })).toBeVisible();
+    await expect(hint.locator('svg')).toBeVisible();
     await button(french ? 'Examiner les modifications' : 'Review edits').click();
     await expect(page.getByText('Ticket B-574', { exact: true })).toBeVisible();
     await expect(page.getByText('Initial reference', { exact: true })).toBeVisible();
@@ -220,7 +239,7 @@ test('a later manual change wins over an edit open in transaction details', asyn
   await suggest('Suggested reference', '20');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/transactions');
-  await page.getByText('AI edit pending', { exact: true }).click();
+  await page.getByRole('button', { name: 'Harbour kiosk', exact: true }).click();
   const review = page.getByRole('region', { name: 'Suggested transaction edit' });
   const approve = review.getByRole('button', { name: 'Approve edit' });
   await expect(approve).toBeEnabled();

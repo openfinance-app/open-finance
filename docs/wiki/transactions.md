@@ -80,7 +80,9 @@ When importing Skrooge JSON, expand a split in the preview to see which account 
 
 ## Review AI edits
 
-The [built-in AI assistant](ai-assistant.md#suggest-a-transaction-edit) asks for permission in chat before submitting suggestions. Select **Review edits** or use the **Pending AI edits** filter to see submitted suggestions. You can also open a transaction marked **AI edit pending** to compare the original and proposed values.
+The [built-in AI assistant](ai-assistant.md#suggest-a-transaction-edit) asks for permission in chat before submitting suggestions. A sparkle icon marks each affected transaction on the Dashboard and in Transactions. Hover over the icon, focus it with the keyboard or tap it to see **AI edit pending**.
+
+Open the transaction to compare the original and proposed values. To see all suggestions, select **Review edits** or use the **Pending AI edits** filter.
 
 **Approve edit** applies the changes and updates any affected balances. **Discard suggestion** removes the suggestion and keeps the original transaction. If the transaction or category changed while you were reviewing it, request a fresh suggestion. Bank sync confirmation is separate. Automatically posted bank transactions already affect balances while they await confirmation.
 

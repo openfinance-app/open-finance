@@ -35,6 +35,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { AIEditBadge } from '@/components/transactions/AIEditBadge';
 import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { AIEditReview } from '@/components/transactions/AIEditReview';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
@@ -388,14 +389,16 @@ function TransactionItem({
       <div className="flex-1 min-w-0">
         {/* Primary line: description */}
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="font-medium text-text-primary truncate">
-            <LinkedRecordTitle
-              text={transaction.description || transaction.payee || t('noDescription')}
-              onActivate={onViewDetail ? () => onViewDetail(transaction) : undefined}
-            />
-          </p>
+          <div className="flex min-w-0 items-center">
+            <p className="font-medium text-text-primary truncate">
+              <LinkedRecordTitle
+                text={transaction.description || transaction.payee || t('noDescription')}
+                onActivate={onViewDetail ? () => onViewDetail(transaction) : undefined}
+              />
+            </p>
+            {pendingEdit && !showEdits && <AIEditBadge />}
+          </div>
           {transaction.bankReviewPending && <BankSyncBadge />}
-          {pendingEdit && !showEdits && <Badge variant="info">{tl('aiReview.badge')}</Badge>}
           {isFutureDate(transaction.date, today) && (
             <Badge
               variant="warning"

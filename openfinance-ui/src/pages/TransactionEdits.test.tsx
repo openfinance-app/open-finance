@@ -114,7 +114,13 @@ describe('AI transaction edits', () => {
       netAmount: 0,
     });
     renderWithProviders(<TransactionsPage />, { queryClient });
-    expect(await screen.findByText('AI edit pending')).toBeVisible();
+    const hint = await screen.findByRole('button', { name: 'AI edit pending' });
+    expect(hint).toHaveTextContent(/^$/);
+    await userEvent.hover(hint);
+    expect(await screen.findByRole('tooltip', { name: 'AI edit pending' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Receipt A-947')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Review edits' }));
     const review = within(
