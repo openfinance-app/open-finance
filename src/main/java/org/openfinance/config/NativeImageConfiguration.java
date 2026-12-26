@@ -12,6 +12,8 @@ import java.util.UUID;
 import org.hibernate.community.dialect.SQLiteDialect;
 import org.hibernate.dialect.PostgreSQLDialect;
 import org.openfinance.service.CountryBorrowingRates;
+import org.openfinance.service.ai.ChatInput;
+import org.openfinance.service.ai.FinancialFact;
 import org.openfinance.service.history.HistoryChangeSet;
 import org.openfinance.validation.ValidAccountType;
 import org.openfinance.validation.ValidCurrency;
@@ -31,7 +33,12 @@ import org.springframework.core.NativeDetector;
 
 @Configuration(proxyBeanMethods = false)
 @ImportRuntimeHints({NativeImageConfiguration.Hints.class, AttachmentNativeHints.class})
-@RegisterReflectionForBinding({CountryBorrowingRates.Rates.class, HistoryChangeSet.class})
+@RegisterReflectionForBinding({
+    CountryBorrowingRates.Rates.class,
+    HistoryChangeSet.class,
+    ChatInput.Turn.class,
+    FinancialFact.class
+})
 class NativeImageConfiguration {
 
     @Bean

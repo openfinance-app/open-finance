@@ -3,6 +3,7 @@ package org.openfinance.config;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import org.openfinance.dto.AttachmentSummary;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -15,6 +16,10 @@ import org.springframework.core.type.classreading.SimpleMetadataReaderFactory;
 final class AttachmentNativeHints implements RuntimeHintsRegistrar {
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+        // Hibernate resolves the JPQL constructor in AttachmentRepository.summaries at startup.
+        hints.reflection()
+                .registerType(AttachmentSummary.class, MemberCategory.INVOKE_DECLARED_CONSTRUCTORS);
+
         // The companion jni-config.json covers Java 2D and ImageIO callbacks for scanned PDFs.
         hints.resources().registerPattern("org/apache/pdfbox/resources/*");
         hints.resources().registerPattern("org/apache/fontbox/cmap/*");

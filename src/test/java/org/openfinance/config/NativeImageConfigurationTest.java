@@ -8,15 +8,20 @@ import static org.springframework.aot.hint.predicate.RuntimeHintsPredicates.reso
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.net.URL;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.openfinance.dto.AttachmentSummary;
+import org.openfinance.service.ai.ChatInput;
+import org.openfinance.service.ai.FinancialFact;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.STCellType;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.impl.CTTblImpl;
 import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.annotation.ReflectiveRuntimeHintsRegistrar;
 
 class NativeImageConfigurationTest {
 
@@ -34,6 +39,32 @@ class NativeImageConfigurationTest {
         assertThat(hints)
                 .as("Native resource %s", catalogue)
                 .matches(resource().forResource(catalogue));
+    }
+
+    @Test
+    @DisplayName("Hibernate can find the attachment summary constructor during native startup")
+    void registersAttachmentQueryProjection() throws NoSuchMethodException {
+        RuntimeHints hints = new RuntimeHints();
+        new AttachmentNativeHints()
+                .registerHints(hints, NativeImageConfiguration.class.getClassLoader());
+
+        Constructor<AttachmentSummary> projection =
+                AttachmentSummary.class.getDeclaredConstructor(
+                        Long.class, String.class, String.class, Long.class, String.class);
+        assertThat(hints).matches(reflection().onConstructor(projection));
+    }
+
+    @Test
+    @DisplayName("Native AI providers can serialize chat turns and financial facts")
+    void registersAssistantMessages() {
+        RuntimeHints hints = new RuntimeHints();
+        new ReflectiveRuntimeHintsRegistrar()
+                .registerRuntimeHints(hints, NativeImageConfiguration.class);
+
+        assertThat(hints)
+                .matches(reflection().onMethod(ChatInput.Turn.class, "role"))
+                .matches(reflection().onMethod(ChatInput.Turn.class, "content"))
+                .matches(reflection().onMethod(FinancialFact.class, "amount"));
     }
 
     @Test
