@@ -142,11 +142,11 @@
     "interestInsurance": "Interest / Insurance",
     "monthlyPayment": "Monthly Payment",
     "paidOff": "Paid Off",
-    "monthsRemaining_one": "{{count}} month to contractual end",
-    "monthsRemaining_other": "{{count}} months to contractual end",
+    "monthsRemaining_one": "in {{count}} month",
+    "monthsRemaining_other": "in {{count}} months",
     "ends": "Contract ends {{date}}",
     "ended": "Ended {{date}}",
-    "monthsRemaining": "{{count}} months to contractual end"
+    "monthsRemaining": "in {{count}} months"
   },
   "filterOptions": {
     "searchLabel": "Search",

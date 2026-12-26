@@ -103,17 +103,37 @@ describe('Liability payment, funding and deletion boundaries', () => {
         fundedAmount: 500,
         currentBalance: 250,
         principalPaid: principalPaid || undefined,
-        fundingStatus: 'PARTIALLY_FUNDED',
+        fundingStatus: 'ACTIVE',
       });
       expect(screen.getByText(/50\.0%/)).toBeInTheDocument();
       expect(
-        screen.getByText(i18n.t('fundingStatus.PARTIALLY_FUNDED', { ns: 'liabilities' }))
+        screen.getByText(i18n.t('fundingStatus.ACTIVE', { ns: 'liabilities' }))
       ).toBeInTheDocument();
-      expect(
-        screen.getByText(new RegExp(i18n.t('funding.repaid', { ns: 'liabilities' })))
-      ).toHaveTextContent(`€${principalPaid.toFixed(2)}`);
+      expect(amount('funding.funded')).toHaveTextContent('€500.00');
+      expect(amount('funding.repaid')).toHaveTextContent(`€${principalPaid.toFixed(2)}`);
     }
   );
+
+  it('keeps credit card terms without showing loan funding or payoff progress', () => {
+    renderDebt({
+      type: 'CREDIT_CARD',
+      fundedAmount: 1000,
+      interestRate: 14.5,
+      endDate: '2021-08-31',
+    });
+
+    expect(amount('list.currentBalance')).toHaveTextContent('€500.00');
+    expect(amount('list.originalPrincipal')).toHaveTextContent('€1,000.00');
+    expect(amount('list.interestRate')).toHaveTextContent('14.50%');
+    expect(screen.getByText(/^Ended /)).toHaveAttribute('datetime', '2021-08-31');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(i18n.t('funding.funded', { ns: 'liabilities' }))
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(i18n.t('funding.repaid', { ns: 'liabilities' }))
+    ).not.toBeInTheDocument();
+  });
 
   it('preserves exact cents when displaying and converting principal and monthly payment', () => {
     renderDebt({

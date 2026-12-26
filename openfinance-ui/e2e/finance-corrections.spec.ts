@@ -83,10 +83,10 @@ async function liability(
   }
 }
 
-function loanCard(page: Page, name: string) {
+function loanCard(page: Page, name: string): Locator {
   return page
-    .getByRole('heading', { name: new RegExp(`^${name} `) })
-    .locator('xpath=ancestor::div[starts-with(@id,"liability-")]');
+    .locator('div[id^="liability-"]')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
 }
 
 async function createLiability(page: Page, name: string): Promise<void> {
@@ -110,9 +110,13 @@ test('unlinked mortgage edits persist and linked mortgage deletion restores corr
   await newUser(page);
   await liability(page, 'Editable loan', '1000', '500');
   await createLiability(page, 'Editable loan');
-  await loanCard(page, 'Editable loan')
-    .getByRole('button', { name: /^Actions for / })
-    .click();
+  const card = loanCard(page, 'Editable loan');
+  await expect(card.getByText('Outstanding', { exact: true })).toBeVisible();
+  await expect(card.getByRole('progressbar', { name: 'Paid Off' })).toHaveAttribute(
+    'aria-valuetext',
+    '50.0%'
+  );
+  await card.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('menuitem', { name: 'Edit liability', exact: true }).click();
   await page.getByText('Lender & notes (optional)', { exact: true }).click();
   await page.getByLabel('Notes (Optional)', { exact: true }).fill('Saved by clicking Update');
@@ -138,9 +142,7 @@ test('unlinked mortgage edits persist and linked mortgage deletion restores corr
   await home.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(home).toBeHidden();
   await visit(page, 'Liabilities');
-  await loanCard(page, 'Editable loan')
-    .getByRole('button', { name: /^Actions for / })
-    .click();
+  await card.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('menuitem', { name: 'Delete liability', exact: true }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -155,7 +157,7 @@ test('unlinked mortgage edits persist and linked mortgage deletion restores corr
   await deletion.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(deletion.getByRole('button', { name: 'Redo', exact: true })).toBeVisible();
   await visit(page, 'Liabilities');
-  await expect(loanCard(page, 'Editable loan')).toContainText('500.00');
+  await expect(card).toContainText('500.00');
   await evidence(page, info, 'linked-mortgage-undo');
 });
 
@@ -322,7 +324,11 @@ test('payoff removes future insurance and the monthly payment from the loan card
   await visit(page, 'Liabilities');
   await page.reload();
   const card = loanCard(page, 'Payoff loan');
-  await expect(card).toContainText('Paid');
+  await expect(card.getByText('Paid', { exact: true })).toBeVisible();
+  await expect(card.getByRole('progressbar', { name: 'Paid Off' })).toHaveAttribute(
+    'aria-valuetext',
+    '100.0%'
+  );
   await expect(card.getByText('Monthly Payment', { exact: true }).locator('..')).toContainText(
     '€0.00'
   );

@@ -142,11 +142,11 @@
     "interestInsurance": "Intérêts / Assurance",
     "monthlyPayment": "Mensualité",
     "paidOff": "Remboursé",
-    "monthsRemaining_one": "{{count}} mois avant l’échéance contractuelle",
-    "monthsRemaining_other": "{{count}} mois avant l’échéance contractuelle",
-    "ends": "Échéance contractuelle le {{date}}",
+    "monthsRemaining_one": "dans {{count}} mois",
+    "monthsRemaining_other": "dans {{count}} mois",
+    "ends": "Fin du contrat le {{date}}",
     "ended": "Terminé le {{date}}",
-    "monthsRemaining": "{{count}} mois avant l’échéance contractuelle"
+    "monthsRemaining": "dans {{count}} mois"
   },
   "filterOptions": {
     "searchLabel": "Rechercher",

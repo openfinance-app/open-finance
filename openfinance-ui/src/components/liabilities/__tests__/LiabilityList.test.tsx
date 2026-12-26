@@ -40,7 +40,11 @@ import { useVisibility } from '@/context/VisibilityContext';
 
 // Mock UI components
 vi.mock('@/components/ui/Badge', () => ({
-  Badge: ({ children, variant, size }: any) => (
+  Badge: ({
+    children,
+    variant,
+    size,
+  }: React.ComponentProps<typeof import('@/components/ui/Badge').Badge>) => (
     <span data-testid="badge" data-variant={variant} data-size={size}>
       {children}
     </span>
@@ -57,7 +61,7 @@ vi.mock('@/components/ConfirmationDialog', () => ({
     confirmText,
     variant,
     children,
-  }: any) =>
+  }: React.ComponentProps<typeof import('@/components/ConfirmationDialog').ConfirmationDialog>) =>
     open ? (
       <div data-testid="confirmation-dialog">
         <h2>{title}</h2>
@@ -284,6 +288,10 @@ describe('LiabilityList', () => {
       // Progress: (20000 / 300000) * 100 = 6.67%
       expect(screen.getByText('Paid Off')).toBeInTheDocument();
       expect(screen.getByText('6.7%')).toBeInTheDocument();
+      expect(screen.getByRole('progressbar', { name: 'Paid Off' })).toHaveAttribute(
+        'aria-valuetext',
+        '6.7%'
+      );
     });
 
     it('shows 0% progress when principal is 0', () => {
@@ -314,7 +322,7 @@ describe('LiabilityList', () => {
       );
 
       expect(screen.getByText('Home Mortgage')).toBeInTheDocument();
-      expect(screen.getByTestId('badge')).toHaveTextContent('Mortgage');
+      expect(screen.getByText('Mortgage')).toHaveAttribute('data-variant', 'info');
     });
 
     it('displays notes when present', () => {
@@ -433,8 +441,8 @@ describe('LiabilityList', () => {
         />
       );
 
-      expect(screen.getByText(/months to contractual end/)).toBeInTheDocument();
-      expect(screen.getByText(/Contract ends/)).toBeInTheDocument();
+      expect(screen.getByText(/in \d+ months/)).toBeInTheDocument();
+      expect(screen.getByText(/Contract ends/)).toHaveAttribute('datetime', mockLiability.endDate);
     });
   });
 
@@ -455,7 +463,10 @@ describe('LiabilityList', () => {
       );
 
       const logo = document.querySelector('img[src="data:image/png;base64,abc"]');
-      expect(logo).toBeInTheDocument();
+      expect(logo).toBeVisible();
+      fireEvent.error(logo!);
+      expect(logo).not.toBeVisible();
+      expect(screen.getByText('BNP Paribas')).toBeVisible();
     });
 
     it('does not render a logo when the institution has none', () => {
@@ -497,8 +508,16 @@ describe('LiabilityList', () => {
   });
 
   describe('Privacy Implementation - PrivateAmount Wrapping', () => {
+    function setVisibility(isAmountsVisible: boolean): void {
+      vi.mocked(useVisibility).mockReturnValue({
+        isAmountsVisible,
+        toggleAmountsVisibility: vi.fn(),
+        setAmountsVisible: vi.fn(),
+      });
+    }
+
     it('should wrap currency displays with PrivateAmount when amounts are visible', () => {
-      (useVisibility as any).mockReturnValue({ isAmountsVisible: true });
+      setVisibility(true);
 
       renderWithProviders(
         <LiabilityList
@@ -515,7 +534,7 @@ describe('LiabilityList', () => {
     });
 
     it('should apply blur effect to currency displays when amounts are hidden', () => {
-      (useVisibility as any).mockReturnValue({ isAmountsVisible: false });
+      setVisibility(false);
 
       renderWithProviders(
         <LiabilityList
@@ -532,7 +551,7 @@ describe('LiabilityList', () => {
     });
 
     it('should set aria-hidden when amounts are hidden', () => {
-      (useVisibility as any).mockReturnValue({ isAmountsVisible: false });
+      setVisibility(false);
 
       renderWithProviders(
         <LiabilityList
@@ -666,7 +685,8 @@ describe('LiabilityList', () => {
       renderWithProviders(
         <LiabilityList liabilities={[noEndDate]} onEdit={mockOnEdit} onDelete={mockOnDelete} />
       );
-      expect(screen.queryByText(/months to contractual end/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/in \d+ months/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Contract ends/)).not.toBeInTheDocument();
     });
   });
 
