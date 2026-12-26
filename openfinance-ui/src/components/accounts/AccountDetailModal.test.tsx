@@ -124,7 +124,7 @@ const mockTransactionsPage = {
   totalElements: 1,
   totalPages: 1,
   number: 0,
-  size: 10,
+  size: 5,
 };
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
@@ -257,6 +257,7 @@ describe('AccountDetailModal', () => {
       });
       expect(screen.getByTestId('attachment-list')).toBeInTheDocument();
       expect(screen.getByTestId('attachment-upload')).toBeInTheDocument();
+      expect(screen.queryByText('Current Balance')).not.toBeInTheDocument();
     });
 
     it('switches to Interest tab and renders InterestRateVariationsSection', () => {
@@ -269,6 +270,9 @@ describe('AccountDetailModal', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Interest' }));
       });
       expect(screen.getByTestId('interest-rate-variations')).toBeInTheDocument();
+      expect(screen.queryByText('Current Balance')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+      expect(screen.getByText('Current Balance')).toBeInTheDocument();
     });
 
     it('shows balance history section on Overview tab', () => {
@@ -276,15 +280,49 @@ describe('AccountDetailModal', () => {
       expect(screen.getByText('Balance History')).toBeInTheDocument();
     });
 
-    it('shows Recent Transactions section on Overview tab', () => {
+    it('shows account details before recent transactions on Overview', () => {
       renderWithProviders(<AccountDetailModal {...defaultProps} />);
-      expect(screen.getByText('Recent Transactions')).toBeInTheDocument();
+      expect(screen.getAllByRole('heading', { level: 3 }).map(title => title.textContent)).toEqual([
+        'Balance History',
+        'Details',
+        'Recent Transactions',
+      ]);
     });
   });
 
   // ── Transactions in overview ───────────────────────────────────────────────
 
   describe('Recent Transactions', () => {
+    it('requests the five most recent transactions for this account', () => {
+      renderWithProviders(<AccountDetailModal {...defaultProps} />);
+      expect(mockUseTransactions).toHaveBeenCalledWith({
+        accountId: defaultProps.accountId,
+        size: 5,
+        sort: 'date,desc',
+      });
+    });
+
+    it('limits a longer response to five entries and keeps the full ledger link', () => {
+      const content = Array.from({ length: 6 }, (_, index) => ({
+        ...mockTransactionsPage.content[0],
+        id: 100 - index,
+        description: `Expense ${index + 1}`,
+        date: `2024-01-${15 - index}`,
+      }));
+      mockUseTransactions.mockReturnValue({
+        data: { ...mockTransactionsPage, content, totalElements: content.length },
+        isLoading: false,
+      } as ReturnType<typeof mockUseTransactions>);
+      renderWithProviders(<AccountDetailModal {...defaultProps} />);
+      expect(screen.getAllByRole('link', { name: /Expense/ })).toHaveLength(5);
+      expect(screen.getByText('Expense 1')).toBeInTheDocument();
+      expect(screen.queryByText('Expense 6')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'View All Transactions' })).toHaveAttribute(
+        'href',
+        '/transactions?accountId=1'
+      );
+    });
+
     it('shows empty state when no transactions', () => {
       mockUseTransactions.mockReturnValue({ data: undefined, isLoading: false } as any);
       renderWithProviders(<AccountDetailModal {...defaultProps} />);

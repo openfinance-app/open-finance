@@ -16,11 +16,9 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
  * AccountDetailModal Component
  *
  * Modal displaying detailed account information with tabbed sections:
- * - Overview: balance history chart + recent transactions
+ * - Overview: current balance, history, account details and recent transactions
  * - Interest: interest rate variations (when enabled)
  * - Attachments: file attachments for the account
- *
- * Follows the same hand-rolled overlay pattern as AssetDetailModal.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -101,6 +99,8 @@ interface AccountDetailModalProps {
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
+const RECENT_TRANSACTION_LIMIT = 5;
+
 type Tab = 'overview' | 'interest' | 'attachments';
 
 export function AccountDetailModal({
@@ -131,7 +131,7 @@ export function AccountDetailModal({
   const balanceHistory = historyQuery.error ? undefined : historyQuery.data;
   const transactionsQuery = useTransactions({
     accountId,
-    size: 10,
+    size: RECENT_TRANSACTION_LIMIT,
     sort: 'date,desc',
   });
 
@@ -166,7 +166,7 @@ export function AccountDetailModal({
   const missingHistoryRates = chartHistory?.some(point => point.displayBalance == null);
 
   const transactionsData = transactionsQuery.error ? undefined : transactionsQuery.data;
-  const transactions = transactionsData?.content ?? [];
+  const transactions = transactionsData?.content.slice(0, RECENT_TRANSACTION_LIMIT) ?? [];
 
   const activeTab =
     selectedTab === 'interest' && !account?.isInterestEnabled ? 'overview' : selectedTab;
@@ -262,42 +262,43 @@ export function AccountDetailModal({
             />
           ) : (
             <>
-              {/* Current Balance Hero */}
-              <div className="mb-6 p-4 bg-background border border-border rounded-lg flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground mb-1">
-                    {t(
-                      holdsInvestments(account.type) ? 'card.totalValue' : 'detail.currentBalance'
-                    )}
-                  </p>
-                  <ConvertedAmount
-                    amount={decimalValue(account, 'balance') ?? account.balance}
-                    currency={account.currency}
-                    convertedAmount={
-                      decimalValue(account, 'balanceInBaseCurrency') ??
-                      account.balanceInBaseCurrency
-                    }
-                    baseCurrency={account.baseCurrency}
-                    exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
-                    isConverted={account.isConverted}
-                    secondaryAmount={
-                      decimalValue(account, 'balanceInSecondaryCurrency') ??
-                      account.balanceInSecondaryCurrency
-                    }
-                    secondaryCurrency={account.secondaryCurrency}
-                    className={cn(
-                      'text-3xl font-bold font-mono',
-                      account.balance < 0 ? 'text-error' : 'text-foreground'
-                    )}
-                  />
-                  <AccountBalanceBreakdown account={account} />
+              {activeTab === 'overview' && (
+                <div className="mb-6 p-4 bg-background border border-border rounded-lg flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">
+                      {t(
+                        holdsInvestments(account.type) ? 'card.totalValue' : 'detail.currentBalance'
+                      )}
+                    </p>
+                    <ConvertedAmount
+                      amount={decimalValue(account, 'balance') ?? account.balance}
+                      currency={account.currency}
+                      convertedAmount={
+                        decimalValue(account, 'balanceInBaseCurrency') ??
+                        account.balanceInBaseCurrency
+                      }
+                      baseCurrency={account.baseCurrency}
+                      exchangeRate={decimalValue(account, 'exchangeRate') ?? account.exchangeRate}
+                      isConverted={account.isConverted}
+                      secondaryAmount={
+                        decimalValue(account, 'balanceInSecondaryCurrency') ??
+                        account.balanceInSecondaryCurrency
+                      }
+                      secondaryCurrency={account.secondaryCurrency}
+                      className={cn(
+                        'text-3xl font-bold font-mono',
+                        account.balance < 0 ? 'text-error' : 'text-foreground'
+                      )}
+                    />
+                    <AccountBalanceBreakdown account={account} />
+                  </div>
+                  {!account.isActive && (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-surface-elevated text-muted-foreground border border-border">
+                      {t('detail.closed')}
+                    </span>
+                  )}
                 </div>
-                {!account.isActive && (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-surface-elevated text-muted-foreground border border-border">
-                    {t('detail.closed')}
-                  </span>
-                )}
-              </div>
+              )}
 
               {account.liabilityConvertedAt && (
                 <p className="mb-5 text-sm text-text-secondary">
@@ -418,6 +419,64 @@ export function AccountDetailModal({
                       )}
                     </div>
                   </MonetaryChart>
+
+                  {/* Account Details */}
+                  <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
+                    <h3 className="text-base font-semibold text-foreground mb-4">
+                      {t('detail.details')}
+                    </h3>
+                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
+                          {t('detail.accountNumber')}
+                        </dt>
+                        <dd className="text-sm font-medium text-foreground">
+                          {account.accountNumber || '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
+                          {t('detail.type')}
+                        </dt>
+                        <dd className="text-sm font-medium text-foreground">
+                          {t('form.types.' + account.type)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
+                          {t('detail.currency')}
+                        </dt>
+                        <dd className="text-sm font-medium text-foreground">{account.currency}</dd>
+                      </div>
+                      {account.institution && (
+                        <div>
+                          <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
+                            {t('detail.institution')}
+                          </dt>
+                          <dd className="text-sm font-medium text-foreground">
+                            <Link
+                              to={institutionSettingsPath}
+                              onClick={onClose}
+                              className="text-link"
+                            >
+                              {account.institution.name}
+                            </Link>
+                          </dd>
+                        </div>
+                      )}
+                      {account.description && (
+                        <div className="col-span-full">
+                          <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
+                            {t('detail.description')}
+                          </dt>
+                          <dd className="text-sm text-foreground whitespace-pre-line">
+                            <LinkedText text={account.description} />
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+
                   {/* Recent Transactions */}
                   <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
                     <h3 className="text-base font-semibold text-foreground mb-4">
@@ -493,63 +552,6 @@ export function AccountDetailModal({
                         </Link>
                       </div>
                     )}
-                  </div>
-
-                  {/* Account Details */}
-                  <div className="bg-background border border-border rounded-lg p-4 sm:p-6">
-                    <h3 className="text-base font-semibold text-foreground mb-4">
-                      {t('detail.details')}
-                    </h3>
-                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-                          {t('detail.accountNumber')}
-                        </dt>
-                        <dd className="text-sm font-medium text-foreground">
-                          {account.accountNumber || '—'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-                          {t('detail.type')}
-                        </dt>
-                        <dd className="text-sm font-medium text-foreground">
-                          {t('form.types.' + account.type)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-                          {t('detail.currency')}
-                        </dt>
-                        <dd className="text-sm font-medium text-foreground">{account.currency}</dd>
-                      </div>
-                      {account.institution && (
-                        <div>
-                          <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-                            {t('detail.institution')}
-                          </dt>
-                          <dd className="text-sm font-medium text-foreground">
-                            <Link
-                              to={institutionSettingsPath}
-                              onClick={onClose}
-                              className="text-link"
-                            >
-                              {account.institution.name}
-                            </Link>
-                          </dd>
-                        </div>
-                      )}
-                      {account.description && (
-                        <div className="col-span-full">
-                          <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-                            {t('detail.description')}
-                          </dt>
-                          <dd className="text-sm text-foreground whitespace-pre-line">
-                            <LinkedText text={account.description} />
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
                   </div>
                 </div>
               )}

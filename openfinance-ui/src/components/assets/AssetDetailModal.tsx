@@ -194,7 +194,7 @@ export function AssetDetailModal({
           label={t('detail.navigation')}
           activeTab={activeTab}
           onChange={setActiveTab}
-          bodyClassName="space-y-6"
+          bodyClassName={activeTab === 'overview' ? 'flex flex-col gap-6 *:shrink-0' : 'space-y-6'}
           tabs={(
             ['overview', 'valuations', 'costs', 'financing', 'gallery', 'attachments'] as const
           )
@@ -443,11 +443,11 @@ export function AssetDetailModal({
               </MonetaryChart>
 
               {/* Asset Details */}
-              <div className="bg-background border border-border rounded-lg p-6">
+              <div className="flex grow flex-col bg-background border border-border rounded-lg p-6">
                 <h3 className="text-lg font-semibold text-foreground mb-4">
                   {t('detail.sections.assetDetails')}
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grow content-around grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex items-start gap-3">
                     <Hash className="h-5 w-5 text-muted-foreground mt-0.5" />
                     <div>

@@ -131,6 +131,55 @@ test('the advisor docks beside the page and keeps the draft when the window narr
   await expect(input).toHaveValue(draft);
 });
 
+test('account balances align across cards with different descriptions and interest', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await completeOnboarding(page);
+  const account = { currency: 'EUR', initialBalance: 500, openingDate: '2026-01-01' };
+  await api(
+    page,
+    '/accounts',
+    {
+      ...account,
+      name: 'Daily expenses',
+      type: 'CHECKING',
+      description:
+        'Everyday purchases, bills and scheduled payments. Use this account for all regular expenses.',
+    },
+    'POST'
+  );
+  await api(
+    page,
+    '/accounts',
+    {
+      ...account,
+      name: 'Holiday savings',
+      type: 'SAVINGS',
+      isInterestEnabled: true,
+      interestPeriod: 'ANNUAL',
+      interestRate: 3,
+    },
+    'POST'
+  );
+  await page.goto('/accounts');
+  const balances = page.locator('.selection-item').getByText('Balance', { exact: true });
+  await expect(balances).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [left, right] = await balances.evaluateAll(labels =>
+      labels.map(label => {
+        const { left, right, top } = label.getBoundingClientRect();
+        return { left, right, top };
+      })
+    );
+    expect(right.left).toBeGreaterThan(left.right);
+    expect(right.top).toBeCloseTo(left.top, 0);
+  }
+});
+
 test('account description links open a new tab from the card and update while editing', async ({
   page,
   context,

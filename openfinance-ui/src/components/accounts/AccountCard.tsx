@@ -89,7 +89,7 @@ export function AccountCard({
   return (
     <Card
       className={cn(
-        'selection-item record-card @container group grid grid-cols-1 min-w-0 cursor-pointer p-4 transition-colors duration-200 hover:bg-surface-elevated sm:p-6',
+        'selection-item record-card group grid grid-cols-1 min-w-0 cursor-pointer p-4 transition-colors duration-200 hover:bg-surface-elevated sm:p-6',
         className
       )}
       style={style}
@@ -97,7 +97,8 @@ export function AccountCard({
         onViewDetail ? event => activateRecord(event, () => onViewDetail(account)) : undefined
       }
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] content-start items-start gap-x-2 pb-4 sm:gap-x-4">
+      {/* Keep containment on the two sections so the card can share its rows with its neighbor. */}
+      <div className="@container grid grid-cols-[auto_minmax(0,1fr)_auto] content-start items-start gap-x-2 pb-4 sm:gap-x-4">
         {/* Box-door tile — machined slot with brass mechanism */}
         <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated shadow-slot text-primary transition-colors duration-200 group-hover:text-brass-bright">
           {account.institution?.logo ? (
@@ -177,7 +178,7 @@ export function AccountCard({
         )}
       </div>
 
-      <div className="min-w-0 border-t border-border pt-4">
+      <div className="@container min-w-0 border-t border-border pt-4">
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
           {/* Left: balance */}
           <div className="min-w-0">

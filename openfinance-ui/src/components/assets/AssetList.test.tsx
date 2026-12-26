@@ -41,6 +41,11 @@ describe('Asset column labels', () => {
     await i18n.changeLanguage('en');
   });
 
+  it('keeps the actions column named for screen readers without a visible heading', () => {
+    renderWithProviders(<AssetList assets={[bitcoin]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeEmptyDOMElement();
+  });
+
   it('shows decorative logos in table rows and mobile cards while preserving detail actions', async () => {
     const logoSource = 'data:image/png;base64,cHJvdmlkZXI=';
     server.use(http.get('/api/v1/assets/1/logo', () => HttpResponse.json({ logo: logoSource })));

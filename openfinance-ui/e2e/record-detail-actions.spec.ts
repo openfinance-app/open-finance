@@ -94,7 +94,7 @@ for (const language of ['en', 'fr'] as const) {
           footer: el.querySelector('footer')!.getBoundingClientRect().top,
         };
       });
-    let detailHeight: number | undefined;
+    const detailHeight = Math.min(704, viewport.height - 32);
 
     for (const path of [
       '/assets?highlight=' + asset.id,
@@ -130,7 +130,6 @@ for (const language of ['en', 'fr'] as const) {
           )
           .toBeLessThanOrEqual(1);
         const initial = await frame();
-        detailHeight ??= initial.height;
         expect.soft(initial.height).toBe(detailHeight);
         expect.soft(initial.y).toBeGreaterThanOrEqual(16);
         const record = path.split('?')[0].slice(1);
@@ -162,6 +161,8 @@ for (const language of ['en', 'fr'] as const) {
           await expect(tab).toBeInViewport({ ratio: 1 });
           expect.soft(await frame()).toEqual(initial);
           if (record === 'real-estate' && language === 'en' && index === count - 1) {
+            await page.setViewportSize({ width: 640, height: 1050 });
+            expect.soft((await frame()).height).toBeCloseTo(950.4, 1);
             await page.setViewportSize({ width: 390, height: 844 });
             await expect(tab).toBeInViewport({ ratio: 1 });
             await page.setViewportSize(viewport);

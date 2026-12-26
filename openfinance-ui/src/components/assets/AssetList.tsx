@@ -212,26 +212,24 @@ export function AssetList({
 
           {/* Desktop Table View */}
           <div className="hidden @3xl/workspace:block overflow-x-auto">
-            <table className="finance-table w-full">
-              <thead>
+            <table className="finance-table w-full [&_:is(th,td)]:px-1 @4xl/workspace:[&_:is(th,td)]:px-2 @5xl/workspace:[&_:is(th,td)]:px-3">
+              <thead className="[&_button]:px-0 [&_button]:[overflow-wrap:normal]">
                 <tr className="border-b border-border">
                   {sortColumn('name', t('table.name'))}
                   {sortColumn('type', t('table.type'))}
-                  <th scope="col" className="text-left px-4">
+                  <th scope="col" className="text-left">
                     {t('table.symbol')}
                   </th>
-                  <th scope="col" className="text-right px-4">
+                  <th scope="col" className="text-right">
                     {t('table.quantity')}
                   </th>
                   {sortColumn('totalValue', t('table.currentValue'), 'right')}
                   {sortColumn('totalCost', t('table.costBasis'), 'right')}
                   {sortColumn('gainPercentage', t('table.gainLoss'), 'right')}
-                  <th scope="col" className="text-left px-4">
+                  <th scope="col" className="text-left">
                     {t('table.account')}
                   </th>
-                  <th scope="col" className="text-right px-4">
-                    {t('table.actions')}
-                  </th>
+                  <th scope="col" aria-label={t('table.actions')} />
                 </tr>
               </thead>
               <tbody>
@@ -250,9 +248,11 @@ export function AssetList({
                         onView ? event => activateRecord(event, () => onView(asset)) : undefined
                       }
                     >
-                      <td className="py-3 px-4 text-sm font-medium text-text-primary">
+                      <td className="py-3 text-sm font-medium text-text-primary">
                         <div className="flex items-center gap-3">
-                          <AssetLogo asset={asset} />
+                          <span className="hidden @4xl/workspace:block">
+                            <AssetLogo asset={asset} />
+                          </span>
                           {onView ? (
                             <RecordTitleButton
                               onActivate={() => onView(asset)}
@@ -265,7 +265,7 @@ export function AssetList({
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 [&>div]:[overflow-wrap:normal]">
                         <Badge variant={getAssetTypeBadgeVariant(asset.type)} size="sm">
                           {getAssetTypeName(asset.type)}
                         </Badge>
@@ -285,13 +285,13 @@ export function AssetList({
                           </Badge>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-sm text-text-secondary font-mono">
+                      <td className="py-3 text-sm text-text-secondary font-mono">
                         {asset.symbol || '—'}
                       </td>
-                      <td className="py-3 px-4 text-sm text-text-primary text-right font-mono">
+                      <td className="py-3 text-sm text-text-primary text-right font-mono">
                         {formatExactNumber(decimalValue(asset, 'quantity') ?? asset.quantity)}
                       </td>
-                      <td className="py-3 px-4 text-sm text-text-primary text-right font-mono">
+                      <td className="py-3 text-sm text-text-primary text-right font-mono">
                         {/* REQ-2.2: Show converted base-currency value when available */}
                         <ConvertedAmount
                           amount={decimalValue(asset, 'totalValue') ?? asset.totalValue}
@@ -310,7 +310,7 @@ export function AssetList({
                           inline
                         />
                       </td>
-                      <td className="py-3 px-4 text-sm text-text-secondary text-right font-mono">
+                      <td className="py-3 text-sm text-text-secondary text-right font-mono">
                         {/* Show totalCost in base currency when conversion is available */}
                         <ConvertedAmount
                           inline
@@ -330,10 +330,10 @@ export function AssetList({
                           isConverted={asset.isConverted}
                         />
                       </td>
-                      <td className={`py-3 px-4 text-sm text-right font-mono font-medium ${color}`}>
+                      <td className={`py-3 text-sm text-right font-mono font-medium ${color}`}>
                         <AssetReturn asset={asset} />
                       </td>
-                      <td className="py-3 px-4 text-sm text-text-secondary">
+                      <td className="min-w-20 py-3 text-sm text-text-secondary">
                         {asset.accountId && asset.accountName ? (
                           <Link
                             to={`/accounts?highlight=${asset.accountId}`}
@@ -346,7 +346,7 @@ export function AssetList({
                           asset.accountName || '—'
                         )}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3">
                         <div className="selection-actions flex items-center justify-end gap-2">
                           <SelectionCheckbox id={asset.id} />
                           <AssetTradeActions

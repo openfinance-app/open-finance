@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 // Keep the frame stationary across tabs. Stacked phone layouts can use more vertical space.
 export const detailFrameClass =
-  'flex h-[calc(100dvh-2rem)] max-h-[54rem] min-w-0 flex-col gap-0 overflow-hidden p-0 md:max-h-[40rem]';
+  'flex h-[calc(100dvh-2rem)] max-h-[59.4rem] min-w-0 flex-col gap-0 overflow-hidden p-0 md:max-h-[44rem]';
 
 export const detailTitleClass = `${dialogTitleClass} line-clamp-2 min-w-0 [overflow-wrap:anywhere] [@media(max-height:480px)]:line-clamp-1`;
 export const detailHeaderClass =
