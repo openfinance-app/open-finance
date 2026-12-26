@@ -210,18 +210,21 @@ export function SelectionCheckbox({ id, className }: { id: number; className?: s
 
 export function BulkToolbar({
   embedded = false,
+  showSelectVisible = false,
   children,
 }: {
   embedded?: boolean;
+  showSelectVisible?: boolean;
   children?: ReactNode;
 }) {
   const context = useContext(BulkContext);
   const { t } = useTranslation('common');
-  if (!context || (context.selected.size === 0 && !context.result)) return null;
+  if (!context || (context.selected.size === 0 && !context.result && !showSelectVisible))
+    return null;
   const { items, selected, result, locked } = context;
   return (
     <div className={embedded ? undefined : 'space-y-3 mb-4'}>
-      {selected.size > 0 && (
+      {(selected.size > 0 || showSelectVisible) && (
         <div
           className={cn(
             'flex flex-wrap items-center gap-x-4 gap-y-2 border-border py-2',
@@ -244,42 +247,46 @@ export function BulkToolbar({
           <span className="text-sm tabular-nums text-text-secondary" role="status">
             {t('bulk.selected', { count: selected.size })}
           </span>
-          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            {children}
-            {context.canEdit && (
+          {selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              {children}
+              {context.canEdit && (
+                <Button
+                  variant="outline"
+                  onClick={context.edit}
+                  disabled={locked}
+                  aria-label={t('bulk.edit')}
+                  className="px-3 text-sm sm:px-4 sm:text-base"
+                >
+                  <Pencil size={16} className="hidden sm:block mr-2" />
+                  <span className="sm:hidden">{t('bulk.editShort')}</span>
+                  <span className="hidden sm:inline">{t('bulk.edit')}</span>
+                </Button>
+              )}
               <Button
-                variant="outline"
-                onClick={context.edit}
+                variant="danger"
+                onClick={context.remove}
                 disabled={locked}
-                aria-label={t('bulk.edit')}
+                aria-label={t('bulk.delete', { count: selected.size })}
                 className="px-3 text-sm sm:px-4 sm:text-base"
               >
-                <Pencil size={16} className="hidden sm:block mr-2" />
-                <span className="sm:hidden">{t('bulk.editShort')}</span>
-                <span className="hidden sm:inline">{t('bulk.edit')}</span>
+                <Trash2 size={16} className="hidden sm:block mr-2" />
+                <span className="sm:hidden">{t('bulk.deleteShort', { count: selected.size })}</span>
+                <span className="hidden sm:inline">
+                  {t('bulk.delete', { count: selected.size })}
+                </span>
               </Button>
-            )}
-            <Button
-              variant="danger"
-              onClick={context.remove}
-              disabled={locked}
-              aria-label={t('bulk.delete', { count: selected.size })}
-              className="px-3 text-sm sm:px-4 sm:text-base"
-            >
-              <Trash2 size={16} className="hidden sm:block mr-2" />
-              <span className="sm:hidden">{t('bulk.deleteShort', { count: selected.size })}</span>
-              <span className="hidden sm:inline">{t('bulk.delete', { count: selected.size })}</span>
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={context.clear}
-              disabled={locked}
-              aria-label={t('bulk.clearSelection')}
-              size="icon"
-            >
-              <X size={16} />
-            </Button>
-          </div>
+              <Button
+                variant="ghost"
+                onClick={context.clear}
+                disabled={locked}
+                aria-label={t('bulk.clearSelection')}
+                size="icon"
+              >
+                <X size={16} />
+              </Button>
+            </div>
+          )}
         </div>
       )}
       {result && (

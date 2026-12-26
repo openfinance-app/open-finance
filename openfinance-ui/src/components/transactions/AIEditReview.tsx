@@ -4,7 +4,7 @@ import { Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useVisibility } from '@/context/VisibilityContext';
 import { TransactionEditComparison } from '@/components/transactions/TransactionEditComparison';
-import { useReviewTransactionEdit } from '@/hooks/useTransactionEdits';
+import { useReviewTransactionEdits } from '@/hooks/useTransactionEdits';
 import type { PendingTransactionEdit } from '@/types/transaction';
 
 export function AIEditReview({
@@ -16,7 +16,7 @@ export function AIEditReview({
 }) {
   const { t } = useTranslation('transactions');
   const { isAmountsVisible } = useVisibility();
-  const review = useReviewTransactionEdit(edit.id);
+  const review = useReviewTransactionEdits();
   const title = useId();
 
   return (
@@ -37,7 +37,7 @@ export function AIEditReview({
             {t(edit.stale ? 'aiReview.stale' : 'aiReview.hint')}
           </p>
           <TransactionEditComparison currency={currency} changes={edit.changes} />
-          {review.isError && (!edit.stale || review.variables === 'discard') && (
+          {review.isError && (!edit.stale || review.variables.decision === 'discard') && (
             <p role="alert" className="mb-2 text-error">
               {t('aiReview.error')}
             </p>
@@ -48,8 +48,8 @@ export function AIEditReview({
               size="sm"
               variant="secondary"
               disabled={review.isPending}
-              isLoading={review.isPending && review.variables === 'discard'}
-              onClick={() => review.mutate('discard')}
+              isLoading={review.isPending && review.variables.decision === 'discard'}
+              onClick={() => review.mutate({ id: edit.id, decision: 'discard' })}
             >
               {t('aiReview.discard')}
             </Button>
@@ -57,8 +57,8 @@ export function AIEditReview({
               type="button"
               size="sm"
               disabled={edit.stale || review.isPending}
-              isLoading={review.isPending && review.variables === 'approve'}
-              onClick={() => review.mutate('approve')}
+              isLoading={review.isPending && review.variables.decision === 'approve'}
+              onClick={() => review.mutate({ id: edit.id, decision: 'approve' })}
             >
               <Check aria-hidden className="size-4" />
               {t('aiReview.approve')}

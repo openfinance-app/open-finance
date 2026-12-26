@@ -78,7 +78,7 @@ Chat shows the transaction and the original and proposed values before submittin
 
 Accepting in chat sends a suggestion to **Transactions**. The posted values, balances and reports stay the same. Select **Review suggested edits in Transactions** in the reply or **Review edits** on the Transactions page. Compare the values and choose **Approve edit** to apply the change or **Discard suggestion** to keep the original.
 
-You can have one pending suggestion per transaction. If the record changes, discard the outdated suggestion and request a new one. Deleting a conversation leaves submitted suggestions available in Transactions.
+You can have one pending suggestion per transaction. To [approve or discard several suggestions together](transactions.md#review-ai-edits), check the transactions and choose an action in the toolbar. If a record changes, discard the outdated suggestion and request a new one. Deleting a conversation leaves submitted suggestions available in Transactions.
 
 ### Web search
 

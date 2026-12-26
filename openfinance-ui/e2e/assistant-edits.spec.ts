@@ -204,6 +204,108 @@ for (const language of ['en', 'fr'] as const) {
     await verifyPosting('Ticket B-574', 982.78, false);
     expect(errors).toEqual([]);
   });
+
+  test(`approve some AI edits and discard the remaining suggestions in Transactions (${language})`, async ({
+    page,
+  }, info) => {
+    test.skip(
+      process.env.OPEN_FINANCE_FIXTURE_AI !== 'true',
+      'Uses the local browser model fixture'
+    );
+    test.setTimeout(120_000);
+    const { api, purchase, button, french, verifyPosting, errors } = await purchaseFixture(
+      page,
+      language
+    );
+    const addPurchase = (description: string) =>
+      api('/transactions', {
+        accountId: purchase.accountId,
+        amount: 10,
+        currency: 'EUR',
+        type: 'EXPENSE',
+        date: purchase.date,
+        description,
+      });
+    const bus = await addPurchase('City bus');
+    const cafe = await addPurchase('Station cafe');
+    const ferry = await addPurchase('River ferry');
+    const drafts = [
+      { transactionId: purchase.id, notes: 'Kiosk ticket', amount: '14.25' },
+      { transactionId: bus.id, notes: 'Bus ticket', amount: '28' },
+      { transactionId: cafe.id, notes: 'Cafe ticket', amount: '7.50' },
+      { transactionId: ferry.id, notes: 'Ferry ticket', amount: '13' },
+    ];
+    for (const draft of drafts) {
+      const question = 'Suggest these changes: ' + JSON.stringify(draft);
+      const preview = await api('/ai/chat', { question });
+      await api('/ai/chat', {
+        question,
+        conversation_id: preview.conversation_id,
+        edit_decision: { id: preview.edit_review.id, scope: 'once' },
+      });
+    }
+
+    await page.setViewportSize(french ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    await page.goto('/transactions');
+    await button(french ? 'Examiner les modifications' : 'Review edits').click();
+    const check = (name: string) => page.getByRole('checkbox', { name, exact: true }).check();
+    await check(french ? 'Sélectionner Harbour kiosk' : 'Select Harbour kiosk');
+    await check(french ? 'Sélectionner Station cafe' : 'Select Station cafe');
+    const approve = button(french ? 'Approuver 2 modifications de l’IA' : 'Approve 2 AI edits');
+    await approve.scrollIntoViewIfNeeded();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    ).toBe(true);
+    await page.screenshot({ path: info.outputPath('bulk-ai-edits.png'), animations: 'disabled' });
+    await approve.click();
+    const dialog = page.getByRole('dialog');
+    const confirm = dialog.getByRole('button', {
+      name: french ? 'Confirmer' : 'Confirm',
+      exact: true,
+    });
+    await expect(dialog.getByRole('listitem')).toHaveCount(2);
+    await expect(dialog.getByText('Kiosk ticket')).toBeVisible();
+    await expect(dialog.getByText('Cafe ticket')).toBeVisible();
+    await expect(dialog.getByText('Bus ticket')).toHaveCount(0);
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath('bulk-ai-confirm.png'), animations: 'disabled' });
+    await dialog.getByRole('button', { name: french ? 'Annuler' : 'Cancel', exact: true }).click();
+    await verifyPosting('Initial reference', 960, true);
+    expect(await api('/transactions/ai-edits')).toHaveLength(4);
+    await approve.click();
+    await confirm.click();
+    await expect(
+      page.getByText(french ? '2 modifications de l’IA approuvées.' : '2 AI edits approved.')
+    ).toBeVisible();
+    await verifyPosting('Kiosk ticket', 958.25, false);
+    expect((await api('/transactions/' + cafe.id)).notes).toBe('Cafe ticket');
+    expect(await api('/transactions/ai-edits')).toHaveLength(2);
+
+    if (!french) {
+      await page.reload();
+      await button('Review edits').click();
+    }
+    await expect(page.getByText('Ferry ticket', { exact: true })).toBeVisible();
+    await check(french ? 'Sélectionner les éléments visibles' : 'Select visible');
+    await button(french ? 'Écarter 2 propositions' : 'Discard 2 suggestions').click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(2);
+    await expect(dialog.getByText('Bus ticket')).toBeVisible();
+    await expect(dialog.getByText('Ferry ticket')).toBeVisible();
+    await confirm.click();
+    await expect(
+      page.getByText(
+        french ? 'Aucune modification à examiner dans cette vue' : 'No pending edits in this view'
+      )
+    ).toBeVisible();
+    expect(await api('/transactions/ai-edits')).toHaveLength(0);
+    for (const original of [bus, ferry]) {
+      const saved = await api('/transactions/' + original.id);
+      expect(Number(saved.amount)).toBe(10);
+      expect(saved.notes).toBe(original.notes);
+    }
+    await verifyPosting('Kiosk ticket', 958.25, false);
+    expect(errors).toEqual([]);
+  });
 }
 
 test('only one tab can claim the same chat preview', async ({ page }) => {

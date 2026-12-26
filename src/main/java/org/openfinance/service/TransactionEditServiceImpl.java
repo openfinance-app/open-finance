@@ -274,7 +274,12 @@ public class TransactionEditServiceImpl implements TransactionEditService {
             entity = EntityType.TRANSACTION,
             operation = OperationType.UPDATE,
             userArgument = 0)
-    public void approve(Long owner, Long editId) {
+    public void approve(Long owner, List<Long> editIds) {
+        // One transaction and undo entry for the selection, including any balance updates.
+        for (Long editId : editIds) approveOne(owner, editId);
+    }
+
+    private void approveOne(Long owner, Long editId) {
         PendingTransactionEdit edit = owned(owner, editId);
         Transaction transaction =
                 transactions
@@ -353,8 +358,8 @@ public class TransactionEditServiceImpl implements TransactionEditService {
     @Override
     @SerializedFinancialWrite(userArgument = 0)
     @CacheEvict(value = "dashboardSummary", key = "#p0")
-    public void discard(Long owner, Long editId) {
-        edits.delete(owned(owner, editId));
+    public void discard(Long owner, List<Long> editIds) {
+        for (Long editId : editIds) edits.delete(owned(owner, editId));
     }
 
     private PendingTransactionEdit owned(Long owner, Long editId) {

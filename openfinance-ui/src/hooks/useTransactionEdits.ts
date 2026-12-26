@@ -28,17 +28,33 @@ export function usePendingTransactionEdits() {
   });
 }
 
-export function useReviewTransactionEdit(id: number) {
+export type EditDecision = 'approve' | 'discard';
+type EditRequest = { decision: EditDecision } & ({ id: number } | { ids: number[] });
+
+export function useReviewTransactionEdits() {
   const cache = useQueryClient();
 
   return useMutation({
-    mutationFn: async (decision: 'approve' | 'discard'): Promise<void> => {
-      const url = `${endpoint}/${id}`;
+    mutationFn: async (request: EditRequest): Promise<void> => {
       const config = { headers: buildEncryptionHeaders() };
-      if (decision === 'approve') await apiClient.post(`${url}/approve`, null, config);
+      if ('ids' in request) {
+        await apiClient.post(
+          `${endpoint}/${request.decision}`,
+          { ids: request.ids },
+          {
+            ...config,
+            timeout: 180_000,
+          }
+        );
+        return;
+      }
+      const url = `${endpoint}/${request.id}`;
+      if (request.decision === 'approve') await apiClient.post(`${url}/approve`, null, config);
       else await apiClient.delete(url, config);
     },
-    onSettled: async (_, error, decision) => {
+    retry: false,
+    gcTime: 0,
+    onSettled: async (_, error, { decision }) => {
       if (!error && decision === 'approve') {
         for (const key of [
           'accounts',
@@ -49,6 +65,7 @@ export function useReviewTransactionEdit(id: number) {
           'transaction-tags',
           'transaction-tags-popular',
           'bank-connections',
+          'notifications',
           'history',
           'session-history-exists',
         ]) {

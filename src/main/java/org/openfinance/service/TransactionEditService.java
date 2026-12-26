@@ -16,7 +16,7 @@ public interface TransactionEditService {
 
     List<TransactionEdit> pending(Long owner);
 
-    void approve(Long owner, Long editId);
+    void approve(Long owner, List<Long> editIds);
 
-    void discard(Long owner, Long editId);
+    void discard(Long owner, List<Long> editIds);
 }

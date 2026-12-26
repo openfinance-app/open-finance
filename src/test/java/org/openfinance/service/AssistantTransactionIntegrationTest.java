@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.LongStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -146,6 +147,104 @@ class AssistantTransactionIntegrationTest extends AuditApiTestSupport {
         assertThat(rows.at("/0/aiReviewPending").isMissingNode()).isTrue();
         assertThat(rows.at("/0/id").asLong()).isEqualTo(tx);
         assertThat(rows.toString()).doesNotContain("Gate 42", "27.45");
+    }
+
+    @Test
+    void approvingSelectedSuggestionsAppliesOneUndoableChangeAndKeepsOtherFlags() throws Exception {
+        long cash = account(owner);
+        long first = purchase(cash);
+        long untouched = purchase(cash);
+        long last = purchase(cash);
+        jdbc.update("UPDATE transactions SET bank_review_pending = true WHERE id = ?", first);
+        long a = propose(owner, data("transactionId", first, "amount", "42.45")).id();
+        long b = suggest(untouched, "Later");
+        long c = suggest(last, "Station receipt");
+        JsonNode history = actions();
+        balance(cash, "970");
+
+        json("POST", QUEUE + "/approve", data("ids", List.of(c, a)), owner, 204);
+
+        money(read(first), "amount", "42.45");
+        assertThat(read(first).path("bankReviewPending").asBoolean()).isTrue();
+        assertThat(read(last).path("notes").asText()).isEqualTo("Station receipt");
+        assertThat(read(untouched).hasNonNull("notes")).isFalse();
+        assertThat(pending()).hasSize(1);
+        assertThat(pending().at("/0/id").asLong()).isEqualTo(b);
+        assertThat(flagged()).isEqualTo(1);
+        balance(cash, "937.55");
+        assertThat(actions()).hasSize(history.size() + 1);
+        json(
+                "POST",
+                "/history/" + actions().get(0).path("id").asLong() + "/undo",
+                null,
+                owner,
+                200);
+        balance(cash, "970");
+        money(read(first), "amount", "10");
+        assertThat(read(last).hasNonNull("notes")).isFalse();
+    }
+
+    @Test
+    void aStaleEditRollsBackTheWholeApprovalButCanBeDiscardedWithOtherSuggestions()
+            throws Exception {
+        long cash = account(owner);
+        long first = purchase(cash);
+        long second = purchase(cash);
+        long third = purchase(cash);
+        long a = propose(owner, data("transactionId", first, "amount", "30")).id();
+        long b = suggest(second, "Stale");
+        long c = suggest(third, "Keep pending");
+        json("PATCH", "/transactions/" + second + "/metadata", data("notes", "Manual"), owner, 200);
+        JsonNode history = actions();
+        JsonNode before = pending();
+        Map<String, Object> selection = data("ids", List.of(a, b));
+
+        json("POST", QUEUE + "/approve", selection, owner, 409);
+
+        assertThat(pending()).isEqualTo(before);
+        assertThat(actions()).isEqualTo(history);
+        money(read(first), "amount", "10");
+        balance(cash, "970");
+        json("POST", QUEUE + "/discard", selection, owner, 204);
+        assertThat(read(second).path("notes").asText()).isEqualTo("Manual");
+        assertThat(pending()).hasSize(1);
+        assertThat(pending().at("/0/id").asLong()).isEqualTo(c);
+        assertThat(flagged()).isEqualTo(1);
+        assertThat(actions()).isEqualTo(history);
+        balance(cash, "970");
+    }
+
+    @Test
+    void bulkDecisionsRequireDistinctOwnedSuggestionIdsAndNeverApplyReplacements()
+            throws Exception {
+        long cash = account(owner);
+        long first = purchase(cash);
+        long second = purchase(cash);
+        long a = suggest(first, "Keep");
+        long b = suggest(second, "Old");
+        json("DELETE", QUEUE + "/" + b, null, owner, 204);
+        suggest(second, "Replacement");
+        Auth other = register();
+        JsonNode before = pending();
+        JsonNode history = actions();
+        for (String action : List.of("/approve", "/discard")) {
+            String url = QUEUE + action;
+            json("POST", url, data("ids", List.of()), owner, 400);
+            json("POST", url, data("ids", List.of(a, -1L)), owner, 400);
+            json("POST", url, data("ids", List.of(a, a)), owner, 400);
+            json(
+                    "POST",
+                    url,
+                    data("ids", LongStream.rangeClosed(1, 101).boxed().toList()),
+                    owner,
+                    400);
+            json("POST", url, data("ids", List.of(a)), other, 404);
+            json("POST", url, data("ids", List.of(a, b)), owner, 404);
+            assertThat(pending()).isEqualTo(before);
+            assertThat(actions()).isEqualTo(history);
+            assertThat(read(first).hasNonNull("notes")).isFalse();
+            balance(cash, "980");
+        }
     }
 
     @Test

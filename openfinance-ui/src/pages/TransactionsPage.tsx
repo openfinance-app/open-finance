@@ -6,7 +6,7 @@ import { FilterToggle } from '@/components/ui/FilterToggle';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { TransactionScope } from '@/components/transactions/TransactionScope';
 import { useViewState } from '@/hooks/useViewState';
-import { BulkSelection, BulkToolbar } from '@/components/bulk/BulkSelection';
+import { BulkSelection } from '@/components/bulk/BulkSelection';
 import { apiErrorMessage } from '@/utils/api-error';
 /**
  * TransactionsPage Component
@@ -31,7 +31,7 @@ import { TransactionList } from '@/components/transactions/TransactionList';
 import { TransactionForm } from '@/components/transactions/TransactionForm';
 import { TransactionFilters } from '@/components/transactions/TransactionFilters';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
-import { ConfirmBankSelection } from '@/components/bank/ConfirmBankSync';
+import { TransactionBulkToolbar } from '@/components/transactions/TransactionBulkToolbar';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
@@ -195,6 +195,7 @@ export default function TransactionsPage() {
   }
 
   const transactions = transactionsPage?.content || [];
+  const selectionScope = JSON.stringify(filters);
   const scopedAccount = filters.accountId
     ? accounts.find(account => account.id === filters.accountId)
     : undefined;
@@ -381,7 +382,7 @@ export default function TransactionsPage() {
         transferId: item.transferId,
         splitParentId: item.splitParentId,
       }))}
-      scopeKey={JSON.stringify(filters)}
+      scopeKey={selectionScope}
       className="@min-[60rem]/workspace:p-8"
     >
       {/* Header */}
@@ -451,9 +452,12 @@ export default function TransactionsPage() {
 
       {!(error && summaryQuery.error) && <TransactionSummaryHeader query={summaryQuery} />}
 
-      <BulkToolbar>
-        <ConfirmBankSelection rows={transactions} />
-      </BulkToolbar>
+      <TransactionBulkToolbar
+        key={selectionScope}
+        rows={transactions}
+        pendingEdits={pendingEdits.isError ? undefined : pendingEdits.data}
+        showEdits={filters.aiReviewPending}
+      />
 
       {error && (
         <QueryError message={t('loadError')} onRetry={reads.retry} retrying={reads.retrying} />

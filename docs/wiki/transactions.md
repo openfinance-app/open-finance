@@ -84,7 +84,13 @@ The [built-in AI assistant](ai-assistant.md#suggest-a-transaction-edit) asks for
 
 Open the transaction to compare the original and proposed values. To see all suggestions, select **Review edits** or use the **Pending AI edits** filter.
 
-**Approve edit** applies the changes and updates any affected balances. **Discard suggestion** removes the suggestion and keeps the original transaction. If the transaction or category changed while you were reviewing it, request a fresh suggestion. Bank sync confirmation is separate. Automatically posted bank transactions already affect balances while they await confirmation.
+**Approve edit** applies the changes and updates any affected balances. **Discard suggestion** removes the suggestion and keeps the original transaction.
+
+To review several suggestions together, check individual transactions or choose **Select visible** on the current page. Choose **Approve** or **Discard** in the toolbar, review the listed changes, then select **Confirm**. Only selected transactions with pending suggestions appear in the confirmation. You can undo an approval in one step in [Operation History](history.md).
+
+If a transaction or category changed, the whole approval stops. Uncheck outdated suggestions to approve the rest. You can discard the outdated suggestions and request new ones.
+
+Bank sync confirmation is separate. Automatically posted bank transactions already affect balances while they await confirmation.
 
 ## Bulk Edit
 

@@ -574,7 +574,9 @@ function TransactionItem({
         <SelectionCheckbox
           id={transaction.id}
           className={
-            transaction.bankReviewPending ? 'opacity-100! pointer-events-auto!' : undefined
+            transaction.bankReviewPending || pendingEdit
+              ? 'opacity-100! pointer-events-auto!'
+              : undefined
           }
         />
         <RecordActionsMenu

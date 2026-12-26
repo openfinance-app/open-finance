@@ -169,3 +169,151 @@ describe('AI transaction edits', () => {
     expect(screen.getByRole('button', { name: 'Approve edit' })).toBeDisabled();
   });
 });
+
+describe('Bulk AI edit review', () => {
+  const rows = [
+    { ...purchase, bankReviewPending: true },
+    { ...purchase, id: 9, description: 'Bakery' },
+    { ...purchase, id: 10, description: 'Ferry' },
+    { ...purchase, id: 11, description: 'Ordinary purchase' },
+  ];
+  let submissions: { action: string; ids: number[] }[];
+
+  beforeEach(() => {
+    submissions = [];
+    for (const [transactionId, id, note] of [
+      [9, 73, 'Bread receipt'],
+      [10, 74, 'Boat ticket'],
+      [99, 75, 'Different page'],
+    ] as const) {
+      edits.push({
+        id,
+        transactionId,
+        stale: false,
+        changes: [{ field: 'notes', before: '', after: note }],
+      });
+    }
+    server.use(
+      http.get(url + '/search', ({ request }) => {
+        const review = new URL(request.url).searchParams.get('aiReviewPending') === 'true';
+        const content = rows.filter(row => !review || edits.some(e => e.transactionId === row.id));
+        return HttpResponse.json({
+          content,
+          totalElements: content.length + 1,
+          totalPages: 2,
+          number: 0,
+          size: 20,
+        });
+      }),
+      http.post(url + '/ai-edits/:action', async ({ request, params }) => {
+        const { ids } = (await request.json()) as { ids: number[] };
+        submissions.push({ action: String(params.action), ids });
+        edits = edits.filter(edit => !ids.includes(edit.id));
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+  });
+
+  async function select(name: string) {
+    await userEvent.click(await screen.findByRole('checkbox', { name }));
+  }
+
+  async function confirm() {
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+
+  it('previews only checked suggestions and submits their edit IDs together on confirmation', async () => {
+    openReview();
+    await select('Select Metro terminal');
+    await select('Select Ferry');
+    const approve = screen.getByRole('button', { name: 'Approve 2 AI edits' });
+    await userEvent.click(approve);
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getAllByRole('listitem')).toHaveLength(2);
+    expect(dialog.getByText('12.5 EUR')).toBeVisible();
+    expect(dialog.getByText('14.56 EUR')).toBeVisible();
+    expect(dialog.getByText('Boat ticket')).toBeVisible();
+    expect(dialog.queryByText('Bread receipt')).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(submissions).toEqual([]);
+    await userEvent.click(approve);
+    await confirm();
+    expect(submissions).toEqual([{ action: 'approve', ids: [72, 74] }]);
+    expect(await screen.findByText('2 AI edits approved.')).toBeVisible();
+    expect(screen.getByText('Bread receipt')).toBeVisible();
+    expect(screen.queryByText('Boat ticket')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear selection' })).toBeNull();
+    await select('Select Bakery');
+    await select('Select Bakery');
+    expect(screen.queryByText('2 AI edits approved.')).toBeNull();
+  });
+
+  it('discards the visible suggestions, leaving other pages untouched', async () => {
+    openReview();
+    await select('Select visible');
+    await userEvent.click(screen.getByRole('button', { name: 'Discard 3 suggestions' }));
+    expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(3);
+    expect(submissions).toEqual([]);
+    await confirm();
+    expect(await screen.findByText('3 suggestions discarded.')).toBeVisible();
+    expect(submissions).toEqual([{ action: 'discard', ids: [72, 73, 74] }]);
+    expect(edits.map(edit => edit.id)).toEqual([75]);
+  });
+
+  it('ignores ordinary transactions and keeps bank confirmation separate in a mixed selection', async () => {
+    window.history.replaceState({}, '', '/transactions');
+    renderWithProviders(<TransactionsPage />);
+    await select('Select Ordinary purchase');
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    await select('Select Metro terminal');
+    expect(screen.getByRole('button', { name: 'Confirm 1 bank transaction' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve 1 AI edit' }));
+    expect(within(screen.getByRole('dialog')).queryByText('Ordinary purchase')).toBeNull();
+    await confirm();
+    expect(submissions).toEqual([{ action: 'approve', ids: [72] }]);
+  });
+
+  it('refreshes conflicts and lets the user deselect an outdated suggestion or discard it', async () => {
+    server.use(
+      http.post(url + '/ai-edits/approve', () => {
+        edits[1].stale = true;
+        return HttpResponse.json({}, { status: 409 });
+      })
+    );
+    openReview();
+    await select('Select visible');
+    await userEvent.click(screen.getByRole('button', { name: 'Approve 3 AI edits' }));
+    await confirm();
+    expect(await screen.findByText(/Nothing was saved/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Approve 3 AI edits' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Discard 3 suggestions' })).toBeEnabled();
+    await select('Select Bakery');
+    expect(screen.getByRole('button', { name: 'Approve 2 AI edits' })).toBeEnabled();
+    expect(screen.queryByText(/Nothing was saved/)).toBeNull();
+    expect(submissions).toEqual([]);
+  });
+
+  it('requires a new confirmation when a selected suggestion is replaced', async () => {
+    const queryClient = createTestQueryClient();
+    window.history.replaceState({}, '', '/transactions?aiReviewPending=true');
+    renderWithProviders(<TransactionsPage />, { queryClient });
+    await select('Select visible');
+    await userEvent.click(screen.getByRole('button', { name: 'Discard 3 suggestions' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    edits[0] = { ...edits[0], id: 88 };
+    await queryClient.invalidateQueries({ queryKey: ['transactions', 'ai-edits'] });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(submissions).toEqual([]);
+  });
+
+  it('keeps comparisons and bulk decisions hidden in private mode', async () => {
+    localStorage.setItem('open_finance_amounts_visible', 'false');
+    openReview();
+    await select('Select Metro terminal');
+    await select('Select Ferry');
+    expect(screen.queryByText('Boat ticket')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Approve|Discard/ })).toBeNull();
+  });
+});
