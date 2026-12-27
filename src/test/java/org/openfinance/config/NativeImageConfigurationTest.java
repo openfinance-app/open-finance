@@ -1,6 +1,8 @@
 package org.openfinance.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.aot.hint.MemberCategory.DECLARED_FIELDS;
+import static org.springframework.aot.hint.MemberCategory.INVOKE_DECLARED_CONSTRUCTORS;
 import static org.springframework.aot.hint.MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS;
 import static org.springframework.aot.hint.predicate.RuntimeHintsPredicates.reflection;
 import static org.springframework.aot.hint.predicate.RuntimeHintsPredicates.resource;
@@ -16,6 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.openfinance.dto.AttachmentSummary;
+import org.openfinance.dto.ImportSourceFile;
+import org.openfinance.dto.SkroogeImportMetadata;
+import org.openfinance.dto.TransactionRuleRequest;
 import org.openfinance.service.ai.ChatInput;
 import org.openfinance.service.ai.FinancialFact;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.STCellType;
@@ -52,6 +57,38 @@ class NativeImageConfigurationTest {
                 AttachmentSummary.class.getDeclaredConstructor(
                         Long.class, String.class, String.class, Long.class, String.class);
         assertThat(hints).matches(reflection().onConstructor(projection));
+    }
+
+    @Test
+    @DisplayName("Native imports can save and restore multi-file and Skrooge review metadata")
+    void registersImportMetadata() {
+        RuntimeHints hints = new RuntimeHints();
+        new ReflectiveRuntimeHintsRegistrar()
+                .registerRuntimeHints(hints, NativeImageConfiguration.class);
+
+        for (Class<?> type :
+                List.of(
+                        ImportSourceFile.class,
+                        SkroogeImportMetadata.class,
+                        SkroogeImportMetadata.SkroogeInstitution.class,
+                        SkroogeImportMetadata.SkroogeAccount.class,
+                        SkroogeImportMetadata.SkroogeCategory.class,
+                        SkroogeImportMetadata.SkroogeInterestRate.class,
+                        SkroogeImportMetadata.InterestSettings.class,
+                        SkroogeImportMetadata.RuleWarning.class,
+                        SkroogeImportMetadata.SkroogeHolding.class,
+                        SkroogeImportMetadata.SkroogePrice.class,
+                        TransactionRuleRequest.class,
+                        TransactionRuleRequest.ConditionRequest.class,
+                        TransactionRuleRequest.ActionRequest.class)) {
+            assertThat(hints)
+                    .as("JSON binding for %s", type.getName())
+                    .matches(
+                            reflection()
+                                    .onType(type)
+                                    .withMemberCategories(
+                                            DECLARED_FIELDS, INVOKE_DECLARED_CONSTRUCTORS));
+        }
     }
 
     @Test

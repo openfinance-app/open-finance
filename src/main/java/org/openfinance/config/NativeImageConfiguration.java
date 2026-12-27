@@ -11,6 +11,8 @@ import java.util.Locale;
 import java.util.UUID;
 import org.hibernate.community.dialect.SQLiteDialect;
 import org.hibernate.dialect.PostgreSQLDialect;
+import org.openfinance.dto.ImportSourceFile;
+import org.openfinance.dto.SkroogeImportMetadata;
 import org.openfinance.service.CountryBorrowingRates;
 import org.openfinance.service.ai.ChatInput;
 import org.openfinance.service.ai.FinancialFact;
@@ -36,6 +38,9 @@ import org.springframework.core.NativeDetector;
 @RegisterReflectionForBinding({
     CountryBorrowingRates.Rates.class,
     HistoryChangeSet.class,
+    // Import sessions store these values in a Map<String, Object>.
+    ImportSourceFile.class,
+    SkroogeImportMetadata.class,
     ChatInput.Turn.class,
     FinancialFact.class
 })
