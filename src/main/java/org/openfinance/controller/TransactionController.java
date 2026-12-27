@@ -10,10 +10,12 @@ import org.openfinance.dto.BankApi;
 import org.openfinance.dto.TransactionRequest;
 import org.openfinance.dto.TransactionResponse;
 import org.openfinance.dto.TransactionSplitResponse;
+import org.openfinance.dto.TransferConversionRequest;
 import org.openfinance.dto.TransferUpdateRequest;
 import org.openfinance.entity.TransactionType;
 import org.openfinance.entity.User;
 import org.openfinance.service.TransactionService;
+import org.openfinance.service.TransferConversionService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -42,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  *   <li>POST /api/v1/transactions - Create new INCOME or EXPENSE transaction
  *   <li>POST /api/v1/transactions/transfer - Create transfer between accounts
+ *   <li>POST /api/v1/transactions/{id}/convert-to-transfer - Add the missing side of a transfer
  *   <li>GET /api/v1/transactions/{id} - Get transaction by ID
  *   <li>GET /api/v1/transactions - List transactions with optional filters
  *   <li>PUT /api/v1/transactions/{id} - Update transaction
@@ -81,6 +84,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 public class TransactionController {
     private final TransactionService transactionService;
+    private final TransferConversionService transferConversionService;
 
     /** Acknowledge one or more already posted rows without changing the ledger. */
     @PostMapping("/confirm-bank-sync")
@@ -252,6 +256,20 @@ public class TransactionController {
                 response.getToAccountId());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Converts a single expense (outgoing) or income (incoming) into a linked transfer. Returns the
+     * original entry with the new transfer ID and the amount posted in the other account.
+     */
+    @PostMapping("/{transactionId}/convert-to-transfer")
+    public ResponseEntity<TransactionResponse> convertToTransfer(
+            @PathVariable("transactionId") Long transactionId,
+            @Valid @RequestBody TransferConversionRequest request,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return ResponseEntity.ok(
+                transferConversionService.convertToTransfer(transactionId, user.getId(), request));
     }
 
     /** Returns the owned transfer's source entry for editing from either account. */
@@ -494,8 +512,8 @@ public class TransactionController {
     /**
      * Updates an existing transaction.
      *
-     * <p><strong>Important:</strong> Transfer transactions cannot be updated using this endpoint.
-     * To modify a transfer, delete it and create a new one.
+     * <p>Use {@code POST /{id}/convert-to-transfer} to pair a single entry or {@code PUT
+     * /transfers/{transferId}} to edit both sides of an existing transfer.
      *
      * <p><strong>Request Headers:</strong>
      *

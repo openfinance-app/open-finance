@@ -175,6 +175,88 @@ class TransferConversionIntegrationTest extends AuditApiTestSupport {
         json("PUT", path, edit, owner, 400);
     }
 
+    @Test
+    void changingTheLabelDuringConversionDoesNotRepriceTheOriginalStatement() throws Exception {
+        setRate(START, "0.8");
+        setRate(LocalDate.now(), "0.8");
+        long euros = account(owner);
+        long dollars = dollarAccount();
+        Map<String, Object> debit = movement(euros, 100, START);
+        debit.put("currency", "USD");
+        long id = json("POST", "/transactions", debit, owner, 201).path("id").asLong();
+        money(json("GET", "/accounts/" + euros, null, owner, 200), "ownBalance", "920");
+        setRate(START, "0.5");
+        debit.put("notes", "Statement received");
+        json("PUT", "/transactions/" + id, debit, owner, 200);
+        money(json("GET", "/accounts/" + euros, null, owner, 200), "ownBalance", "920");
+        debit.put("description", "Dollar savings");
+        Map<String, Object> request =
+                data(
+                        "otherAccountId",
+                        dollars,
+                        "otherCurrency",
+                        "USD",
+                        "updatedAt",
+                        credit(euros).path("updatedAt").asText(),
+                        "changes",
+                        debit);
+        json("POST", "/transactions/" + id + "/convert-to-transfer", request, owner, 200);
+        money(json("GET", "/accounts/" + euros, null, owner, 200), "ownBalance", "920");
+        money(json("GET", "/accounts/" + dollars, null, owner, 200), "ownBalance", "100");
+        assertThat(credit(euros).path("description").asText()).isEqualTo("Dollar savings");
+        assertThat(credit(dollars).path("description").asText()).isEqualTo("Dollar savings");
+    }
+
+    @Test
+    void convertsSingleEntriesAtRecordedAmountsInEitherDirection() throws Exception {
+        setRate(START, "0.8");
+        setRate(LocalDate.now(), "0.8");
+        long euros = account(owner);
+        long dollars = dollarAccount();
+        Map<String, Object> debit = movement(euros, 80, START);
+        debit.putAll(
+                data(
+                        "originalAmount",
+                        "110",
+                        "originalCurrency",
+                        "USD",
+                        "conversionRate",
+                        "0.727272727272727273"));
+        long id = json("POST", "/transactions", debit, owner, 201).path("id").asLong();
+        String path = "/transactions/" + id + "/convert-to-transfer";
+        Map<String, Object> request =
+                data(
+                        "otherAccountId",
+                        dollars,
+                        "otherCurrency",
+                        "USD",
+                        "updatedAt",
+                        credit(euros).path("updatedAt").asText());
+        JsonNode paired = json("POST", path, request, owner, 200);
+        money(paired, "amount", "80");
+        money(paired, "originalAmount", "110");
+        money(paired, "transferAmount", "110");
+        money(credit(dollars), "amount", "110");
+        money(json("GET", "/accounts/" + euros, null, owner, 200), "ownBalance", "920");
+        json("DELETE", "/transactions/" + id, null, owner, 204);
+
+        Map<String, Object> income = movement(euros, 80, START);
+        income.put("type", "INCOME");
+        long incomingId = json("POST", "/transactions", income, owner, 201).path("id").asLong();
+        path = "/transactions/" + incomingId + "/convert-to-transfer";
+        request.put("updatedAt", credit(euros).path("updatedAt").asText());
+        json("POST", path, request, owner, 400);
+        request.put("otherAmount", "0");
+        json("POST", path, request, owner, 400);
+        request.put("otherAmount", "105.25");
+        JsonNode converted = json("POST", path, request, owner, 200);
+        money(converted, "amount", "80");
+        money(converted, "transferAmount", "105.25");
+        money(credit(dollars), "amount", "105.25");
+        money(json("GET", "/accounts/" + euros, null, owner, 200), "ownBalance", "1080");
+        money(json("GET", "/accounts/" + dollars, null, owner, 200), "ownBalance", "-105.25");
+    }
+
     private JsonNode credit(long accountId) throws Exception {
         JsonNode page =
                 json("GET", "/transactions/search?accountId=" + accountId, null, owner, 200);

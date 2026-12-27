@@ -38,6 +38,7 @@ export function LinkedOperationSection({
   children,
 }: Props) {
   const { t } = useTranslation('transactions');
+  if (!options.length) return null;
   return (
     <details
       className="group border-t border-border/60"

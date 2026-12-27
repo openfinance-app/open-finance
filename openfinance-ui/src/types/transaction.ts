@@ -217,6 +217,15 @@ export interface Transaction {
   isConverted?: boolean;
 }
 
+/** Preserve the statement entry unless the user also corrected fields in the editor. */
+export interface TransferConversionRequest {
+  otherAccountId: number;
+  otherCurrency: string;
+  otherAmount?: string;
+  updatedAt?: string;
+  changes?: TransactionRequest;
+}
+
 export interface TransactionRequest {
   investment?: InvestmentMovementRequest | null;
   accountId: number;
@@ -268,7 +277,7 @@ export interface TransferUpdateRequest {
   payee?: string;
   tags?: string[];
   paymentMethod?: PaymentMethod | null;
-  isReconciled: boolean;
+  isReconciled?: boolean;
 }
 
 export interface InvestmentMovementRequest {

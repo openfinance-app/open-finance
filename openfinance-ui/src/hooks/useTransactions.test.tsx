@@ -414,6 +414,28 @@ describe('useTransactions', () => {
   });
 
   describe('useUpdateTransaction', () => {
+    it('posts the conversion once and refreshes both ledgers, reporting and undo history', async () => {
+      mockSessionStorage.getItem.mockReturnValue('test-key');
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      const data = { otherAccountId: 2, otherCurrency: 'USD', updatedAt: '2026-03-20T12:00:00Z' };
+      mockedApiClient.post.mockResolvedValue({ data: { id: 1, transferId: 'pair' } });
+      const { result } = renderHook(() => useUpdateTransaction(), { wrapper });
+      await expect(result.current.mutateAsync({ id: 1, data })).resolves.toMatchObject({
+        id: 1,
+        transferId: 'pair',
+      });
+      expect(mockedApiClient.put).not.toHaveBeenCalled();
+      expect(mockedApiClient.post).toHaveBeenCalledOnce();
+      expect(mockedApiClient.post).toHaveBeenCalledWith(
+        '/transactions/1/convert-to-transfer',
+        data,
+        { headers: { 'X-Encryption-Session': 'test-key' } }
+      );
+      for (const key of ['transactions', 'accounts', 'budgets', 'dashboard', 'history']) {
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
+      }
+    });
+
     it('refreshes tag filters and suggestions after removing the last tag', async () => {
       mockSessionStorage.getItem.mockReturnValue('test-key');
       let tags = ['holiday'];

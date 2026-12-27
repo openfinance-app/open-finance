@@ -52,6 +52,7 @@ import { usePendingTransactionEdits } from '@/hooks/useTransactionEdits';
 import type {
   Transaction,
   TransactionRequest,
+  TransferConversionRequest,
   TransactionFilters as Filters,
 } from '@/types/transaction';
 
@@ -272,10 +273,13 @@ export default function TransactionsPage() {
     setDeletingTransaction(transaction);
   };
 
-  const handleFormSubmit = async (data: TransactionRequest) => {
+  const handleFormSubmit = async (data: TransactionRequest | TransferConversionRequest) => {
     setSaveError(null);
     try {
-      if (editingTransaction) {
+      if ('otherAccountId' in data) {
+        if (!editingTransaction) return;
+        await updateTransaction.mutateAsync({ id: editingTransaction.id, data });
+      } else if (editingTransaction) {
         // Check if this is a transfer transaction
         if (editingTransaction.transferId) {
           // Update transfer atomically using the new endpoint
@@ -295,7 +299,6 @@ export default function TransactionsPage() {
               notes: data.notes,
               payee: data.payee,
               tags: data.tags,
-              isReconciled: editingTransaction.isReconciled,
               paymentMethod: data.paymentMethod || null,
             },
           });
@@ -576,6 +579,7 @@ export default function TransactionsPage() {
             accounts={accounts}
             categories={categories}
             onSubmit={handleFormSubmit}
+            onConvert={handleFormSubmit}
             onCancel={handleFormCancel}
             isLoading={
               createTransaction.isPending ||

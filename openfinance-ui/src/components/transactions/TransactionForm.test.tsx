@@ -42,19 +42,27 @@ beforeAll(() => {
 vi.mock('@/components/ui/AccountSelector', () => ({
   AccountSelector: ({
     id,
+    disabled,
+    value,
+    excludeAccountId,
     accountType = 'active',
     onValueChange,
   }: {
     id?: string;
+    disabled?: boolean;
+    value?: number;
+    excludeAccountId?: number;
     accountType?: string;
     onValueChange: (v: number | undefined) => void;
   }) => (
     <button
       type="button"
       id={id}
+      disabled={disabled}
+      value={value ?? ''}
       data-account-type={accountType}
       data-testid="account-selector"
-      onClick={() => onValueChange(1)}
+      onClick={() => onValueChange(excludeAccountId === 1 ? 2 : 1)}
     >
       Account Selector
     </button>
@@ -312,16 +320,18 @@ function renderForm({
   onSubmit = vi.fn(),
   onCancel = vi.fn(),
 }: RenderFormOptions = {}) {
+  const onConvert = vi.fn();
   renderWithProviders(
     <TransactionForm
       accounts={accounts}
       categories={mockCategories}
       onSubmit={onSubmit}
+      onConvert={onConvert}
       onCancel={onCancel}
       transaction={transaction}
     />
   );
-  return { onSubmit, onCancel };
+  return { onSubmit, onCancel, onConvert };
 }
 
 function expandMovementDetails(): void {
@@ -1383,6 +1393,154 @@ describe('TransactionForm', () => {
   // ── Transfer Type ─────────────────────────────────────────────────────────
 
   describe('Transfer Type', () => {
+    const single: Transaction = {
+      id: 47,
+      userId: 1,
+      accountId: 1,
+      categoryId: 10,
+      type: 'EXPENSE',
+      amount: 125,
+      currency: 'EUR',
+      exactValues: { amount: '125.000000000000000001' },
+      date: '2026-03-20',
+      description: 'Monthly savings',
+      isReconciled: true,
+      createdAt: '2026-03-20T12:00:00Z',
+      updatedAt: '2026-03-20T12:00:00Z',
+    };
+    const other = { ...mockAccounts[0], id: 2, name: 'Savings' };
+
+    it.each([
+      ['EXPENSE', /from account/i, /to account/i],
+      ['INCOME', /to account/i, /from account/i],
+    ] as const)(
+      'converts an existing %s without reposting its amount',
+      async (type, fixed, choose) => {
+        const { onSubmit, onConvert } = renderForm({
+          transaction: { ...single, type },
+          accounts: [...mockAccounts, other],
+        });
+        fireEvent.change(screen.getByLabelText(/^Type/i), { target: { value: 'TRANSFER' } });
+        expect(screen.getByLabelText(fixed)).toBeDisabled();
+        expect(screen.getByLabelText(fixed)).toHaveValue('1');
+        expect(screen.getByLabelText(choose)).toBeEnabled();
+        expect(screen.queryByText('Linked operation')).not.toBeInTheDocument();
+        expect(screen.queryByText('Category')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /convert to transfer/i }));
+        expect(await screen.findByText('Please select an account')).toBeVisible();
+        expect(onConvert).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByLabelText(choose));
+        fireEvent.click(screen.getByRole('button', { name: /convert to transfer/i }));
+        await waitFor(() =>
+          expect(onConvert).toHaveBeenCalledWith({
+            otherAccountId: 2,
+            otherCurrency: 'EUR',
+            updatedAt: single.updatedAt,
+          })
+        );
+        expect(onSubmit).not.toHaveBeenCalled();
+      }
+    );
+
+    it('uses the exact amount sent for an incoming currency transfer even without a quote', async () => {
+      const { onConvert } = renderForm({
+        transaction: { ...single, type: 'INCOME' },
+        accounts: [...mockAccounts, { ...other, currency: 'USD' }],
+      });
+      fireEvent.change(screen.getByLabelText(/^Type/i), { target: { value: 'TRANSFER' } });
+      fireEvent.click(screen.getByLabelText(/from account/i));
+      expect(screen.getByLabelText(/Received amount \(EUR\)/i)).toBeVisible();
+      const sent = screen.getByLabelText(/Sent amount \(USD\)/i);
+      const submit = screen.getByRole('button', { name: /convert to transfer/i });
+      expect(sent).toBeRequired();
+      fireEvent.change(sent, { target: { value: '0' } });
+      fireEvent.click(submit);
+      expect(await screen.findByText('Amount must be positive')).toBeVisible();
+      expect(onConvert).not.toHaveBeenCalled();
+      fireEvent.change(sent, { target: { value: '139.123456789012345678' } });
+      fireEvent.change(screen.getByLabelText(/^Description/i), { target: { value: 'Savings' } });
+      fireEvent.click(submit);
+      await waitFor(() => expect(onConvert).toHaveBeenCalledOnce());
+      const request = onConvert.mock.calls[0][0];
+      expect(request).toMatchObject({
+        otherAccountId: 2,
+        otherAmount: '139.123456789012345678',
+        otherCurrency: 'USD',
+        changes: {
+          type: 'INCOME',
+          description: 'Savings',
+          amount: '125.000000000000000001',
+          currency: 'EUR',
+          accountId: 1,
+        },
+      });
+      expect(request.changes.categoryId).toBeUndefined();
+      expect(request.changes.toAccountId).toBeUndefined();
+    });
+
+    it('reuses a recorded foreign amount without quoting or rounding the statement again', async () => {
+      const { onConvert } = renderForm({
+        transaction: {
+          ...single,
+          originalCurrency: 'USD',
+          originalAmount: 144,
+          conversionRate: 0.86805556,
+        },
+        accounts: [...mockAccounts, { ...other, currency: 'USD' }],
+      });
+      fireEvent.change(screen.getByLabelText(/^Type/i), { target: { value: 'TRANSFER' } });
+      fireEvent.click(screen.getByLabelText(/to account/i));
+      expect(screen.getByLabelText(/Received amount \(USD\)/i)).toHaveValue('144');
+      expect(screen.getByText('Sent amount')).toHaveTextContent('€125.00');
+      expect(screen.queryByText('Use estimated amount')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /convert to transfer/i }));
+      await waitFor(() =>
+        expect(onConvert).toHaveBeenCalledWith({
+          otherAccountId: 2,
+          otherCurrency: 'USD',
+          updatedAt: single.updatedAt,
+        })
+      );
+    });
+
+    it('can switch back to the original type with its category and no destination', async () => {
+      const { onSubmit, onConvert } = renderForm({
+        transaction: single,
+        accounts: [...mockAccounts, other],
+      });
+      const type = screen.getByLabelText(/^Type/i);
+      fireEvent.change(type, { target: { value: 'TRANSFER' } });
+      fireEvent.click(screen.getByLabelText(/to account/i));
+      fireEvent.change(type, { target: { value: 'EXPENSE' } });
+      fireEvent.click(screen.getByRole('button', { name: /update transaction/i }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({
+        type: 'EXPENSE',
+        categoryId: 10,
+        toAccountId: undefined,
+        amount: '125.000000000000000001',
+      });
+      expect(onConvert).not.toHaveBeenCalled();
+    });
+
+    it.each([{ hasSplits: true }, { liabilityId: 1 }, { assetId: 1 }, { realEstateId: 1 }])(
+      'does not offer conversion for a linked or split payment %o',
+      fields => {
+        renderForm({ transaction: { ...single, ...fields } });
+        expect(
+          within(screen.getByLabelText(/^Type/i)).queryByRole('option', { name: 'Transfer' })
+        ).toBeNull();
+      }
+    );
+
+    it('hides conversion on a ledger archived by a liability conversion', () => {
+      renderForm({
+        transaction: single,
+        accounts: [{ ...mockAccounts[0], liabilityConvertedAt: single.createdAt }, other],
+      });
+      expect(screen.queryByRole('option', { name: 'Transfer' })).toBeNull();
+    });
+
     it('keeps both closed accounts and the exact amount when correcting a transfer date', async () => {
       const { onSubmit } = renderForm({
         accounts: [1, 2].map(id => ({

@@ -12,6 +12,7 @@ import type {
   TransactionFilters,
   TransactionSummary,
   Category,
+  TransferConversionRequest,
   TransferUpdateRequest,
   CategoryTreeNode,
 } from '@/types/transaction';
@@ -248,15 +249,27 @@ export function useCreateTransfer() {
 export function useUpdateTransaction() {
   const queryClient = useQueryClient();
 
-  return useMutation<Transaction, Error, { id: number; data: TransactionRequest }>({
+  return useMutation<
+    Transaction,
+    Error,
+    { id: number; data: TransactionRequest | TransferConversionRequest }
+  >({
     mutationFn: async ({ id, data }) => {
-      const response = await apiClient.put<Transaction>(`/transactions/${id}`, data, {
-        headers: buildEncryptionHeaders(),
-      });
-      return response.data;
+      const config = { headers: buildEncryptionHeaders() };
+      const response =
+        'otherAccountId' in data
+          ? await apiClient.post<Transaction>(
+              `/transactions/${id}/convert-to-transfer`,
+              data,
+              config
+            )
+          : await apiClient.put<Transaction>(`/transactions/${id}`, data, config);
+      return normalizeTransaction(response.data);
     },
     onSuccess: (_, variables) => {
       // Invalidate queries
+      queryClient.invalidateQueries({ queryKey: ['history'] });
+      queryClient.invalidateQueries({ queryKey: ['session-history-exists'] });
       queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transactions', variables.id] });

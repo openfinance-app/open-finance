@@ -152,9 +152,7 @@ public class TransferUpdateRequest {
     private String tags;
 
     /**
-     * Flag indicating whether the transfer transactions have been reconciled.
-     *
-     * <p>Defaults to false. Both sides of the transfer will have the same reconciliation status.
+     * Set both reconciliation flags only when explicitly requested. Each statement is independent.
      */
-    @Builder.Default private Boolean isReconciled = false;
+    private Boolean isReconciled;
 }

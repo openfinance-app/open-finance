@@ -107,6 +107,19 @@ Creating a transfer links two accounts together:
 
 Deleting either record removes both. The transfer pair appears as a single linked item in each account’s ledger.
 
+### Convert an existing transaction
+
+Use this when only one account has the payment. Conversion creates a new entry in the other account. If both entries already exist, converting one would duplicate the other.
+
+1. Edit a standalone expense or income and set **Type** to **Transfer**. Choosing **Bank Transfer** as the payment method alone does not link accounts.
+2. For an expense, choose **To Account**. For income, choose **From Account**. The account on the original transaction stays in place.
+3. If prompted, enter the amount shown on the other account’s statement in its currency.
+4. Select **Convert to transfer**.
+
+The original keeps its attachments, bank references and reconciliation status. The new entry starts unreconciled. Conversion clears the category and excludes the pair from income and spending totals. **Undo** restores the original and removes the new entry in one step.
+
+Split payments and transactions already linked to another operation must be edited through their existing links.
+
 ---
 
 ## Transaction Archiving

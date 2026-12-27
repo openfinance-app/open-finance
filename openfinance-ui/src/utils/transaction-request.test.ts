@@ -26,6 +26,15 @@ function context(transaction?: Transaction): Parameters<typeof buildTransactionR
   };
 }
 
+it('omits hidden fields when switching between an expense and a transfer', () => {
+  const draft = context();
+  draft.data.categoryId = 7;
+  draft.data.toAccountId = 2;
+  expect(buildTransactionRequest(draft)).toMatchObject({ categoryId: 7, toAccountId: undefined });
+  draft.data.type = 'TRANSFER';
+  expect(buildTransactionRequest(draft)).toMatchObject({ categoryId: undefined, toAccountId: 2 });
+});
+
 describe('transaction decimal precision', () => {
   it('restores exact foreign transfer values and keeps the original posting on edit', () => {
     const stored = {

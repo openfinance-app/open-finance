@@ -377,7 +377,7 @@ export function buildTransactionRequest(ctx: SubmitContext): TransactionRequest 
   const request: TransactionRequest = {
     investment: data.investment,
     accountId: data.accountId,
-    toAccountId: data.toAccountId,
+    toAccountId: data.type === 'TRANSFER' ? data.toAccountId : undefined,
     type: data.type,
     amount: submitAmount,
     // The amount and its original-currency metadata always describe the same conversion,
@@ -388,7 +388,10 @@ export function buildTransactionRequest(ctx: SubmitContext): TransactionRequest 
     conversionRate: conversion.conversionRate,
     // REQ-SPL-1.5: hide parent category when split mode is active; a lone auto-split
     // categorized leg is applied at the parent level when the user picked no category
-    categoryId: finalSplits ? undefined : (data.categoryId ?? autoSplitCategoryId),
+    categoryId:
+      finalSplits || data.type === 'TRANSFER'
+        ? undefined
+        : (data.categoryId ?? autoSplitCategoryId),
     date: data.date,
     description: data.description || '',
     notes: data.notes || '',

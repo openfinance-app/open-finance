@@ -57,6 +57,105 @@ for (const [testId, type, amount] of [
   });
 }
 
+for (const [type, language, width, currency] of [
+  ['EXPENSE', 'en', 1280, 'EUR'],
+  ['INCOME', 'fr', 390, 'EUR'],
+  ['EXPENSE', 'fr', 375, 'USD'],
+] as const) {
+  test(`convert one ${type} into a linked transfer in ${language}`, async ({ page }, info) => {
+    const api = await createRecordSession(page, language, 'pair');
+    const incoming = type === 'INCOME';
+    const french = language === 'fr';
+    const account = (name: string, currency: string) =>
+      api('POST', '/accounts', {
+        name,
+        type: 'CHECKING',
+        currency,
+        initialBalance: 500,
+        openingDate: '2020-01-01',
+      });
+    const original = await account('Checking', 'EUR');
+    const other = await account('Savings', currency);
+    const category = await api('POST', '/categories', { name: 'Travel', type });
+    const row = await api('POST', '/transactions', {
+      accountId: original.id,
+      categoryId: category.id,
+      type,
+      description: 'Travel fund',
+      currency: 'EUR',
+      amount: '84.50',
+      date: '2026-03-20',
+      isReconciled: true,
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/transactions');
+    await page
+      .locator(`#transaction-${row.id}`)
+      .getByRole('button', { name: /^Actions / })
+      .click();
+    await page
+      .getByRole('menuitem', { name: french ? /Modifier la transaction/ : /Edit transaction/ })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Type', exact: true }).selectOption('TRANSFER');
+    const from = dialog.getByRole('combobox', { name: french ? /Compte source/ : /From Account/ });
+    const to = dialog.getByRole('combobox', {
+      name: french ? /Compte destinataire/ : /To Account/,
+    });
+    await expect(incoming ? to : from).toBeDisabled();
+    await expect(incoming ? to : from).toContainText('Checking');
+    await chooseRecord(incoming ? from : to, /Savings/);
+    if (currency === 'USD') {
+      await dialog.getByLabel(/Montant reçu \(USD\)/).fill('98,76');
+      await dialog.getByLabel('Description', { exact: true }).fill('Épargne');
+    }
+    await expect(dialog).toContainText(
+      french ? 'La catégorie sera retirée' : 'Saving removes the category'
+    );
+    await expect
+      .poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth))
+      .toBe(true);
+    await page.screenshot({ path: info.outputPath(`convert-${language}-${currency}.png`) });
+    const conversion = page.waitForResponse(response =>
+      response.url().endsWith(`/transactions/${row.id}/convert-to-transfer`)
+    );
+    await dialog
+      .getByRole('button', { name: french ? 'Convertir en virement' : 'Convert to transfer' })
+      .click();
+    expect((await conversion).status()).toBe(200);
+    await expect(dialog).toBeHidden();
+    const { content } = await api('GET', '/transactions/search?type=TRANSFER');
+    expect(content).toHaveLength(2);
+    const booked = content.find((entry: { id: number }) => entry.id === row.id);
+    const added = content.find((entry: { id: number }) => entry.id !== row.id);
+    expect(booked).toMatchObject({
+      type,
+      accountId: original.id,
+      toAccountId: other.id,
+      categoryId: null,
+      isReconciled: true,
+    });
+    expect(booked.transferId).toBeTruthy();
+    expect(added).toMatchObject({
+      type: incoming ? 'EXPENSE' : 'INCOME',
+      amount: currency === 'USD' ? 98.76 : 84.5,
+      currency,
+      description: currency === 'USD' ? 'Épargne' : 'Travel fund',
+      accountId: other.id,
+      toAccountId: original.id,
+      categoryId: null,
+      isReconciled: false,
+      transferId: booked.transferId,
+    });
+    expect((await api('GET', `/accounts/${original.id}`)).ownBalance).toBe(
+      incoming ? 584.5 : 415.5
+    );
+    const otherBalance = currency === 'USD' ? 598.76 : incoming ? 415.5 : 584.5;
+    expect((await api('GET', `/accounts/${other.id}`)).ownBalance).toBe(otherBalance);
+    await expect(page.locator(`#transaction-${added.id}`)).toBeVisible();
+  });
+}
+
 test.describe('Transaction Management', () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page);

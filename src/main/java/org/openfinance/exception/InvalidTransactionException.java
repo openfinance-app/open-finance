@@ -59,6 +59,18 @@ public class InvalidTransactionException extends RuntimeException implements Loc
                 "error.transaction.splitPosting");
     }
 
+    public static InvalidTransactionException transferConversionUnavailable() {
+        return new InvalidTransactionException(
+                "Only a single, unlinked income or expense can become a transfer.",
+                "error.transaction.transferConversionUnavailable");
+    }
+
+    public static InvalidTransactionException transferEdit() {
+        return new InvalidTransactionException(
+                "Cannot update transfer transactions individually. Use the transfer editor.",
+                "error.transaction.transferEdit");
+    }
+
     public static InvalidTransactionException splitExchangeAmount() {
         return new InvalidTransactionException(
                 "Enter the corresponding amount in the other account's currency.",

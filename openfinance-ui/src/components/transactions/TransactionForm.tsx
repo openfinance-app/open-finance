@@ -6,7 +6,7 @@ import { useToday } from '@/hooks/useReportingCalendar';
 import { FormSection } from '@/components/ui/FormSection';
 import { OptionalDetails } from '@/components/ui/OptionalDetails';
 import { useFormDraft } from '@/hooks/useFormDraft';
-import { decimalField, decimalValue, ExactDecimal } from '@/utils/exact-decimal';
+import { decimalField, decimalValue, equalDecimals, ExactDecimal } from '@/utils/exact-decimal';
 import { formatDecimal } from '@/utils/format';
 import { CURRENCY_CODE_PATTERN } from '@/utils/currency-code';
 /**
@@ -47,6 +47,8 @@ import {
 } from '@/utils/linked-operation';
 import { InvestmentMovementFields } from '@/components/transactions/InvestmentMovementFields';
 import { TransferReceipt } from '@/components/transactions/TransferReceipt';
+import { TransferConversionAmount } from '@/components/transactions/TransferConversionAmount';
+import { canConvertToTransfer, transferConversion } from '@/utils/transfer-conversion';
 import { useAssets } from '@/hooks/useAssets';
 import { useInvestmentQuote } from '@/hooks/useInvestmentQuote';
 import { investmentInstruction, validInvestmentQuantity } from '@/utils/investment-movement';
@@ -56,6 +58,7 @@ import { useLiabilities, useRepaymentPreview } from '@/hooks/useLiabilities';
 import type {
   Transaction,
   TransactionRequest,
+  TransferConversionRequest,
   TransactionType,
   Category,
   PaymentMethod,
@@ -102,6 +105,7 @@ const transactionSchema = (tValidation: (key: string) => string) =>
           .min(1, tValidation('form.validation.selectAccount'))
       ),
       toAccountId: optionalNumber,
+      otherAmount: z.string().optional(),
       type: z.preprocess(
         val => (typeof val === 'string' ? val.toUpperCase() : val),
         z.enum(['INCOME', 'EXPENSE', 'TRANSFER'])
@@ -171,15 +175,13 @@ const transactionSchema = (tValidation: (key: string) => string) =>
     })
     .superRefine((data, ctx) => {
       // Transfers must move funds between two different accounts.
-      if (
-        data.type === 'TRANSFER' &&
-        data.toAccountId !== undefined &&
-        data.accountId === data.toAccountId
-      ) {
+      if (data.type === 'TRANSFER' && (!data.toAccountId || data.accountId === data.toAccountId)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['toAccountId'],
-          message: tValidation('form.validation.sameAccount'),
+          message: tValidation(
+            data.toAccountId ? 'form.validation.sameAccount' : 'form.validation.selectAccount'
+          ),
         });
       }
       // Movement coherence: an improvement/maintenance movement must target
@@ -220,6 +222,7 @@ interface TransactionFormProps {
   accounts: Account[];
   categories: Category[];
   onSubmit: (data: TransactionRequest) => void;
+  onConvert?: (request: TransferConversionRequest) => void;
   onCancel: () => void;
   serverError?: string | null;
   isLoading?: boolean;
@@ -245,6 +248,7 @@ export function TransactionForm({
   accounts,
   categories,
   onSubmit,
+  onConvert,
   onCancel,
   serverError,
   isLoading,
@@ -360,6 +364,9 @@ export function TransactionForm({
   );
 
   const selectedType = watch('type');
+  const eligible = transaction && onConvert && canConvertToTransfer(transaction, accounts);
+  const converting = eligible && selectedType === 'TRANSFER' ? transaction : undefined;
+  const incoming = converting?.type === 'INCOME';
   const selectedAccountId = watch('accountId');
   const destinationId = watch('toAccountId');
   const currentCategoryId = watch('categoryId');
@@ -369,7 +376,16 @@ export function TransactionForm({
 
   const selectedAccount = accounts.find(a => a.id === selectedAccountId);
   const destination = accounts.find(a => a.id === destinationId);
-  const accountCurrency = selectedAccount?.currency ?? DEFAULT_CURRENCY;
+  const accountCurrency = converting?.currency ?? selectedAccount?.currency ?? DEFAULT_CURRENCY;
+  const needsOtherAmount =
+    !!converting &&
+    !!destination &&
+    destination.currency !== accountCurrency &&
+    destination.currency !== inputCurrency;
+  const showCurrency =
+    selectedType !== 'TRANSFER' ||
+    !!transaction?.originalCurrency ||
+    (!!converting && inputCurrency !== accountCurrency);
 
   // Repayment auto-split preview (Task 5): fetched when an EXPENSE is linked to a liability
   // and amount/date are filled. Since Task 9 the FX case is supported: when the paying account's
@@ -523,10 +539,15 @@ export function TransactionForm({
 
   // Converted transfer instructions need the same exact source-to-account conversion.
   const needsConversion =
-    (selectedType !== 'TRANSFER' || !!transaction?.originalCurrency) &&
-    !!inputCurrency &&
-    !!accountCurrency &&
-    inputCurrency !== accountCurrency;
+    showCurrency && !!inputCurrency && !!accountCurrency && inputCurrency !== accountCurrency;
+  const statementLabel = incoming ? 'form.receivedAmount' : 'form.sentAmount';
+  const oppositeLabel = incoming ? 'form.sentAmount' : 'form.receivedAmount';
+  const amountLabel =
+    converting && needsConversion
+      ? inputCurrency === destination?.currency
+        ? oppositeLabel
+        : 'form.amount'
+      : statementLabel;
 
   // When editing a previously-converted transaction, reuse the STORED historical rate as long as
   // the date and currency pair are unchanged; otherwise fetch the rate for the selected date.
@@ -552,13 +573,21 @@ export function TransactionForm({
     ? decimalValue(transaction, 'conversionRate')
     : decimalValue(liveExchangeRate, 'rate');
 
+  const recordedAmount =
+    converting &&
+    useStoredRate &&
+    converting.originalAmount != null &&
+    equalDecimals(amountValue, decimalField(converting, 'originalAmount'))
+      ? decimalField(converting, 'amount')
+      : undefined;
   const convertedPreview =
-    needsConversion &&
+    recordedAmount ??
+    (needsConversion &&
     effectiveRate != null &&
     Number.isFinite(Number(amountValue)) &&
     Number(amountValue) > 0
       ? new ExactDecimal(amountValue).times(effectiveRate).toFixed()
-      : undefined;
+      : undefined);
 
   // Clear ONLY the manual "rate unavailable" error we set, once conversion is no longer needed or
   // the rate loads. Scoped to type === 'manual' so it never masks a zod validation error.
@@ -644,11 +673,19 @@ export function TransactionForm({
 
   function changeTransactionType(type: TransactionType): void {
     setValue('type', type, { shouldDirty: true, shouldValidate: true });
-    if (!linkedOperations(type, true, true).includes(linkedOperation))
+    if (
+      (transaction && type === 'TRANSFER') ||
+      !linkedOperations(type, true, true).includes(linkedOperation)
+    )
       changeLinkedOperation('NONE');
+    clearErrors(['toAccountId', 'otherAmount']);
+    setValue('otherAmount', undefined);
     if (type === 'TRANSFER') {
+      if (transaction) setValue('accountId', transaction.accountId);
       setSplitMode(false);
       setSplits([]);
+    } else {
+      setValue('toAccountId', undefined);
     }
   }
 
@@ -739,36 +776,65 @@ export function TransactionForm({
       setError('principalAmount', { type: 'manual', message: t('form.repaymentUnavailable') });
       return;
     }
-    onSubmit(
-      buildTransactionRequest({
-        data: {
-          ...data,
-          investment: investment
-            ? {
-                ...investment,
-                quantity: investment.pricing === 'QUANTITY' ? investment.quantity : undefined,
-              }
-            : transaction?.investmentQuantity != null
-              ? null
-              : undefined,
-        },
-        transaction,
-        splits,
-        splitMode,
-        tags,
-        categories,
-        inputCurrency,
-        accountCurrency,
-        needsConversion,
-        rate,
-        needsLiabilityFx,
-        liabilityCurrency,
-        liabilityRate,
-        applyRepaymentSplit,
-        repaymentPreview,
-        linkedLiability,
-      })
-    );
+    const request = buildTransactionRequest({
+      data: {
+        ...data,
+        // Build any simultaneous edits in the original statement's direction and currency.
+        ...(converting && {
+          type: converting.type,
+          toAccountId: undefined,
+          categoryId: converting.categoryId,
+        }),
+        investment: investment
+          ? {
+              ...investment,
+              quantity: investment.pricing === 'QUANTITY' ? investment.quantity : undefined,
+            }
+          : transaction?.investmentQuantity != null
+            ? null
+            : undefined,
+      },
+      transaction,
+      splits,
+      splitMode,
+      tags,
+      categories,
+      inputCurrency,
+      accountCurrency,
+      needsConversion,
+      rate,
+      needsLiabilityFx,
+      liabilityCurrency,
+      liabilityRate,
+      applyRepaymentSplit,
+      repaymentPreview,
+      linkedLiability,
+    });
+    if (converting) {
+      if (!destination || !onConvert) {
+        setError('toAccountId', { message: t('form.validation.selectAccount') });
+        return;
+      }
+      if (
+        needsOtherAmount &&
+        (!data.otherAmount ||
+          !isValidDecimalString(data.otherAmount) ||
+          !new ExactDecimal(data.otherAmount).gt(0))
+      ) {
+        setError('otherAmount', { message: t('form.validation.amountPositive') });
+        return;
+      }
+      onConvert(
+        transferConversion(
+          converting,
+          request,
+          destination,
+          needsOtherAmount ? data.otherAmount : undefined
+        )
+      );
+      return;
+    }
+    onSubmit(request);
   };
 
   return (
@@ -786,13 +852,17 @@ export function TransactionForm({
             isLoading={isLoading}
             disabled={investmentBlocked || !!linkedOperationError}
           >
-            {isEditing ? t('form.updateTransaction') : t('form.createTransaction')}
+            {converting
+              ? t('form.convertToTransfer')
+              : isEditing
+                ? t('form.updateTransaction')
+                : t('form.createTransaction')}
           </Button>
         </>
       }
     >
       {/* Row 1: Type & Date */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 min-[375px]:grid-cols-[minmax(0,1fr)_minmax(10rem,1fr)] gap-4">
         {/* Transaction Type */}
         <div>
           <label
@@ -808,11 +878,13 @@ export function TransactionForm({
             aria-required="true"
             aria-invalid={errors.type ? 'true' : 'false'}
             aria-describedby={errors.type ? 'transaction-type-error' : undefined}
-            className="w-full h-10 px-3 pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
+            className="w-full h-10 px-3 sm:pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
           >
             {TRANSACTION_TYPES.filter(
               type =>
-                !isEditing || (transaction?.transferId ? type === 'TRANSFER' : type !== 'TRANSFER')
+                !transaction ||
+                eligible ||
+                (transaction.transferId ? type === 'TRANSFER' : type !== 'TRANSFER')
             ).map(type => (
               <option key={type} value={type}>
                 {t(`form.types.${type}`)}
@@ -850,16 +922,10 @@ export function TransactionForm({
       {/* Row 2: Currency & Amount (mirrors the Account form's Currency + Balance row) */}
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 items-start gap-4">
         {/* Amount */}
-        <div
-          className={
-            selectedType === 'TRANSFER' && !transaction?.originalCurrency
-              ? 'min-[360px]:col-span-2'
-              : undefined
-          }
-        >
+        <div className={!showCurrency ? 'min-[360px]:col-span-2' : undefined}>
           <label htmlFor="amount" className="block text-sm font-medium text-text-primary mb-1.5">
             {selectedType === 'TRANSFER'
-              ? `${t('form.sentAmount')} (${inputCurrency})`
+              ? `${t(amountLabel)} (${inputCurrency})`
               : t('form.amount')}{' '}
             <span aria-hidden="true">*</span>
           </label>
@@ -884,12 +950,14 @@ export function TransactionForm({
           />
           {convertedPreview !== undefined && (
             <p className="text-xs text-text-secondary mt-1">
-              ≈ <ConvertedAmount amount={convertedPreview} currency={accountCurrency} inline />
+              {converting && `${t(statementLabel)} `}
+              {recordedAmount == null && '≈ '}
+              <ConvertedAmount amount={convertedPreview} currency={accountCurrency} inline />
             </p>
           )}
         </div>
         {/* Keep a converted transfer's input currency visible while editing. */}
-        {(selectedType !== 'TRANSFER' || !!transaction?.originalCurrency) && (
+        {showCurrency && (
           <div>
             <label
               htmlFor="currency"
@@ -938,7 +1006,9 @@ export function TransactionForm({
               htmlFor="accountId"
               className="block text-sm font-medium text-text-primary mb-1.5"
             >
-              {selectedType === 'TRANSFER' ? t('form.fromAccount') : t('form.account')}{' '}
+              {selectedType === 'TRANSFER'
+                ? t(incoming ? 'form.toAccount' : 'form.fromAccount')
+                : t('form.account')}{' '}
               <span aria-hidden="true">*</span>
             </label>
             <Controller
@@ -948,6 +1018,7 @@ export function TransactionForm({
                 <AccountSelector
                   id="accountId"
                   ref={field.ref}
+                  disabled={!!converting}
                   aria-required
                   {...validationProps('accountId', errors.accountId?.message)}
                   accountType={
@@ -992,12 +1063,13 @@ export function TransactionForm({
           )}
           {/* To Account (for transfers) */}
           {selectedType === 'TRANSFER' && (
-            <div>
+            <div className={incoming ? 'order-first' : undefined}>
               <label
                 htmlFor="toAccountId"
                 className="block text-sm font-medium text-text-primary mb-1.5"
               >
-                {t('form.toAccount')} <span aria-hidden="true">*</span>
+                {t(incoming ? 'form.fromAccount' : 'form.toAccount')}{' '}
+                <span aria-hidden="true">*</span>
               </label>
               <Controller
                 name="toAccountId"
@@ -1010,7 +1082,13 @@ export function TransactionForm({
                     {...validationProps('toAccountId', errors.toAccountId?.message)}
                     accountType={transaction && destination?.isActive === false ? 'all' : 'active'}
                     value={field.value}
-                    onValueChange={field.onChange}
+                    onValueChange={value => {
+                      if (field.value !== value) {
+                        setValue('otherAmount', undefined);
+                        clearErrors('otherAmount');
+                      }
+                      field.onChange(value);
+                    }}
                     placeholder={t('form.account')}
                     allowNone={false}
                     excludeAccountId={selectedAccountId}
@@ -1021,6 +1099,31 @@ export function TransactionForm({
             </div>
           )}
         </div>
+
+        {needsOtherAmount && destination && (
+          <Controller
+            name="otherAmount"
+            control={control}
+            render={({ field }) => (
+              <TransferConversionAmount
+                incoming={incoming}
+                amount={amountValue}
+                currency={inputCurrency}
+                date={transactionDate}
+                otherCurrency={destination.currency}
+                value={field.value}
+                onChange={field.onChange}
+                error={errors.otherAmount?.message}
+              />
+            )}
+          />
+        )}
+        {converting && (
+          <p role="status" className="text-sm text-text-secondary">
+            {t(incoming ? 'form.convertIncome' : 'form.convertExpense')}{' '}
+            {converting.categoryId != null && t('form.removeCategory')}
+          </p>
+        )}
 
         {selectedType === 'TRANSFER' && transaction?.transferId && (
           <TransferReceipt transaction={transaction} />
@@ -1146,7 +1249,7 @@ export function TransactionForm({
           )}
 
           {/* Description */}
-          <div>
+          <div className={selectedType === 'TRANSFER' ? 'md:col-span-2' : undefined}>
             <label
               htmlFor="description"
               className="block text-sm font-medium text-text-secondary mb-1.5"
@@ -1275,7 +1378,7 @@ export function TransactionForm({
       <LinkedOperationSection
         type={selectedType}
         operation={linkedOperation}
-        options={operationChoices}
+        options={converting ? [] : operationChoices}
         onChange={changeLinkedOperation}
         open={isMovementOpen}
         onOpenChange={setIsMovementOpen}

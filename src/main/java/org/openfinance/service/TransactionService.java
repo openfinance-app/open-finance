@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -462,7 +463,6 @@ public class TransactionService {
         sourceTransaction.setTransferId(transferId);
         sourceTransaction.setCategoryId(null); // Transfers are not categorized
         resolveAndLinkPayee(sourceTransaction, userId);
-        resolveAndLinkCurrency(sourceTransaction);
         encryptSensitiveFields(sourceTransaction, request);
 
         // Fetch accounts
@@ -518,7 +518,6 @@ public class TransactionService {
         destinationTransaction.setTransferId(transferId);
         destinationTransaction.setCategoryId(null); // Transfers are not categorized
         resolveAndLinkPayee(destinationTransaction, userId);
-        resolveAndLinkCurrency(destinationTransaction);
 
         encryptSensitiveFields(destinationTransaction, request);
         String destinationDescription = request.getImportedDestinationDescription();
@@ -534,57 +533,8 @@ public class TransactionService {
         // Save both transactions atomically
         applyInvestment(sourceTransaction, request, null);
         destinationTransaction.setAssetId(null);
-        accountCurrencyService.book(sourceTransaction, userId);
-        accountCurrencyService.book(destinationTransaction, userId);
-        Transaction savedSourceTransaction = transactionRepository.save(sourceTransaction);
-        Transaction savedDestinationTransaction =
-                transactionRepository.save(destinationTransaction);
-
-        // Both recorded legs can be found by their statement label, payee and notes.
-        syncTransactionFts(
-                savedSourceTransaction,
-                savedSourceTransaction.getDescription(),
-                savedSourceTransaction.getNotes());
-        syncTransactionFts(
-                savedDestinationTransaction,
-                savedDestinationTransaction.getDescription(),
-                savedDestinationTransaction.getNotes());
-
-        // Update account balances (Requirement 2.2.5: Account balance calculation)
-        // Ensure opening_date <= transaction date so net worth backfill uses these
-        // accounts
-        LocalDate transferDate = request.getDate();
-        if (transferDate != null) {
-            LocalDate srcOpening = sourceAccount.getOpeningDate();
-            if (srcOpening == null || transferDate.isBefore(srcOpening)) {
-                sourceAccount.setOpeningDate(transferDate);
-                log.info(
-                        "Updated opening_date for source account {} from {} to {} (transfer)",
-                        sourceAccount.getId(),
-                        srcOpening,
-                        transferDate);
-            }
-        }
-        // Source account: subtract amount (money leaving)
-        sourceAccount.setBalance(
-                sourceAccount.getBalance().subtract(sourceTransaction.getBalanceAmount()));
-        accountRepository.save(sourceAccount);
-
-        if (transferDate != null) {
-            LocalDate destOpening = destAccount.getOpeningDate();
-            if (destOpening == null || transferDate.isBefore(destOpening)) {
-                destAccount.setOpeningDate(transferDate);
-                log.info(
-                        "Updated opening_date for dest account {} from {} to {} (transfer)",
-                        destAccount.getId(),
-                        destOpening,
-                        transferDate);
-            }
-        }
-        // Destination account: add amount (money entering)
-        destAccount.setBalance(
-                destAccount.getBalance().add(destinationTransaction.getBalanceAmount()));
-        accountRepository.save(destAccount);
+        Transaction savedSourceTransaction = postTransferEntry(sourceAccount, sourceTransaction);
+        postTransferEntry(destAccount, destinationTransaction);
         recalculateInvestment(null, savedSourceTransaction);
 
         log.info("Created transfer {} for user {}", transferId, userId);
@@ -603,6 +553,22 @@ public class TransactionService {
         // Return the source transaction response (client can query by transferId to get
         // both)
         return toResponseWithDecryption(savedSourceTransaction);
+    }
+
+    /** Book one new side of a transfer, including when its counterpart already exists. */
+    Transaction postTransferEntry(Account account, Transaction entry) {
+        resolveAndLinkCurrency(entry);
+        accountCurrencyService.book(entry, entry.getUserId());
+        Transaction saved = transactionRepository.save(entry);
+        syncTransactionFts(saved, saved.getDescription(), saved.getNotes());
+        includeTransactionDate(account, entry.getDate());
+        BigDecimal amount = entry.getBalanceAmount();
+        account.setBalance(
+                entry.getType() == TransactionType.INCOME
+                        ? account.getBalance().add(amount)
+                        : account.getBalance().subtract(amount));
+        accountRepository.save(account);
+        return saved;
     }
 
     /**
@@ -990,13 +956,15 @@ public class TransactionService {
         if (request.isPaymentMethodPresent())
             transaction.setPaymentMethod(request.getPaymentMethod());
         transaction.setTags(request.getTags());
-        transaction.setIsReconciled(request.getIsReconciled());
+        if (request.getIsReconciled() != null) {
+            transaction.setIsReconciled(request.getIsReconciled());
+        }
         resolveAndLinkPayee(transaction, userId);
         encryptTransferSensitiveFields(transaction, request);
     }
 
     /** Retains the source instruction on the receiving leg, including native-currency inputs. */
-    private void retainTransferSourceAmount(Transaction destination, Transaction source) {
+    static void retainTransferSourceAmount(Transaction destination, Transaction source) {
         BigDecimal original = source.getOriginalAmount();
         String currency = source.getOriginalCurrency();
         if (original == null
@@ -1244,11 +1212,9 @@ public class TransactionService {
         }
         updateSaleOwnership(transaction, request);
 
-        // Prevent updating transfer transactions (they must be deleted and recreated)
+        // Pairing a single entry and editing a pair both require their own atomic operations.
         if (transaction.getTransferId() != null || request.getType() == TransactionType.TRANSFER) {
-            throw new InvalidTransactionException(
-                    "Cannot update transfer transactions individually. "
-                            + "Please delete and recreate the transfer.");
+            throw InvalidTransactionException.transferEdit();
         }
 
         // Store old values for balance adjustment
@@ -1300,7 +1266,11 @@ public class TransactionService {
 
         applyConversionFields(transaction, request);
         applyInvestment(transaction, request, previousInvestment);
-        accountCurrencyService.book(transaction, userId);
+        // A label or category correction must keep the original account amount, even if a
+        // historical exchange rate has since been revised.
+        if (!sameCashBooking(previousInvestment, transaction)) {
+            accountCurrencyService.book(transaction, userId);
+        }
 
         // Re-encrypt sensitive fields (always re-encrypt the provided plaintext values)
         encryptSensitiveFields(transaction, request);
@@ -1429,6 +1399,14 @@ public class TransactionService {
                 null);
 
         return updateTxResponse;
+    }
+
+    private boolean sameCashBooking(Transaction before, Transaction after) {
+        return before.isCashMovement() == after.isCashMovement()
+                && Objects.equals(before.getAccountId(), after.getAccountId())
+                && Objects.equals(before.getDate(), after.getDate())
+                && Objects.equals(before.getCurrency(), after.getCurrency())
+                && before.getAmount().compareTo(after.getAmount()) == 0;
     }
 
     private void includeTransactionDate(Account account, LocalDate date) {
@@ -2916,7 +2894,7 @@ public class TransactionService {
     }
 
     /** The posting changes balances on its own date and later. Preserve earlier observations. */
-    private void invalidateSnapshotsFor(Long userId, LocalDate transactionDate) {
+    void invalidateSnapshotsFor(Long userId, LocalDate transactionDate) {
         if (transactionDate == null || transactionDate.isAfter(ReportingClock.today())) return;
         netWorthRepository.deleteByUserIdAndSnapshotDateBetween(
                 userId, transactionDate, ReportingClock.today());
