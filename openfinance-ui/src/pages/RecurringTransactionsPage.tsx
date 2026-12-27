@@ -438,6 +438,7 @@ export default function RecurringTransactionsPage() {
               <RecurringTransactionCard
                 key={recurringTransaction.id}
                 recurringTransaction={recurringTransaction}
+                categories={categories}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 onPause={id => void pause.run(id)}
@@ -517,6 +518,7 @@ export default function RecurringTransactionsPage() {
       {detailTransaction && (
         <RecurringTransactionDetailModal
           recurringTransaction={detailTransaction}
+          categories={categories}
           onClose={() => setDetailTransaction(null)}
           onEdit={handleEdit}
           onDelete={handleDelete}

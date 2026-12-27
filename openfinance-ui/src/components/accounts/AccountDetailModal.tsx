@@ -56,6 +56,8 @@ import { InterestRateVariationsSection } from './InterestRateVariationsSection';
 import { AccountForm } from './AccountForm';
 import { useAccount, useAccountBalanceHistory, useUpdateAccount } from '@/hooks/useAccounts';
 import { useTransactions } from '@/hooks/useTransactions';
+import { useCategories } from '@/hooks/useCategories';
+import { transactionCategoryLabel } from '@/utils/category-path';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useCurrencyDisplay } from '@/context/CurrencyDisplayContext';
 import { DEFAULT_CURRENCY } from '@/utils/currency';
@@ -129,6 +131,7 @@ export function AccountDetailModal({
   const updateAccount = useUpdateAccount();
   const historyQuery = useAccountBalanceHistory(accountId, period);
   const balanceHistory = historyQuery.error ? undefined : historyQuery.data;
+  const { data: categories = [] } = useCategories();
   const transactionsQuery = useTransactions({
     accountId,
     size: RECENT_TRANSACTION_LIMIT,
@@ -494,6 +497,7 @@ export function AccountDetailModal({
                     ) : transactions.length > 0 ? (
                       <div className="space-y-2">
                         {transactions.map(tx => {
+                          const categoryName = transactionCategoryLabel(categories, tx);
                           return (
                             <Link
                               to={buildTransactionsLink({
@@ -515,9 +519,9 @@ export function AccountDetailModal({
                                   <p className="break-words font-medium text-sm text-foreground">
                                     {tx.payee || tx.description || 'Transaction'}
                                   </p>
-                                  <p className="text-xs text-muted-foreground">
+                                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                                     {formatDate(tx.date)}
-                                    {tx.category && ` · ${tx.category.name}`}
+                                    {categoryName && ` · ${categoryName}`}
                                   </p>
                                 </div>
                               </div>

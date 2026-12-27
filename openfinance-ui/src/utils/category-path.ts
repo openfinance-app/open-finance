@@ -51,3 +51,17 @@ export function categoryPath(
   }
   return segments.join(separator);
 }
+
+/** Transaction labels use localized paths, while imports and rules keep their own separators. */
+export function transactionCategoryLabel(
+  categories: CategoryPathNode[],
+  transaction: {
+    categoryId?: number | null;
+    category?: CategoryPathNode;
+    categoryName?: string | null;
+  }
+): string {
+  const id = transaction.categoryId ?? transaction.category?.id;
+  const path = id == null ? '' : categoryPath(categories, id, 'display', ' > ');
+  return path || transaction.category?.name || transaction.categoryName || '';
+}

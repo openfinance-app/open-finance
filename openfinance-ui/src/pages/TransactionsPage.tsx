@@ -529,6 +529,7 @@ export default function TransactionsPage() {
         <>
           <TransactionList
             transactions={transactions}
+            categories={categories}
             pendingEdits={pendingEdits.data}
             showEdits={filters.aiReviewPending}
             onEdit={handleEdit}
@@ -611,6 +612,7 @@ export default function TransactionsPage() {
         <TransactionDetailModal
           key={detailTransaction.id}
           transaction={detailTransaction}
+          categories={categories}
           pendingEdit={pendingEdits.data?.get(detailTransaction.id)}
           fromSplitLink={detail?.fromSplitLink}
           onViewLinkedTransaction={viewLinkedTransaction}

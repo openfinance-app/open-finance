@@ -228,5 +228,12 @@ for (const language of ['en', 'fr'] as const) {
       const saved = await api<TransactionRule>(page, `/transaction-rules/${imported[0].id}`);
       expect(saved.actions[0]).toMatchObject({ actionType: 'SET_CATEGORY', actionValue });
     }
+
+    await page.goto('/transactions');
+    await expect(page.getByText('Maison > Ménage', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Coffee shop', exact: true }).click();
+    await expect(
+      page.getByRole('dialog').getByText('Maison > Ménage', { exact: true })
+    ).toBeVisible();
   });
 }

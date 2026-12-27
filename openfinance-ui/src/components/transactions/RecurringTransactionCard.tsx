@@ -30,10 +30,12 @@ import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useAuthContext } from '@/context/AuthContext';
 import { useLatestExchangeRate } from '@/hooks/useCurrency';
 import { useLocale } from '@/context/LocaleContext';
+import { transactionCategoryLabel, type CategoryPathNode } from '@/utils/category-path';
 import type { RecurringTransaction } from '@/types/recurringTransaction';
 
 interface RecurringTransactionCardProps {
   recurringTransaction: RecurringTransaction;
+  categories?: CategoryPathNode[];
   onEdit?: (recurringTransaction: RecurringTransaction) => void;
   onDelete?: (recurringTransaction: RecurringTransaction) => void;
   onPause?: (id: number) => void;
@@ -47,6 +49,7 @@ interface RecurringTransactionCardProps {
 
 export function RecurringTransactionCard({
   recurringTransaction,
+  categories = [],
   onEdit,
   onDelete,
   onPause,
@@ -62,6 +65,7 @@ export function RecurringTransactionCard({
   const { t } = useTranslation('recurring');
   const { date: formatDate } = useDateFormatter();
   const { locale } = useLocale();
+  const categoryName = transactionCategoryLabel(categories, recurringTransaction);
 
   const getStatusText = () => {
     if (recurringTransaction.isEnded) return t('status.ended');
@@ -145,10 +149,10 @@ export function RecurringTransactionCard({
                   <span className="truncate">{recurringTransaction.toAccountName}</span>
                 </>
               )}
-              {recurringTransaction.categoryName && (
+              {categoryName && (
                 <>
                   <span>•</span>
-                  <span className="truncate">{recurringTransaction.categoryName}</span>
+                  <span className="[overflow-wrap:anywhere]">{categoryName}</span>
                 </>
               )}
             </div>

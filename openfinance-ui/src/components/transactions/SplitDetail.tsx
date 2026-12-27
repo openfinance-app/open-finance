@@ -10,6 +10,7 @@ import { decimalValue } from '@/utils/exact-decimal';
 import { useTranslation } from 'react-i18next';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { Badge } from '@/components/ui/Badge';
+import { transactionCategoryLabel, type CategoryPathNode } from '@/utils/category-path';
 import { translateCategoryName } from '@/utils/categoryTranslation';
 import type { Transaction, TransactionSplitResponse } from '@/types/transaction';
 import { splitCurrencyAmounts } from '@/utils/split-currency-amounts';
@@ -18,6 +19,7 @@ import { SplitPaymentLink } from './SplitPaymentLink';
 interface SplitDetailProps {
   /** The list of split lines to render */
   splits: TransactionSplitResponse[];
+  categories?: CategoryPathNode[];
   /** ISO 4217 currency code of the parent transaction */
   currency: string;
   transaction?: Transaction;
@@ -28,24 +30,25 @@ interface SplitDetailProps {
  * CategorySplitPill — a compact category indicator (colored dot + name).
  */
 function CategorySplitPill({
-  name,
-  color,
-  icon,
+  split,
+  categories,
 }: {
-  name?: string;
-  color?: string;
-  icon?: string;
+  split: TransactionSplitResponse;
+  categories: CategoryPathNode[];
 }) {
   const { t } = useTranslation('transactions');
   const { t: tCategories } = useTranslation('categories');
-  if (!name) {
+  const { categoryId, categoryName, categoryColor: color, categoryIcon: icon } = split;
+  // The catalog already provides localized names. Only translate the raw split fallback.
+  const displayName =
+    transactionCategoryLabel(categories, { categoryId }) ||
+    (categoryName && translateCategoryName(tCategories, categoryName));
+  if (!displayName) {
     return <span className="text-xs text-text-tertiary italic">{t('splitDetail.noCategory')}</span>;
   }
 
-  const displayName = translateCategoryName(tCategories, name);
-
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-text-secondary">
+    <span className="inline-flex items-center gap-1 text-xs text-text-secondary [overflow-wrap:anywhere]">
       {icon ? (
         <span className="text-sm leading-none" aria-hidden="true">
           {icon}
@@ -66,7 +69,13 @@ function CategorySplitPill({
  * SplitDetail renders each split line of a split transaction.
  * Used inside TransactionItem when the user expands a split transaction (REQ-SPL-4.3).
  */
-export function SplitDetail({ splits, currency, transaction, onViewTransfer }: SplitDetailProps) {
+export function SplitDetail({
+  splits,
+  categories = [],
+  currency,
+  transaction,
+  onViewTransfer,
+}: SplitDetailProps) {
   const { t } = useTranslation('transactions');
   if (!splits || splits.length === 0) {
     return (
@@ -103,11 +112,7 @@ export function SplitDetail({ splits, currency, transaction, onViewTransfer }: S
                 }
               />
             ) : (
-              <CategorySplitPill
-                name={split.categoryName}
-                color={split.categoryColor}
-                icon={split.categoryIcon}
-              />
+              <CategorySplitPill split={split} categories={categories} />
             )}
             {split.description && (
               <span className="text-xs text-text-tertiary truncate mt-0.5">

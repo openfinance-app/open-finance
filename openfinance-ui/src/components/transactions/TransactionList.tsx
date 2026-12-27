@@ -39,6 +39,7 @@ import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { AIEditReview } from '@/components/transactions/AIEditReview';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { LinkedOperationHint } from '@/components/transactions/LinkedOperationHint';
+import { transactionCategoryLabel, type CategoryPathNode } from '@/utils/category-path';
 import { groupByDate } from '@/utils/date';
 import type { PendingTransactionEdit, Transaction } from '@/types/transaction';
 import type { PaymentMethod } from '@/types/transaction';
@@ -53,6 +54,7 @@ import { SplitPaymentLink } from './SplitPaymentLink';
 
 interface TransactionListProps {
   transactions: Transaction[];
+  categories?: CategoryPathNode[];
   pendingEdits?: ReadonlyMap<number, PendingTransactionEdit>;
   showEdits?: boolean;
   onEdit: (transaction: Transaction) => void;
@@ -181,6 +183,12 @@ function CategoryPill({
   ariaLabel?: string;
 }) {
   const dotColor = color || 'var(--color-primary, #6366f1)';
+  const pillClass =
+    'inline-flex max-w-full items-center gap-1 rounded-xl px-2 py-0.5 text-left text-xs font-medium leading-snug [overflow-wrap:anywhere]';
+  const style = {
+    backgroundColor: `color-mix(in srgb, ${dotColor} 10%, transparent)`,
+    color: `color-mix(in srgb, ${dotColor} 72%, var(--color-text-secondary))`,
+  };
   const content = (
     <>
       {icon ? (
@@ -200,13 +208,7 @@ function CategoryPill({
 
   if (!onClick) {
     return (
-      <span
-        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium leading-none"
-        style={{
-          backgroundColor: `color-mix(in srgb, ${dotColor} 10%, transparent)`,
-          color: `color-mix(in srgb, ${dotColor} 72%, var(--color-text-secondary))`,
-        }}
-      >
+      <span className={pillClass} style={style}>
         {content}
       </span>
     );
@@ -217,11 +219,8 @@ function CategoryPill({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium leading-none [overflow-wrap:anywhere] hover:underline underline-offset-2"
-      style={{
-        backgroundColor: `color-mix(in srgb, ${dotColor} 10%, transparent)`,
-        color: `color-mix(in srgb, ${dotColor} 72%, var(--color-text-secondary))`,
-      }}
+      className={cn(pillClass, 'min-h-6 hover:underline underline-offset-2')}
+      style={style}
     >
       {content}
     </button>
@@ -244,6 +243,7 @@ function PaymentMethodPill({ method, label }: { method: PaymentMethod; label: st
 // Single transaction item component
 function TransactionItem({
   transaction,
+  categories,
   pendingEdit,
   showEdits,
   onEdit,
@@ -260,6 +260,7 @@ function TransactionItem({
   onFilterByAccount,
 }: {
   transaction: Transaction;
+  categories: CategoryPathNode[];
   pendingEdit?: PendingTransactionEdit;
   showEdits?: boolean;
   onEdit: (t: Transaction) => void;
@@ -301,8 +302,7 @@ function TransactionItem({
   const accountObj = transaction.accountId ? accountsMap.get(transaction.accountId) : undefined;
   const accountName = transaction.account?.name || transaction.accountName || accountObj?.name;
 
-  // Category info — prefer full category object, fall back to denormalized backend fields
-  const categoryName = transaction.category?.name || transaction.categoryName;
+  const categoryName = transactionCategoryLabel(categories, transaction);
   const categoryColor = transaction.category?.color || transaction.categoryColor;
   const categoryIcon = transaction.category?.icon || transaction.categoryIcon;
 
@@ -508,6 +508,7 @@ function TransactionItem({
         {transaction.hasSplits && splitsExpanded && transaction.splits && (
           <SplitDetail
             splits={transaction.splits}
+            categories={categories}
             currency={transaction.currency}
             transaction={transaction}
             onViewTransfer={onViewLinkedTransaction}
@@ -609,6 +610,7 @@ function TransactionItem({
 
 export function TransactionList({
   transactions,
+  categories = [],
   pendingEdits,
   showEdits,
   onEdit,
@@ -682,6 +684,7 @@ export function TransactionList({
                       >
                         <TransactionItem
                           transaction={sourceTx}
+                          categories={categories}
                           pendingEdit={pendingEdits?.get(sourceTx.id)}
                           showEdits={showEdits}
                           onEdit={onEdit}
@@ -698,6 +701,7 @@ export function TransactionList({
                         <div className="mt-2">
                           <TransactionItem
                             transaction={destTx}
+                            categories={categories}
                             pendingEdit={pendingEdits?.get(destTx.id)}
                             showEdits={showEdits}
                             onEdit={onEdit}
@@ -727,6 +731,7 @@ export function TransactionList({
                   >
                     <TransactionItem
                       transaction={transaction}
+                      categories={categories}
                       pendingEdit={pendingEdits?.get(transaction.id)}
                       showEdits={showEdits}
                       onEdit={onEdit}

@@ -28,6 +28,7 @@ import { AttachmentList, AttachmentUpload } from '@/components/attachments';
 import { AttachmentEntityType } from '@/types/attachment';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { LinkedOperationDetails } from '@/components/transactions/LinkedOperationDetails';
+import { transactionCategoryLabel, type CategoryPathNode } from '@/utils/category-path';
 import { linkedOperationSummary } from '@/utils/linked-operation';
 import { SplitDetail } from './SplitDetail';
 import { SplitPaymentLink } from './SplitPaymentLink';
@@ -39,6 +40,7 @@ import type { PendingTransactionEdit, Transaction } from '@/types/transaction';
 
 interface TransactionDetailModalProps {
   transaction: Transaction;
+  categories?: CategoryPathNode[];
   pendingEdit?: PendingTransactionEdit;
   onClose: () => void;
   onEdit?: (transaction: Transaction) => void;
@@ -81,6 +83,7 @@ const TYPE_CONFIG = {
 
 export function TransactionDetailModal({
   transaction,
+  categories = [],
   pendingEdit,
   onClose: onClosed,
   onEdit,
@@ -111,6 +114,7 @@ export function TransactionDetailModal({
   };
 
   const typeConfig = TYPE_CONFIG[transaction.type];
+  const categoryName = transactionCategoryLabel(categories, transaction);
 
   // Resolve tags to an array regardless of server format
   const tags: string[] = Array.isArray(transaction.tags)
@@ -293,16 +297,16 @@ export function TransactionDetailModal({
                     </dd>
                   </div>
                 )}
-                {(transaction.category?.name || transaction.categoryName) && (
+                {categoryName && (
                   <div>
                     <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
                       {t('detail.fields.category')}
                     </dt>
-                    <dd className="text-sm font-medium text-foreground">
+                    <dd className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                       {transaction.category?.icon && (
                         <span className="mr-1">{transaction.category.icon}</span>
                       )}
-                      {transaction.category?.name || transaction.categoryName}
+                      {categoryName}
                     </dd>
                   </div>
                 )}
@@ -383,6 +387,7 @@ export function TransactionDetailModal({
             {transaction.splits && transaction.splits.length > 0 ? (
               <SplitDetail
                 splits={transaction.splits}
+                categories={categories}
                 currency={transaction.currency}
                 transaction={transaction}
                 onViewTransfer={onViewLinkedTransaction}

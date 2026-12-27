@@ -12,6 +12,8 @@ import { AIEditBadge } from '@/components/transactions/AIEditBadge';
 import { BankSyncBadge } from '@/components/transactions/BankSyncBadge';
 import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { useActivePayees } from '@/hooks/usePayees';
+import { useCategories } from '@/hooks/useCategories';
+import { transactionCategoryLabel } from '@/utils/category-path';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import PeriodLabel from '@/components/dashboard/PeriodLabel';
 import type { DateRange } from '@/utils/dashboard-period';
@@ -96,7 +98,7 @@ function MiniPayeeAvatar({ payee, type }: { payee: Payee | undefined; type: Tran
  * TransactionsCard - Shows transactions for the selected period
  *
  * Design:
- * - Avatar | Description + payee·category | Category | Amount
+ * - Avatar | Description + payee·category | Date | Amount
  * - Amount color-coded: green (income), red (expense)
  * - Link to full transaction list at bottom
  * - Period label shown in subheading
@@ -111,6 +113,7 @@ export default function RecentTransactionsCard({
   const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const { data: settings } = useUserSettings();
+  const { data: categories = [] } = useCategories();
   // Fetch payees to resolve logos for avatars
   const { data: payees = [] } = useActivePayees();
   const payeesMap = new Map<string, Payee>(payees.map(p => [p.name, p]));
@@ -172,7 +175,7 @@ export default function RecentTransactionsCard({
         </Link>
       </div>
 
-      <div className="space-y-1 flex-1 overflow-y-auto min-h-0 pr-2 scrollbar-thin">
+      <div className="space-y-1 flex-1 overflow-y-auto min-h-0 pr-2 scrollbar-thin @max-[25rem]:-mx-3">
         {transactions.map(transaction => {
           const isIncome = transaction.type === 'INCOME';
           const isExpense = transaction.type === 'EXPENSE';
@@ -182,11 +185,18 @@ export default function RecentTransactionsCard({
               ? 'text-error'
               : 'text-text-primary';
 
-          // Resolve payee object for logo
           const payeeObj = transaction.payee ? payeesMap.get(transaction.payee) : undefined;
+          const title = transaction.description || transaction.payee || t('common:noDescription');
+          const showPayee =
+            transaction.payee &&
+            transaction.payee.trim().toLocaleLowerCase() !== title.trim().toLocaleLowerCase();
 
-          // Category metadata
-          const categoryName = transaction.category?.name || transaction.categoryName;
+          // Keep the leaf on the compact row and the full path in its tooltip.
+          const categoryName =
+            transaction.category?.name ||
+            transaction.categoryName ||
+            (transaction.categoryId != null &&
+              categories.find(c => c.id === transaction.categoryId)?.name);
           const categoryColor = transaction.category?.color || transaction.categoryColor;
           const categoryIcon = transaction.category?.icon || transaction.categoryIcon;
 
@@ -194,7 +204,7 @@ export default function RecentTransactionsCard({
             <div
               key={transaction.id}
               onClick={() => navigate(`/transactions?recordId=${transaction.id}`)}
-              className="flex flex-wrap cursor-pointer items-center gap-x-2.5 gap-y-1 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
+              className="flex flex-wrap cursor-pointer items-center gap-x-2.5 @max-[25rem]:gap-x-1.5 gap-y-1 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
             >
               {/* Payee avatar / type icon */}
               <button
@@ -210,11 +220,7 @@ export default function RecentTransactionsCard({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <div className="flex min-w-0 items-center">
                     <span className="truncate text-sm text-text-primary">
-                      <LinkedText
-                        text={
-                          transaction.description || transaction.payee || t('common:noDescription')
-                        }
-                      />
+                      <LinkedText text={title} />
                     </span>
                     {transaction.aiReviewPending && <AIEditBadge />}
                   </div>
@@ -231,21 +237,24 @@ export default function RecentTransactionsCard({
                   )}
                 </div>
                 {/* Sub-line: payee · category  */}
-                <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                  {transaction.payee && (
-                    <span className="text-xs text-text-secondary font-medium truncate max-w-[9rem]">
+                <div className="flex items-center gap-1 mt-0.5 empty:hidden">
+                  {showPayee && (
+                    <span
+                      className="text-xs text-text-secondary font-medium truncate shrink-0 max-w-[45%] only:max-w-full"
+                      title={transaction.payee}
+                    >
                       {transaction.payee}
                     </span>
                   )}
-                  {transaction.payee && categoryName && (
+                  {showPayee && categoryName && (
                     <span className="text-text-muted text-xs" aria-hidden="true">
                       ·
                     </span>
                   )}
                   {categoryName && (
-                    <span className="inline-flex items-center gap-1 text-xs text-text-secondary">
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs text-text-secondary">
                       {categoryIcon ? (
-                        <span className="text-sm leading-none" aria-hidden="true">
+                        <span className="shrink-0 text-sm leading-none" aria-hidden="true">
                           {categoryIcon}
                         </span>
                       ) : (
@@ -257,7 +266,12 @@ export default function RecentTransactionsCard({
                           aria-hidden="true"
                         />
                       )}
-                      {categoryName}
+                      <span
+                        className="truncate"
+                        title={transactionCategoryLabel(categories, transaction)}
+                      >
+                        {categoryName}
+                      </span>
                     </span>
                   )}
                 </div>

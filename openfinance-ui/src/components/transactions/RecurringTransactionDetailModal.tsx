@@ -26,6 +26,7 @@ import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useAuthContext } from '@/context/AuthContext';
 import { useLatestExchangeRate } from '@/hooks/useCurrency';
 import { useLocale } from '@/context/LocaleContext';
+import { transactionCategoryLabel, type CategoryPathNode } from '@/utils/category-path';
 import { cn } from '@/lib/utils';
 import type { RecurringTransaction } from '@/types/recurringTransaction';
 
@@ -33,6 +34,7 @@ import type { RecurringTransaction } from '@/types/recurringTransaction';
 
 interface RecurringTransactionDetailModalProps {
   recurringTransaction: RecurringTransaction;
+  categories?: CategoryPathNode[];
   onClose: () => void;
   onEdit?: (recurringTransaction: RecurringTransaction) => void;
   onDelete?: (recurringTransaction: RecurringTransaction) => void;
@@ -72,6 +74,7 @@ const TYPE_CONFIG = {
 
 export function RecurringTransactionDetailModal({
   recurringTransaction,
+  categories = [],
   onClose: onClosed,
   onEdit,
   onDelete,
@@ -98,6 +101,7 @@ export function RecurringTransactionDetailModal({
   const isConverted = isSameCurrency || (exchangeRate != null && convertedAmount !== undefined);
 
   const typeConfig = TYPE_CONFIG[recurringTransaction.type];
+  const categoryName = transactionCategoryLabel(categories, recurringTransaction);
   const statusText = (() => {
     if (recurringTransaction.isEnded) return tr('status.ended');
     if (!recurringTransaction.isActive) return tr('status.paused');
@@ -290,16 +294,16 @@ export function RecurringTransactionDetailModal({
                     </dd>
                   </div>
                 )}
-                {recurringTransaction.categoryName && (
+                {categoryName && (
                   <div>
                     <dt className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
                       {tr('detail.fields.category')}
                     </dt>
-                    <dd className="text-sm font-medium text-foreground">
+                    <dd className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                       {recurringTransaction.categoryIcon && (
                         <span className="mr-1">{recurringTransaction.categoryIcon}</span>
                       )}
-                      {recurringTransaction.categoryName}
+                      {categoryName}
                     </dd>
                   </div>
                 )}
