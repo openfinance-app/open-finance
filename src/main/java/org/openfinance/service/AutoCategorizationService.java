@@ -1,15 +1,15 @@
 package org.openfinance.service;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openfinance.dto.ImportedTransaction;
-import org.openfinance.entity.Transaction;
-import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -24,77 +24,54 @@ import org.springframework.transaction.annotation.Transactional;
 public class AutoCategorizationService {
 
     private final TransactionRepository transactionRepository;
-    private final CategoryRepository categoryRepository;
 
     // Minimum similarity score (Jaccard index) to accept a historical match
     // automatically
     private static final double SIMILARITY_THRESHOLD = 0.4;
 
-    /** Prediction result containing suggested category and payee. */
-    public record Prediction(
-            String suggestedCategoryName, String suggestedPayee, double confidenceScore) {}
+    /** A leaf name alone cannot identify the category of the matched transaction. */
+    public record Prediction(Long categoryId, String suggestedPayee, double confidenceScore) {}
 
-    /**
-     * Predicts the category and payee for a given imported transaction based on user's past
-     * transactions.
-     *
-     * @param importedTx The imported transaction to analyze
-     * @param userId The ID of the user
-     * @return Optional Prediction if a confident match is found
-     */
+    /** Match a batch against one snapshot of recent history, keyed by input row index. */
     @Transactional(readOnly = true)
-    public Optional<Prediction> predictCategoryAndPayee(
-            ImportedTransaction importedTx, Long userId) {
-        Set<String> tokens = tokens(importedTx);
-        if (tokens.isEmpty()) return Optional.empty();
-        List<Candidate> history = candidates(transactionRepository.findByUserId(userId));
-        return match(tokens, history)
-                .flatMap(
-                        result ->
-                                categoryRepository
-                                        .findById(result.categoryId())
-                                        .map(
-                                                category ->
-                                                        new Prediction(
-                                                                category.getName(),
-                                                                result.payee(),
-                                                                result.score())));
+    public Map<Integer, Prediction> predictCategories(List<ImportedTransaction> rows, Long userId) {
+        if (rows.isEmpty()) return Map.of();
+        List<Candidate> history = history(userId);
+        Map<Integer, Prediction> predictions = new HashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            Optional<Prediction> prediction = match(tokens(rows.get(i)), history);
+            if (prediction.isPresent()) predictions.put(i, prediction.get());
+        }
+        return predictions;
     }
 
     private record Candidate(Long categoryId, String payee, Set<String> tokens) {}
 
-    private record Match(Long categoryId, String payee, double score) {}
-
-    /** Read and tokenize the user's recent history once for the whole review page. */
+    /** Posted review works with local category IDs directly. */
     @Transactional(readOnly = true)
     public void suggestMissingAssignments(List<ImportedTransaction> rows, Long userId) {
-        if (rows.isEmpty()) return;
-        List<Candidate> history =
-                candidates(
-                        transactionRepository.findCategorizationHistory(
-                                userId, PageRequest.of(0, 2000)));
-        for (ImportedTransaction row : rows) {
-            match(tokens(row), history)
-                    .ifPresent(
-                            result -> {
-                                if (row.getSourceCategoryId() == null)
-                                    row.setSourceCategoryId(result.categoryId());
-                                if (row.getPayee() == null || row.getPayee().isBlank())
-                                    row.setPayee(result.payee());
-                                row.setCategorizationConfidence(result.score());
-                                row.addValidationError("AUTO-MATCH: Transaction history");
-                            });
-        }
+        predictCategories(rows, userId)
+                .forEach(
+                        (index, result) -> {
+                            ImportedTransaction row = rows.get(index);
+                            if (row.getSourceCategoryId() == null)
+                                row.setSourceCategoryId(result.categoryId());
+                            if (row.getPayee() == null || row.getPayee().isBlank())
+                                row.setPayee(result.suggestedPayee());
+                            row.setCategorizationConfidence(result.confidenceScore());
+                            row.addValidationError("AUTO-MATCH: Transaction history");
+                        });
     }
 
-    private List<Candidate> candidates(List<Transaction> transactions) {
-        return transactions.stream()
+    private List<Candidate> history(Long userId) {
+        return transactionRepository
+                .findCategorizationHistory(userId, PageRequest.of(0, 2000))
+                .stream()
                 .filter(
                         row ->
                                 row.getCategoryId() != null
                                         && row.getPayee() != null
                                         && !row.getPayee().isBlank())
-                .limit(2000)
                 .map(
                         row ->
                                 new Candidate(
@@ -113,13 +90,13 @@ public class AutoCategorizationService {
                 buildAnalysisString(row.getPayee(), row.statementDescription(), row.getMemo()));
     }
 
-    private Optional<Match> match(Set<String> tokens, List<Candidate> history) {
+    private Optional<Prediction> match(Set<String> tokens, List<Candidate> history) {
         if (tokens.isEmpty()) return Optional.empty();
-        Match best = null;
+        Prediction best = null;
         for (Candidate candidate : history) {
             double score = calculateJaccardSimilarity(tokens, candidate.tokens());
-            if (score >= SIMILARITY_THRESHOLD && (best == null || score > best.score())) {
-                best = new Match(candidate.categoryId(), candidate.payee(), score);
+            if (score >= SIMILARITY_THRESHOLD && (best == null || score > best.confidenceScore())) {
+                best = new Prediction(candidate.categoryId(), candidate.payee(), score);
                 if (score == 1) break;
             }
         }

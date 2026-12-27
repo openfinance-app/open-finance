@@ -840,10 +840,10 @@ test('import review saves transaction tags and both split lines through confirma
     mimeType: 'text/csv',
     buffer: Buffer.from(
       [
-        'Date;Payee;Amount;Tags;Memo;Description;Category',
-        `${today};Travel desk;-10.99;Receipt;DU 071026 TRAIN;FACTURE CARTE;Transport`,
-        `${today};FACTURE CARTE;-5.10;;DU 071026 METRO;FACTURE CARTE;Transport:Transports en commun`,
-        `${today};FACTURE CARTE;-14.44;;Restaurant au centre de la ville, repas du soir avec reçu;FACTURE CARTE;Alimentation:Restaurant`,
+        'Date;Payee;Amount;Tags;Memo;Description;Category;Currency',
+        `${today};Travel desk;-10.99;Receipt;DU 071026 TRAIN;FACTURE CARTE;Transport;EUR`,
+        `${today};;-5.10;;;FACTURE CARTE DU 071026 METRO 5,10EUR;Transport:Transports en commun;EUR`,
+        `${today};FACTURE CARTE;-14.44;;Restaurant au centre de la ville, repas du soir avec reçu;FACTURE CARTE;Alimentation:Restaurant;EUR`,
       ].join('\n')
     ),
   });
@@ -852,6 +852,9 @@ test('import review saves transaction tags and both split lines through confirma
   const next = page.getByRole('button', { name: /^next$/i });
   await next.click();
   const table = page.getByRole('table', { name: 'Review Transactions' });
+  const metro = table.getByRole('row', { name: /DU 071026 METRO/ });
+  await expect(metro.getByText('FACTURE CARTE', { exact: true })).toHaveCount(2);
+  await expect(metro.getByText('DU 071026 METRO', { exact: true })).toBeVisible();
   const fare = table.getByRole('row', { name: /Travel desk/ });
   const edit = fare.getByRole('button', { name: 'Edit transaction', exact: true });
   const details = fare.getByRole('button', { name: 'Tags and splits', exact: true });
@@ -958,6 +961,14 @@ test('import review saves transaction tags and both split lines through confirma
   await expect.poll(async () => (await api(page, `/accounts/${account.id}`)).balance).toBe(967.47);
   const { content } = await api(page, `/transactions/search?accountId=${account.id}`);
   expect(content).toHaveLength(3);
+  expect(content).toContainEqual(
+    expect.objectContaining({
+      amount: 5.1,
+      payee: 'FACTURE CARTE',
+      description: 'FACTURE CARTE',
+      notes: 'DU 071026 METRO',
+    })
+  );
   const booked = content.find((row: { payee: string }) => row.payee === 'Travel desk');
   expect(booked).toMatchObject({ date: bookedDate, amount: 12.99, type: 'EXPENSE' });
   expect(booked.description).toBe('Train fare for the work trip');

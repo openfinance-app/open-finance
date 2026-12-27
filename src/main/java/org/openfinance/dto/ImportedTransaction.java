@@ -42,8 +42,11 @@ public class ImportedTransaction {
     /** Original Payee/merchant name parsed from the file before any modification. */
     private String originalPayee;
 
-    /** Separate description supplied by formats such as CSV. */
+    /** Description for review and posting, independent of payee and memo. */
     private String description;
+
+    /** Keep the complete statement available to rules when a combined label was split. */
+    @JsonIgnore private String rawDescription;
 
     /** Posted rows have a real description field, independent of their payee and notes. */
     @JsonIgnore private String ledgerDescription;
@@ -77,6 +80,9 @@ public class ImportedTransaction {
      * Category name from import file or suggested by system Can be null if not specified in file
      */
     private String category;
+
+    /** User-owned suggestion for direct posting. Reviewed rows use their edited category path. */
+    @JsonIgnore private Long suggestedCategoryId;
 
     /** Confidence score (0.0 to 1.0) if the category and payee were auto-assigned. */
     private Double categorizationConfidence;

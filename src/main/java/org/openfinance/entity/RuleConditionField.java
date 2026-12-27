@@ -7,10 +7,7 @@ package org.openfinance.entity;
  */
 public enum RuleConditionField {
 
-    /**
-     * The raw description / payee string of the imported transaction. Combines payee and memo for
-     * matching (same as AutoCategorizationService analysis string).
-     */
+    /** Statement description, original card text, or the combined payee and notes on import. */
     DESCRIPTION,
 
     /** Payee only, without the memo appended. */

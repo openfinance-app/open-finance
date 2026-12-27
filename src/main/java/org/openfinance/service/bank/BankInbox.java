@@ -204,8 +204,11 @@ class BankInbox {
             if (entry.id() != null && !entry.id().isBlank()) {
                 identity = hash("id", entry.id());
             } else {
-                // Preserve repeated, indistinguishable purchases even where the bank supplies no
-                // ID.
+                // Enable Banking notes are editable. Keep the pre-note identity for older syncs.
+                String identityMemo =
+                        connection.getProvider() == BankConnection.Provider.ENABLE_BANKING
+                                ? null
+                                : entry.memo();
                 String content =
                         hash(
                                 entry.booked().toString(),
@@ -213,7 +216,7 @@ class BankInbox {
                                 entry.currency(),
                                 entry.payee(),
                                 entry.description(),
-                                entry.memo());
+                                identityMemo);
                 identity =
                         hash(
                                 "row",

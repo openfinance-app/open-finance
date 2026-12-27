@@ -6,7 +6,7 @@
   "actionCategory": "Nom de catégorie",
   "actionPayee": "Nom du bénéficiaire",
   "actionTag": "Nom de l’étiquette",
-  "actionDescription": "Description",
+  "actionDescription": "Notes",
   "actionAmount": "Montant",
   "splitAmount": "Montant de la ventilation",
   "splitDescription": "Description de la ventilation",
@@ -81,7 +81,7 @@
     },
     "conditions": {
       "fields": {
-        "DESCRIPTION": "Bénéficiaire et notes",
+        "DESCRIPTION": "Description",
         "AMOUNT": "Montant",
         "TRANSACTION_TYPE": "Type de transaction",
         "PAYEE": "Bénéficiaire",
@@ -101,6 +101,7 @@
         "CREDIT": "Crédit (Revenu)",
         "DEBIT": "Débit (Dépense)"
       },
+      "descriptionHint": "Lors d’un import de fichier ou d’une synchronisation bancaire, « Description » vérifie le libellé du relevé ainsi que le nom du bénéficiaire suivi des notes.",
       "empty": "Aucune condition ajoutée. Ajoutez au moins une condition.",
       "selectType": "Sélectionner un type...",
       "enterValue": "Saisir une valeur..."

@@ -1,7 +1,6 @@
 package org.openfinance.service;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,7 +10,6 @@ import org.openfinance.dto.SkroogeImportMetadata;
 import org.openfinance.dto.TransactionRuleRequest;
 import org.openfinance.dto.TransactionRuleRequest.ActionRequest;
 import org.openfinance.dto.TransactionRuleResponse;
-import org.openfinance.entity.Category;
 import org.openfinance.entity.RuleActionType;
 import org.openfinance.repository.CategoryRepository;
 import org.springframework.stereotype.Service;
@@ -35,16 +33,14 @@ public class SkroogeRuleImportServiceImpl implements SkroogeRuleImportService {
                         .mapToInt(rule -> rule.getPriority() == null ? 0 : rule.getPriority())
                         .max()
                         .orElse(-1);
-        Map<Long, Category> owned =
-                categories.findByUserId(userId).stream()
-                        .collect(Collectors.toMap(Category::getId, c -> c));
+        Map<Long, String> paths = ImportCategoryPaths.byId(categories.findByUserId(userId));
         for (TransactionRuleRequest source : metadata.getRules()) {
             if (!names.add(source.getName())) {
                 metadata.setExistingRuleCount(metadata.getExistingRuleCount() + 1);
                 continue;
             }
             List<ActionRequest> actions =
-                    remapActions(source, metadata, categoryIdsBySource, owned);
+                    remapActions(source, metadata, categoryIdsBySource, paths);
             if (actions == null) {
                 metadata.getRuleWarnings()
                         .add(new SkroogeImportMetadata.RuleWarning(null, "unresolvedCategory"));
@@ -71,7 +67,7 @@ public class SkroogeRuleImportServiceImpl implements SkroogeRuleImportService {
             TransactionRuleRequest source,
             SkroogeImportMetadata metadata,
             Map<Long, Long> ids,
-            Map<Long, Category> owned) {
+            Map<Long, String> paths) {
         List<ActionRequest> actions = new ArrayList<>();
         for (ActionRequest action : source.getActions()) {
             String value = action.getActionValue();
@@ -86,7 +82,7 @@ public class SkroogeRuleImportServiceImpl implements SkroogeRuleImportService {
                                 .filter(java.util.Objects::nonNull)
                                 .findFirst()
                                 .orElse(null);
-                value = path(target, owned);
+                value = paths.get(target);
                 if (value == null) return null;
             }
             actions.add(
@@ -99,17 +95,5 @@ public class SkroogeRuleImportServiceImpl implements SkroogeRuleImportService {
                             .build());
         }
         return actions;
-    }
-
-    private String path(Long id, Map<Long, Category> owned) {
-        List<String> names = new ArrayList<>();
-        Set<Long> seen = new HashSet<>();
-        while (id != null) {
-            Category category = owned.get(id);
-            if (category == null || !seen.add(id)) return null;
-            names.add(0, category.getName());
-            id = category.getParentId();
-        }
-        return names.isEmpty() ? null : String.join(":", names);
     }
 }

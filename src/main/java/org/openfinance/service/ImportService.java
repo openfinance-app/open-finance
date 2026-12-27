@@ -69,6 +69,7 @@ import org.openfinance.repository.UserSettingsRepository;
 import org.openfinance.security.EncryptionContext;
 import org.openfinance.service.history.ReversibleOperation;
 import org.openfinance.service.parser.CsvParser;
+import org.openfinance.service.parser.ImportedStatementText;
 import org.openfinance.service.parser.OfxParser;
 import org.openfinance.service.parser.QifParser;
 import org.openfinance.service.parser.SkroogeJsonParser;
@@ -1495,7 +1496,7 @@ public class ImportService {
                 }
             }
         }
-        unprocessed.forEach(ImportedTransaction::useMemoForMissingPayee);
+        unprocessed.forEach(ImportedStatementText::normalize);
         suggestCategories(unprocessed, userId, progress);
     }
 
@@ -1503,16 +1504,6 @@ public class ImportService {
             List<ImportedTransaction> transactions,
             Long userId,
             ImportProgressTracker.Task progress) {
-        // Preserve the raw imported payee BEFORE rules run — SET_PAYEE actions
-        // overwrite
-        // tx.payee, so capturing it here (rather than after applyRules) is required to
-        // avoid losing the original description.
-        for (ImportedTransaction tx : transactions) {
-            if (tx.getOriginalPayee() == null) {
-                tx.setOriginalPayee(tx.getPayee());
-            }
-        }
-
         // Requirement REQ-TR-4.1: Apply transaction rules BEFORE auto-categorization.
         // Rules are evaluated in priority order; first match wins
         // (stop-on-first-match).
@@ -1520,6 +1511,7 @@ public class ImportService {
 
         // Load all user categories
         List<Category> userCategories = categoryRepository.findByUserId(userId);
+        List<ImportedTransaction> needsHistory = new ArrayList<>();
         Locale locale = LocaleContextHolder.getLocale();
 
         // Build exact match map using translated display names (matching what the
@@ -1540,45 +1532,18 @@ public class ImportService {
                 continue;
             }
 
-            // 1. If the imported file already provides a category, skip
-            // auto-categorization and go straight to category matching.
-            // File-supplied categories (e.g. QIF L-field, OFX category) are explicit
-            // user assignments from the source system and should take precedence over
-            // history-based guessing.
-            boolean hasFileCategory =
-                    tx.getCategory() != null && !tx.getCategory().trim().isEmpty();
-
-            if (!hasFileCategory) {
-                // 2. Try Auto-Categorization based on user history (only when no
-                // file-supplied category)
-                Optional<AutoCategorizationService.Prediction> predictionOpt =
-                        autoCategorizationService.predictCategoryAndPayee(tx, userId);
-
-                if (predictionOpt.isPresent()) {
-                    AutoCategorizationService.Prediction prediction = predictionOpt.get();
-                    tx.setCategory(prediction.suggestedCategoryName());
-                    tx.setCategorizationConfidence(prediction.confidenceScore());
-                    if ((tx.getPayee() == null || tx.getPayee().isBlank())
-                            && prediction.suggestedPayee() != null) {
-                        tx.setPayee(prediction.suggestedPayee());
-                    }
-
-                    tx.addValidationError(
-                            String.format(
-                                    "AUTO-MATCH: Category suggested based on past"
-                                            + " transaction history (Confidence: %.0f%%)",
-                                    prediction.confidenceScore() * 100));
-                    continue; // Move to next transaction
-                }
-
-                // No auto-match and no file category — nothing more to do
+            // History may only fill rows with no explicit assignment from the file or a rule.
+            if (tx.getCategory() == null || tx.getCategory().isBlank()) {
+                needsHistory.add(tx);
                 continue;
             }
 
             String importedCategory = tx.getCategory().trim();
-            // A source category is an explicit assignment, even when another branch has
-            // the same name. Keep its full path intact for confirmation and review edits.
-            if (tx.getSourceCategoryId() != null && tx.getSourceCategoryId() > 0) continue;
+            // Only match bare names. A full path can be similar enough to its leaf to lose
+            // a short parent (e.g. TV:Abonnement mensuel) during fuzzy matching.
+            if ((tx.getSourceCategoryId() != null && tx.getSourceCategoryId() > 0)
+                    || importedCategory.contains(":")
+                    || importedCategory.contains(" > ")) continue;
             String normalizedCategory = importedCategory.toLowerCase(Locale.ROOT).trim();
 
             // Try exact match first
@@ -1621,6 +1586,10 @@ public class ImportService {
             }
         }
 
+        if (!needsHistory.isEmpty()) {
+            suggestFromHistory(needsHistory, userId, ImportCategoryPaths.byId(userCategories));
+        }
+
         // Final tier: AI-based categorization for any remaining uncategorized
         // transactions
         try {
@@ -1631,6 +1600,30 @@ public class ImportService {
         } catch (Exception e) {
             log.warn("AI categorization failed (non-blocking): {}", e.getMessage());
         }
+    }
+
+    private void suggestFromHistory(
+            List<ImportedTransaction> rows, Long userId, Map<Long, String> categoryPaths) {
+        autoCategorizationService
+                .predictCategories(rows, userId)
+                .forEach(
+                        (index, prediction) -> {
+                            String path = categoryPaths.get(prediction.categoryId());
+                            if (path == null) return;
+                            ImportedTransaction tx = rows.get(index);
+                            tx.setCategory(path);
+                            tx.setSuggestedCategoryId(prediction.categoryId());
+                            tx.setCategorizationConfidence(prediction.confidenceScore());
+                            if ((tx.getPayee() == null || tx.getPayee().isBlank())
+                                    && prediction.suggestedPayee() != null) {
+                                tx.setPayee(prediction.suggestedPayee());
+                            }
+                            tx.addValidationError(
+                                    String.format(
+                                            "AUTO-MATCH: Category suggested based on past"
+                                                    + " transaction history (Confidence: %.0f%%)",
+                                            prediction.confidenceScore() * 100));
+                        });
     }
 
     /**
@@ -2742,7 +2735,7 @@ public class ImportService {
             SkroogeImportMetadata metadata, Long userId, Map<String, Long> categoryMappings) {
         Map<Long, Long> categoryIdsBySource = new HashMap<>();
         List<Category> existingCategories = categoryRepository.findByUserId(userId);
-        Map<Long, String> existingPathsById = buildCategoryPaths(existingCategories);
+        Map<Long, String> existingPathsById = ImportCategoryPaths.byId(existingCategories);
 
         for (SkroogeImportMetadata.SkroogeCategory category : metadata.getCategories()) {
             Long mappedId =
@@ -2799,30 +2792,6 @@ public class ImportService {
         }
 
         return categoryIdsBySource;
-    }
-
-    private Map<Long, String> buildCategoryPaths(List<Category> categories) {
-        Map<Long, Category> categoriesById =
-                categories.stream()
-                        .collect(Collectors.toMap(Category::getId, category -> category));
-        Map<Long, String> pathsById = new HashMap<>();
-        for (Category category : categories) {
-            pathsById.put(category.getId(), buildCategoryPath(category, categoriesById));
-        }
-        return pathsById;
-    }
-
-    private String buildCategoryPath(Category category, Map<Long, Category> categoriesById) {
-        List<String> segments = new ArrayList<>();
-        Category current = category;
-        while (current != null) {
-            segments.add(0, current.getName());
-            current =
-                    current.getParentId() != null
-                            ? categoriesById.get(current.getParentId())
-                            : null;
-        }
-        return String.join(":", segments);
     }
 
     /** Validate enriched rows before any posting, including saved review edits. */
@@ -3130,7 +3099,7 @@ public class ImportService {
         // take precedence in the caller so a literal ">" in a category name is preserved.
         if (!path.contains(" > ")) return null;
         List<Long> matches =
-                buildCategoryPaths(categories).entrySet().stream()
+                ImportCategoryPaths.byId(categories).entrySet().stream()
                         .filter(
                                 entry ->
                                         entry.getValue()
@@ -3251,6 +3220,7 @@ public class ImportService {
             if (categoryId == null && importedTx.getSourceCategoryId() != null) {
                 categoryId = categoryIdsBySource.get(importedTx.getSourceCategoryId());
             }
+            if (categoryId == null) categoryId = importedTx.getSuggestedCategoryId();
 
             if (categoryId != null) {
                 categoryRepository

@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.openfinance.config.TestDatabaseConfig;
 import org.openfinance.dto.AccountRequest;
 import org.openfinance.dto.BankApi;
@@ -97,6 +99,7 @@ import org.openfinance.service.TransactionService;
 import org.openfinance.service.UserBackupArchive;
 import org.openfinance.service.UserService;
 import org.openfinance.service.ai.AIProvider;
+import org.openfinance.service.parser.CsvParser;
 import org.openfinance.util.DatabaseCleanupService;
 import org.openfinance.util.ReportingClock;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -943,6 +946,10 @@ class BankSyncFlowTest {
                         .description("Bread")
                         .memo("Keep this note")
                         .build();
+        importCsv(accountId, row);
+    }
+
+    private void importCsv(Long accountId, ImportedTransaction row) throws Exception {
         ImportSession csv =
                 sessions.save(
                         ImportSession.builder()
@@ -965,6 +972,121 @@ class BankSyncFlowTest {
                         imports.confirmImport(csv.getId(), owner, accountId, Map.of(), true)
                                 .getImportedCount())
                 .isOne();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void bankAndFileUseTheSameStatementFieldsAndHistoryBranch(boolean automatic) throws Exception {
+        Long account = existingAccount(AccountType.CHECKING, BigDecimal.ZERO);
+        Category car = categories.save(Category.builder().userId(owner).name("Automobile").build());
+        Category maintenance =
+                categories.save(
+                        Category.builder()
+                                .userId(owner)
+                                .parentId(car.getId())
+                                .name("Entretien")
+                                .build());
+        categories.save(Category.builder().userId(owner).name("Entretien").build());
+        String details = "DU 171126 GARAGE CENTRE CARTE 1234XXXXXXXX5678 FRA";
+        String csv =
+                "date;amount;currency;payee;comment;category\n"
+                        + day.minusDays(7)
+                        + ";-12.40;EUR;FACTURE CARTE;"
+                        + details.replace("GARAGE CENTRE", "GARAGE    CENTRE")
+                        + ";Automobile:Entretien";
+        importCsv(
+                account,
+                new CsvParser()
+                        .parseFile(
+                                new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)),
+                                "history.csv")
+                        .getFirst());
+
+        Long id =
+                enableBankingTransactions(
+                        json.readTree(
+                                """
+            {"transactions":[{"status":"BOOK","booking_date":"%s","credit_debit_indicator":"DBIT",
+            "transaction_amount":{"amount":"15.25","currency":"EUR"},"bank_transaction_code":{"code":"7"},
+            "remittance_information":["FACTURE CARTE %s 15,25EUR"]}]}
+            """
+                                        .formatted(day, details)));
+        map(id, account, automatic);
+        if (automatic) {
+            awaitPosting();
+        } else {
+            BankApi.Review batch = sync.list(owner).reviews().getFirst();
+            List<ImportedTransaction> rows = imports.reviewTransactions(batch.id(), owner);
+            assertThat(rows.getFirst().getCategory()).isEqualTo("Automobile:Entretien");
+            assertThat(rows.getFirst().getSourceCategoryId()).isNull();
+            imports.updateParsedTransactions(batch.id(), rows, owner);
+            imports.confirmImport(batch.id(), owner, account, Map.of(), true);
+        }
+        sync.sync(owner, id, false);
+        assertThat(connection().lastCount()).isZero();
+        assertThat(transactions.findByAccountId(account))
+                .hasSize(2)
+                .allSatisfy(
+                        row -> {
+                            assertThat(row.getCategoryId()).isEqualTo(maintenance.getId());
+                            assertThat(row.getPayee()).isEqualTo("FACTURE CARTE");
+                            assertThat(row.getDescription()).isEqualTo("FACTURE CARTE");
+                            assertThat(row.getNotes()).isEqualTo(details);
+                        });
+    }
+
+    private Long enableBankingTransactions(JsonNode response) throws Exception {
+        BankApi.Setup setup = enableBankingSetup();
+        when(http.json(
+                        eq("GET"),
+                        eq(URI.create("https://api.enablebanking.com/accounts/checking/balances")),
+                        anyString(),
+                        isNull()))
+                .thenReturn(
+                        json.readTree(
+                                """
+                    {"balances":[{"balance_type":"ITBD","balance_amount":{"amount":"42.15","currency":"EUR"}}]}
+                    """));
+        when(http.json(
+                        eq("GET"),
+                        argThat(uri -> uri.getPath().endsWith("/transactions")),
+                        anyString(),
+                        isNull()))
+                .thenReturn(response);
+        return authorizeUnknownCurrency(setup);
+    }
+
+    @Test
+    void enableBankingKeepsThePartyAndNoteWhileDescriptionRulesSeeTheRemittance() throws Exception {
+        JsonNode response =
+                json.readTree(
+                        """
+            {"transactions":[{"status":"BOOK","booking_date":"%s","credit_debit_indicator":"DBIT",
+            "transaction_amount":{"amount":"5.25","currency":"EUR"},"creditor":{"name":"Market"},
+            "remittance_information":["Refund","adjustment"],"note":"Receipt 42"}]}
+            """
+                                .formatted(day));
+        Category category =
+                categories.save(Category.builder().userId(owner).name("Adjustments").build());
+        refundRule(RuleActionType.SET_CATEGORY, "Adjustments");
+        Long id = enableBankingTransactions(response);
+        map(id, null);
+        BankApi.Review batch = sync.list(owner).reviews().getFirst();
+        imports.confirmImport(batch.id(), owner, batch.accountId(), Map.of(), true);
+        assertThat(transactions.findByAccountId(batch.accountId()))
+                .singleElement()
+                .satisfies(
+                        row -> {
+                            assertThat(row.getCategoryId()).isEqualTo(category.getId());
+                            assertThat(row.getPayee()).isEqualTo("Market");
+                            assertThat(row.getDescription()).isEqualTo("Refund adjustment");
+                            assertThat(row.getNotes()).isEqualTo("Receipt 42");
+                        });
+        // The bank can edit the note even without supplying an entry_reference.
+        ((ObjectNode) response.at("/transactions/0")).remove("note");
+        sync.sync(owner, id, false);
+        assertThat(sync.list(owner).reviews()).isEmpty();
+        assertThat(connection().lastCount()).isZero();
     }
 
     private Long otherOwner() {

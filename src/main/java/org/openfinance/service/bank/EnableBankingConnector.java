@@ -439,7 +439,7 @@ class EnableBankingConnector implements BankConnector {
                 currency(text(amount, "currency")),
                 party,
                 description,
-                null);
+                text(tx, "note"));
     }
 
     @Override

@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.openfinance.dto.ImportedTransaction;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
+import org.openfinance.service.parser.ImportedStatementText;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Duplicate matching balances spelling tolerance with payment identity")
@@ -62,6 +63,24 @@ class ImportDuplicateMatcherTest {
         assertThat(ImportDuplicateMatcher.matches(row, existing, false, exchangeRates)).isTrue();
         existing.setDescription("Uber");
         assertThat(ImportDuplicateMatcher.matches(row, existing, false, exchangeRates)).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CENTRE,true", "NORD,false"})
+    void equalPriceAndCardHeadingDoNotHideDifferentMerchants(String location, boolean duplicate) {
+        String purchase = "DU 020126 GARAGE CENTRE CARTE 1234XXXXXXXX5678 FRA";
+        ImportedTransaction row = imported("FACTURE CARTE " + purchase + " 12,50EUR");
+        ImportedStatementText.normalize(row);
+        Transaction existing = booked("FACTURE CARTE");
+        existing.setPayee("FACTURE CARTE");
+        String notes = "DU 020126 GARAGE  " + location + " CARTE 1234XXXXXXXX5678 FRA";
+        existing.setNotes(notes);
+        assertThat(ImportDuplicateMatcher.matches(row, existing, false, exchangeRates))
+                .isEqualTo(duplicate);
+        existing.setDescription("FACTURE CARTE " + notes + " 12,50EUR");
+        existing.setNotes(null);
+        assertThat(ImportDuplicateMatcher.matches(row, existing, false, exchangeRates))
+                .isEqualTo(duplicate);
     }
 
     @Test

@@ -2,8 +2,9 @@
  * Tests for RuleConditionBuilder component
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, fireEvent } from '@/test/test-utils';
+import { renderWithProviders, screen, fireEvent, mockAuthentication } from '@/test/test-utils';
 import { act } from 'react';
+import i18n from '@/test/i18n-test';
 import { RuleConditionBuilder, type ConditionDraft } from './RuleConditionBuilder';
 
 // PayeeCombobox fetches payees via react-query; mock it with a plain input
@@ -34,6 +35,7 @@ describe('RuleConditionBuilder', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthentication();
   });
 
   it('should render empty state when no conditions', () => {
@@ -57,9 +59,41 @@ describe('RuleConditionBuilder', () => {
 
     renderWithProviders(<RuleConditionBuilder conditions={conditions} onChange={mockOnChange} />);
 
-    expect(screen.getByDisplayValue('Payee and notes')).toBeInTheDocument();
+    const field = screen.getByRole('combobox', { name: 'Condition field' });
+    expect(field).toHaveDisplayValue('Description');
+    expect(field).toHaveAccessibleDescription(/statement text.*payee.*notes/i);
     expect(screen.getByDisplayValue('Contains')).toBeInTheDocument();
     expect(screen.getByDisplayValue('test')).toBeInTheDocument();
+  });
+
+  it('only explains statement matching for Description conditions', () => {
+    const conditions: ConditionDraft[] = [
+      { field: 'PAYEE', operator: 'EQUALS', value: 'Shop', sortOrder: 0 },
+      { field: 'MEMO', operator: 'CONTAINS', value: 'Coffee', sortOrder: 1 },
+    ];
+    renderWithProviders(<RuleConditionBuilder conditions={conditions} onChange={mockOnChange} />);
+    expect(screen.queryByText(/statement text/i)).not.toBeInTheDocument();
+  });
+
+  it('explains Description once for multiple conditions in French', async () => {
+    const conditions: ConditionDraft[] = [
+      { field: 'DESCRIPTION', operator: 'CONTAINS', value: 'Garage', sortOrder: 0 },
+      { field: 'DESCRIPTION', operator: 'NOT_CONTAINS', value: 'Paris', sortOrder: 1 },
+    ];
+    const previousLanguage = i18n.language;
+    try {
+      await i18n.changeLanguage('fr');
+      renderWithProviders(<RuleConditionBuilder conditions={conditions} onChange={mockOnChange} />);
+      expect(screen.getAllByText(/libellé du relevé/i)).toHaveLength(1);
+      for (const field of screen.getAllByRole('combobox', { name: 'Champ de la condition' })) {
+        expect(field).toHaveDisplayValue('Description');
+        expect(field).toHaveAccessibleDescription(/libellé du relevé.*bénéficiaire.*notes/i);
+      }
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage(previousLanguage);
+      });
+    }
   });
 
   it('should add a new condition when add button is clicked', () => {

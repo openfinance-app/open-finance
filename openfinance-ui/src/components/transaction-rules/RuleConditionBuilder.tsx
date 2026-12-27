@@ -10,6 +10,7 @@
 import { useRowKeys } from '@/hooks/useRowKeys';
 import { validationProps } from '@/utils/validation-props';
 import { Plus, Trash2 } from 'lucide-react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -88,6 +89,7 @@ interface RuleConditionBuilderProps {
 export function RuleConditionBuilder({ conditions, onChange, error }: RuleConditionBuilderProps) {
   const { keys, removeKey } = useRowKeys(conditions.length);
   const { t } = useTranslation('rules');
+  const descriptionHintId = useId();
 
   const FIELD_LABELS: Record<RuleConditionField, string> = {
     DESCRIPTION: t('form.conditions.fields.DESCRIPTION'),
@@ -178,6 +180,7 @@ export function RuleConditionBuilder({ conditions, onChange, error }: RuleCondit
               onChange={e => handleFieldChange(index, e.target.value as RuleConditionField)}
               className="flex-1 min-w-0 sm:min-w-[160px] h-9 rounded-md border border-border bg-background px-3 pr-8 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
               aria-label={t('conditionField')}
+              aria-describedby={condition.field === 'DESCRIPTION' ? descriptionHintId : undefined}
             >
               {(Object.keys(FIELD_LABELS) as RuleConditionField[]).map(field => (
                 <option key={field} value={field}>
@@ -267,6 +270,12 @@ export function RuleConditionBuilder({ conditions, onChange, error }: RuleCondit
           </div>
         );
       })}
+
+      {conditions.some(condition => condition.field === 'DESCRIPTION') && (
+        <p id={descriptionHintId} className="text-sm text-text-secondary">
+          {t('form.conditions.descriptionHint')}
+        </p>
+      )}
 
       <Button
         type="button"

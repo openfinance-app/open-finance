@@ -319,7 +319,7 @@ describe('RuleActionBuilder', () => {
     expect(screen.getByRole('textbox', { name: 'Tag name' })).toBeInTheDocument();
   });
 
-  it('should render text input for SET_DESCRIPTION action', () => {
+  it('labels the SET_DESCRIPTION action as Notes to match the field it updates', () => {
     const actions: ActionDraft[] = [
       {
         actionType: 'SET_DESCRIPTION',
@@ -330,7 +330,7 @@ describe('RuleActionBuilder', () => {
 
     renderWithProviders(<RuleActionBuilder actions={actions} onChange={mockOnChange} />);
 
-    expect(screen.getByRole('textbox', { name: 'Description' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Weekly groceries');
   });
 
   it('should render numeric text input for SET_AMOUNT action', () => {

@@ -499,18 +499,14 @@ public class CsvParser {
                         "note",
                         "intitule");
         String comment = notes == null ? getValue(row, headers, "comment") : notes;
-        String memo = memoOrDescription(comment, payee, description);
-        String previousMemo = memoOrDescription(notes, previousPayee, description);
+        String memo = ImportedStatementText.memoOrDescription(comment, payee, description);
+        String previousMemo =
+                ImportedStatementText.memoOrDescription(notes, previousPayee, description);
         builder.payee(payee).description(description).memo(memo);
         if (!java.util.Objects.equals(payee, previousPayee)
                 || !java.util.Objects.equals(memo, previousMemo)) {
             builder.legacyRuleText(new ImportedTransaction.RuleText(previousPayee, previousMemo));
         }
-    }
-
-    private String memoOrDescription(String memo, String payee, String description) {
-        if (memo != null) return memo;
-        return payee != null && !payee.equalsIgnoreCase(description) ? description : null;
     }
 
     /** Get value from row by checking multiple possible header names. */

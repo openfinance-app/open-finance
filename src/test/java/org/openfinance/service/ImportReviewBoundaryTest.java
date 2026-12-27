@@ -184,6 +184,96 @@ class ImportReviewBoundaryTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"CSV", "QIF", "OFX", "BANK"})
+    void combinedCardDetailsAreMappedBeforeRulesAcrossImportSources(String format)
+            throws Exception {
+        session.setFileFormat(format);
+        String details = "DU 090124 CAFÉ CENTRAL CARTE 1234XXXXXXXX5678 FRA";
+        String raw = "PAIEMENT CARTE  " + details + " 10,00EUR";
+        ImportedTransaction row = row();
+        row.setCurrency("EUR");
+        row.setPayee(raw);
+        if ("CSV".equals(format) || "BANK".equals(format)) row.setDescription(raw);
+        if ("OFX".equals(format)) row.setMemo(raw);
+        givenRows(List.of(row), Map.of());
+        when(rules.applyRules(any(), eq(3L)))
+                .thenAnswer(
+                        call -> {
+                            List<ImportedTransaction> rows = call.getArgument(0);
+                            ImportedTransaction input = rows.getFirst();
+                            assertThat(input.getOriginalPayee()).isEqualTo(raw);
+                            assertThat(input.getPayee()).isEqualTo("PAIEMENT CARTE");
+                            assertThat(input.statementDescription()).isEqualTo("PAIEMENT CARTE");
+                            assertThat(input.getMemo()).isEqualTo(details);
+                            input.setPayee("Café");
+                            return Set.of(0);
+                        });
+        ImportedTransaction reviewed = service.reviewTransactions(7L, 3L).getFirst();
+        assertThat(reviewed.getPayee()).isEqualTo("Café");
+        assertThat(reviewed.statementDescription()).isEqualTo("PAIEMENT CARTE");
+        verifyNoInteractions(predictions);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "10,00EUR|DU 090124 CAFÉ",
+                "10.00 EUR|DU 090124 CAFÉ",
+                "10,00USD|DU 090124 CAFÉ 10,00USD",
+                "10,50EUR|DU 090124 CAFÉ 10,50EUR",
+                "10|DU 090124 CAFÉ 10"
+            })
+    void separateMerchantIsKeptAndOnlyAnExactAmountAndCurrencyAreRedundant(
+            String suffix, String expectedNotes) throws Exception {
+        ImportedTransaction row = row();
+        row.setCurrency("EUR");
+        row.setDescription("FACTURE CARTE DU 090124 CAFÉ " + suffix);
+        givenRows(List.of(row), Map.of());
+        ImportedTransaction reviewed = service.reviewTransactions(7L, 3L).getFirst();
+        assertThat(reviewed.getPayee()).isEqualTo("Imported merchant");
+        assertThat(reviewed.statementDescription()).isEqualTo("FACTURE CARTE");
+        assertThat(reviewed.getMemo()).isEqualTo(expectedNotes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void neverRewritesAnIndependentNoteOrASavedReview(boolean saved) throws Exception {
+        String raw = "FACTURE CARTE DU 090124 CAFÉ";
+        ImportedTransaction row = row();
+        row.setPayee(raw);
+        row.setDescription(raw);
+        row.setMemo(saved ? null : "Keep receipt number 42");
+        givenRows(List.of(row), Map.of("reviewSaved", saved));
+        ImportedTransaction reviewed = service.reviewTransactions(7L, 3L).getFirst();
+        assertThat(reviewed.getPayee()).isEqualTo(raw);
+        assertThat(reviewed.statementDescription()).isEqualTo(raw);
+        assertThat(reviewed.getMemo()).isEqualTo(row.getMemo());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "FACTURE CARTE",
+                "FACTURE CARTE DU 310224 GARAGE 10,00EUR",
+                "FACTURE CARTE DU 090124 10,00EUR",
+                "FACTURE CARTE DU 090124",
+                "FACTURE DU 090124 GARAGE",
+                "Ordinary purchase 10,00EUR"
+            })
+    void leavesUnrecognizedOrIncompleteLabelsAlone(String text) throws Exception {
+        ImportedTransaction row = row();
+        row.setDescription(text);
+        row.setPayee(text);
+        row.setCurrency("EUR");
+        givenRows(List.of(row), Map.of());
+        ImportedTransaction reviewed = service.reviewTransactions(7L, 3L).getFirst();
+        assertThat(reviewed.statementDescription()).isEqualTo(text);
+        assertThat(reviewed.getPayee()).isEqualTo(text);
+        assertThat(reviewed.getMemo()).isNull();
+    }
+
+    @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void onlyUnreviewedLegacySkroogeRowsRecoverTheirStatementPayee(boolean saved) throws Exception {
         session.setFileFormat("JSON");
@@ -229,11 +319,14 @@ class ImportReviewBoundaryTest {
         row.setPayee(payee);
         row.setOriginalPayee("Raw description");
         givenRows(List.of(row), Map.of());
-        when(predictions.predictCategoryAndPayee(any(), eq(3L)))
+        when(categories.findByUserId(3L))
+                .thenReturn(List.of(Category.builder().id(4L).name("Groceries").build()));
+        when(predictions.predictCategories(any(), eq(3L)))
                 .thenReturn(
-                        Optional.of(
+                        Map.of(
+                                0,
                                 new AutoCategorizationService.Prediction(
-                                        "Groceries", "Predicted merchant", 0.91)));
+                                        4L, "Predicted merchant", 0.91)));
         ImportedTransaction result = service.reviewTransactions(7L, 3L).getFirst();
         assertThat(result.getCategory()).isEqualTo("Groceries");
         assertThat(result.getCategorizationConfidence()).isEqualTo(0.91);
@@ -247,13 +340,44 @@ class ImportReviewBoundaryTest {
         ImportedTransaction row = row();
         row.setPayee(null);
         givenRows(List.of(row), Map.of());
-        when(predictions.predictCategoryAndPayee(any(), eq(3L)))
-                .thenReturn(
-                        Optional.of(
-                                new AutoCategorizationService.Prediction("Groceries", null, 0.9)));
+        when(categories.findByUserId(3L))
+                .thenReturn(List.of(Category.builder().id(4L).name("Groceries").build()));
+        when(predictions.predictCategories(any(), eq(3L)))
+                .thenReturn(Map.of(0, new AutoCategorizationService.Prediction(4L, null, 0.9)));
         ImportedTransaction result = service.reviewTransactions(7L, 3L).getFirst();
         assertThat(result.getCategory()).isEqualTo("Groceries");
         assertThat(result.getPayee()).isNull();
+    }
+
+    @Test
+    void historyUsesTheCompleteUserOwnedPathAndSkipsMissingOrCyclicParents() throws Exception {
+        List<ImportedTransaction> input = List.of(row(), row(), row(), row());
+        givenRows(input, Map.of());
+        when(categories.findByUserId(3L))
+                .thenReturn(
+                        List.of(
+                                Category.builder().id(1L).name("House").build(),
+                                Category.builder().id(2L).name("Kitchen").parentId(1L).build(),
+                                Category.builder().id(3L).name("Repairs").parentId(2L).build(),
+                                Category.builder().id(4L).name("Repairs").parentId(1L).build(),
+                                Category.builder().id(5L).name("Repairs").parentId(99L).build(),
+                                Category.builder().id(6L).name("Repairs").parentId(6L).build()));
+        when(predictions.predictCategories(any(), eq(3L)))
+                .thenReturn(
+                        Map.of(
+                                0, new AutoCategorizationService.Prediction(3L, null, 0.9),
+                                1, new AutoCategorizationService.Prediction(5L, null, 0.9),
+                                2, new AutoCategorizationService.Prediction(6L, null, 0.9),
+                                3, new AutoCategorizationService.Prediction(99L, null, 0.9)));
+        List<ImportedTransaction> rows = service.reviewTransactions(7L, 3L);
+        assertThat(rows)
+                .extracting(ImportedTransaction::getCategory)
+                .containsExactly("House:Kitchen:Repairs", null, null, null);
+        assertThat(rows)
+                .extracting(ImportedTransaction::getSuggestedCategoryId)
+                .containsExactly(3L, null, null, null);
+        assertThat(rows).allMatch(row -> row.getSourceCategoryId() == null);
+        assertThat(mapper.writeValueAsString(rows)).doesNotContain("suggestedCategoryId");
     }
 
     @ParameterizedTest
@@ -271,6 +395,28 @@ class ImportReviewBoundaryTest {
         ImportedTransaction result = service.reviewTransactions(7L, 3L).getFirst();
         assertThat(result.getCategory()).isEqualTo(expected);
         assertThat(!result.getValidationErrors().isEmpty()).isEqualTo(warning);
+        verifyNoInteractions(predictions);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TV:Abonnement mensuel", "TV > Abonnement mensuel"})
+    void aFullFilePathCannotFuzzyMatchASimilarRootName(String path) throws Exception {
+        ImportedTransaction row = row();
+        row.setCategory(path);
+        givenRows(List.of(row), Map.of());
+        when(categories.findByUserId(3L))
+                .thenReturn(
+                        List.of(
+                                Category.builder().id(1L).name("TV").build(),
+                                Category.builder().id(2L).name("Abonnement mensuel").build(),
+                                Category.builder()
+                                        .id(3L)
+                                        .parentId(1L)
+                                        .name("Abonnement mensuel")
+                                        .build()));
+        ImportedTransaction result = service.reviewTransactions(7L, 3L).getFirst();
+        assertThat(result.getCategory()).isEqualTo(path);
+        assertThat(result.getValidationErrors()).isEmpty();
         verifyNoInteractions(predictions);
     }
 

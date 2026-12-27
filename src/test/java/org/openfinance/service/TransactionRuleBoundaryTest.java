@@ -31,6 +31,7 @@ import org.openfinance.entity.TransactionRuleAction;
 import org.openfinance.entity.TransactionRuleCondition;
 import org.openfinance.mapper.TransactionRuleMapper;
 import org.openfinance.repository.TransactionRuleRepository;
+import org.openfinance.service.parser.ImportedStatementText;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Import rules preserve boundary amounts, deterministic matching and edit defaults")
@@ -74,6 +75,119 @@ class TransactionRuleBoundaryTest {
 
     @ParameterizedTest
     @CsvSource({
+        "EQUALS,card statement,true",
+        "CONTAINS,STATEMENT,true",
+        "NOT_EQUALS,Card statement,false",
+        "NOT_CONTAINS,statement,false",
+        "EQUALS,Shop Receipt,true",
+        "CONTAINS,shop,true",
+        "NOT_EQUALS,Shop Receipt,false",
+        "NOT_CONTAINS,receipt,false",
+        "NOT_EQUALS,Other,true",
+        "NOT_CONTAINS,other,true",
+        "EQUALS,Card statement Shop Receipt,false"
+    })
+    void descriptionChecksTheStatementAndTheHistoricalPayeeMemoText(
+            RuleConditionOperator operator, String expected, boolean matches) {
+        ImportedTransaction row =
+                ImportedTransaction.builder()
+                        .payee("Shop")
+                        .description("Card statement")
+                        .memo("Receipt")
+                        .build();
+        assertThat(apply(rule(RuleConditionField.DESCRIPTION, operator, expected), row))
+                .isEqualTo(matches);
+    }
+
+    @Test
+    void postedDescriptionRemainsIndependentOfPayeeAndNotes() {
+        ImportedTransaction row =
+                ImportedTransaction.builder()
+                        .payee("Shop")
+                        .description("Old statement")
+                        .ledgerDescription("Edited description")
+                        .memo("Receipt")
+                        .build();
+        assertThat(
+                        apply(
+                                rule(
+                                        RuleConditionField.DESCRIPTION,
+                                        RuleConditionOperator.CONTAINS,
+                                        "Shop"),
+                                row))
+                .isFalse();
+        assertThat(
+                        apply(
+                                rule(
+                                        RuleConditionField.DESCRIPTION,
+                                        RuleConditionOperator.CONTAINS,
+                                        "statement"),
+                                row))
+                .isFalse();
+        assertThat(
+                        apply(
+                                rule(
+                                        RuleConditionField.DESCRIPTION,
+                                        RuleConditionOperator.EQUALS,
+                                        "Edited description"),
+                                row))
+                .isTrue();
+    }
+
+    @Test
+    void descriptionConditionsCanStillMatchTheOriginalCombinedCardLabel() {
+        String text = "FACTURE CARTE DU 020126 GARAGE 12,50EUR";
+        ImportedTransaction row =
+                ImportedTransaction.builder()
+                        .payee("Garage")
+                        .description(text)
+                        .currency("EUR")
+                        .amount(new BigDecimal("-12.50"))
+                        .build();
+        ImportedStatementText.normalize(row);
+        assertThat(row.getDescription()).isEqualTo("FACTURE CARTE");
+        assertThat(
+                        apply(
+                                rule(
+                                        RuleConditionField.DESCRIPTION,
+                                        RuleConditionOperator.EQUALS,
+                                        text),
+                                row))
+                .isTrue();
+        assertThat(
+                        apply(
+                                rule(
+                                        RuleConditionField.DESCRIPTION,
+                                        RuleConditionOperator.NOT_CONTAINS,
+                                        "12,50EUR"),
+                                row))
+                .isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void merchantRulesMatchTheSameDetailsInPaddedAndCombinedStatements(boolean structured) {
+        String details = "DU 020126 GARAGE CENTRE";
+        ImportedTransaction row =
+                ImportedTransaction.builder()
+                        .payee(structured ? "FACTURE CARTE" : "FACTURE CARTE " + details)
+                        .memo(structured ? "DU 020126  GARAGE    CENTRE" : null)
+                        .build();
+        ImportedStatementText.normalize(row);
+        assertThat(apply(rule(RuleConditionField.MEMO, RuleConditionOperator.EQUALS, details), row))
+                .isTrue();
+        assertThat(
+                        apply(
+                                rule(
+                                        RuleConditionField.DESCRIPTION,
+                                        RuleConditionOperator.CONTAINS,
+                                        "Garage Centre"),
+                                row))
+                .isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "false,PAYEE,EQUALS,FACTURE CARTE,true",
         "true,PAYEE,EQUALS,DU 071026 UBER,true",
         "false,PAYEE,CONTAINS,uber,false",
@@ -83,6 +197,7 @@ class TransactionRuleBoundaryTest {
         "true,PAYEE,NOT_EQUALS,DU 071026 UBER,false",
         "true,MEMO,EQUALS,DU 071026 UBER,true",
         "false,MEMO,CONTAINS,FACTURE CARTE,false",
+        "false,DESCRIPTION,EQUALS,FACTURE CARTE,true",
         "false,DESCRIPTION,EQUALS,FACTURE CARTE DU 071026 UBER,true",
         "true,DESCRIPTION,EQUALS,DU 071026 UBER DU 071026 UBER,true"
     })

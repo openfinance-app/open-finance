@@ -567,11 +567,17 @@ class ImportServiceTest {
         when(objectMapper.convertValue(
                         any(), any(com.fasterxml.jackson.core.type.TypeReference.class)))
                 .thenReturn(List.of(merchant));
-        when(autoCategorizationService.predictCategoryAndPayee(merchant, USER_ID))
+        when(categoryRepository.findByUserId(USER_ID))
                 .thenReturn(
-                        Optional.of(
-                                new AutoCategorizationService.Prediction(
-                                        "Groceries", "Carrefour", 0.9)));
+                        List.of(
+                                Category.builder()
+                                        .id(4L)
+                                        .userId(USER_ID)
+                                        .name("Groceries")
+                                        .build()));
+        when(autoCategorizationService.predictCategories(List.of(merchant), USER_ID))
+                .thenReturn(
+                        Map.of(0, new AutoCategorizationService.Prediction(4L, "Carrefour", 0.9)));
 
         importService.reviewTransactions(1L, USER_ID);
 

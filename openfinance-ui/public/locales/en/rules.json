@@ -6,7 +6,7 @@
   "actionCategory": "Category name",
   "actionPayee": "Payee name",
   "actionTag": "Tag name",
-  "actionDescription": "Description",
+  "actionDescription": "Notes",
   "actionAmount": "Amount",
   "splitAmount": "Split amount",
   "splitDescription": "Split description",
@@ -81,7 +81,7 @@
     },
     "conditions": {
       "fields": {
-        "DESCRIPTION": "Payee and notes",
+        "DESCRIPTION": "Description",
         "AMOUNT": "Amount",
         "TRANSACTION_TYPE": "Transaction Type",
         "PAYEE": "Payee",
@@ -101,6 +101,7 @@
         "CREDIT": "Credit (Income)",
         "DEBIT": "Debit (Expense)"
       },
+      "descriptionHint": "For file imports and bank sync, Description checks the statement text and the payee followed by the notes.",
       "empty": "No conditions added yet. Add at least one condition.",
       "selectType": "Select type...",
       "enterValue": "Enter value..."

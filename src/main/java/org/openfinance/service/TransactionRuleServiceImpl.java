@@ -311,7 +311,7 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
      * <p>Field dispatch:
      *
      * <ul>
-     *   <li>{@code DESCRIPTION} — combined payee+memo string; string operators only
+     *   <li>{@code DESCRIPTION} — statement text and the historical payee + memo alternative
      *   <li>{@code AMOUNT} — absolute value of amount; numeric operators
      *   <li>{@code TRANSACTION_TYPE} — "CREDIT" vs "DEBIT" based on sign; EQUALS/NOT_EQUALS
      * </ul>
@@ -331,8 +331,7 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
                 return evaluateStringCondition(operator, tx.getMemo(), conditionValue);
             }
             case DESCRIPTION -> {
-                String description = buildDescription(tx);
-                return evaluateStringCondition(operator, description, conditionValue);
+                return matchesDescription(tx, operator, conditionValue);
             }
             case AMOUNT -> {
                 if (tx.getAmount() == null) {
@@ -363,14 +362,27 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
         }
     }
 
-    /**
-     * Builds the combined description string (payee + memo) used for DESCRIPTION matching. Mirrors
-     * the text historically used for import rule matching.
-     */
-    private String buildDescription(ImportedTransaction tx) {
+    /** A negative condition must hold for every representation of the statement. */
+    private boolean matchesDescription(
+            ImportedTransaction tx, RuleConditionOperator operator, String expected) {
         if (tx.getLedgerDescription() != null && !tx.getLedgerDescription().isBlank()) {
-            return tx.getLedgerDescription().trim();
+            return evaluateStringCondition(operator, tx.getLedgerDescription().trim(), expected);
         }
+        List<String> descriptions = new ArrayList<>(3);
+        String statement = tx.statementDescription();
+        if (statement != null && !statement.isBlank()) descriptions.add(statement.trim());
+        if (tx.getRawDescription() != null) descriptions.add(tx.getRawDescription().trim());
+        String combined = payeeAndMemo(tx);
+        if (!combined.isEmpty() || descriptions.isEmpty()) descriptions.add(combined);
+        return switch (operator) {
+            case NOT_CONTAINS, NOT_EQUALS -> descriptions.stream()
+                    .allMatch(text -> evaluateStringCondition(operator, text, expected));
+            default -> descriptions.stream()
+                    .anyMatch(text -> evaluateStringCondition(operator, text, expected));
+        };
+    }
+
+    private String payeeAndMemo(ImportedTransaction tx) {
         StringBuilder sb = new StringBuilder();
         if (tx.getPayee() != null && !tx.getPayee().isBlank()) {
             sb.append(tx.getPayee().trim());
@@ -381,7 +393,7 @@ public class TransactionRuleServiceImpl implements TransactionRuleService {
             }
             sb.append(tx.getMemo().trim());
         }
-        return sb.toString().toLowerCase(Locale.ROOT);
+        return sb.toString();
     }
 
     /**

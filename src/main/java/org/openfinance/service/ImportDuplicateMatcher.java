@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.ImportedTransaction;
 import org.openfinance.entity.Transaction;
 import org.openfinance.entity.TransactionType;
+import org.openfinance.service.parser.ImportedStatementText;
 
 /** Duplicate identity within an account, including original and legacy converted amounts. */
 @Slf4j
@@ -47,6 +48,22 @@ public final class ImportDuplicateMatcher {
                         > 1
                 || !matchesDuplicateAmount(imported, existing, exchangeRateService)) {
             return false;
+        }
+        // A shared card label and price can describe purchases at different merchants.
+        String details =
+                ImportedStatementText.cardDetails(
+                        imported.statementDescription(),
+                        imported.getMemo(),
+                        imported.getAmount(),
+                        imported.getCurrency());
+        if (details != null) {
+            String booked =
+                    ImportedStatementText.cardDetails(
+                            existing.getDescription(),
+                            existing.getNotes(),
+                            existing.getAmount(),
+                            existing.getCurrency());
+            if (booked != null && !details.equalsIgnoreCase(booked)) return false;
         }
         String sourcePayee =
                 imported.getOriginalPayee() != null

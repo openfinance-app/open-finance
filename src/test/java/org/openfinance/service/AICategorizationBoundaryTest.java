@@ -162,6 +162,27 @@ class AICategorizationBoundaryTest {
     }
 
     @Test
+    void localizedChildSuggestionKeepsItsBranchWhenARootHasTheSameStoredName() {
+        LocaleContextHolder.setLocale(Locale.FRENCH);
+        when(provider.isAvailable()).thenReturn(Mono.just(true));
+        when(messages.getMessage(
+                        eq("category.groceries"), isNull(), eq("Groceries"), any(Locale.class)))
+                .thenReturn("Épicerie");
+        when(provider.sendStructuredPrompt(anyString(), anyString(), any()))
+                .thenReturn(Mono.just("{\"results\":[{\"index\":1,\"category\":\"Épicerie\"}]}"));
+        Category child = category(3L, "Groceries");
+        child.setParentId(1L);
+        child.setIsSystem(true);
+        child.setNameKey("category.groceries");
+        ImportedTransaction row = row("Épicerie locale");
+        service.categorizeWithAI(
+                List.of(row), List.of(category(1L, "Food"), category(2L, "Groceries"), child));
+        assertThat(row.getCategory()).isEqualTo("Food:Groceries");
+        assertThat(row.getSuggestedCategoryId()).isEqualTo(3L);
+        assertThat(row.getSourceCategoryId()).isNull();
+    }
+
+    @Test
     void localizedSuggestionsStoreTheCanonicalCategoryName() {
         LocaleContextHolder.setLocale(Locale.FRENCH);
         when(provider.isAvailable()).thenReturn(Mono.just(true));
