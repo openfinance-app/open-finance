@@ -251,6 +251,8 @@
     "aria": {
       "editTransfer": "Edit transfer (both sides will be updated)",
       "editTransaction": "Edit transaction",
+      "cloneTransaction": "Clone transaction",
+      "cloneTransfer": "Clone transfer",
       "transferSource": "Transfer source (money leaving)",
       "transferDest": "Transfer destination (money entering)",
       "filterByCategory": "Filter transactions by {{category}}",
@@ -308,6 +310,7 @@
     "transferOut": "Transfer to {{account}}",
     "viewPayment": "View split payment",
     "editPayment": "Edit full payment",
+    "clonePayment": "Clone full payment",
     "deletePayment": "Delete the entire split payment dated {{date}} and all its linked transfers? This affects every account in the payment.",
     "noSplitDetails": "No split details available."
   },

@@ -234,6 +234,7 @@ export interface TransactionRequest {
   amount: number | string;
   currency: string;
   categoryId?: number;
+  explicitlyUncategorized?: boolean;
   date: string;
   description?: string;
   notes?: string;

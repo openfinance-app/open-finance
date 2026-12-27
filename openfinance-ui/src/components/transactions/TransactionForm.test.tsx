@@ -233,6 +233,7 @@ vi.mock('@/hooks/useAssets', async importOriginal => {
 });
 
 vi.mock('@/hooks/useInvestmentQuote', () => ({ useInvestmentQuote: vi.fn() }));
+vi.mock('@/hooks/useReportingCalendar', () => ({ useToday: () => '2030-01-03' }));
 
 vi.mock('@/hooks/useCurrency', async importOriginal => {
   const actual = await importOriginal<typeof useCurrencyModule>();
@@ -309,6 +310,7 @@ const mockPayees: Payee[] = [amazonPayee, spotifyPayee, unknownPayee];
 
 interface RenderFormOptions {
   transaction?: Transaction;
+  cloneFrom?: Transaction;
   accounts?: Account[];
   onSubmit?: ReturnType<typeof vi.fn>;
   onCancel?: ReturnType<typeof vi.fn>;
@@ -316,6 +318,7 @@ interface RenderFormOptions {
 
 function renderForm({
   transaction,
+  cloneFrom,
   accounts = mockAccounts,
   onSubmit = vi.fn(),
   onCancel = vi.fn(),
@@ -329,6 +332,7 @@ function renderForm({
       onConvert={onConvert}
       onCancel={onCancel}
       transaction={transaction}
+      cloneFrom={cloneFrom}
     />
   );
   return { onSubmit, onCancel, onConvert };
@@ -416,7 +420,147 @@ describe('TransactionForm', () => {
     } as any);
   });
 
-  // ── Basic Rendering ─────────────────────────────────────────────────────────
+  describe('Cloning a transaction', () => {
+    const source: Transaction = {
+      id: 11,
+      userId: 1,
+      accountId: 1,
+      type: 'EXPENSE',
+      amount: 125,
+      exactValues: { amount: '125.000000000000000001' },
+      currency: 'EUR',
+      date: '2021-04-15',
+      description: 'Office supplies',
+      payee: 'Amazon',
+      notes: 'Paper',
+      paymentMethod: 'DEBIT_CARD',
+      tags: ['Office', 'Stationery'],
+      isReconciled: true,
+      createdAt: '2021-04-15',
+    };
+    const accounts = [...mockAccounts, { ...mockAccounts[0], id: 2, name: 'Savings' }];
+
+    it('prefills editable details for today, preserving exact amounts and a blank category', async () => {
+      const { onSubmit, onConvert, onCancel } = renderForm({ cloneFrom: source });
+      expect(screen.getByLabelText(/^description/i)).toHaveValue(source.description);
+      expect(screen.getByText('Additional details').closest('details')).toHaveAttribute('open');
+      expect(screen.getByText('Stationery')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(onCancel).toHaveBeenCalledOnce();
+      expect(onSubmit).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText(/^description/i), { target: { value: 'New order' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      const [request] = onSubmit.mock.calls[0];
+      expect(request).toMatchObject({
+        accountId: 1,
+        type: 'EXPENSE',
+        amount: '125.000000000000000001',
+        currency: 'EUR',
+        date: '2030-01-03',
+        description: 'New order',
+        payee: 'Amazon',
+        paymentMethod: 'DEBIT_CARD',
+        notes: 'Paper',
+        tags: source.tags,
+        explicitlyUncategorized: true,
+      });
+      expect(request.categoryId).toBeUndefined();
+      expect(request).not.toHaveProperty('id');
+      expect(request).not.toHaveProperty('isReconciled');
+      expect(source.description).toBe('Office supplies');
+      expect(onConvert).not.toHaveBeenCalled();
+    });
+
+    it('copies split details without reusing the other account’s existing entry', async () => {
+      const original: Transaction = {
+        ...source,
+        exactValues: undefined,
+        hasSplits: true,
+        splits: [
+          { id: 1, transactionId: 11, amount: 25, categoryId: 10, tags: ['Paper'] },
+          {
+            id: 2,
+            transactionId: 11,
+            amount: 100,
+            toAccountId: 2,
+            transferTransactionId: 42,
+            transferCurrency: 'EUR',
+          },
+        ],
+      };
+      const { onSubmit } = renderForm({ cloneFrom: original, accounts });
+      fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      const { splits } = onSubmit.mock.calls[0][0];
+      expect(splits).toMatchObject([
+        { amount: 25, categoryId: 10, tags: ['Paper'] },
+        { amount: 100, toAccountId: 2 },
+      ]);
+      expect(splits[1]).not.toHaveProperty('transferTransactionId');
+      expect(original.splits?.[1].transferTransactionId).toBe(42);
+    });
+
+    it('can pick a new payee and use its default category on a clone', async () => {
+      const { onSubmit } = renderForm({ cloneFrom: source });
+      await selectPayee('Spotify');
+      fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      const [request] = onSubmit.mock.calls[0];
+      expect(request).toMatchObject({ payee: 'Spotify', categoryId: 30 });
+      expect(request.explicitlyUncategorized).toBeUndefined();
+    });
+
+    it('prefills both accounts and creates a fresh transfer with editable type', async () => {
+      const { onSubmit, onConvert } = renderForm({
+        cloneFrom: { ...source, transferId: 'old-pair', toAccountId: 2 },
+        accounts,
+      });
+      expect(screen.getByLabelText(/^Type/i)).toHaveValue('TRANSFER');
+      expect(screen.getByRole('option', { name: 'Income' })).toBeInTheDocument();
+      expect(screen.getByLabelText(/from account/i)).toBeEnabled();
+      expect(screen.getByLabelText(/to account/i)).toHaveValue('2');
+      fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      const [request] = onSubmit.mock.calls[0];
+      expect(request).toMatchObject({
+        type: 'TRANSFER',
+        accountId: 1,
+        toAccountId: 2,
+        date: '2030-01-03',
+      });
+      expect(request).not.toHaveProperty('transferId');
+      expect(onConvert).not.toHaveBeenCalled();
+    });
+
+    it('uses the original input currency with the new date’s rate', async () => {
+      mockUseExchangeRate.mockReturnValue({
+        data: { rate: 0.9 },
+      } as ReturnType<typeof useCurrencyModule.useExchangeRate>);
+      const { onSubmit } = renderForm({
+        cloneFrom: {
+          ...source,
+          type: 'INCOME',
+          categoryId: 20,
+          originalCurrency: 'USD',
+          originalAmount: 100,
+          conversionRate: 1.25,
+        },
+      });
+      expect(mockUseExchangeRate).toHaveBeenCalledWith('USD', 'EUR', '2030-01-03', true);
+      fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({
+        type: 'INCOME',
+        categoryId: 20,
+        originalAmount: '100',
+        originalCurrency: 'USD',
+        amount: '90',
+        currency: 'EUR',
+        conversionRate: 0.9,
+      });
+    });
+  });
 
   describe('Investment movements', () => {
     const imported: Transaction = {

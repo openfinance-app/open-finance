@@ -216,8 +216,9 @@ public class TransactionService {
                     "TRANSFER transactions must be created using createTransfer() method");
         }
 
-        // Auto-fill category from payee if not specified (REQ-CAT-5.1)
+        // A cloned payment may intentionally have no category despite the payee's default.
         if (request.getCategoryId() == null
+                && !request.isExplicitlyUncategorized()
                 && (request.getSplits() == null || request.getSplits().isEmpty())
                 && request.getPayee() != null
                 && !request.getPayee().isBlank()) {

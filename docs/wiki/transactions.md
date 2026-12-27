@@ -55,6 +55,16 @@ Transactions are the primary record of financial activity. Each transaction belo
 
 ---
 
+## Clone a transaction
+
+On the **Transactions** page, open the **⋯** menu on a card and choose **Clone transaction**. The add form opens with today's date and the original transaction's editable details. Review the amount and other fields, then select **Create Transaction**. Cancelling leaves the original unchanged and creates no entry.
+
+Choose **Clone transfer** on either side of a transfer to repeat it in the same direction. For a transfer within a split payment, **Clone full payment** copies the entire payment, including its split lines. Saving creates new linked entries.
+
+The new transaction starts unreconciled. Attachments, bank references and review status stay with the original. Foreign-currency amounts use the rate for the new date.
+
+---
+
 ## Split Transactions
 
 Use **Split transaction** when one statement entry pays for several things. For example, a €220 debit could cover a €200 refundable deposit and €20 in fees.

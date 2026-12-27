@@ -251,6 +251,8 @@
     "aria": {
       "editTransfer": "Modifier le virement (les deux côtés seront mis à jour)",
       "editTransaction": "Modifier la transaction",
+      "cloneTransaction": "Dupliquer la transaction",
+      "cloneTransfer": "Dupliquer le virement",
       "transferSource": "Source du virement (argent sortant)",
       "transferDest": "Destination du virement (argent entrant)",
       "filterByCategory": "Filtrer les transactions par {{category}}",
@@ -308,6 +310,7 @@
     "transferOut": "Virement vers {{account}}",
     "viewPayment": "Voir le paiement ventilé",
     "editPayment": "Modifier le paiement complet",
+    "clonePayment": "Dupliquer le paiement complet",
     "deletePayment": "Supprimer l’intégralité du paiement ventilé du {{date}} et tous les virements associés ? Cette action affecte tous les comptes concernés.",
     "noSplitDetails": "Aucun détail de ventilation disponible."
   },

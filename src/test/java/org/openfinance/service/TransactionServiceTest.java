@@ -1840,6 +1840,35 @@ class TransactionServiceTest {
     }
 
     @Test
+    @DisplayName(
+            "An explicitly uncategorized clone keeps its payee without applying the default category")
+    void shouldKeepClonedPaymentUncategorized() {
+        TransactionRequest request = baseRequest();
+        request.setPayee("City Books");
+        request.setExplicitlyUncategorized(true);
+        Account account = accountFixture(10L, 1L, "Checking", "USD");
+        Payee payee =
+                Payee.builder()
+                        .id(5L)
+                        .name(request.getPayee())
+                        .defaultCategory(categoryFixture(7L, 1L, "Books", false))
+                        .build();
+        Transaction payment = transactionEntity(101L, 1L, request);
+        payment.setPayee(request.getPayee());
+        when(accountRepository.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(account));
+        when(payeeRepository.findAllByUser(1L)).thenReturn(List.of(payee));
+        when(transactionMapper.toEntity(request)).thenReturn(payment);
+        when(transactionRepository.save(payment)).thenReturn(payment);
+        when(transactionMapper.toResponse(payment)).thenReturn(new TransactionResponse());
+
+        transactionService.createTransaction(1L, request);
+
+        assertThat(request.getCategoryId()).isNull();
+        assertThat(payment.getPayeeId()).isEqualTo(payee.getId());
+        verify(transactionRepository).save(payment);
+    }
+
+    @Test
     @DisplayName("Should not auto-fill category when categoryId is already set in request")
     void shouldNotAutoFillCategoryWhenCategoryIdAlreadySet() {
         // Arrange: request already has a categoryId set

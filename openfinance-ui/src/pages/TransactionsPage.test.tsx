@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import {
   renderWithProviders,
@@ -14,6 +14,8 @@ import {
 import i18n from '@/test/i18n-test';
 import { server } from '@/test/mocks/server';
 import TransactionsPage from '@/pages/TransactionsPage';
+import type { TransactionList } from '@/components/transactions/TransactionList';
+import type { TransactionForm } from '@/components/transactions/TransactionForm';
 import type { TransactionFilters } from '@/types/transaction';
 
 const mockTransaction = {
@@ -113,18 +115,19 @@ vi.mock('@/hooks/useAccounts', () => ({
 let capturedListProps: any = null;
 
 vi.mock('@/components/transactions/TransactionList', () => ({
-  TransactionList: (props: any) => {
+  TransactionList: (props: ComponentProps<typeof TransactionList>) => {
     capturedListProps = props;
-    const { transactions, onEdit, onDelete, onViewDetail } = props;
+    const { transactions, onEdit, onClone, onDelete, onViewDetail } = props;
     return (
       <div data-testid="transaction-list">
-        {transactions.map((tx: any) => (
+        {transactions.map(tx => (
           <div key={tx.id} data-testid={`tx-${tx.id}`}>
             <span>{tx.description}</span>
             <span>{tx.amount}</span>
             <button onClick={() => onEdit(tx)}>Edit</button>
+            <button onClick={() => onClone?.(tx)}>Clone</button>
             <button onClick={() => onDelete(tx)}>Delete</button>
-            <button onClick={() => onViewDetail(tx)}>View Detail</button>
+            <button onClick={() => onViewDetail?.(tx)}>View Detail</button>
           </div>
         ))}
       </div>
@@ -133,10 +136,17 @@ vi.mock('@/components/transactions/TransactionList', () => ({
 }));
 
 vi.mock('@/components/transactions/TransactionForm', () => ({
-  TransactionForm: ({ serverError, transaction, onSubmit, onCancel }: any) => (
+  TransactionForm: ({
+    serverError,
+    transaction,
+    cloneFrom,
+    onSubmit,
+    onCancel,
+  }: ComponentProps<typeof TransactionForm>) => (
     <div data-testid="transaction-form">
       {serverError && <p role="alert">{serverError}</p>}
       {transaction && <span data-testid="editing-desc">{transaction.description}</span>}
+      {cloneFrom && <output aria-label="Cloned from">{cloneFrom.description}</output>}
       {transaction && (
         <output aria-label="Transfer source">
           {transaction.accountId} → {transaction.toAccountId}: {transaction.amount}{' '}
@@ -379,6 +389,65 @@ describe('TransactionsPage', () => {
       expect(screen.getByTestId('editing-desc')).toHaveTextContent('Weekly groceries')
     );
     expect(screen.getByText('Edit Transaction')).toBeInTheDocument();
+  });
+
+  it('opens a fresh create form after cancelling a clone and only creates on submit', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TransactionsPage />);
+    await user.click(screen.getAllByRole('button', { name: 'Clone' })[1]);
+    expect(screen.getByRole('dialog', { name: 'Create Transaction' })).toBeVisible();
+    expect(screen.getByLabelText('Cloned from')).toHaveTextContent('Monthly salary');
+    expect(mockCreateMutateAsync).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Add Transaction' }));
+    expect(screen.queryByLabelText('Cloned from')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getAllByRole('button', { name: 'Clone' })[0]);
+    expect(screen.getByLabelText('Cloned from')).toHaveTextContent('Weekly groceries');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(mockCreateMutateAsync).toHaveBeenCalledTimes(1);
+    expect(mockUpdateMutateAsync).not.toHaveBeenCalled();
+    expect(mockGetTransferSource).not.toHaveBeenCalled();
+  });
+
+  it('retries cloning an incoming transfer as a new transfer from the original source', async () => {
+    const user = userEvent.setup();
+    const source = { ...mockTransaction, transferId: 'pair', toAccountId: 2 };
+    mockPagedResponse.content = [
+      { ...mockTransaction2, transferId: 'pair', accountId: 2, toAccountId: 1 },
+    ];
+    mockGetTransferSource.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(source);
+    renderWithProviders(<TransactionsPage />);
+    await user.click(screen.getByRole('button', { name: 'Clone' }));
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(mockGetTransferSource).toHaveBeenCalledWith('pair');
+    expect(await screen.findByLabelText('Cloned from')).toHaveTextContent(source.description);
+    expect(screen.getByRole('dialog', { name: 'Create Transaction' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Record transfer' }));
+    expect(mockCreateTransferMutateAsync).toHaveBeenCalledTimes(1);
+    expect(mockUpdateTransferMutateAsync).not.toHaveBeenCalled();
+    expect(mockCreateMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selected clone when an earlier transfer edit finishes loading', async () => {
+    const user = userEvent.setup();
+    let finishLookup!: (value: typeof mockTransaction2) => void;
+    mockGetTransferSource.mockReturnValueOnce(
+      new Promise(resolve => {
+        finishLookup = resolve;
+      })
+    );
+    mockPagedResponse.content = [mockTransaction, { ...mockTransaction2, transferId: 'old-pair' }];
+    renderWithProviders(<TransactionsPage />);
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    expect(mockGetTransferSource).toHaveBeenCalledWith('old-pair');
+    await user.click(screen.getAllByRole('button', { name: 'Clone' })[0]);
+    await act(async () => finishLookup(mockTransaction2));
+    expect(screen.getByLabelText('Cloned from')).toHaveTextContent(mockTransaction.description);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(mockCreateMutateAsync).toHaveBeenCalledOnce();
+    expect(mockUpdateMutateAsync).not.toHaveBeenCalled();
+    expect(mockUpdateTransferMutateAsync).not.toHaveBeenCalled();
   });
 
   it('cancels form dialog', async () => {

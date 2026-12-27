@@ -23,7 +23,10 @@ import { convertedSplitAmounts, isMixed, sameSplitPosting } from '@/utils/split-
  * reconstructed by dividing by the stored conversionRate; the last split is set to
  * originalAmount − sum(others) so the reconstructed splits sum exactly to originalAmount.
  */
-export function reconstructInitialSplits(transaction?: Transaction): TransactionSplitRequest[] {
+export function reconstructInitialSplits(
+  transaction?: Transaction,
+  mode: 'edit' | 'clone' = 'edit'
+): TransactionSplitRequest[] {
   const rows: TransactionSplitRequest[] =
     transaction?.splits?.map(s => ({
       categoryId: s.categoryId,
@@ -31,7 +34,8 @@ export function reconstructInitialSplits(transaction?: Transaction): Transaction
       ...(s.toAccountId != null
         ? {
             toAccountId: s.toAccountId,
-            transferTransactionId: s.transferTransactionId,
+            // A new split payment must post its own entry in the other account.
+            ...(mode === 'edit' && { transferTransactionId: s.transferTransactionId }),
             ...(s.transferCurrency !== transaction.currency
               ? { transferAmount: decimalValue(s, 'transferAmount') }
               : {}),
@@ -264,6 +268,7 @@ interface SubmitGuardParams {
 interface SubmitContext {
   data: Omit<TransactionRequest, 'paymentMethod'> & { paymentMethod?: PaymentMethod | '' };
   transaction?: Transaction;
+  cloneFrom?: Transaction;
   splits: TransactionSplitRequest[];
   splitMode: boolean;
   tags: string[];
@@ -374,6 +379,7 @@ export function buildTransactionRequest(ctx: SubmitContext): TransactionRequest 
 
   const carriesLoan =
     data.type === 'EXPENSE' || (data.type === 'INCOME' && data.movementType === 'DISBURSEMENT');
+  const initial = ctx.transaction ?? ctx.cloneFrom;
   const request: TransactionRequest = {
     investment: data.investment,
     accountId: data.accountId,
@@ -410,13 +416,13 @@ export function buildTransactionRequest(ctx: SubmitContext): TransactionRequest 
             ? decimalValue(repaymentPreview, 'principal')
             : data.principalAmount
         : undefined,
-    // Preserve existing sale/rental links when editing an income payment.
+    // Preserve the instrument shown in the form for linked income payments.
     realEstateId:
-      data.type === 'EXPENSE' || (data.type === 'INCOME' && ctx.transaction?.realEstateId != null)
+      data.type === 'EXPENSE' || (data.type === 'INCOME' && initial?.realEstateId != null)
         ? data.realEstateId
         : undefined,
     assetId:
-      data.type === 'EXPENSE' || (data.type === 'INCOME' && ctx.transaction?.assetId != null)
+      data.type === 'EXPENSE' || (data.type === 'INCOME' && initial?.assetId != null)
         ? data.assetId
         : undefined,
     valuationChange: data.movementType === 'CAPITAL_IMPROVEMENT' ? data.valuationChange : undefined,
@@ -429,6 +435,16 @@ export function buildTransactionRequest(ctx: SubmitContext): TransactionRequest 
     // REQ-SPL-2.1, REQ-SPL-2.2: include splits when split mode is active
     splits: finalSplits,
   };
+  // The create endpoint otherwise assigns the payee's default to an empty category.
+  if (
+    ctx.cloneFrom &&
+    request.payee &&
+    data.type !== 'TRANSFER' &&
+    request.categoryId == null &&
+    !finalSplits
+  ) {
+    request.explicitlyUncategorized = true;
+  }
   // Metadata edits must not reconstruct money through an approximate historical FX rate.
   // This also preserves older bookings whose original conversion rate was rounded.
   const unchangedBooking = ctx.transaction && hasUnchangedBooking(ctx, ctx.transaction);

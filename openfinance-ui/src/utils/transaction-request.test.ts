@@ -35,6 +35,33 @@ it('omits hidden fields when switching between an expense and a transfer', () =>
   expect(buildTransactionRequest(draft)).toMatchObject({ categoryId: undefined, toAccountId: 2 });
 });
 
+it('preserves the income target on a clone and only suppresses the payee default for a blank category', () => {
+  const draft = context();
+  draft.data.type = 'INCOME';
+  draft.data.payee = 'Tenant';
+  draft.data.realEstateId = 9;
+  expect(buildTransactionRequest(draft).explicitlyUncategorized).toBeUndefined();
+  draft.cloneFrom = {
+    id: 8,
+    userId: 1,
+    accountId: 1,
+    amount: 300,
+    currency: 'XOF',
+    date: '2025-12-01',
+    type: 'INCOME',
+    payee: 'Tenant',
+    realEstateId: 9,
+    isReconciled: true,
+    createdAt: '2025-12-01',
+  };
+  expect(buildTransactionRequest(draft)).toMatchObject({
+    explicitlyUncategorized: true,
+    realEstateId: 9,
+  });
+  draft.data.categoryId = 33;
+  expect(buildTransactionRequest(draft).explicitlyUncategorized).toBeUndefined();
+});
+
 describe('transaction decimal precision', () => {
   it('restores exact foreign transfer values and keeps the original posting on edit', () => {
     const stored = {

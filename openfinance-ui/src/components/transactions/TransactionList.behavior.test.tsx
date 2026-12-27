@@ -9,6 +9,7 @@ import type { Payee } from '@/types/payee';
 const state = vi.hoisted(() => ({
   payees: [] as Payee[],
   edit: vi.fn(),
+  clone: vi.fn(),
   remove: vi.fn(),
   view: vi.fn(),
   category: vi.fn(),
@@ -39,6 +40,7 @@ function mount(rows: Transaction[], filters = true) {
     <TransactionList
       transactions={rows}
       onEdit={state.edit}
+      onClone={state.clone}
       onDelete={state.remove}
       onViewDetail={state.view}
       onFilterByAccount={filters ? state.account : undefined}
@@ -182,6 +184,15 @@ describe('Transaction row metadata and actions', () => {
     fireEvent.error(image!);
     expect(image).toHaveStyle({ display: 'none' });
   });
+  it('clones just the selected card without opening detail or editing the original', async () => {
+    const row = transaction({ id: 2, description: 'Train ticket' });
+    mount([transaction(), row]);
+    await chooseRecordAction('Clone transaction', 1);
+    expect(state.clone).toHaveBeenCalledExactlyOnceWith(row);
+    expect(state.view).not.toHaveBeenCalled();
+    expect(state.edit).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
   it('edit and delete target the selected transaction without opening detail', async () => {
     const row = transaction();
     mount([row]);
@@ -220,6 +231,9 @@ describe('Transaction row metadata and actions', () => {
       await chooseRecordAction(/edit transfer/i, 0);
       await chooseRecordAction(/edit transfer/i, 1);
       expect(state.edit.mock.calls.map(([row]: [Transaction]) => row.id)).toEqual([1, 2]);
+      await chooseRecordAction('Clone transfer', 0);
+      await chooseRecordAction('Clone transfer', 1);
+      expect(state.clone.mock.calls.map(([row]: [Transaction]) => row.id)).toEqual([1, 2]);
     }
   );
 });

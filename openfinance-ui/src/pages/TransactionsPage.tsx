@@ -59,6 +59,12 @@ import type {
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_TYPES = ['INCOME', 'EXPENSE', 'TRANSFER'] as const;
 
+type TransactionAction = { mode: 'edit' | 'clone'; transaction: Transaction };
+type FormState =
+  | { mode: 'create' }
+  | TransactionAction
+  | { mode: 'loading' | 'failed'; action: TransactionAction };
+
 const DEEP_LINK_FILTER_KEYS = [
   'recordId',
   'accountId',
@@ -87,6 +93,7 @@ export default function TransactionsPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   useDocumentTitle(t('title'));
   const location = useLocation();
+  const createRequested = (location.state as { openForm?: boolean } | null)?.openForm;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const recordId = selectedRecordId(searchParams);
@@ -160,9 +167,10 @@ export default function TransactionsPage() {
       searchParams.get('aiReviewPending') !== 'true',
     hasLinkedFilters
   );
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
-  const [editError, setEditError] = useState<Transaction | null>(null);
+  const [form, setForm] = useState<FormState | null>(null);
+  const editingTransaction = form?.mode === 'edit' ? form.transaction : undefined;
+  const cloneFrom = form?.mode === 'clone' ? form.transaction : undefined;
+  const isFormOpen = form?.mode === 'create' || !!editingTransaction || !!cloneFrom;
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
   const initialDetailId = recordId ?? highlightId;
   const [detail, setDetail] = useViewState<{ id: number; fromSplitLink?: boolean } | null>(
@@ -228,12 +236,10 @@ export default function TransactionsPage() {
     linkedTransactionTrigger.current = null;
   };
 
+  // Consume the navigation request once so later additions always start with a clean form.
   useEffect(() => {
-    if ((location.state as { openForm?: boolean } | null)?.openForm) {
-      setIsFormOpen(true);
-      navigate(location.pathname, { replace: true, state: null });
-    }
-  }, [location.pathname, location.state, navigate]);
+    if (createRequested) navigate(location.pathname, { replace: true, state: null });
+  }, [createRequested, location.pathname, navigate]);
 
   // Keep the import link reloadable. Other drill-downs are consumed into the view state.
   useEffect(() => {
@@ -247,23 +253,31 @@ export default function TransactionsPage() {
 
   const handleCreate = () => {
     setSaveError(null);
-    setEditingTransaction(null);
-    setIsFormOpen(true);
+    setForm({ mode: 'create' });
   };
 
-  const handleEdit = async (transaction: Transaction) => {
+  if (createRequested && form?.mode !== 'create') handleCreate();
+
+  const openTransaction = async (action: TransactionAction) => {
     setSaveError(null);
-    setEditError(null);
+    const { transaction } = action;
+    if (
+      !transaction.transferId ||
+      (transaction.splitParentId == null && transaction.type !== 'INCOME')
+    ) {
+      setForm(action);
+      return;
+    }
+
+    // Both actions need the outgoing entry or the full split payment. Ignore stale lookups
+    // if the user has since opened another form.
+    const pending = { mode: 'loading', action } as const;
+    setForm(pending);
     try {
-      const source =
-        transaction.transferId &&
-        (transaction.splitParentId != null || transaction.type === 'INCOME')
-          ? await getTransferSource(transaction.transferId)
-          : transaction;
-      setEditingTransaction(source);
-      setIsFormOpen(true);
+      const source = await getTransferSource(transaction.transferId);
+      setForm(current => (current === pending ? { ...action, transaction: source } : current));
     } catch {
-      setEditError(transaction);
+      setForm(current => (current === pending ? { mode: 'failed', action } : current));
     }
   };
 
@@ -314,8 +328,7 @@ export default function TransactionsPage() {
           await createTransaction.mutateAsync(data);
         }
       }
-      setIsFormOpen(false);
-      setEditingTransaction(null);
+      setForm(null);
     } catch (error) {
       setSaveError(apiErrorMessage(error, t('form.saveError')));
     }
@@ -354,8 +367,7 @@ export default function TransactionsPage() {
   };
 
   const handleFormCancel = () => {
-    setIsFormOpen(false);
-    setEditingTransaction(null);
+    setForm(null);
   };
 
   const handleFiltersChange = (newFilters: Filters) => {
@@ -409,8 +421,8 @@ export default function TransactionsPage() {
         }
       />
 
-      {editError && (
-        <QueryError message={t('loadError')} onRetry={() => void handleEdit(editError)} />
+      {form?.mode === 'failed' && (
+        <QueryError message={t('loadError')} onRetry={() => void openTransaction(form.action)} />
       )}
       {highlightError && <QueryError message={t('loadError')} onRetry={retryDetail} />}
 
@@ -535,7 +547,8 @@ export default function TransactionsPage() {
             categories={categories}
             pendingEdits={pendingEdits.data}
             showEdits={filters.aiReviewPending}
-            onEdit={handleEdit}
+            onEdit={transaction => void openTransaction({ mode: 'edit', transaction })}
+            onClone={transaction => void openTransaction({ mode: 'clone', transaction })}
             onDelete={handleDelete}
             highlightedId={highlightId}
             sortDirection={filters.sort?.endsWith(',asc') ? 'asc' : 'desc'}
@@ -566,7 +579,7 @@ export default function TransactionsPage() {
       )}
 
       {/* Create/Edit Dialog */}
-      <FormDialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <FormDialog open={isFormOpen} onOpenChange={open => !open && handleFormCancel()}>
         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
@@ -575,7 +588,8 @@ export default function TransactionsPage() {
           </DialogHeader>
           <TransactionForm
             serverError={saveError}
-            transaction={editingTransaction || undefined}
+            transaction={editingTransaction}
+            cloneFrom={cloneFrom}
             accounts={accounts}
             categories={categories}
             onSubmit={handleFormSubmit}
@@ -624,7 +638,7 @@ export default function TransactionsPage() {
           onDelete={handleDelete}
           onEdit={tx => {
             setDetail(null);
-            handleEdit(tx);
+            void openTransaction({ mode: 'edit', transaction: tx });
           }}
         />
       )}

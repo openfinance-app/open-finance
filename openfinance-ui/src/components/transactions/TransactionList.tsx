@@ -8,7 +8,7 @@ import { SelectionCheckbox } from '@/components/bulk/BulkSelection';
  * TransactionList Component
  * Task 3.2.15: Create TransactionList component
  *
- * Displays transactions grouped by date with edit/delete actions.
+ * Displays transactions grouped by date with edit, clone and delete actions.
  * Shows payee logos/avatars and category info on each transaction card.
  * Shows visual connectors between linked transfer transactions.
  */
@@ -17,6 +17,7 @@ import { ROW_HIGHLIGHT_SCROLL_DELAY_MS } from '@/constants/timing';
 import { useTranslation } from 'react-i18next';
 import {
   Edit2,
+  Copy,
   Trash2,
   ArrowUpRight,
   ArrowDownLeft,
@@ -58,6 +59,7 @@ interface TransactionListProps {
   pendingEdits?: ReadonlyMap<number, PendingTransactionEdit>;
   showEdits?: boolean;
   onEdit: (transaction: Transaction) => void;
+  onClone?: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
   highlightedId?: number | null;
   onViewDetail?: (transaction: Transaction) => void;
@@ -247,6 +249,7 @@ function TransactionItem({
   pendingEdit,
   showEdits,
   onEdit,
+  onClone,
   onDelete,
   isTransferSource,
   isTransferDest,
@@ -264,6 +267,7 @@ function TransactionItem({
   pendingEdit?: PendingTransactionEdit;
   showEdits?: boolean;
   onEdit: (t: Transaction) => void;
+  onClone?: (t: Transaction) => void;
   onDelete: (t: Transaction) => void;
   isTransferSource?: boolean;
   isTransferDest?: boolean;
@@ -592,6 +596,16 @@ function TransactionItem({
               icon: Edit2,
               onSelect: () => onEdit(transaction),
             },
+            onClone && {
+              label:
+                transaction.splitParentId != null
+                  ? tl('splitDetail.clonePayment')
+                  : transaction.transferId || transaction.type === 'TRANSFER'
+                    ? tl('list.aria.cloneTransfer')
+                    : tl('list.aria.cloneTransaction'),
+              icon: Copy,
+              onSelect: () => onClone(transaction),
+            },
             {
               label: t('aria.deleteTransaction'),
               icon: Trash2,
@@ -614,6 +628,7 @@ export function TransactionList({
   pendingEdits,
   showEdits,
   onEdit,
+  onClone,
   onDelete,
   highlightedId,
   onViewDetail,
@@ -688,6 +703,7 @@ export function TransactionList({
                           pendingEdit={pendingEdits?.get(sourceTx.id)}
                           showEdits={showEdits}
                           onEdit={onEdit}
+                          onClone={onClone}
                           onDelete={onDelete}
                           isTransferSource
                           isHighlighted={highlightedId === sourceTx.id}
@@ -705,6 +721,7 @@ export function TransactionList({
                             pendingEdit={pendingEdits?.get(destTx.id)}
                             showEdits={showEdits}
                             onEdit={onEdit}
+                            onClone={onClone}
                             onDelete={onDelete}
                             isTransferDest
                             showConnector
@@ -735,6 +752,7 @@ export function TransactionList({
                       pendingEdit={pendingEdits?.get(transaction.id)}
                       showEdits={showEdits}
                       onEdit={onEdit}
+                      onClone={onClone}
                       onDelete={onDelete}
                       isHighlighted={highlightedId === transaction.id}
                       payeesMap={payeesMap}

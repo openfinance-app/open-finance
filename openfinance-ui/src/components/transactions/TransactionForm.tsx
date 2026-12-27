@@ -219,6 +219,8 @@ type TransactionFormData = z.infer<ReturnType<typeof transactionSchema>>;
 
 interface TransactionFormProps {
   transaction?: Transaction;
+  /** Seed the add form without treating the original as the entry being edited. */
+  cloneFrom?: Transaction;
   accounts: Account[];
   categories: Category[];
   onSubmit: (data: TransactionRequest) => void;
@@ -245,6 +247,7 @@ const PAYMENT_METHOD_VALUES: Array<PaymentMethod | ''> = [
 
 export function TransactionForm({
   transaction,
+  cloneFrom,
   accounts,
   categories,
   onSubmit,
@@ -255,33 +258,32 @@ export function TransactionForm({
 }: TransactionFormProps) {
   const today = useToday();
   const isEditing = !!transaction;
+  const initial = transaction ?? cloneFrom;
   const { t } = useTranslation('transactions');
 
   // Fetch popular tags for autocomplete
   const tagSuggestions = useTagSuggestions();
 
   // State for tags (not managed by react-hook-form due to complex interaction)
-  const [tags, setTags] = useState<string[]>(transaction?.tags || []);
-  const [investment, setInvestment] = useState(() => investmentInstruction(transaction));
+  const [tags, setTags] = useState<string[]>(initial?.tags || []);
+  const [investment, setInvestment] = useState(() => investmentInstruction(initial));
   const [linkedOperation, setLinkedOperation] = useState<LinkedOperation>(() =>
-    initialLinkedOperation(transaction)
+    initialLinkedOperation(initial)
   );
   const { data: investmentAssets = [], isSuccess: holdingsLoaded } = useAssets();
 
   // State for split mode — REQ-SPL-1.5, REQ-SPL-3.1
-  const [splitMode, setSplitMode] = useState<boolean>(
-    !!(transaction?.hasSplits && transaction.splits && transaction.splits.length > 0)
+  const [initialSplits] = useState(() =>
+    reconstructInitialSplits(initial, cloneFrom ? 'clone' : 'edit')
   );
-  const [splits, setSplits] = useState<TransactionSplitRequest[]>(() =>
-    reconstructInitialSplits(transaction)
-  );
+  const initiallySplit = !!(initial?.hasSplits && initialSplits.length);
+  const [splitMode, setSplitMode] = useState(initiallySplit);
+  const [splits, setSplits] = useState<TransactionSplitRequest[]>(initialSplits);
 
   // State for auto-filled category from payee
   const [autoFilledCategory, setAutoFilledCategory] = useState<number | null>(null);
   const [autoFilledFromPayee, setAutoFilledFromPayee] = useState<string | null>(null);
-  const [isMovementOpen, setIsMovementOpen] = useState(
-    initialLinkedOperation(transaction) !== 'NONE'
-  );
+  const [isMovementOpen, setIsMovementOpen] = useState(linkedOperation !== 'NONE');
 
   // Fetch liabilities for the liability selector (Requirement 3.1)
   const { data: liabilities = [] } = useLiabilities();
@@ -300,38 +302,32 @@ export function TransactionForm({
     shouldFocusError: false,
     resolver: zodResolver(transactionSchema(t)) as any,
     mode: 'onChange',
-    defaultValues: transaction
+    defaultValues: initial
       ? {
-          accountId: transaction.accountId,
-          toAccountId: transaction.toAccountId,
-          type: transaction.transferId ? 'TRANSFER' : transaction.type,
+          accountId: initial.accountId,
+          toAccountId: initial.toAccountId,
+          type: initial.transferId ? 'TRANSFER' : initial.type,
           amount: decimalField(
-            transaction,
-            transaction.originalCurrency && transaction.originalAmount != null
-              ? 'originalAmount'
-              : 'amount'
+            initial,
+            initial.originalCurrency && initial.originalAmount != null ? 'originalAmount' : 'amount'
           ),
-          currency: transaction.originalCurrency ?? transaction.currency,
-          categoryId: transaction.categoryId,
-          date: formatDateForInput(transaction.date),
-          description: transaction.description || '',
-          notes: transaction.notes || '',
-          payee: transaction.payee || '',
-          tags: transaction.tags || [],
-          paymentMethod: transaction.paymentMethod || undefined,
-          liabilityId: transaction.liabilityId,
-          movementType: transaction.movementType ?? undefined,
+          currency: initial.originalCurrency ?? initial.currency,
+          categoryId: initial.categoryId,
+          date: transaction ? formatDateForInput(transaction.date) : today,
+          description: initial.description || '',
+          notes: initial.notes || '',
+          payee: initial.payee || '',
+          tags: initial.tags || [],
+          paymentMethod: initial.paymentMethod || undefined,
+          liabilityId: initial.liabilityId,
+          movementType: initial.movementType ?? undefined,
           valuationChange:
-            transaction.valuationChange == null
-              ? '0'
-              : decimalField(transaction, 'valuationChange'),
-          trancheId: transaction.trancheId,
+            initial.valuationChange == null ? '0' : decimalField(initial, 'valuationChange'),
+          trancheId: initial.trancheId,
           principalAmount:
-            transaction.principalAmount == null
-              ? undefined
-              : decimalField(transaction, 'principalAmount'),
-          realEstateId: transaction.realEstateId,
-          assetId: transaction.investmentQuantity == null ? transaction.assetId : undefined,
+            initial.principalAmount == null ? undefined : decimalField(initial, 'principalAmount'),
+          realEstateId: initial.realEstateId,
+          assetId: initial.investmentQuantity == null ? initial.assetId : undefined,
         }
       : {
           accountId: undefined as any,
@@ -384,7 +380,7 @@ export function TransactionForm({
     destination.currency !== inputCurrency;
   const showCurrency =
     selectedType !== 'TRANSFER' ||
-    !!transaction?.originalCurrency ||
+    !!initial?.originalCurrency ||
     (!!converting && inputCurrency !== accountCurrency);
 
   // Repayment auto-split preview (Task 5): fetched when an EXPENSE is linked to a liability
@@ -523,7 +519,7 @@ export function TransactionForm({
   );
 
   // Auto-split toggle (Task 9): on by default — the submit includes the preview legs as splits.
-  const [applyRepaymentSplit, setApplyRepaymentSplit] = useState(!transaction);
+  const [applyRepaymentSplit, setApplyRepaymentSplit] = useState(!initial);
   const repaymentNeedsActual =
     repaymentPreview?.status != null && repaymentPreview.status !== 'READY';
   const enterActualRepayment = () => {
@@ -606,16 +602,15 @@ export function TransactionForm({
 
   // Auto-fill category from payee when payee changes
   useEffect(() => {
-    if (selectedPayee && selectedPayee.categoryId && !transaction) {
-      // Only auto-fill if no category has been manually set (or if it was auto-filled before)
-      if (!currentCategoryId || autoFilledCategory) {
-        // A payee's category can be used for either transaction direction
-        const category = categories.find(c => c.id === selectedPayee.categoryId);
-        if (category) {
-          setValue('categoryId', selectedPayee.categoryId, { shouldValidate: true });
-          setAutoFilledCategory(selectedPayee.categoryId);
-          setAutoFilledFromPayee(selectedPayee.name);
-        }
+    // Keep the copied category, including a blank one, until the payee changes.
+    const canSuggest =
+      autoFilledCategory || (!currentCategoryId && selectedPayeeName !== cloneFrom?.payee);
+    if (selectedPayee?.categoryId && !transaction && canSuggest) {
+      const category = categories.find(c => c.id === selectedPayee.categoryId);
+      if (category) {
+        setValue('categoryId', category.id, { shouldValidate: true });
+        setAutoFilledCategory(category.id);
+        setAutoFilledFromPayee(selectedPayee.name);
       }
     }
     // When payee is cleared, remove auto-fill state
@@ -631,6 +626,7 @@ export function TransactionForm({
     categories,
     setValue,
     transaction,
+    cloneFrom,
     autoFilledCategory,
     currentCategoryId,
   ]);
@@ -704,12 +700,12 @@ export function TransactionForm({
 
   const cancelWithGuard = useFormDraft(
     isDirty ||
-      JSON.stringify(tags) !== JSON.stringify(transaction?.tags || []) ||
-      JSON.stringify(investment) !== JSON.stringify(investmentInstruction(transaction)) ||
-      linkedOperation !== initialLinkedOperation(transaction) ||
-      applyRepaymentSplit !== !transaction ||
-      splitMode !== !!(transaction?.hasSplits && transaction.splits?.length) ||
-      JSON.stringify(splits) !== JSON.stringify(reconstructInitialSplits(transaction)),
+      JSON.stringify(tags) !== JSON.stringify(initial?.tags || []) ||
+      JSON.stringify(investment) !== JSON.stringify(investmentInstruction(initial)) ||
+      linkedOperation !== initialLinkedOperation(initial) ||
+      applyRepaymentSplit !== !initial ||
+      splitMode !== initiallySplit ||
+      JSON.stringify(splits) !== JSON.stringify(initialSplits),
     !!isLoading,
     onCancel
   );
@@ -795,6 +791,7 @@ export function TransactionForm({
             : undefined,
       },
       transaction,
+      cloneFrom,
       splits,
       splitMode,
       tags,
@@ -1021,9 +1018,7 @@ export function TransactionForm({
                   disabled={!!converting}
                   aria-required
                   {...validationProps('accountId', errors.accountId?.message)}
-                  accountType={
-                    transaction && selectedAccount?.isActive === false ? 'all' : 'active'
-                  }
+                  accountType={initial && selectedAccount?.isActive === false ? 'all' : 'active'}
                   value={field.value}
                   onValueChange={field.onChange}
                   placeholder={t('form.account')}
@@ -1080,7 +1075,7 @@ export function TransactionForm({
                     ref={field.ref}
                     aria-required
                     {...validationProps('toAccountId', errors.toAccountId?.message)}
-                    accountType={transaction && destination?.isActive === false ? 'all' : 'active'}
+                    accountType={initial && destination?.isActive === false ? 'all' : 'active'}
                     value={field.value}
                     onValueChange={value => {
                       if (field.value !== value) {
@@ -1269,9 +1264,7 @@ export function TransactionForm({
       <OptionalDetails
         title={t('common:formLayout.additionalDetails')}
         description={t('common:formLayout.transactionDetailsHint')}
-        defaultOpen={
-          !!(transaction?.notes || transaction?.paymentMethod || transaction?.tags?.length)
-        }
+        defaultOpen={!!(initial?.notes || initial?.paymentMethod || initial?.tags?.length)}
         hasErrors={!!(errors.notes || errors.paymentMethod || errors.tags || errors.payee)}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1383,7 +1376,7 @@ export function TransactionForm({
         open={isMovementOpen}
         onOpenChange={setIsMovementOpen}
         targetName={
-          investment ? (selectedHolding?.name ?? transaction?.assetName) : selectedLiability?.name
+          investment ? (selectedHolding?.name ?? initial?.assetName) : selectedLiability?.name
         }
         hasError={
           hasMovementErrors ||
@@ -1402,7 +1395,7 @@ export function TransactionForm({
             operation={linkedOperation}
             accountId={selectedAccountId}
             assets={investmentAssets}
-            originalAssetName={transaction?.assetName}
+            originalAssetName={initial?.assetName}
             quote={investmentQuote.data}
             quoteLoading={!investmentQuote.isSaved && investmentQuote.isFetching}
             quoteError={!investmentQuote.isSaved && investmentQuote.isError}
@@ -1544,7 +1537,7 @@ export function TransactionForm({
                 {
                   holding:
                     selectedHolding?.name ??
-                    transaction?.assetName ??
+                    initial?.assetName ??
                     t('linkedOperation.selectedHolding'),
                   destination: destination?.name ?? t('linkedOperation.destinationAccount'),
                 }

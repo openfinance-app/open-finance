@@ -133,6 +133,9 @@ public class TransactionRequest {
      */
     private Long categoryId;
 
+    /** Keep an intentionally empty category when the payee has a default category. */
+    private boolean explicitlyUncategorized;
+
     /**
      * Date when the transaction occurred.
      *
