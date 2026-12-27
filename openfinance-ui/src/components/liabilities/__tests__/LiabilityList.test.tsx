@@ -325,6 +325,25 @@ describe('LiabilityList', () => {
       expect(screen.getByText('Mortgage')).toHaveAttribute('data-variant', 'info');
     });
 
+    it.each([
+      ['PAID', 'Paid', 'success'],
+      ['ACTIVE', 'Outstanding', 'secondary'],
+      ['UNDRAWN', 'Undrawn', 'secondary'],
+      ['NO_BALANCE', 'No outstanding balance', 'secondary'],
+    ] as const)('shows %s as a compact status badge', (fundingStatus, label, variant) => {
+      renderWithProviders(
+        <LiabilityList
+          liabilities={[{ ...mockLiability, fundingStatus }]}
+          onEdit={mockOnEdit}
+          onDelete={mockOnDelete}
+        />
+      );
+
+      const status = screen.getByText(label);
+      expect(status).toHaveAttribute('data-variant', variant);
+      expect(status).toHaveAttribute('data-size', 'sm');
+    });
+
     it('displays notes when present', () => {
       const liabilityWithNotes = { ...mockLiability, notes: 'Primary home loan' };
       renderWithProviders(

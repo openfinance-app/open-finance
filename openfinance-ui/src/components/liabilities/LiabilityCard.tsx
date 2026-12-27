@@ -170,14 +170,14 @@ export function LiabilityCard({
                   liability.name
                 )}
               </h3>
-              <div className="col-start-2 col-end-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
+              <div className="col-start-2 col-end-4 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Badge variant={getLiabilityTypeBadgeVariant(liability.type)} size="sm">
                   {getLiabilityTypeName(liability.type)}
                 </Badge>
                 {fundingStatus && (
-                  <span className={cn(fundingStatus === 'PAID' && 'text-success')}>
+                  <Badge variant={fundingStatus === 'PAID' ? 'success' : 'secondary'} size="sm">
                     {t(`fundingStatus.${fundingStatus}`)}
-                  </span>
+                  </Badge>
                 )}
                 {liability.archivedOn && (
                   <Badge variant="default" size="sm">
