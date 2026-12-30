@@ -15,8 +15,12 @@ import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.MetadataUpdateRequest;
+import org.openfinance.dto.TradeExecution;
+import org.openfinance.dto.TradeQuote;
+import org.openfinance.dto.TransactionCorrection;
 import org.openfinance.dto.TransactionRequest;
 import org.openfinance.dto.TransactionResponse;
+import org.openfinance.dto.TransactionResponse.InvestmentReceipt;
 import org.openfinance.dto.TransactionSplitRequest;
 import org.openfinance.dto.TransactionSplitResponse;
 import org.openfinance.dto.TransferUpdateRequest;
@@ -112,6 +116,7 @@ public class TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
+    private final TransactionCorrectionService corrections;
     private final CategoryRepository categoryRepository;
     private final PayeeRepository payeeRepository;
     private final CurrencyRepository currencyRepository;
@@ -137,6 +142,7 @@ public class TransactionService {
     private final AssetService assetService;
     private final ImportedInvestmentService investmentImportService;
     private final InvestmentMovementService investmentMovementService;
+    private final InvestmentTradeService investmentTrades;
     private final AssetRepository assetRepository;
     private final RealEstateRepository realEstateRepository;
 
@@ -203,7 +209,7 @@ public class TransactionService {
             throw new IllegalArgumentException("Transaction request cannot be null");
         }
 
-        // Validate the transaction request
+        if (request.getCorrection() != null) throw TransactionCorrection.reviewRequired();
         validateTransactionRequest(userId, request);
 
         // REQ-SPL-1.5: Validate splits if provided (only for INCOME/EXPENSE)
@@ -261,7 +267,7 @@ public class TransactionService {
 
         // Save split lines if provided (REQ-SPL-2.1)
         if (request.getSplits() != null && !request.getSplits().isEmpty()) {
-            replaceSplits(savedTransaction, request.getSplits(), false);
+            replaceSplits(savedTransaction, request.getSplits(), null);
         }
 
         // Update account balance (Requirement 2.2.5: Account balance calculation)
@@ -340,11 +346,13 @@ public class TransactionService {
         return txResponse;
     }
 
-    private void replaceSplits(
-            Transaction parent, List<TransactionSplitRequest> lines, boolean update) {
+    private LocalDate replaceSplits(
+            Transaction parent, List<TransactionSplitRequest> lines, LocalDate previousDate) {
+        LocalDate from = parent.getDate();
         if ((lines != null && lines.stream().anyMatch(line -> line.getToAccountId() != null))
-                || (update && transactionSplitService.hasTransfers(parent.getId()))) {
-            for (Transaction other : splitTransferService.replace(parent, lines)) {
+                || (previousDate != null && transactionSplitService.hasTransfers(parent.getId()))) {
+            for (Transaction other : splitTransferService.replace(parent, lines, previousDate)) {
+                if (other.getDate().isBefore(from)) from = other.getDate();
                 if (Boolean.TRUE.equals(other.getIsDeleted()))
                     removeTransactionFromFts(other.getId());
                 else syncTransactionFts(other, other.getDescription(), other.getNotes());
@@ -352,6 +360,7 @@ public class TransactionService {
         } else {
             transactionSplitService.saveSplits(parent.getId(), lines);
         }
+        return from;
     }
 
     /** Keep the instruction's denomination stable across source-account currency changes. */
@@ -450,7 +459,7 @@ public class TransactionService {
             throw new IllegalArgumentException("Transaction type must be TRANSFER");
         }
 
-        // Validate the transfer request (checks accounts exist, are different, etc.)
+        if (request.getCorrection() != null) throw TransactionCorrection.reviewRequired();
         validateTransactionRequest(userId, request);
 
         // Generate a unique transfer ID to link the two transactions
@@ -583,8 +592,8 @@ public class TransactionService {
      *
      * <ul>
      *   <li>Account changes - reverses old account balances and applies to new accounts
-     *   <li>Amount changes - updates both sides with the new amount
-     *   <li>Date/description updates - applies to both transactions
+     *   <li>Amount changes - rebook both sides, including any units purchased with the debit
+     *   <li>Shared details stay in sync. Preserve separate settlement dates and statement notes.
      *   <li>Reconciliation status - applies to both transactions
      * </ul>
      *
@@ -663,7 +672,7 @@ public class TransactionService {
 
         // Verify user owns both transactions
         for (Transaction t : linkedTransactions) {
-            if (!t.getUserId().equals(userId)) {
+            if (!userId.equals(t.getUserId()) || Boolean.TRUE.equals(t.getIsDeleted())) {
                 throw new TransactionNotFoundException(
                         "Transfer " + transferId + " not found or access denied");
             }
@@ -697,32 +706,135 @@ public class TransactionService {
                         .conversionRate(request.getConversionRate())
                         .build();
         validateConversionDetails(conversion);
-        boolean sameTerms = sameTransferTerms(sourceTransaction, destTransaction, request);
-        boolean unchangedBooking =
+        TransferEdit edit =
+                TransferEdit.of(sourceTransaction, destTransaction, request, corrections);
+        InvestmentReceipt terms = InvestmentTransfer.terms(sourceTransaction, destTransaction);
+        if (terms != null && request.getReceivedAmount() != null)
+            throw InvestmentExchange.invalidProceeds();
+        if (terms != null && canRepriceTransfer(edit)) {
+            return repriceTransfer(investmentTrades.prepare(edit), conversion, terms);
+        }
+        if (request.getExecution() != null && terms != null) throw TransferEdit.protectedReceipt();
+        if (request.getExecution() != null
+                || (sourceTransaction.getInvestmentQuantity() != null
+                        && sourceTransaction.getAssetId() != null))
+            edit = investmentTrades.prepare(edit);
+        if (InvestmentExchange.correction(edit)) return updateExchange(edit);
+        boolean sameTerms = edit.sameTerms();
+        boolean unchangedBooking = sameTerms && !edit.datesChanged();
+        boolean unchangedInvestment =
+                !request.isInvestmentPresent()
+                        || (terms != null && request.getInvestment() == null);
+        // Only a new sending date on a cash FX transfer calls for a new exchange rate.
+        boolean datesOnly =
                 sameTerms
-                        && java.util.Objects.equals(sourceTransaction.getDate(), request.getDate());
-        boolean correctReceiptDate =
-                sameTerms
-                        && !unchangedBooking
+                        && edit.datesChanged()
                         && request.getDate() != null
-                        && destTransaction.getInvestmentQuantity() != null
                         && sourceTransaction.getInvestmentQuantity() == null
-                        && request.getInvestment() == null;
-        if (correctReceiptDate || (!request.isInvestmentPresent() && unchangedBooking)) {
-            if (correctReceiptDate)
-                moveReceiptDate(sourceTransaction, destTransaction, request.getDate());
-            updateTransferMetadata(sourceTransaction, userId, request);
-            updateTransferMetadata(destTransaction, userId, request);
-            transactionRepository.save(sourceTransaction);
-            transactionRepository.save(destTransaction);
-            if (correctReceiptDate) recalculateInvestment(null, destTransaction);
+                        && request.getInvestment() == null
+                        && (request.getDate().equals(edit.sent())
+                                || destTransaction.getInvestmentQuantity() != null
+                                || sourceTransaction
+                                        .getCurrency()
+                                        .equalsIgnoreCase(destTransaction.getCurrency()));
+        if (datesOnly || (unchangedInvestment && unchangedBooking)) {
+            Transaction previous =
+                    datesOnly && terms != null
+                            ? InvestmentMovementService.snapshot(destTransaction)
+                            : null;
+            if (datesOnly) movePostingDates(edit);
+            saveTransfer(edit);
+            if (datesOnly && terms != null) recalculateInvestment(previous, destTransaction);
             return toResponseWithDecryption(sourceTransaction);
         }
-        if (destTransaction.getInvestmentQuantity() != null && !unchangedBooking) {
-            throw InvalidTransactionException.investment(
-                    "destination",
-                    "This transfer also receives investment units. Its destination movement must remain unchanged.");
+        if (destTransaction.getInvestmentQuantity() != null) throw TransferEdit.protectedReceipt();
+        return updateCashReceipt(edit, conversion, unchangedBooking);
+    }
+
+    private TransactionResponse updateExchange(TransferEdit edit) {
+        Transaction source = edit.source(), receipt = edit.receipt();
+        TransferUpdateRequest request = edit.request();
+        Long userId = source.getUserId();
+        if (InvestmentExchange.unchanged(edit)) {
+            Transaction beforeSource = InvestmentMovementService.snapshot(source);
+            Transaction beforeReceipt = InvestmentMovementService.snapshot(receipt);
+            if (edit.datesChanged()) movePostingDates(edit);
+            saveTransfer(edit);
+            if (!edit.sent().equals(source.getDate())) recalculateInvestment(beforeSource, source);
+            if (!edit.received().equals(receipt.getDate()))
+                recalculateInvestment(beforeReceipt, receipt);
+            return toResponseWithDecryption(source);
         }
+        TransferAccounts pair = validateTransferUpdateRequest(userId, request);
+        pair.sender().requireEditableLedger();
+        Account receiver = pair.receiver();
+        receiver.requireEditableLedger();
+        BigDecimal oldCash = receipt.getBalanceAmount();
+        Transaction oldSource = InvestmentMovementService.snapshot(source);
+        Transaction oldReceipt = InvestmentMovementService.snapshot(receipt);
+        if (edit.datesChanged()) movePostingDates(edit);
+        boolean swap = receipt.getInvestmentQuantity() != null;
+        if (swap) {
+            investmentMovementService.apply(
+                    receipt,
+                    InvestmentExchange.receivedUnits(edit, exchangeRateService),
+                    true,
+                    oldReceipt);
+        } else {
+            InvestmentExchange.settleCash(edit, exchangeRateService);
+        }
+        investmentMovementService.apply(
+                source, InvestmentExchange.sentUnits(edit), true, oldSource);
+        accountCurrencyService.book(source, userId);
+        accountCurrencyService.book(receipt, userId);
+        if (source.getBalanceAmount().signum() != 0
+                || swap && receipt.getBalanceAmount().signum() != 0)
+            throw TransferEdit.protectedReceipt();
+        if (!swap) {
+            receiver.setBalance(
+                    receiver.getBalance().subtract(oldCash).add(receipt.getBalanceAmount()));
+            accountRepository.save(receiver);
+        }
+        saveTransfer(edit);
+        recalculateInvestment(oldSource, source);
+        if (swap) recalculateInvestment(oldReceipt, receipt);
+        if (!edit.datesChanged()) invalidateSnapshotsFor(userId, edit.earliest());
+        return toResponseWithDecryption(source);
+    }
+
+    private Transaction saveTransfer(TransferEdit edit) {
+        Transaction source = edit.source(), receipt = edit.receipt();
+        TransferUpdateRequest request = edit.request();
+        TradeExecution execution = request.getExecution();
+        if (execution != null) new InvestmentTrade(source, receipt).recordExecution(execution);
+        else if (source.getInvestmentQuantity() == null
+                && receipt.getInvestmentQuantity() == null) {
+            source.setTransferUnitRate(null);
+            source.setTransferFee(null);
+            source.setTransferRateSource(null);
+        }
+        edit.applyDetails();
+        if (edit.payeeChanged()) {
+            boolean shared = edit.sharedPayee();
+            source.setPayee(request.getPayee());
+            resolveAndLinkPayee(source, source.getUserId());
+            if (shared) {
+                receipt.setPayee(source.getPayee());
+                receipt.setPayeeId(source.getPayeeId());
+            }
+        }
+        Transaction saved = transactionRepository.save(source);
+        transactionRepository.save(receipt);
+        syncTransactionFts(source, source.getDescription(), source.getNotes());
+        syncTransactionFts(receipt, receipt.getDescription(), receipt.getNotes());
+        return saved;
+    }
+
+    private TransactionResponse updateCashReceipt(
+            TransferEdit edit, TransactionRequest conversion, boolean unchangedBooking) {
+        Transaction sourceTransaction = edit.source(), destTransaction = edit.receipt();
+        TransferUpdateRequest request = edit.request();
+        Long userId = sourceTransaction.getUserId();
         BigDecimal previousSourceAmount = sourceTransaction.getAmount();
         Transaction previousInvestment = InvestmentMovementService.snapshot(sourceTransaction);
         BigDecimal previousDestAmount = destTransaction.getAmount();
@@ -735,29 +847,18 @@ public class TransactionService {
         BigDecimal oldAmount = sourceTransaction.getBalanceAmount();
         LocalDate oldTransferDate = sourceTransaction.getDate();
 
-        // Validate the update request
-        validateTransferUpdateRequest(userId, request);
+        TransferAccounts pair = validateTransferUpdateRequest(userId, request);
 
         // Reverse old balance changes
         // Source account: add back the old amount (reverse the subtraction)
-        Account oldSourceAccount =
-                accountRepository
-                        .findByIdAndUserId(oldSourceAccountId, userId)
-                        .orElseThrow(
-                                () ->
-                                        AccountNotFoundException.byIdAndUser(
-                                                oldSourceAccountId, userId));
-        oldSourceAccount.setBalance(oldSourceAccount.getBalance().add(oldAmount));
-        accountRepository.save(oldSourceAccount);
+        Account oldSourceAccount = ownedAccount(oldSourceAccountId, userId);
+        if (!edit.correctedDraw()) {
+            oldSourceAccount.setBalance(oldSourceAccount.getBalance().add(oldAmount));
+            accountRepository.save(oldSourceAccount);
+        }
 
         // Destination account: subtract the old amount (reverse the addition)
-        Account oldDestAccount =
-                accountRepository
-                        .findByIdAndUserId(oldDestAccountId, userId)
-                        .orElseThrow(
-                                () ->
-                                        AccountNotFoundException.byIdAndUser(
-                                                oldDestAccountId, userId));
+        Account oldDestAccount = ownedAccount(oldDestAccountId, userId);
         oldDestAccount.setBalance(
                 oldDestAccount.getBalance().subtract(destTransaction.getBalanceAmount()));
         accountRepository.save(oldDestAccount);
@@ -771,24 +872,11 @@ public class TransactionService {
         if (!unchangedBooking) {
             applyConversionFields(sourceTransaction, conversion);
         }
-        updateTransferMetadata(sourceTransaction, userId, request);
         resolveAndLinkCurrency(sourceTransaction);
 
         // Handle multi-currency transfer
-        Account newSourceAccount =
-                accountRepository
-                        .findByIdAndUserId(request.getFromAccountId(), userId)
-                        .orElseThrow(
-                                () ->
-                                        AccountNotFoundException.byIdAndUser(
-                                                request.getFromAccountId(), userId));
-        Account newDestAccount =
-                accountRepository
-                        .findByIdAndUserId(request.getToAccountId(), userId)
-                        .orElseThrow(
-                                () ->
-                                        AccountNotFoundException.byIdAndUser(
-                                                request.getToAccountId(), userId));
+        Account newSourceAccount = pair.sender();
+        Account newDestAccount = pair.receiver();
 
         String sourceCurrency = defaultCurrencyProvider.resolve(newSourceAccount.getCurrency());
         String destCurrency = defaultCurrencyProvider.resolve(newDestAccount.getCurrency());
@@ -828,46 +916,38 @@ public class TransactionService {
             destTransaction.setCurrency(destCurrency);
             retainTransferSourceAmount(destTransaction, sourceTransaction);
         }
-        destTransaction.setDate(request.getDate());
-        updateTransferMetadata(destTransaction, userId, request);
+        destTransaction.setDate(edit.settlement());
         resolveAndLinkCurrency(destTransaction);
 
         // Save both updated transactions
         if (request.isInvestmentPresent() || previousInvestment.getInvestmentQuantity() != null) {
             investmentMovementService.apply(
                     sourceTransaction,
-                    request.getInvestment(),
-                    request.isInvestmentPresent(),
+                    InvestmentExchange.sentUnits(edit),
+                    true,
                     previousInvestment);
         }
         accountCurrencyService.book(sourceTransaction, userId);
         accountCurrencyService.book(destTransaction, userId);
-        Transaction savedSourceTransaction = transactionRepository.save(sourceTransaction);
-        Transaction savedDestTransaction = transactionRepository.save(destTransaction);
+        Transaction savedSourceTransaction = saveTransfer(edit);
 
-        // Apply new balance changes
-        // New source account: subtract the new amount
-        newSourceAccount.setBalance(
-                newSourceAccount.getBalance().subtract(sourceTransaction.getBalanceAmount()));
-        includeTransactionDate(newSourceAccount, request.getDate());
-        accountRepository.save(newSourceAccount);
+        if (!edit.correctedDraw()) {
+            newSourceAccount.setBalance(
+                    newSourceAccount.getBalance().subtract(sourceTransaction.getBalanceAmount()));
+            includeTransactionDate(newSourceAccount, request.getDate());
+            accountRepository.save(newSourceAccount);
+        }
 
         // New destination account: add the new amount
         newDestAccount.setBalance(
                 newDestAccount.getBalance().add(destTransaction.getBalanceAmount()));
-        includeTransactionDate(newDestAccount, request.getDate());
+        includeTransactionDate(newDestAccount, edit.settlement());
         accountRepository.save(newDestAccount);
         recalculateInvestment(previousInvestment, savedSourceTransaction);
 
-        log.info("Updated transfer {} for user {}", transferId, userId);
+        log.info("Updated transfer {} for user {}", sourceTransaction.getTransferId(), userId);
 
-        // Invalidate snapshots for the wider of old/new transfer dates
-        LocalDate newTransferDate = request.getDate();
-        invalidateSnapshotsFor(
-                userId,
-                oldTransferDate != null && oldTransferDate.isBefore(newTransferDate)
-                        ? oldTransferDate
-                        : newTransferDate);
+        invalidateSnapshotsFor(userId, edit.earliest());
 
         // Return the source transaction response
         return toResponseWithDecryption(savedSourceTransaction);
@@ -916,52 +996,71 @@ public class TransactionService {
     }
 
     /** Move the two postings without converting the original unit receipt into a cash credit. */
-    private void moveReceiptDate(Transaction source, Transaction destination, LocalDate date) {
-        Long userId = source.getUserId();
-        LocalDate earliest = date;
-        for (Transaction leg : List.of(source, destination)) {
-            Long accountId = leg.getAccountId();
-            Account account =
-                    accountRepository
-                            .findByIdAndUserId(accountId, userId)
-                            .orElseThrow(
-                                    () -> AccountNotFoundException.byIdAndUser(accountId, userId));
+    private void movePostingDates(TransferEdit edit) {
+        for (Transaction leg : List.of(edit.source(), edit.receipt())) {
+            Account account = ownedAccount(leg.getAccountId(), leg.getUserId());
+            if (leg != edit.source() || !edit.correctedDraw()) account.requireEditableLedger();
+            LocalDate date = leg == edit.source() ? edit.request().getDate() : edit.settlement();
             includeTransactionDate(account, date);
-            if (leg.getDate().isBefore(earliest)) earliest = leg.getDate();
             leg.setDate(date);
         }
-        invalidateSnapshotsFor(userId, earliest);
+        invalidateSnapshotsFor(edit.source().getUserId(), edit.earliest());
     }
 
-    private boolean sameTransferTerms(
-            Transaction source, Transaction destination, TransferUpdateRequest request) {
-        return java.util.Objects.equals(source.getAccountId(), request.getFromAccountId())
-                && java.util.Objects.equals(destination.getAccountId(), request.getToAccountId())
+    private boolean canRepriceTransfer(TransferEdit edit) {
+        TransferUpdateRequest request = edit.request();
+        return request.getDate() != null
+                && request.getInvestment() == null
+                && edit.sameRoute()
+                && Objects.equals(
+                        edit.source().getOriginalCurrency(), request.getOriginalCurrency())
                 && request.getAmount() != null
-                && source.getAmount().compareTo(request.getAmount()) == 0
-                && source.getCurrency().equalsIgnoreCase(request.getCurrency())
-                && (request.getOriginalAmount() == null
-                        || (source.getOriginalAmount() != null
-                                && source.getOriginalAmount().compareTo(request.getOriginalAmount())
-                                        == 0
-                                && request.getOriginalCurrency()
-                                        .equalsIgnoreCase(source.getOriginalCurrency())
-                                && source.getConversionRate() != null
-                                && source.getConversionRate().compareTo(request.getConversionRate())
-                                        == 0));
+                && (request.getExecution() != null
+                        || (request.getReceivedQuantity() != null
+                                && request.getReceivedQuantity()
+                                                .compareTo(edit.receipt().getInvestmentQuantity())
+                                        != 0)
+                        || edit.source().getAmount().compareTo(request.getAmount()) != 0);
     }
 
-    private void updateTransferMetadata(
-            Transaction transaction, Long userId, TransferUpdateRequest request) {
-        transaction.setPayee(request.getPayee());
-        if (request.isPaymentMethodPresent())
-            transaction.setPaymentMethod(request.getPaymentMethod());
-        transaction.setTags(request.getTags());
-        if (request.getIsReconciled() != null) {
-            transaction.setIsReconciled(request.getIsReconciled());
+    /** A purchase credits units. Its destination cash contribution must stay zero. */
+    private TransactionResponse repriceTransfer(
+            TransferEdit edit, TransactionRequest conversion, InvestmentReceipt terms) {
+        Transaction source = edit.source(), receipt = edit.receipt();
+        Long userId = source.getUserId();
+        TransferUpdateRequest request = edit.request();
+        TransferAccounts pair = validateTransferUpdateRequest(userId, request);
+        Account account = pair.sender();
+        if (!edit.correctedDraw()) account.requireEditableLedger();
+        pair.receiver().requireEditableLedger();
+        BigDecimal oldDebit = source.getBalanceAmount();
+        Transaction previous = InvestmentMovementService.snapshot(receipt);
+        InvestmentTransfer.reprice(
+                source,
+                receipt,
+                assetRepository
+                        .findByIdAndUserId(receipt.getAssetId(), userId)
+                        .orElseThrow(
+                                () ->
+                                        AssetNotFoundException.byIdAndUser(
+                                                receipt.getAssetId(), userId)),
+                request,
+                terms);
+        if (edit.datesChanged()) movePostingDates(edit);
+        source.setAmount(request.getAmount());
+        applyConversionFields(source, conversion);
+        retainTransferSourceAmount(receipt, source);
+        accountCurrencyService.book(source, userId);
+        accountCurrencyService.book(receipt, userId);
+        if (!edit.correctedDraw()) {
+            account.setBalance(
+                    account.getBalance().add(oldDebit).subtract(source.getBalanceAmount()));
+            accountRepository.save(account);
         }
-        resolveAndLinkPayee(transaction, userId);
-        encryptTransferSensitiveFields(transaction, request);
+        saveTransfer(edit);
+        recalculateInvestment(previous, receipt);
+        if (!edit.datesChanged()) invalidateSnapshotsFor(userId, edit.earliest());
+        return toResponseWithDecryption(source);
     }
 
     /** Retains the source instruction on the receiving leg, including native-currency inputs. */
@@ -996,28 +1095,15 @@ public class TransactionService {
      * @throws InvalidTransactionException if validation fails
      * @throws AccountNotFoundException if account doesn't exist or doesn't belong to user
      */
-    private void validateTransferUpdateRequest(Long userId, TransferUpdateRequest request) {
+    private TransferAccounts validateTransferUpdateRequest(
+            Long userId, TransferUpdateRequest request) {
         // Source and destination must be different
         if (request.getFromAccountId().equals(request.getToAccountId())) {
             throw InvalidTransactionException.sameTransferAccounts(request.getFromAccountId());
         }
 
-        // Validate source account ownership
-        Account sourceAccount =
-                accountRepository
-                        .findByIdAndUserId(request.getFromAccountId(), userId)
-                        .orElseThrow(
-                                () ->
-                                        AccountNotFoundException.byIdAndUser(
-                                                request.getFromAccountId(), userId));
-
-        // Validate destination account ownership
-        accountRepository
-                .findByIdAndUserId(request.getToAccountId(), userId)
-                .orElseThrow(
-                        () ->
-                                AccountNotFoundException.byIdAndUser(
-                                        request.getToAccountId(), userId));
+        Account sourceAccount = ownedAccount(request.getFromAccountId(), userId);
+        Account receiver = ownedAccount(request.getToAccountId(), userId);
 
         // Validate currency matches source account currency
         if (sourceAccount.getCurrency() != null && !sourceAccount.getCurrency().isBlank()) {
@@ -1031,36 +1117,10 @@ public class TransactionService {
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw InvalidTransactionException.invalidAmount(String.valueOf(request.getAmount()));
         }
+        return new TransferAccounts(sourceAccount, receiver);
     }
 
-    /**
-     * Helper method to encrypt sensitive fields for transfer updates.
-     *
-     * @param transaction the transaction entity to update
-     * @param request the transfer update request with plaintext values
-     * @param encryptionKey the encryption key
-     */
-    private void encryptTransferSensitiveFields(
-            Transaction transaction, TransferUpdateRequest request) {
-        // JPA converter handles encryption — just set plain text
-        if (request.getDescription() != null) {
-            if (!request.getDescription().isBlank()) {
-                transaction.setDescription(request.getDescription());
-            } else {
-                // Explicit empty -> clear the field
-                transaction.setDescription(null);
-            }
-        }
-
-        if (request.getNotes() != null) {
-            if (!request.getNotes().isBlank()) {
-                transaction.setNotes(request.getNotes());
-            } else {
-                // Explicit empty -> clear the field
-                transaction.setNotes(null);
-            }
-        }
-    }
+    private record TransferAccounts(Account sender, Account receiver) {}
 
     /** Applies only the explicitly supplied metadata; preserves financial state. */
     @Caching(
@@ -1241,13 +1301,21 @@ public class TransactionService {
             if (LoanPostingPolicy.isHistorical(oldLoan, oldDate, transaction.getCreatedAt()))
                 LoanPostingPolicy.validateLink(oldLoan, request, transaction);
         }
-        validateTransactionRequest(userId, request, transaction);
+        Account account = validateTransactionRequest(userId, request, transaction);
+        LoanPostingPolicy.validateStatement(account, transaction, beforeSnapshot, request);
 
         // REQ-SPL-1.5 / REQ-SPL-2.2: Validate and prepare splits if provided
         transactionSplitService.validateSplits(
                 request.getAmount(), request.getType(), request.getSplits());
 
-        // Update fields from request (only non-null fields will be copied)
+        LocalDate affectedFrom = oldDate;
+        if (request.getCorrection() != null
+                || (TransactionCorrectionService.linkedPayment(transaction)
+                        && transaction.getAmount().compareTo(request.getAmount()) != 0)) {
+            LocalDate linkedDate = corrections.correctPayment(transaction, request);
+            if (linkedDate.isBefore(affectedFrom)) affectedFrom = linkedDate;
+        }
+
         transactionMapper.updateEntityFromRequest(request, transaction);
         transaction.setCategoryId(request.getCategoryId());
         transaction.setLiabilityId(request.getLiabilityId());
@@ -1290,67 +1358,22 @@ public class TransactionService {
 
         // Replace splits: always call saveSplits (it handles null/empty as clear)
         // REQ-SPL-2.2: PUT replaces all existing splits with the new list
-        replaceSplits(updatedTransaction, request.getSplits(), true);
+        LocalDate splitDate = replaceSplits(updatedTransaction, request.getSplits(), oldDate);
 
-        // Adjust account balance based on changes (Requirement 2.2.5: Account balance
-        // calculation)
-        // If account changed, reverse old balance and apply new balance
-        if (!oldAccountId.equals(request.getAccountId())) {
-            // Reverse old account balance
-            Account oldAccount =
-                    accountRepository
-                            .findByIdAndUserId(oldAccountId, userId)
-                            .orElseThrow(
-                                    () ->
-                                            AccountNotFoundException.byIdAndUser(
-                                                    oldAccountId, userId));
-            if (oldType == TransactionType.INCOME) {
-                oldAccount.setBalance(oldAccount.getBalance().subtract(oldAmount));
-            } else if (oldType == TransactionType.EXPENSE) {
-                oldAccount.setBalance(oldAccount.getBalance().add(oldAmount));
-            }
-            accountRepository.save(oldAccount);
-
-            // Apply new account balance
-            Account newAccount =
-                    accountRepository
-                            .findByIdAndUserId(request.getAccountId(), userId)
-                            .orElseThrow(
-                                    () ->
-                                            AccountNotFoundException.byIdAndUser(
-                                                    request.getAccountId(), userId));
-            if (request.getType() == TransactionType.INCOME) {
-                newAccount.setBalance(newAccount.getBalance().add(transaction.getBalanceAmount()));
-            } else if (request.getType() == TransactionType.EXPENSE) {
-                newAccount.setBalance(
-                        newAccount.getBalance().subtract(transaction.getBalanceAmount()));
-            }
-            includeTransactionDate(newAccount, request.getDate());
-            accountRepository.save(newAccount);
-        } else {
-            // Same account, but amount or type may have changed
-            Account account =
-                    accountRepository
-                            .findByIdAndUserId(request.getAccountId(), userId)
-                            .orElseThrow(
-                                    () ->
-                                            AccountNotFoundException.byIdAndUser(
-                                                    request.getAccountId(), userId));
-
-            // Reverse old transaction effect
-            if (oldType == TransactionType.INCOME) {
-                account.setBalance(account.getBalance().subtract(oldAmount));
-            } else if (oldType == TransactionType.EXPENSE) {
-                account.setBalance(account.getBalance().add(oldAmount));
-            }
-
-            // Apply new transaction effect
-            if (request.getType() == TransactionType.INCOME) {
-                account.setBalance(account.getBalance().add(transaction.getBalanceAmount()));
-            } else if (request.getType() == TransactionType.EXPENSE) {
-                account.setBalance(account.getBalance().subtract(transaction.getBalanceAmount()));
-            }
-
+        // A converted statement passed the metadata-only check. Its balance stays frozen.
+        if (account.getLiabilityConvertedAt() == null) {
+            Account previous =
+                    oldAccountId.equals(request.getAccountId())
+                            ? account
+                            : ownedAccount(oldAccountId, userId);
+            previous.setBalance(previous.getBalance().subtract(signedAmount(oldType, oldAmount)));
+            if (previous != account) accountRepository.save(previous);
+            account.setBalance(
+                    account.getBalance()
+                            .add(
+                                    signedAmount(
+                                            transaction.getType(),
+                                            transaction.getBalanceAmount())));
             includeTransactionDate(account, request.getDate());
             accountRepository.save(account);
         }
@@ -1376,12 +1399,9 @@ public class TransactionService {
                 transactionId,
                 userId);
 
-        // Invalidate snapshots affected by either the old or new transaction date;
-        // the later of the two covers the wider set of affected monthly snapshots.
-        LocalDate newDate =
-                updatedTransaction.getDate() != null ? updatedTransaction.getDate() : oldDate;
-        invalidateSnapshotsFor(
-                userId, oldDate != null && oldDate.isBefore(newDate) ? oldDate : newDate);
+        if (splitDate != null && (affectedFrom == null || splitDate.isBefore(affectedFrom)))
+            affectedFrom = splitDate;
+        invalidateSnapshotsFor(userId, affectedFrom);
 
         // Amount, date, category and split edits can all cross an active budget threshold.
         budgetAlertService.checkBudgetAlertsAfterTransaction(userId);
@@ -1400,6 +1420,16 @@ public class TransactionService {
                 null);
 
         return updateTxResponse;
+    }
+
+    private static BigDecimal signedAmount(TransactionType type, BigDecimal amount) {
+        return type == TransactionType.EXPENSE ? amount.negate() : amount;
+    }
+
+    private Account ownedAccount(Long id, Long userId) {
+        return accountRepository
+                .findByIdAndUserId(id, userId)
+                .orElseThrow(() -> AccountNotFoundException.byIdAndUser(id, userId));
     }
 
     private boolean sameCashBooking(Transaction before, Transaction after) {
@@ -1484,6 +1514,7 @@ public class TransactionService {
                         : toResponseWithDecryption(transaction);
         String label = snapshot == null ? null : snapshot.getDescription();
 
+        LocalDate affectedFrom = transaction.getDate();
         // Handle transfer transactions (delete both sides and reverse both balances)
         if (transaction.getTransferId() != null) {
             // Find both transactions in the transfer
@@ -1491,7 +1522,7 @@ public class TransactionService {
                     transactionRepository.findByTransferId(transaction.getTransferId());
 
             for (Transaction t : linkedTransactions) {
-                // Soft delete the transaction
+                if (t.getDate().isBefore(affectedFrom)) affectedFrom = t.getDate();
                 t.setIsDeleted(true);
                 transactionRepository.save(t);
 
@@ -1528,6 +1559,7 @@ public class TransactionService {
             // Single transaction delete (non-transfer)
             if (transactionSplitService.hasTransfers(transactionId)) {
                 for (Transaction other : splitTransferService.delete(transaction)) {
+                    if (other.getDate().isBefore(affectedFrom)) affectedFrom = other.getDate();
                     removeTransactionFromFts(other.getId());
                 }
             }
@@ -1578,7 +1610,7 @@ public class TransactionService {
         }
 
         // Invalidate net worth snapshots whose historical balance used this transaction
-        invalidateSnapshotsFor(userId, transaction.getDate());
+        invalidateSnapshotsFor(userId, affectedFrom);
 
         // Record in operation history
         operationHistoryService.record(
@@ -1631,6 +1663,17 @@ public class TransactionService {
         response.setAiReviewPending(
                 transactionRepository.pendingEditTransactionIds(userId).contains(transactionId));
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public TransactionCorrection reviewCorrection(Long id, Long userId) {
+        return corrections.review(id, userId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<TradeQuote> tradeQuote(
+            String transferId, Long userId, LocalDate date, LocalDate receiptDate) {
+        return investmentTrades.quote(transferId, userId, date, receiptDate);
     }
 
     /** Loads the original source leg so either side can open the same transfer editor. */
@@ -1986,7 +2029,8 @@ public class TransactionService {
                                         .buildSpecification(userId, criteria, ids));
         var totals = new TransactionSummaryAmounts.Totals();
         boolean complete = true;
-        Map<String, List<Transaction>> transfersById = transferLegs(matching, userId);
+        Map<String, List<Transaction>> transfersById =
+                transferLegs(matching, userId, transactionRepository);
         java.util.Set<Long> categoryIds = matchingCategoryIds(userId, criteria);
         Map<Long, List<TransactionSplitResponse>> splits =
                 transactionSplitService.getSplitsForTransactions(
@@ -2041,7 +2085,7 @@ public class TransactionService {
         validateTransactionRequest(userId, request, null);
     }
 
-    private void validateTransactionRequest(
+    private Account validateTransactionRequest(
             Long userId, TransactionRequest request, Transaction existing) {
         if (request.getValuationChange() != null
                 && (request.getValuationChange().signum() < 0
@@ -2215,6 +2259,7 @@ public class TransactionService {
         }
 
         validateConversionDetails(request);
+        return account;
     }
 
     private void validateConversionDetails(TransactionRequest request) {
@@ -2440,8 +2485,10 @@ public class TransactionService {
         }
     }
 
-    private Map<String, List<Transaction>> transferLegs(
-            List<Transaction> transactions, Long userId) {
+    static Map<String, List<Transaction>> transferLegs(
+            List<Transaction> transactions,
+            Long userId,
+            TransactionRepository transactionRepository) {
         List<String> ids =
                 transactions.stream()
                         .map(Transaction::getTransferId)
@@ -2465,7 +2512,8 @@ public class TransactionService {
     private List<TransactionResponse> toResponsesWithDecryption(
             List<Transaction> transactions, Long userId) {
         if (transactions.isEmpty()) return List.of();
-        Map<String, List<Transaction>> transfers = transferLegs(transactions, userId);
+        Map<String, List<Transaction>> transfers =
+                transferLegs(transactions, userId, transactionRepository);
         Set<Long> pending = transactionRepository.pendingEditTransactionIds(userId);
         return transactions.stream()
                 .map(
@@ -2605,6 +2653,13 @@ public class TransactionService {
                         leg -> {
                             response.setTransferAmount(leg.getAmount());
                             response.setTransferCurrency(leg.getCurrency());
+                            response.setTransferDate(leg.getDate());
+                            response.setTransferInvestmentQuantity(leg.getInvestmentQuantity());
+                            response.setTransferAssetId(leg.getAssetId());
+                            response.setInvestmentReceipt(
+                                    transaction.getType() == TransactionType.EXPENSE
+                                            ? InvestmentTransfer.terms(transaction, leg)
+                                            : InvestmentTransfer.terms(leg, transaction));
                             response.setTransferOriginalAmount(leg.getOriginalAmount());
                             response.setTransferOriginalCurrency(leg.getOriginalCurrency());
                             response.setTransferConversionRate(leg.getConversionRate());
@@ -2961,6 +3016,10 @@ public class TransactionService {
             BigDecimal liabilityTotal =
                     converted ? request.getOriginalAmount() : request.getAmount();
 
+            BigDecimal derived =
+                    principalLegOf(
+                            liabilityTotal, request.getSplits(), request.getConversionRate());
+            LoanPostingPolicy.validateAllocation(request, derived);
             BigDecimal principal = BigDecimal.ZERO;
             if (transaction.getMovementType() != MovementType.DISBURSEMENT) {
                 principal = request.getPrincipalAmount();
@@ -2968,10 +3027,7 @@ public class TransactionService {
                     principal =
                             isLiabilityCharge(transaction.getMovementType())
                                     ? BigDecimal.ZERO
-                                    : principalLegOf(
-                                            liabilityTotal,
-                                            request.getSplits(),
-                                            request.getConversionRate());
+                                    : derived;
                 }
                 if (principal.signum() < 0
                         || principal.compareTo(liabilityTotal) > 0
@@ -3108,9 +3164,7 @@ public class TransactionService {
         BigDecimal categorized = BigDecimal.ZERO;
         if (splits != null) {
             for (TransactionSplitRequest split : splits) {
-                if (split.getLoanComponent() != null
-                        ? split.getLoanComponent() != org.openfinance.entity.LoanComponent.PRINCIPAL
-                        : split.getCategoryId() != null) {
+                if (LoanPostingPolicy.isCharge(split)) {
                     categorized = categorized.add(split.getAmount());
                 }
             }

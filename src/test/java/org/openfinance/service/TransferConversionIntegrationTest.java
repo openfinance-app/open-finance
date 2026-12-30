@@ -106,6 +106,13 @@ class TransferConversionIntegrationTest extends AuditApiTestSupport {
         money(credit(destination), "originalAmount", "120");
         money(credit(destination), "conversionRate", "2.5");
         money(json("GET", "/accounts/" + destination, null, owner, 200), "ownBalance", "300");
+        setRate(START.plusDays(2), "0.8");
+        edit.put("receiptDate", START.plusDays(2).toString());
+        json("PUT", path, edit, owner, 200);
+        assertThat(credit(destination).path("date").asText())
+                .isEqualTo(START.plusDays(2).toString());
+        money(credit(destination), "amount", "300");
+        money(credit(destination), "conversionRate", "2.5");
         json("DELETE", "/transactions/" + debit.path("id").asLong(), null, owner, 204);
         money(json("GET", "/accounts/" + source, null, owner, 200), "ownBalance", "1000");
         money(json("GET", "/accounts/" + destination, null, owner, 200), "ownBalance", "0");

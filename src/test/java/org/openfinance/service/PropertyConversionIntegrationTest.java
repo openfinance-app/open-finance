@@ -501,6 +501,150 @@ class PropertyConversionIntegrationTest extends AuditApiTestSupport {
         money(history(LocalDate.now(), LocalDate.now()).get(0), "netWorth", "0");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void transferEditsRebuildOnlyTheConvertedHoldingValuesAndSupportUndo(boolean appraised)
+            throws Exception {
+        Fixture fixture = fixture();
+        long payer = account(owner);
+        String transfer = linkPayment(fixture, payer);
+        long property = convert(fixture);
+        String path = "/real-estate/" + property;
+        if (appraised) {
+            json(
+                    "POST",
+                    path + "/valuations",
+                    data(
+                            "effectiveDate",
+                            LocalDate.now().toString(),
+                            "valuationMode",
+                            "MANUAL",
+                            "value",
+                            "2200"),
+                    owner,
+                    201);
+        } else {
+            // Conversions created before the origin column can only be recognized by replay.
+            jdbc.update(
+                    "UPDATE real_estate_value_history SET holding_origin=NULL WHERE property_id=?",
+                    property);
+        }
+        money(history(START.plusDays(25), START.plusDays(25)).get(0), "netWorth", "2150");
+        Map<String, Object> edit =
+                data(
+                        "fromAccountId",
+                        payer,
+                        "toAccountId",
+                        fixture.account(),
+                        "date",
+                        START.plusDays(20).toString(),
+                        "amount",
+                        "750",
+                        "currency",
+                        "EUR");
+        json("PUT", "/transactions/transfers/" + transfer, edit, owner, 200);
+        long action =
+                jdbc.queryForObject(
+                        "SELECT MAX(id) FROM operation_history WHERE user_id = ?",
+                        Long.class,
+                        owner.id());
+        String current = appraised ? "2200" : "2100";
+        JsonNode updated = json("GET", path, null, owner, 200);
+        money(updated, "purchasePrice", "1750");
+        money(updated, "currentValue", current);
+        money(json("GET", "/assets/" + fixture.asset(), null, owner, 200), "totalValue", current);
+        money(json("GET", "/accounts/" + payer, null, owner, 200), "ownBalance", "250");
+        money(json("GET", "/accounts/" + fixture.account(), null, owner, 200), "ownBalance", "0");
+        money(history(START.plusDays(15), START.plusDays(15)).get(0), "netWorth", "2100");
+        money(history(START.plusDays(25), START.plusDays(25)).get(0), "netWorth", "2175");
+        money(history(START.plusDays(35), START.plusDays(35)).get(0), "netWorth", "2350");
+        money(
+                history(LocalDate.now(), LocalDate.now()).get(0),
+                "netWorth",
+                appraised ? "2450" : "2350");
+        json("POST", "/history/" + action + "/undo", null, owner, 200);
+        money(json("GET", path, null, owner, 200), "purchasePrice", "1500");
+        money(history(START.plusDays(25), START.plusDays(25)).get(0), "netWorth", "2150");
+        json("POST", "/history/" + action + "/redo", null, owner, 200);
+        money(json("GET", path, null, owner, 200), "currentValue", current);
+        money(history(START.plusDays(25), START.plusDays(25)).get(0), "netWorth", "2175");
+    }
+
+    @Test
+    void movingThePurchaseRebuildsItsBoundaryAndPreservesAnEqualManualAppraisal() throws Exception {
+        Fixture fixture = fixture();
+        long payer = account(owner);
+        String transfer = linkPayment(fixture, payer);
+        long property = convert(fixture);
+        String path = "/real-estate/" + property;
+        json(
+                "POST",
+                path + "/valuations",
+                data(
+                        "effectiveDate",
+                        LocalDate.now().toString(),
+                        "valuationMode",
+                        "MANUAL",
+                        "value",
+                        "1800"),
+                owner,
+                201);
+        Map<String, Object> edit =
+                data(
+                        "fromAccountId",
+                        payer,
+                        "toAccountId",
+                        fixture.account(),
+                        "date",
+                        START.plusDays(24).toString(),
+                        "amount",
+                        "750",
+                        "currency",
+                        "EUR");
+        json("PUT", "/transactions/transfers/" + transfer, edit, owner, 200);
+        money(history(START.plusDays(23), START.plusDays(23)).get(0), "netWorth", "2100");
+        money(history(START.plusDays(24), START.plusDays(24)).get(0), "netWorth", "2175");
+        money(history(START.plusDays(35), START.plusDays(35)).get(0), "netWorth", "2350");
+        money(json("GET", path, null, owner, 200), "currentValue", "1800");
+        money(history(LocalDate.now(), LocalDate.now()).get(0), "netWorth", "2050");
+    }
+
+    private String linkPayment(Fixture fixture, long payer) throws Exception {
+        long debit =
+                json(
+                                "POST",
+                                "/transactions",
+                                data(
+                                        "accountId",
+                                        payer,
+                                        "date",
+                                        START.plusDays(20).toString(),
+                                        "amount",
+                                        "500",
+                                        "type",
+                                        "EXPENSE",
+                                        "currency",
+                                        "EUR",
+                                        "description",
+                                        "Payment"),
+                                owner,
+                                201)
+                        .path("id")
+                        .asLong();
+        String pair = UUID.randomUUID().toString();
+        jdbc.update(
+                "UPDATE transactions SET transfer_id=?, to_account_id=? WHERE id=?",
+                pair,
+                fixture.account(),
+                debit);
+        jdbc.update(
+                "UPDATE transactions SET transfer_id=?, to_account_id=? WHERE id=?",
+                pair,
+                payer,
+                fixture.transaction());
+        return pair;
+    }
+
     private Fixture fixture() throws Exception {
         long account =
                 json(

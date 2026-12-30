@@ -170,7 +170,7 @@ class TransferUpdateBoundaryTest {
                 "missing-rate",
                 "rate"
             })
-    void receivingInvestmentUnitsPreventsAnyChangeToTheBookedFinancialInstruction(String change) {
+    void aReceiptWithACashBalanceStillProtectsTheBookedFinancialInstruction(String change) {
         Transaction debit = leg(11L, 1L, TransactionType.EXPENSE),
                 credit = leg(12L, 2L, TransactionType.INCOME);
         credit.setInvestmentQuantity(BigDecimal.ONE);
@@ -214,6 +214,57 @@ class TransferUpdateBoundaryTest {
                 .hasMessageContaining("destination movement must remain unchanged");
         assertThat(debit.getAmount()).isEqualByComparingTo("100");
         assertThat(credit.getInvestmentQuantity()).isEqualByComparingTo("1");
+        verify(transactions, never()).save(any());
+        noFinancialWrites();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "source",
+                "destination",
+                "currency",
+                "conversion",
+                "add-units",
+                "both-invested",
+                "cash-receipt",
+                "missing-holding",
+                "negative-units"
+            })
+    void aCashCorrectionCannotChangeTheRouteOrRebookOtherInvestmentMovements(String change) {
+        Transaction debit = leg(11L, 1L, TransactionType.EXPENSE);
+        Transaction credit = leg(12L, 2L, TransactionType.INCOME);
+        credit.setAssetId(8L);
+        credit.setInvestmentQuantity(BigDecimal.ONE);
+        credit.setAccountAmount(BigDecimal.ZERO);
+        TransferUpdateRequest edit = request();
+        edit.setAmount(new BigDecimal("99.50"));
+        switch (change) {
+            case "source" -> edit.setFromAccountId(3L);
+            case "destination" -> edit.setToAccountId(3L);
+            case "currency" -> edit.setCurrency("USD");
+            case "conversion" -> {
+                edit.setOriginalAmount(new BigDecimal("199"));
+                edit.setOriginalCurrency("USD");
+                edit.setConversionRate(new BigDecimal("0.5"));
+            }
+            case "add-units" -> edit.setInvestment(
+                    InvestmentMovementRequest.builder()
+                            .assetId(9L)
+                            .operation(InvestmentMovementRequest.Operation.REMOVE)
+                            .quantity(BigDecimal.ONE)
+                            .build());
+            case "both-invested" -> debit.setInvestmentQuantity(BigDecimal.ONE.negate());
+            case "cash-receipt" -> credit.setInvestmentCash(true);
+            case "missing-holding" -> credit.setAssetId(null);
+            case "negative-units" -> credit.setInvestmentQuantity(BigDecimal.ONE.negate());
+        }
+        paired(debit, credit);
+        assertThatThrownBy(() -> service.updateTransfer("pair", 7L, edit))
+                .isInstanceOf(InvalidTransactionException.class)
+                .hasMessageContaining("destination movement must remain unchanged");
+        assertThat(debit.getAmount()).isEqualByComparingTo("100");
+        assertThat(credit.getBalanceAmount()).isZero();
         verify(transactions, never()).save(any());
         noFinancialWrites();
     }

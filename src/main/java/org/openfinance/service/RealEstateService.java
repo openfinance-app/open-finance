@@ -20,6 +20,7 @@ import org.openfinance.dto.RealEstatePropertyRequest;
 import org.openfinance.dto.RealEstatePropertyResponse;
 import org.openfinance.dto.RealEstateSearchCriteria;
 import org.openfinance.entity.AcquisitionType;
+import org.openfinance.entity.Asset;
 import org.openfinance.entity.AssetType;
 import org.openfinance.entity.EntityType;
 import org.openfinance.entity.Liability;
@@ -46,6 +47,7 @@ import org.openfinance.specification.RealEstateSpecification;
 import org.openfinance.util.AmountComparison;
 import org.openfinance.util.FrenchPropertyMarket;
 import org.openfinance.util.MathConstants;
+import org.openfinance.util.MoneyPrecision;
 import org.openfinance.util.PropertyValuationHistory;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
@@ -1499,6 +1501,25 @@ public class RealEstateService {
                         "An automatic estimate requires a covered starting value");
             }
         }
+    }
+
+    /** Keep the property's acquisition basis and mirror in sync without overwriting appraisals. */
+    void synchronizeAcquisitionCost(
+            RealEstateProperty property, Asset mirror, BigDecimal costChange) {
+        preserveLegacyValuation(property);
+        BigDecimal cost =
+                MoneyPrecision.calculated(property.getPurchasePriceDecimal().add(costChange));
+        if (cost.signum() < 0)
+            throw InvalidTransactionException.investment(
+                    "propertyConversion.managed",
+                    "Check the converted property's acquisition cost");
+        property.setPurchasePrice(cost.toPlainString());
+        mirror.setPurchasePrice(cost);
+        BigDecimal current = currentValuation(property);
+        property.setCurrentValue(current.toPlainString());
+        mirror.setCurrentPrice(current);
+        mirror.setValuationRemainder(BigDecimal.ZERO);
+        realEstateRepository.save(property);
     }
 
     void synchronizeValuation(RealEstateProperty property, Long userId) {

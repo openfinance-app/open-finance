@@ -9,6 +9,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.openfinance.entity.Asset;
 import org.openfinance.entity.AssetPriceHistory;
+import org.openfinance.entity.AssetType;
 import org.openfinance.entity.Transaction;
 
 /** Preserves the holding's dated quantities and prices as total property valuations. */
@@ -18,6 +19,19 @@ public final class ImportedPropertyValuations {
     public record Point(LocalDate date, BigDecimal value, String currency) {}
 
     public static List<Point> history(
+            Asset asset,
+            List<Transaction> movements,
+            List<AssetPriceHistory> prices,
+            LocalDate today) {
+        List<Point> result = new ArrayList<>(positions(asset, movements, prices, today).values());
+        // Conversion is a reclassification at today's recorded value, never a new purchase.
+        result.removeIf(point -> point.date().equals(today));
+        result.add(new Point(today, asset.getTotalValue(), asset.getCurrency()));
+        return result;
+    }
+
+    /** Historical positions exclude the final, separately recorded conversion value. */
+    public static NavigableMap<LocalDate, Point> positions(
             Asset asset,
             List<Transaction> movements,
             List<AssetPriceHistory> prices,
@@ -35,7 +49,7 @@ public final class ImportedPropertyValuations {
         }
         NavigableMap<LocalDate, List<Point>> availableFallbacks =
                 fallbackEvents(asset, movements, dates);
-        List<Point> result = new ArrayList<>();
+        NavigableMap<LocalDate, Point> result = new TreeMap<>();
         for (LocalDate date : dates) {
             // An execution quote becomes available when both its quote date and movement date
             // have occurred, matching reconstructed holding history before conversion.
@@ -45,7 +59,8 @@ public final class ImportedPropertyValuations {
             InvestmentHoldings.Position position = InvestmentHoldings.at(asset, movements, date);
             java.util.Map.Entry<LocalDate, Point> quote = quotes.floorEntry(date);
             if (quote == null) quote = fallbacks.floorEntry(date);
-            result.add(
+            result.put(
+                    date,
                     quote == null
                             ? new Point(date, position.cost(), asset.getCurrency())
                             : new Point(
@@ -53,9 +68,6 @@ public final class ImportedPropertyValuations {
                                     position.quantity().multiply(quote.getValue().value()),
                                     quote.getValue().currency()));
         }
-        // Conversion is a reclassification at today's recorded value, never a new purchase.
-        result.removeIf(point -> point.date().equals(today));
-        result.add(new Point(today, asset.getTotalValue(), asset.getCurrency()));
         return result;
     }
 
@@ -87,7 +99,10 @@ public final class ImportedPropertyValuations {
                         .add(new Point(date, price, asset.getCurrency()));
             dates.add(date);
         }
-        if (asset.getLastUpdated() != null && asset.getCurrentPrice() != null) {
+        // After conversion the mirror represents one entire property, not the unit price.
+        if (asset.getType() != AssetType.REAL_ESTATE
+                && asset.getLastUpdated() != null
+                && asset.getCurrentPrice() != null) {
             LocalDate date = ReportingClock.dateOf(asset.getLastUpdated());
             availableFallbacks
                     .computeIfAbsent(date, key -> new ArrayList<>())

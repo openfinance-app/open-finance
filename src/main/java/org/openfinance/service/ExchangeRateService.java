@@ -160,6 +160,26 @@ public class ExchangeRateService {
                 legs);
     }
 
+    /** Strictly dated comparison for a saved trade. Never fetch or carry a market rate forward. */
+    Optional<BigDecimal> storedRateOn(String fromCurrency, String toCurrency, LocalDate date) {
+        CurrencyPegRegistry.Anchor from =
+                CurrencyPegRegistry.standard().resolve(fromCurrency, date);
+        CurrencyPegRegistry.Anchor to = CurrencyPegRegistry.standard().resolve(toCurrency, date);
+        Optional<BigDecimal> market =
+                from.currency().equals(to.currency())
+                        ? Optional.of(BigDecimal.ONE)
+                        : findExchangeRate(
+                                        from.currency(),
+                                        to.currency(),
+                                        (base, target) ->
+                                                exchangeRateRepository
+                                                        .findByBaseCurrencyAndTargetCurrencyAndRateDate(
+                                                                base, target, date))
+                                .map(ExchangeRateQuote::rate);
+        return market.map(
+                rate -> from.rate().multiply(rate).divide(to.rate(), MathContext.DECIMAL128));
+    }
+
     private ExchangeRateQuote marketQuote(String fromCurrency, String toCurrency, LocalDate date) {
         Optional<ExchangeRateQuote> storedRate =
                 findExchangeRate(fromCurrency, toCurrency, date, List.of());
@@ -576,13 +596,24 @@ public class ExchangeRateService {
     /** Resolves direct, inverse or USD cross quotes while retaining all input provenance. */
     private Optional<ExchangeRateQuote> findExchangeRate(
             String fromCurrency, String toCurrency, LocalDate date, List<ExchangeRate> fetched) {
-        Optional<ExchangeRate> direct = findRate(fromCurrency, toCurrency, date, fetched);
+        return findExchangeRate(
+                fromCurrency, toCurrency, (base, target) -> findRate(base, target, date, fetched));
+    }
+
+    @FunctionalInterface
+    private interface RateLookup {
+        Optional<ExchangeRate> find(String base, String target);
+    }
+
+    private Optional<ExchangeRateQuote> findExchangeRate(
+            String fromCurrency, String toCurrency, RateLookup lookup) {
+        Optional<ExchangeRate> direct = lookup.find(fromCurrency, toCurrency);
         if (direct.isPresent()) return Optional.of(quote(direct.get(), false));
-        Optional<ExchangeRate> inverse = findRate(toCurrency, fromCurrency, date, fetched);
+        Optional<ExchangeRate> inverse = lookup.find(toCurrency, fromCurrency);
         if (inverse.isPresent()) return Optional.of(quote(inverse.get(), true));
         if (!"USD".equalsIgnoreCase(fromCurrency) && !"USD".equalsIgnoreCase(toCurrency)) {
-            Optional<ExchangeRateQuote> fromUsd = rateViaUsd(fromCurrency, date, fetched);
-            Optional<ExchangeRateQuote> toUsd = rateViaUsd(toCurrency, date, fetched);
+            Optional<ExchangeRateQuote> fromUsd = rateViaUsd(fromCurrency, lookup);
+            Optional<ExchangeRateQuote> toUsd = rateViaUsd(toCurrency, lookup);
             if (fromUsd.isPresent() && toUsd.isPresent()) {
                 List<ExchangeRateLeg> legs = new ArrayList<>(fromUsd.get().legs());
                 legs.addAll(toUsd.get().legs());
@@ -597,11 +628,10 @@ public class ExchangeRateService {
         return Optional.empty();
     }
 
-    private Optional<ExchangeRateQuote> rateViaUsd(
-            String currency, LocalDate date, List<ExchangeRate> fetched) {
-        return findRate(currency, "USD", date, fetched)
+    private Optional<ExchangeRateQuote> rateViaUsd(String currency, RateLookup lookup) {
+        return lookup.find(currency, "USD")
                 .map(rate -> quote(rate, false))
-                .or(() -> findRate("USD", currency, date, fetched).map(rate -> quote(rate, true)));
+                .or(() -> lookup.find("USD", currency).map(rate -> quote(rate, true)));
     }
 
     private ExchangeRateQuote quote(ExchangeRate rate, boolean inverse) {

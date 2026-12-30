@@ -7,6 +7,8 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openfinance.dto.BankApi;
+import org.openfinance.dto.TradeQuote;
+import org.openfinance.dto.TransactionCorrection;
 import org.openfinance.dto.TransactionRequest;
 import org.openfinance.dto.TransactionResponse;
 import org.openfinance.dto.TransactionSplitResponse;
@@ -270,6 +272,29 @@ public class TransactionController {
         User user = (User) authentication.getPrincipal();
         return ResponseEntity.ok(
                 transferConversionService.convertToTransfer(transactionId, user.getId(), request));
+    }
+
+    @GetMapping("/{id}/correction")
+    public ResponseEntity<TransactionCorrection> reviewCorrection(
+            @PathVariable("id") Long transactionId, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return ResponseEntity.ok(transactionService.reviewCorrection(transactionId, user.getId()));
+    }
+
+    /** Quote an existing exchange, without writing to either posting or requesting live prices. */
+    @GetMapping("/transfers/{transferId}/pricing")
+    public ResponseEntity<TradeQuote> tradeQuote(
+            @PathVariable("transferId") String transferId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate date,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate receiptDate,
+            Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return transactionService
+                .tradeQuote(transferId, user.getId(), date, receiptDate)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /** Returns the owned transfer's source entry for editing from either account. */

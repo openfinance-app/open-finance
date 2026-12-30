@@ -178,6 +178,9 @@
     "allocation_percentage": "Affectation (%)",
     "investment_quantity": "Quantité de titres",
     "investment_value": "Valeur du placement",
+    "transfer_unit_rate": "Prix d’exécution",
+    "transfer_fee": "Frais inclus dans l’échange",
+    "transfer_rate_source": "Origine du prix",
     "investment_price": "Prix du titre",
     "investment_cash": "Mouvement de trésorerie",
     "sale_fees": "Frais de vente",
@@ -257,6 +260,8 @@
     "liability_asset_links": "Actif associé"
   },
   "values": {
+    "RECORDED": "Montants enregistrés",
+    "HISTORICAL": "Estimation historique",
     "MANUAL": "Manuel",
     "AUTOMATIC": "Automatique",
     "NEW": "Neuf",

@@ -36,6 +36,12 @@ Review the repayments before confirming. For a split payment, the bank debit cov
 
 After conversion, use **Linked Payments → View bank debit** to inspect the bank side of a split repayment. The amortization history shows any closing interest credit separately.
 
+### Correcting a draw after conversion
+
+For an outstanding converted loan, open the original transfer in **Transactions** and choose **Edit transfer**. If the draw is eligible, check the projected loan balance and confirm the correction. Increasing a draw by €100 adds €100 to the opening debt and outstanding balance. The old account stays at zero after conversion. The agreed loan limit and recorded repayments stay the same.
+
+For a paid-off converted loan, you can still edit notes. The original amounts, dates and repayment allocations are locked.
+
 ### Receiving a drawdown
 
 Choose **Staged funding → Receive funds**. Enter the amount and date, then choose the destination:
@@ -49,7 +55,7 @@ If you track the property's value at the cost of completed works, also select **
 
 Use **Staged funding → Add tranche** to plan a future drawdown. A planned tranche changes neither cash nor debt until it is drawn. Account drawdowns can be edited or deleted through their linked transaction; direct draws can be reversed from **Staged funding**.
 
-Reversing a direct draw also cancels its recorded property cost and value contribution. Earlier history and later independent valuations are preserved. To correct a drawn amount or destination, reverse the draw and record a new one.
+Reversing a direct draw also cancels its recorded property cost and value contribution. Earlier history and later independent valuations are preserved. For a matching down payment, you can [correct the linked purchase payment](transactions.md#correcting-a-linked-purchase-payment) and adjust the financing together. For other direct draw corrections, reverse the draw and record a new one.
 
 ---
 
@@ -124,6 +130,8 @@ Each monthly payment can be linked to a transaction in your account. This lets y
 For a payment already imported or recorded, edit that transaction and select **Linked operation → Loan payment**, then the loan. Do not create another payment for the same bank debit.
 
 The estimated split is available when the entered total matches the loan's calculation. If the lender's actual charges differ, choose **Enter actual breakdown** and enter the statement's principal, interest, insurance, and fee components, with their categories. During an interest-only period, an amount above the estimated charges is not automatically treated as principal.
+
+If you enter a principal amount and itemize the payment, the two must agree. For example, a €300 repayment with €45 interest and €5 fees reduces the loan by €250.
 
 For a new payment, **Linked payments → Record a repayment** accepts the total paid and the actual principal amount. The total reduces cash; only principal reduces debt. Use the transaction editor when you also need separate categories for interest, insurance, or fees.
 

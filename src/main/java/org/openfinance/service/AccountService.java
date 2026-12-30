@@ -1271,7 +1271,9 @@ public class AccountService {
             if (asset.getType() == org.openfinance.entity.AssetType.REAL_ESTATE) continue;
             if (asset.getImportSource() == null && asset.getImportOpeningQuantity() == null)
                 continue;
-            org.openfinance.util.InvestmentHoldings.update(asset, transactions);
+            org.openfinance.util.InvestmentHoldings.update(
+                    asset,
+                    InvestmentTransfer.withCosts(asset, transactions, transactionRepository));
             assetRepository.save(asset);
         }
         java.math.BigDecimal transactionsBalance =

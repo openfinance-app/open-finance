@@ -1,4 +1,5 @@
 import type { InvestmentMovementRequest, Transaction, TransactionType } from '@/types/transaction';
+import { transferTrade } from '@/utils/transfer-trade';
 import { investmentInstruction, investmentOperations } from '@/utils/investment-movement';
 
 export type LinkedOperation =
@@ -60,6 +61,14 @@ export function linkedOperationSummary(
 ): { labelKey: string; effectKey: string } | null {
   const investment = investmentInstruction(transaction);
   if (transaction.transferId || transaction.type === 'TRANSFER') {
+    const trade = transferTrade(transaction);
+    if (trade)
+      return trade.swap
+        ? { labelKey: 'trade.swap', effectKey: 'trade.swapEffect' }
+        : { labelKey: 'trade.sale', effectKey: 'trade.saleEffect' };
+    if (transaction.investmentReceipt) {
+      return { labelKey: 'linkedOperation.summary.BUY', effectKey: 'linkedOperation.effects.BUY' };
+    }
     return {
       labelKey: `linkedOperation.summary.${investment ? 'HOLDING_TRANSFER' : 'TRANSFER'}`,
       effectKey: `linkedOperation.effects.${investment ? 'holdingTransfer' : 'cashTransfer'}`,

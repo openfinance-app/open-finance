@@ -177,6 +177,19 @@ public class TransactionResponse {
 
     private String transferCurrency;
 
+    private LocalDate transferDate;
+    private BigDecimal transferInvestmentQuantity;
+    private Long transferAssetId;
+
+    /** The booked terms for a cash transfer that adds units to the destination holding. */
+    private InvestmentReceipt investmentReceipt;
+
+    public record InvestmentReceipt(
+            Long assetId,
+            BigDecimal exchangeRate,
+            BigDecimal quantity,
+            BigDecimal unitsPerAmount) {}
+
     /** Original instruction on the other leg; it can differ from this leg's valuation. */
     private BigDecimal transferOriginalAmount;
 

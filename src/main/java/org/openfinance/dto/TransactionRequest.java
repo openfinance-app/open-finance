@@ -38,6 +38,7 @@ import org.openfinance.validation.ValidCurrency;
 @NoArgsConstructor
 @AllArgsConstructor
 public class TransactionRequest {
+    @Valid private TransactionCorrection.Choice correction;
     @Valid private InvestmentMovementRequest investment;
     @com.fasterxml.jackson.annotation.JsonIgnore private boolean investmentPresent;
 

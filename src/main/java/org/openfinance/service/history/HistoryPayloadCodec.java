@@ -34,10 +34,17 @@ public class HistoryPayloadCodec {
     /** Mirror nullable migration additions without relaxing exact undo checks on later changes. */
     private void applyMigrationDefaults(String table, Map<String, String> row) {
         if (row == null) return;
+        if ("transactions".equals(table) || "transactions_archive".equals(table)) {
+            row.putIfAbsent("transfer_unit_rate", null);
+            row.putIfAbsent("transfer_fee", null);
+            row.putIfAbsent("transfer_rate_source", null);
+            return;
+        }
         if (table.equals("assets") || table.equals("liabilities"))
             row.putIfAbsent("archived_on", null);
         if ("real_estate_value_history".equals(table)) {
             row.putIfAbsent("market_index", null);
+            row.putIfAbsent("holding_origin", null);
             return;
         }
         if ("assets".equals(table)) {

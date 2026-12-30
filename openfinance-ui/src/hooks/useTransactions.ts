@@ -177,6 +177,31 @@ export function useTransaction(transactionId: number | null) {
   });
 }
 
+/** Transfers, split payments and linked purchases can affect more than the open account. */
+function invalidatePostings(client: ReturnType<typeof useQueryClient>): void {
+  for (const key of [
+    'transactions',
+    'accounts',
+    'bank-connections',
+    'dashboard',
+    'networth',
+    'assets',
+    'realEstate',
+    'liabilities',
+    'assetFinancing',
+    'investmentQuote',
+    'budgets',
+    'payees',
+    'transaction-tags',
+    'transaction-tags-popular',
+    'history',
+    'session-history-exists',
+  ]) {
+    void client.invalidateQueries({ queryKey: [key] });
+  }
+  void client.invalidateQueries({ queryKey: ['categories', 'tree'] });
+}
+
 /**
  * Create a new transaction (INCOME or EXPENSE)
  */
@@ -190,23 +215,7 @@ export function useCreateTransaction() {
       });
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['history'] });
-      queryClient.invalidateQueries({ queryKey: ['session-history-exists'] });
-      // Invalidate transactions and accounts queries
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      // Invalidate all dashboard queries to refresh cash flow, net worth, etc.
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      for (const key of ['assets', 'realEstate', 'liabilities', 'assetFinancing']) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
-      // Invalidate budget queries so spent amounts reflect new transactions
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      queryClient.invalidateQueries({ queryKey: ['categories', 'tree'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags-popular'] });
-    },
+    onSuccess: () => invalidatePostings(queryClient),
   });
 }
 
@@ -223,23 +232,7 @@ export function useCreateTransfer() {
       });
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['history'] });
-      queryClient.invalidateQueries({ queryKey: ['session-history-exists'] });
-      // Invalidate transactions and accounts queries
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      // Invalidate all dashboard queries to refresh cash flow, net worth, etc.
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      for (const key of ['assets', 'realEstate', 'liabilities', 'assetFinancing']) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
-      // Invalidate budget queries so spent amounts reflect new transactions
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      queryClient.invalidateQueries({ queryKey: ['categories', 'tree'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags-popular'] });
-    },
+    onSuccess: () => invalidatePostings(queryClient),
   });
 }
 
@@ -266,25 +259,7 @@ export function useUpdateTransaction() {
           : await apiClient.put<Transaction>(`/transactions/${id}`, data, config);
       return normalizeTransaction(response.data);
     },
-    onSuccess: (_, variables) => {
-      // Invalidate queries
-      queryClient.invalidateQueries({ queryKey: ['history'] });
-      queryClient.invalidateQueries({ queryKey: ['session-history-exists'] });
-      queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['transactions', variables.id] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      // Invalidate all dashboard queries to refresh cash flow, net worth, etc.
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      for (const key of ['assets', 'realEstate', 'liabilities', 'assetFinancing']) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
-      // Invalidate budget queries so spent amounts reflect updated transactions
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      queryClient.invalidateQueries({ queryKey: ['categories', 'tree'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags-popular'] });
-    },
+    onSuccess: () => invalidatePostings(queryClient),
   });
 }
 
@@ -306,21 +281,7 @@ export function useUpdateTransfer() {
       );
       return response.data;
     },
-    onSuccess: () => {
-      // Invalidate all transaction and account queries since both sides were updated
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      // Invalidate all dashboard queries to refresh cash flow, net worth, etc.
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      for (const key of ['assets', 'realEstate', 'liabilities', 'assetFinancing']) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
-      // Invalidate budget queries so spent amounts reflect updated transactions
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      queryClient.invalidateQueries({ queryKey: ['categories', 'tree'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags-popular'] });
-    },
+    onSuccess: () => invalidatePostings(queryClient),
   });
 }
 
@@ -336,22 +297,7 @@ export function useDeleteTransaction() {
         headers: buildEncryptionHeaders(),
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bank-connections'] });
-      // Invalidate transactions and accounts queries
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      // Invalidate all dashboard queries to refresh cash flow, net worth, etc.
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      for (const key of ['assets', 'realEstate', 'liabilities', 'assetFinancing']) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
-      // Invalidate budget queries so spent amounts reflect deleted transactions
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      queryClient.invalidateQueries({ queryKey: ['categories', 'tree'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags'] });
-      queryClient.invalidateQueries({ queryKey: ['transaction-tags-popular'] });
-    },
+    onSuccess: () => invalidatePostings(queryClient),
   });
 }
 

@@ -1,6 +1,7 @@
 package org.openfinance.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -45,6 +46,8 @@ import org.openfinance.security.EncryptionService;
 import org.openfinance.service.history.ReversibleOperation;
 import org.openfinance.specification.AssetSpecification;
 import org.openfinance.util.AmountComparison;
+import org.openfinance.util.InvestmentHoldings;
+import org.openfinance.util.InvestmentHoldings.Position;
 import org.openfinance.util.PhysicalAssetTimeline;
 import org.openfinance.util.ReportingClock;
 import org.springframework.cache.annotation.CacheEvict;
@@ -436,6 +439,14 @@ public class AssetService {
             throw new InvalidTransactionException(
                     "Holding quantities and costs are derived from their investment movements; edit the transactions instead");
         }
+    }
+
+    void correctPurchasePrice(Asset asset, BigDecimal unitPrice) {
+        valuations.preserveExisting(asset);
+        AssetResponse previous = toResponseWithDecryption(asset);
+        asset.setPurchasePrice(unitPrice);
+        valuations.update(asset, new AssetRequest(), previous);
+        assetRepository.save(asset);
     }
 
     private AssetResponse updateAssetInternal(
@@ -1522,6 +1533,8 @@ public class AssetService {
 
     private AssetResponse toResponseWithDecryption(Asset asset) {
         BigDecimal increase = BigDecimal.ZERO;
+        Position position = null;
+        boolean inferredCost = false;
         if (canReadSensitiveFields()) {
             if (asset.isPhysical()) {
                 List<Transaction> movements =
@@ -1538,13 +1551,14 @@ public class AssetService {
             }
             if (asset.getImportOpeningQuantity() != null
                     && asset.getType() != AssetType.REAL_ESTATE) {
-                asset.setRemainingReceivedValue(
-                        org.openfinance.util.InvestmentHoldings.at(
-                                        asset,
-                                        transactionRepository.findByAssetIdAndUserId(
-                                                asset.getId(), asset.getUserId()),
-                                        LocalDate.MAX)
-                                .remainingReceivedValue());
+                List<Transaction> entries =
+                        transactionRepository.findByAssetIdAndUserId(
+                                asset.getId(), asset.getUserId());
+                List<Transaction> movements =
+                        InvestmentTransfer.withCosts(asset, entries, transactionRepository);
+                inferredCost = movements != entries;
+                position = InvestmentHoldings.at(asset, movements, LocalDate.MAX);
+                asset.setRemainingReceivedValue(position.remainingReceivedValue());
             }
         }
         // Map to response first (mapper will populate calculated fields automatically)
@@ -1565,16 +1579,24 @@ public class AssetService {
                 response.setValuationEffectiveDate(
                         ReportingClock.dateOf(asset.getValuationRecordedAt()));
         }
-        if (canReadSensitiveFields()
-                && asset.getImportOpeningQuantity() != null
-                && asset.getType() != AssetType.REAL_ESTATE) {
-            response.setRealizedGain(
-                    org.openfinance.util.InvestmentHoldings.at(
-                                    asset,
-                                    transactionRepository.findByAssetIdAndUserId(
-                                            asset.getId(), asset.getUserId()),
-                                    LocalDate.MAX)
-                            .realizedGain());
+        if (position != null) {
+            response.setRealizedGain(position.realizedGain());
+            if (inferredCost
+                    && asset.getAcquisitionType() == AcquisitionType.PURCHASE
+                    && position.quantity().signum() > 0
+                    && position.quantity().compareTo(asset.getQuantity()) == 0) {
+                // Older imports may still store the portfolio quote as the per-unit cost.
+                // Reading an asset must never rewrite its purchase or ledger entries.
+                BigDecimal cost = position.cost();
+                BigDecimal gain = asset.getTotalValue().subtract(cost);
+                response.setPurchasePrice(
+                        cost.divide(position.quantity(), 18, RoundingMode.HALF_UP));
+                response.setTotalCost(cost);
+                response.setPerformanceBasis(cost);
+                response.setUnrealizedGain(gain);
+                response.setGainPercentage(
+                        cost.signum() == 0 ? null : gain.divide(cost, 4, RoundingMode.HALF_UP));
+            }
         }
         response.setInvestmentTracked(
                 asset.getType() != AssetType.REAL_ESTATE

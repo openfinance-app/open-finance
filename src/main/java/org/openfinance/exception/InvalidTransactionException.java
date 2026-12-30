@@ -65,6 +65,10 @@ public class InvalidTransactionException extends RuntimeException implements Loc
                 "error.transaction.transferConversionUnavailable");
     }
 
+    public static InvalidTransactionException correction(String key, String message) {
+        return new InvalidTransactionException(message, "error.transaction.correction." + key);
+    }
+
     public static InvalidTransactionException transferEdit() {
         return new InvalidTransactionException(
                 "Cannot update transfer transactions individually. Use the transfer editor.",

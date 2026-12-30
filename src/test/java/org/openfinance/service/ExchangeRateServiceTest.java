@@ -60,6 +60,34 @@ class ExchangeRateServiceTest {
 
     @InjectMocks private ExchangeRateService exchangeRateService;
 
+    @Test
+    @DisplayName("An exact trade comparison can use the inverse or USD cross, never a stale leg")
+    void exactTradeComparisonsUseOnlyStoredPricesFromTheSameDay() {
+        LocalDate day = LocalDate.of(2026, 6, 24);
+        when(exchangeRateRepository.findByBaseCurrencyAndTargetCurrencyAndRateDate(
+                        anyString(), anyString(), any(LocalDate.class)))
+                .thenReturn(Optional.empty());
+        when(exchangeRateRepository.findByBaseCurrencyAndTargetCurrencyAndRateDate(
+                        "USD", "EUR", day))
+                .thenReturn(Optional.of(createRate("USD", "EUR", new BigDecimal("0.8"), day)));
+        assertThat(exchangeRateService.storedRateOn("EUR", "USD", day).orElseThrow())
+                .isEqualByComparingTo("1.25");
+        assertThat(exchangeRateService.storedRateOn("EUR", "GBP", day)).isEmpty();
+        when(exchangeRateRepository.findByBaseCurrencyAndTargetCurrencyAndRateDate(
+                        "GBP", "USD", day))
+                .thenReturn(Optional.of(createRate("GBP", "USD", new BigDecimal("1.25"), day)));
+        assertThat(exchangeRateService.storedRateOn("EUR", "GBP", day).orElseThrow())
+                .isEqualByComparingTo("1");
+        assertThat(exchangeRateService.storedRateOn("EUR", "GBP", day.plusDays(1))).isEmpty();
+        assertThat(
+                        exchangeRateService
+                                .storedRateOn("EUR", "XOF", day)
+                                .orElseThrow()
+                                .setScale(3, java.math.RoundingMode.HALF_UP))
+                .isEqualByComparingTo("655.957");
+        verifyNoInteractions(marketDataProvider);
+    }
+
     // ==================== getExchangeRate() Tests ====================
 
     @Test

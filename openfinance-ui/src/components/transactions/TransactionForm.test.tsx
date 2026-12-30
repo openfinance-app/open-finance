@@ -39,6 +39,8 @@ beforeAll(() => {
 // We mock them at the module level so TransactionForm renders without errors
 // and we can control what the user "sees".
 
+// The converted-property fixture keeps its original contract and dated currency peg.
+vi.mock('@/hooks/useTradeQuote', () => ({ useTradeQuote: () => ({ data: null }) }));
 vi.mock('@/components/ui/AccountSelector', () => ({
   AccountSelector: ({
     id,
@@ -1718,6 +1720,63 @@ describe('TransactionForm', () => {
         toAccountId: 2,
         amount: '1250.45',
         currency: 'XOF',
+        investment: undefined,
+      });
+    });
+
+    it('previews the receipt and purchased units as the transfer changes, even for a closed account', async () => {
+      const { onSubmit } = renderForm({
+        accounts: [
+          ...mockAccounts,
+          { ...mockAccounts[0], id: 2, type: 'INVESTMENT', currency: 'XOF', isActive: false },
+        ],
+        transaction: {
+          id: 15,
+          userId: 1,
+          accountId: 1,
+          toAccountId: 2,
+          type: 'EXPENSE',
+          amount: 40.00001,
+          currency: 'EUR',
+          date: '2025-06-18',
+          transferId: 'cash-to-units',
+          investmentReceipt: {
+            assetId: 8,
+            exchangeRate: 655.957,
+            quantity: 0.002385299090909091,
+            unitsPerAmount: 0.00000009090909090909091,
+            exactValues: {
+              quantity: '0.002385299090909091',
+              unitsPerAmount: '0.00000009090909090909090909090909090909',
+            },
+          },
+          transferAmount: 26238.29,
+          transferCurrency: 'XOF',
+          isReconciled: true,
+          createdAt: '2025-06-18',
+        },
+      });
+      expect(screen.getByLabelText(/from account/i)).toBeDisabled();
+      expect(screen.getByLabelText(/to account/i)).toBeDisabled();
+      expect(screen.getByText('26,238.29 XOF')).toBeVisible();
+      expect(screen.getByText('0.002385299090909091')).toBeVisible();
+      expect(screen.getByText(/original exchange rate/i)).toBeVisible();
+      expect(screen.queryByText('Linked operation')).not.toBeInTheDocument();
+      const amount = screen.getByLabelText(/sent amount \(EUR\)/i);
+      expect(amount).toHaveValue('40.00001');
+      fireEvent.change(amount, { target: { value: '20' } });
+      expect(screen.getByText('13,119.14 XOF')).toBeVisible();
+      expect(screen.getByText('0.001192649090909091')).toBeVisible();
+      fireEvent.change(amount, { target: { value: '1000' } });
+      expect(screen.getByText('655,957 XOF')).toBeVisible();
+      expect(screen.getByText('0.059632454545454545')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: /update transaction/i }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({
+        amount: '1000',
+        accountId: 1,
+        toAccountId: 2,
+        currency: 'EUR',
         investment: undefined,
       });
     });

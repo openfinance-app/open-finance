@@ -241,7 +241,9 @@ public class ImportedInvestmentServiceImpl implements ImportedInvestmentService 
     public void recalculate(Long assetId, Long userId) {
         Asset asset = assets.findByIdAndUserId(assetId, userId).orElseThrow();
         rejectConvertedHolding(asset);
-        InvestmentHoldings.update(asset, transactions.findActiveByAccountId(asset.getAccountId()));
+        List<Transaction> movements = transactions.findActiveByAccountId(asset.getAccountId());
+        InvestmentHoldings.update(
+                asset, InvestmentTransfer.withCosts(asset, movements, transactions));
         assets.save(asset);
     }
 

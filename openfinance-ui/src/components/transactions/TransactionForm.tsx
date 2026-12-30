@@ -35,6 +35,7 @@ import { CategorySelect } from '@/components/ui/CategorySelect';
 import { AccountSelector } from '@/components/ui/AccountSelector';
 import { LiabilitySelector } from '@/components/ui/LiabilitySelector';
 import { SplitTransactionForm } from './SplitTransactionForm';
+import { SplitDetail } from '@/components/transactions/SplitDetail';
 import { isMixed, splitError } from '@/utils/split-postings';
 import { MovementSection } from '@/components/transactions/MovementSection';
 import { ImprovementValuationFields } from '@/components/assets/ImprovementValuationFields';
@@ -46,6 +47,12 @@ import {
   type LinkedOperation,
 } from '@/utils/linked-operation';
 import { InvestmentMovementFields } from '@/components/transactions/InvestmentMovementFields';
+import { useTradeEditor } from '@/hooks/useTradeEditor';
+import { useTransactionCorrection } from '@/hooks/useTransactionCorrection';
+import { LinkedCorrection } from '@/components/transactions/LinkedCorrection';
+import { TradeFields } from '@/components/transactions/TradeFields';
+import { transferTrade } from '@/utils/transfer-trade';
+import { swapValue } from '@/utils/trade-editor';
 import { TransferReceipt } from '@/components/transactions/TransferReceipt';
 import { TransferConversionAmount } from '@/components/transactions/TransferConversionAmount';
 import { canConvertToTransfer, transferConversion } from '@/utils/transfer-conversion';
@@ -267,6 +274,8 @@ export function TransactionForm({
   // State for tags (not managed by react-hook-form due to complex interaction)
   const [tags, setTags] = useState<string[]>(initial?.tags || []);
   const [investment, setInvestment] = useState(() => investmentInstruction(initial));
+  const trade = transferTrade(transaction);
+  const [receiptOverride, setReceiptOverride] = useState<string>();
   const [linkedOperation, setLinkedOperation] = useState<LinkedOperation>(() =>
     initialLinkedOperation(initial)
   );
@@ -360,6 +369,7 @@ export function TransactionForm({
   );
 
   const selectedType = watch('type');
+  const cashToUnits = !!transaction?.investmentReceipt;
   const eligible = transaction && onConvert && canConvertToTransfer(transaction, accounts);
   const converting = eligible && selectedType === 'TRANSFER' ? transaction : undefined;
   const incoming = converting?.type === 'INCOME';
@@ -368,11 +378,38 @@ export function TransactionForm({
   const currentCategoryId = watch('categoryId');
 
   const inputCurrency = watch('currency');
-  const amountValue = watch('amount');
+  const transactionDate = watch('date');
+  const pairedDates = !!transaction?.transferId && !!transaction.transferDate;
+  const receiptDate = pairedDates
+    ? (receiptOverride ??
+      (transaction.transferDate === transaction.date ? transactionDate : transaction.transferDate))
+    : undefined;
+  const pricing = useTradeEditor(transaction, trade, transactionDate, receiptDate);
+  const { editor } = pricing;
+  const tradeEdited = !!editor?.edited || pricing.pendingEdit;
+  const formAmount = watch('amount');
+  const [customSwapValue, setCustomSwapValue] = useState(false);
+  const projectedValue = customSwapValue
+    ? undefined
+    : swapValue(transaction, trade, editor?.current.sent);
+  const amountValue = editor?.pair.purchase ? editor.current.sent : (projectedValue ?? formAmount);
 
   const selectedAccount = accounts.find(a => a.id === selectedAccountId);
   const destination = accounts.find(a => a.id === destinationId);
-  const accountCurrency = converting?.currency ?? selectedAccount?.currency ?? DEFAULT_CURRENCY;
+  const convertedSource =
+    !!transaction && !!accounts.find(a => a.id === transaction.accountId)?.liabilityConvertedAt;
+  const frozenStatement =
+    !!transaction &&
+    (transaction.transferId
+      ? !!accounts.find(a => a.id === transaction.toAccountId)?.liabilityConvertedAt
+      : convertedSource);
+  const convertedLoan = !!transaction?.transferId && convertedSource && !frozenStatement;
+  const fixedRoute = cashToUnits || !!trade || convertedLoan || frozenStatement;
+  const fixedAccountStyle = fixedRoute
+    ? 'disabled:opacity-100 disabled:bg-surface disabled:shadow-none disabled:text-text-secondary'
+    : undefined;
+  const accountCurrency =
+    converting?.currency ?? selectedAccount?.currency ?? transaction?.currency ?? DEFAULT_CURRENCY;
   const needsOtherAmount =
     !!converting &&
     !!destination &&
@@ -407,9 +444,8 @@ export function TransactionForm({
   // Account-currency → liability-currency rate for the FX preview/payload. Only needed when the
   // input is in the account currency (when the input IS the liability currency the existing
   // account-conversion machinery already stores the liability view).
-  const transactionDate = watch('date');
   const investmentQuote = useInvestmentQuote(
-    investment,
+    trade ? null : investment,
     amountValue,
     inputCurrency,
     transactionDate,
@@ -426,30 +462,35 @@ export function TransactionForm({
     investmentQuote.data?.availableQuantity != null &&
     validInvestmentQuantity(removalQuantity) &&
     new ExactDecimal(removalQuantity!).gt(decimalField(investmentQuote.data, 'availableQuantity'));
-  const investmentError = !isInvestmentOperation(linkedOperation)
-    ? undefined
-    : !investment
-      ? t('linkedOperation.holdingRequired')
-      : splitMode
-        ? t('linkedOperation.splitHint')
-        : holdingsLoaded && (!selectedHolding || selectedHolding.accountId !== selectedAccountId)
-          ? t('investment.accountMismatch')
-          : investment.pricing === 'QUANTITY' && !validInvestmentQuantity(investment.quantity)
-            ? t('investment.quantityInvalid')
-            : exceedsAvailable
-              ? t(
-                  investment.pricing === 'HISTORICAL'
-                    ? 'investment.estimateExceedsAvailable'
-                    : 'investment.quantityExceedsAvailable'
-                )
-              : undefined;
+  const investmentError =
+    trade || !isInvestmentOperation(linkedOperation)
+      ? undefined
+      : !investment
+        ? t('linkedOperation.holdingRequired')
+        : splitMode
+          ? t('linkedOperation.splitHint')
+          : holdingsLoaded && (!selectedHolding || selectedHolding.accountId !== selectedAccountId)
+            ? t('investment.accountMismatch')
+            : investment.pricing === 'QUANTITY' && !validInvestmentQuantity(investment.quantity)
+              ? t('investment.quantityInvalid')
+              : exceedsAvailable
+                ? t(
+                    investment.pricing === 'HISTORICAL'
+                      ? 'investment.estimateExceedsAvailable'
+                      : 'investment.quantityExceedsAvailable'
+                  )
+                : undefined;
   const investmentBlocked =
-    isInvestmentOperation(linkedOperation) &&
-    (!!investmentError ||
-      !investment ||
-      (investment.pricing === 'HISTORICAL' &&
-        (!investmentQuote.data ||
-          (!investmentQuote.isSaved && (investmentQuote.isFetching || investmentQuote.isError)))));
+    editor?.blocked ||
+    pricing.pendingEdit ||
+    (!trade &&
+      isInvestmentOperation(linkedOperation) &&
+      (!!investmentError ||
+        !investment ||
+        (investment.pricing === 'HISTORICAL' &&
+          (!investmentQuote.data ||
+            (!investmentQuote.isSaved &&
+              (investmentQuote.isFetching || investmentQuote.isError))))));
   const linkedOperationError =
     linkedOperation === 'LOAN_PAYMENT' && !liabilityIdValue
       ? t('linkedOperation.loanRequired')
@@ -460,6 +501,7 @@ export function TransactionForm({
     !!selectedAccount?.isInterestEnabled || linkedOperation === 'INTEREST'
   );
   const historicalQuoteFailed =
+    !trade &&
     isInvestmentOperation(linkedOperation) &&
     investment?.pricing === 'HISTORICAL' &&
     investmentQuote.isError &&
@@ -556,7 +598,7 @@ export function TransactionForm({
     storedConversionRate != null &&
     inputCurrency === storedOriginalCurrency &&
     accountCurrency === storedAccountCurrency &&
-    transactionDate === transaction?.date;
+    (transactionDate === transaction?.date || !!trade || cashToUnits);
 
   const { data: liveExchangeRate } = useExchangeRate(
     inputCurrency,
@@ -569,12 +611,13 @@ export function TransactionForm({
     ? decimalValue(transaction, 'conversionRate')
     : decimalValue(liveExchangeRate, 'rate');
 
+  const conversionSource = converting ?? (cashToUnits ? transaction : undefined);
   const recordedAmount =
-    converting &&
+    conversionSource &&
     useStoredRate &&
-    converting.originalAmount != null &&
-    equalDecimals(amountValue, decimalField(converting, 'originalAmount'))
-      ? decimalField(converting, 'amount')
+    conversionSource.originalAmount != null &&
+    equalDecimals(amountValue, decimalField(conversionSource, 'originalAmount'))
+      ? decimalField(conversionSource, 'amount')
       : undefined;
   const convertedPreview =
     recordedAmount ??
@@ -584,6 +627,30 @@ export function TransactionForm({
     Number(amountValue) > 0
       ? new ExactDecimal(amountValue).times(effectiveRate).toFixed()
       : undefined);
+
+  const correction = useTransactionCorrection({
+    transaction,
+    converted: convertedLoan,
+    amount: !needsConversion
+      ? amountValue
+      : !convertedPreview
+        ? undefined
+        : useStoredRate &&
+            transaction &&
+            equalDecimals(amountValue, decimalField(transaction, 'originalAmount'))
+          ? decimalField(transaction, 'amount')
+          : new ExactDecimal(convertedPreview)
+              .toDecimalPlaces(getMonetaryScale(accountCurrency))
+              .toFixed(),
+    date: transactionDate,
+    receiptDate,
+  });
+  const readOnlyPosting = frozenStatement || correction.readOnly;
+  const blocked =
+    investmentBlocked ||
+    !!linkedOperationError ||
+    correction.blocked ||
+    (pairedDates && !receiptDate);
 
   // Clear ONLY the manual "rate unavailable" error we set, once conversion is no longer needed or
   // the rate loads. Scoped to type === 'manual' so it never masks a zod validation error.
@@ -700,6 +767,8 @@ export function TransactionForm({
 
   const cancelWithGuard = useFormDraft(
     isDirty ||
+      tradeEdited ||
+      (pairedDates && receiptDate !== transaction?.transferDate) ||
       JSON.stringify(tags) !== JSON.stringify(initial?.tags || []) ||
       JSON.stringify(investment) !== JSON.stringify(investmentInstruction(initial)) ||
       linkedOperation !== initialLinkedOperation(initial) ||
@@ -710,8 +779,12 @@ export function TransactionForm({
     onCancel
   );
 
-  const handleFormSubmit = (data: TransactionFormData) => {
-    if (investmentBlocked || linkedOperationError) return;
+  const handleFormSubmit = (formData: TransactionFormData) => {
+    if (blocked) return;
+    const data =
+      editor?.pair.purchase || projectedValue !== undefined
+        ? { ...formData, amount: amountValue }
+        : formData;
     if (splitMode) {
       const problem = splitError(
         splits,
@@ -831,9 +904,74 @@ export function TransactionForm({
       );
       return;
     }
+    if (correction.correction) request.correction = correction.correction;
+    if (receiptOverride != null) request.receiptDate = receiptOverride;
+    if (
+      cashToUnits &&
+      transaction &&
+      transaction.originalCurrency &&
+      equalDecimals(amountValue, decimalField(transaction, 'originalAmount'))
+    ) {
+      request.amount = decimalField(transaction, 'amount');
+      request.originalAmount = decimalValue(transaction, 'originalAmount');
+      request.originalCurrency = transaction.originalCurrency;
+      request.conversionRate = decimalValue(transaction, 'conversionRate');
+    }
+    if (editor?.execution) {
+      request.execution = editor.execution;
+      if (editor.pair.purchase) request.receivedQuantity = editor.current.received;
+    }
+    if (trade && transaction && investment) {
+      // The bank's proceeds are the editable amount. Preserve the existing source valuation until
+      // the server converts a changed receipt at its historical rate.
+      if (!trade.swap) {
+        request.amount = decimalField(transaction, 'amount');
+        request.originalAmount = decimalValue(transaction, 'originalAmount');
+        request.originalCurrency = transaction.originalCurrency;
+        request.conversionRate = decimalValue(transaction, 'conversionRate');
+      }
+      const economicEdit =
+        tradeEdited ||
+        transactionDate !== transaction.date ||
+        receiptDate !== transaction.transferDate ||
+        !equalDecimals(request.amount, decimalField(transaction, 'amount'));
+      if (economicEdit || investment.pricing === 'QUANTITY') {
+        request.investment = {
+          ...investment,
+          pricing: 'QUANTITY',
+          quantity: editor?.current.sent ?? trade.sent,
+        };
+        const received = editor?.current.received ?? trade.received;
+        if (trade.swap) request.receivedQuantity = received;
+        else request.receivedAmount = received;
+      } else request.investment = undefined;
+    }
     onSubmit(request);
   };
 
+  const convertedAmountPreview = convertedPreview !== undefined && (
+    <p className="text-xs text-text-secondary mt-1">
+      {converting && `${t(statementLabel)} `}
+      {recordedAmount == null && '≈ '}
+      <ConvertedAmount amount={convertedPreview} currency={accountCurrency} inline />
+    </p>
+  );
+  const conversionDetails = (
+    <>
+      <FieldError id="currency" message={errors.currency?.message} />
+      {needsConversion && (
+        <div className="mt-1.5">
+          <ExchangeRateInline
+            from={inputCurrency}
+            to={accountCurrency}
+            rate={effectiveRate}
+            fetchRate={false}
+            hint={t('form.rateAtTransactionTime')}
+          />
+        </div>
+      )}
+    </>
+  );
   return (
     <FinanceForm
       onSubmit={handleSubmit(handleFormSubmit)}
@@ -843,12 +981,7 @@ export function TransactionForm({
           <Button variant="ghost" type="button" onClick={cancelWithGuard} disabled={isLoading}>
             {t('form.cancel')}
           </Button>
-          <Button
-            variant="primary"
-            type="submit"
-            isLoading={isLoading}
-            disabled={investmentBlocked || !!linkedOperationError}
-          >
+          <Button variant="primary" type="submit" isLoading={isLoading} disabled={blocked}>
             {converting
               ? t('form.convertToTransfer')
               : isEditing
@@ -859,46 +992,53 @@ export function TransactionForm({
       }
     >
       {/* Row 1: Type & Date */}
-      <div className="grid grid-cols-1 min-[375px]:grid-cols-[minmax(0,1fr)_minmax(10rem,1fr)] gap-4">
-        {/* Transaction Type */}
-        <div>
-          <label
-            htmlFor="transaction-type"
-            className="block text-sm font-medium text-text-primary mb-1.5"
-          >
-            {t('form.type')} <span aria-hidden="true">*</span>
-          </label>
-          <select
-            id="transaction-type"
-            {...register('type')}
-            onChange={event => changeTransactionType(event.target.value as TransactionType)}
-            aria-required="true"
-            aria-invalid={errors.type ? 'true' : 'false'}
-            aria-describedby={errors.type ? 'transaction-type-error' : undefined}
-            className="w-full h-10 px-3 sm:pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
-          >
-            {TRANSACTION_TYPES.filter(
-              type =>
-                !transaction ||
-                eligible ||
-                (transaction.transferId ? type === 'TRANSFER' : type !== 'TRANSFER')
-            ).map(type => (
-              <option key={type} value={type}>
-                {t(`form.types.${type}`)}
-              </option>
-            ))}
-          </select>
-          {errors.type && (
-            <p id="transaction-type-error" className="mt-1 text-sm text-error" role="alert">
-              {errors.type.message}
-            </p>
-          )}
-        </div>
-
+      <div
+        className={
+          pairedDates
+            ? 'grid gap-4 min-[448px]:grid-cols-2'
+            : 'grid grid-cols-1 min-[375px]:grid-cols-[minmax(0,1fr)_minmax(10rem,1fr)] gap-4'
+        }
+      >
+        {!pairedDates && (
+          <div>
+            <label
+              htmlFor="transaction-type"
+              className="block text-sm font-medium text-text-primary mb-1.5"
+            >
+              {t('form.type')} <span aria-hidden="true">*</span>
+            </label>
+            <select
+              id="transaction-type"
+              {...register('type')}
+              disabled={frozenStatement}
+              onChange={event => changeTransactionType(event.target.value as TransactionType)}
+              aria-required="true"
+              aria-invalid={errors.type ? 'true' : 'false'}
+              aria-describedby={errors.type ? 'transaction-type-error' : undefined}
+              className="w-full h-10 px-3 sm:pr-8 rounded-lg bg-surface border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
+            >
+              {TRANSACTION_TYPES.filter(
+                type =>
+                  !transaction ||
+                  eligible ||
+                  (transaction.transferId ? type === 'TRANSFER' : type !== 'TRANSFER')
+              ).map(type => (
+                <option key={type} value={type}>
+                  {t(`form.types.${type}`)}
+                </option>
+              ))}
+            </select>
+            {errors.type && (
+              <p id="transaction-type-error" className="mt-1 text-sm text-error" role="alert">
+                {errors.type.message}
+              </p>
+            )}
+          </div>
+        )}
         {/* Date */}
         <div>
           <label htmlFor="date" className="block text-sm font-medium text-text-primary mb-1.5">
-            {t('form.date')} <span aria-hidden="true">*</span>
+            {t(pairedDates ? 'trade.sentDate' : 'form.date')} <span aria-hidden="true">*</span>
           </label>
           <Controller
             name="date"
@@ -906,6 +1046,9 @@ export function TransactionForm({
             render={({ field }) => (
               <DateInput
                 id="date"
+                disabled={readOnlyPosting}
+                min={correction.review?.earliestDate}
+                max={correction.review?.latestDate}
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
@@ -914,86 +1057,159 @@ export function TransactionForm({
             )}
           />
         </div>
-      </div>
-
-      {/* Row 2: Currency & Amount (mirrors the Account form's Currency + Balance row) */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 items-start gap-4">
-        {/* Amount */}
-        <div className={!showCurrency ? 'min-[360px]:col-span-2' : undefined}>
-          <label htmlFor="amount" className="block text-sm font-medium text-text-primary mb-1.5">
-            {selectedType === 'TRANSFER'
-              ? `${t(amountLabel)} (${inputCurrency})`
-              : t('form.amount')}{' '}
-            <span aria-hidden="true">*</span>
-          </label>
-          <Controller
-            name="amount"
-            control={control}
-            render={({ field }) => (
-              <NumberInput
-                calculable
-                id="amount"
-                value={
-                  field.value !== undefined && !Number.isNaN(field.value) ? String(field.value) : ''
-                }
-                onChange={val => field.onChange(val)}
-                onBlur={field.onBlur}
-                placeholder="0.00"
-                error={errors.amount?.message}
-                required
-                min="0"
-              />
-            )}
-          />
-          {convertedPreview !== undefined && (
-            <p className="text-xs text-text-secondary mt-1">
-              {converting && `${t(statementLabel)} `}
-              {recordedAmount == null && '≈ '}
-              <ConvertedAmount amount={convertedPreview} currency={accountCurrency} inline />
-            </p>
-          )}
-        </div>
-        {/* Keep a converted transfer's input currency visible while editing. */}
-        {showCurrency && (
-          <div>
+        {pairedDates && (
+          <div className="min-w-0">
             <label
-              htmlFor="currency"
+              htmlFor="receiptDate"
               className="block text-sm font-medium text-text-primary mb-1.5"
             >
-              {t('form.currency')} <span aria-hidden="true">*</span>
+              {t('trade.receivedDate')} <span aria-hidden="true">*</span>
             </label>
-            <Controller
-              name="currency"
-              control={control}
-              render={({ field }) => (
-                <CurrencySelector
-                  id="currency"
-                  ref={field.ref}
-                  aria-required
-                  {...validationProps('currency', errors.currency?.message)}
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  placeholder={t('form.currency')}
-                  className="w-full"
-                />
-              )}
+            <DateInput
+              id="receiptDate"
+              required
+              value={receiptDate}
+              onChange={setReceiptOverride}
+              disabled={readOnlyPosting}
             />
-            <FieldError id="currency" message={errors.currency?.message} />
-            {needsConversion && (
-              <div className="mt-1.5">
-                <ExchangeRateInline
-                  from={inputCurrency}
-                  to={accountCurrency}
-                  rate={effectiveRate}
-                  fetchRate={false}
-                  hint={t('form.rateAtTransactionTime')}
-                />
-              </div>
-            )}
           </div>
         )}
       </div>
-
+      {pricing.loading && (
+        <p role="status" className="text-sm text-text-secondary">
+          {t('trade.loading')}
+        </p>
+      )}
+      {pricing.error && (
+        <p role="alert" className="text-sm text-warning">
+          {t('trade.unavailable')}{' '}
+          <button type="button" className="text-link" onClick={() => void pricing.retry()}>
+            {t('correction.retry')}
+          </button>
+        </p>
+      )}
+      {editor && (
+        <TradeFields
+          editor={editor}
+          onRestore={
+            trade?.swap && transaction && customSwapValue
+              ? () => {
+                  setValue(
+                    'amount',
+                    decimalField(
+                      transaction,
+                      transaction.originalCurrency ? 'originalAmount' : 'amount'
+                    ),
+                    { shouldDirty: true, shouldValidate: true }
+                  );
+                  setCustomSwapValue(false);
+                }
+              : undefined
+          }
+          from={selectedHolding?.name ?? transaction?.assetName ?? transaction?.accountName}
+          to={
+            investmentAssets.find(
+              a =>
+                a.id === (transaction?.investmentReceipt?.assetId ?? transaction?.transferAssetId)
+            )?.name ?? transaction?.toAccountName
+          }
+          disabled={isLoading || readOnlyPosting}
+        />
+      )}
+      {editor?.pair.purchase && needsConversion && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          {convertedAmountPreview}
+          {conversionDetails}
+        </div>
+      )}
+      {(!trade || trade.swap) && !editor?.pair.purchase && (
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 items-start gap-4">
+          {/* Amount */}
+          <div className={!showCurrency ? 'min-[360px]:col-span-2' : undefined}>
+            <label htmlFor="amount" className="block text-sm font-medium text-text-primary mb-1.5">
+              {selectedType === 'TRANSFER'
+                ? `${t(trade?.swap ? 'trade.value' : amountLabel)} (${inputCurrency})`
+                : t('form.amount')}{' '}
+              <span aria-hidden="true">*</span>
+            </label>
+            <Controller
+              name="amount"
+              control={control}
+              render={({ field }) => (
+                <NumberInput
+                  calculable
+                  id="amount"
+                  aria-describedby={trade?.swap ? 'trade-value-hint' : undefined}
+                  readOnly={
+                    readOnlyPosting ||
+                    ((cashToUnits || !!trade) && (pricing.loading || pricing.error)) ||
+                    (!!trade && !!transaction?.originalCurrency)
+                  }
+                  value={
+                    projectedValue ??
+                    (field.value !== undefined && !Number.isNaN(field.value)
+                      ? String(field.value)
+                      : '')
+                  }
+                  onChange={val => {
+                    if (trade?.swap) setCustomSwapValue(true);
+                    field.onChange(val);
+                  }}
+                  onBlur={field.onBlur}
+                  placeholder="0.00"
+                  error={errors.amount?.message}
+                  required
+                  min="0"
+                />
+              )}
+            />
+            {trade?.swap && (
+              <p id="trade-value-hint" className="mt-1 text-sm text-text-secondary">
+                {t(
+                  !customSwapValue && !transaction?.originalCurrency
+                    ? 'trade.valueLinked'
+                    : 'trade.valueHint'
+                )}
+              </p>
+            )}
+            {convertedAmountPreview}
+          </div>
+          {/* Keep a converted transfer's input currency visible while editing. */}
+          {showCurrency && (
+            <div>
+              <label
+                htmlFor="currency"
+                className="block text-sm font-medium text-text-primary mb-1.5"
+              >
+                {t('form.currency')} <span aria-hidden="true">*</span>
+              </label>
+              <Controller
+                name="currency"
+                control={control}
+                render={({ field }) => (
+                  <CurrencySelector
+                    id="currency"
+                    ref={field.ref}
+                    disabled={fixedRoute}
+                    aria-required
+                    {...validationProps('currency', errors.currency?.message)}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    placeholder={t('form.currency')}
+                    className="w-full"
+                  />
+                )}
+              />
+              {conversionDetails}
+            </div>
+          )}
+        </div>
+      )}
+      {frozenStatement ? (
+        <p className="text-sm text-text-secondary">{t('correction.locked')}</p>
+      ) : (
+        <LinkedCorrection state={correction} disabled={isLoading} failed={!!serverError} />
+      )}
       <FormSection title={t('common:formLayout.transactionContext')}>
         {/* Row 3: Accounts */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1015,7 +1231,8 @@ export function TransactionForm({
                 <AccountSelector
                   id="accountId"
                   ref={field.ref}
-                  disabled={!!converting}
+                  disabled={!!converting || fixedRoute}
+                  className={fixedAccountStyle}
                   aria-required
                   {...validationProps('accountId', errors.accountId?.message)}
                   accountType={initial && selectedAccount?.isActive === false ? 'all' : 'active'}
@@ -1073,6 +1290,8 @@ export function TransactionForm({
                   <AccountSelector
                     id="toAccountId"
                     ref={field.ref}
+                    disabled={fixedRoute}
+                    className={fixedAccountStyle}
                     aria-required
                     {...validationProps('toAccountId', errors.toAccountId?.message)}
                     accountType={initial && destination?.isActive === false ? 'all' : 'active'}
@@ -1120,9 +1339,17 @@ export function TransactionForm({
           </p>
         )}
 
-        {selectedType === 'TRANSFER' && transaction?.transferId && (
-          <TransferReceipt transaction={transaction} />
-        )}
+        {selectedType === 'TRANSFER' &&
+          transaction?.transferId &&
+          (!trade || (!trade.swap && trade.currency !== transaction.transferCurrency)) && (
+            <TransferReceipt
+              transaction={transaction}
+              proceeds={trade ? (editor?.current.received ?? trade.received) : undefined}
+              unitsEditable={editor?.pair.purchase}
+              enteredAmount={amountValue}
+              sentAmount={needsConversion ? convertedPreview : amountValue}
+            />
+          )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 items-end gap-4">
           {/* Category / Split section */}
@@ -1136,32 +1363,34 @@ export function TransactionForm({
                 >
                   {splitMode ? t('form.splitTransaction') : t('form.category')}
                 </label>
-                <HelpTooltip text={t(splitMode ? 'form.removeSplitHint' : 'form.splitHint')}>
-                  <Button
-                    type="button"
-                    variant="choice"
-                    size="sm"
-                    disabled={isInvestmentOperation(linkedOperation)}
-                    className="gap-1.5 text-xs"
-                    onClick={() => {
-                      const entering = !splitMode;
-                      setSplitMode(entering);
-                      if (entering && splits.length === 0) {
-                        setSplits([
-                          { categoryId: undefined, amount: 0, description: undefined },
-                          { categoryId: undefined, amount: 0, description: undefined },
-                        ]);
-                      }
-                      if (!entering) {
-                        setSplits([]);
-                      }
-                    }}
-                    aria-pressed={splitMode}
-                  >
-                    <Scissors className={splitMode ? 'hidden size-3.5 sm:block' : 'size-3.5'} />
-                    {splitMode ? t('form.removeSplit') : t('form.splitTransaction')}
-                  </Button>
-                </HelpTooltip>
+                {!frozenStatement && (
+                  <HelpTooltip text={t(splitMode ? 'form.removeSplitHint' : 'form.splitHint')}>
+                    <Button
+                      type="button"
+                      variant="choice"
+                      size="sm"
+                      disabled={isInvestmentOperation(linkedOperation)}
+                      className="gap-1.5 text-xs"
+                      onClick={() => {
+                        const entering = !splitMode;
+                        setSplitMode(entering);
+                        if (entering && splits.length === 0) {
+                          setSplits([
+                            { categoryId: undefined, amount: 0, description: undefined },
+                            { categoryId: undefined, amount: 0, description: undefined },
+                          ]);
+                        }
+                        if (!entering) {
+                          setSplits([]);
+                        }
+                      }}
+                      aria-pressed={splitMode}
+                    >
+                      <Scissors className={splitMode ? 'hidden size-3.5 sm:block' : 'size-3.5'} />
+                      {splitMode ? t('form.removeSplit') : t('form.splitTransaction')}
+                    </Button>
+                  </HelpTooltip>
+                )}
               </div>
 
               {/* When NOT in split mode: standard category picker */}
@@ -1223,7 +1452,15 @@ export function TransactionForm({
               )}
 
               {/* When in split mode: SplitTransactionForm */}
-              {splitMode && (
+              {splitMode && frozenStatement && transaction?.splits && (
+                <SplitDetail
+                  splits={transaction.splits}
+                  categories={categories}
+                  transaction={transaction}
+                  currency={transaction.currency}
+                />
+              )}
+              {splitMode && !frozenStatement && (
                 <SplitTransactionForm
                   statementType={selectedType}
                   accountId={selectedAccountId}
@@ -1371,7 +1608,7 @@ export function TransactionForm({
       <LinkedOperationSection
         type={selectedType}
         operation={linkedOperation}
-        options={converting ? [] : operationChoices}
+        options={converting || fixedRoute ? [] : operationChoices}
         onChange={changeLinkedOperation}
         open={isMovementOpen}
         onOpenChange={setIsMovementOpen}

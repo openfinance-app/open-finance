@@ -3,6 +3,8 @@ package org.openfinance.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -38,6 +40,20 @@ import org.openfinance.util.HousingPriceIndex;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 public class RealEstateValueHistory {
+
+    /**
+     * A manual replacement always severs the link to the original holding, even at the same value.
+     */
+    public enum HoldingOrigin {
+        INDEPENDENT,
+        POSITION,
+        CONVERSION
+    }
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "holding_origin", length = 20)
+    private HoldingOrigin holdingOrigin = HoldingOrigin.INDEPENDENT;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

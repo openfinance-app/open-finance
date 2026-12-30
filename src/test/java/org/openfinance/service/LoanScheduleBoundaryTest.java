@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +24,7 @@ import org.openfinance.entity.LiabilityTranche;
 import org.openfinance.entity.TrancheStatus;
 import org.openfinance.repository.LiabilityRepository;
 import org.openfinance.repository.LiabilityTrancheRepository;
+import org.openfinance.util.ReportingClock;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Remaining loan schedules handle incomplete terms and overlapping deferments")
@@ -38,8 +41,8 @@ class LoanScheduleBoundaryTest {
         loan.setPrincipal("1200");
         loan.setCurrentBalance("1200");
         loan.setInterestRate("0");
-        loan.setStartDate(LocalDate.now().minusMonths(6));
-        loan.setEndDate(LocalDate.now().plusMonths(6));
+        loan.setStartDate(ReportingClock.today().minusMonths(6));
+        loan.setEndDate(ReportingClock.today().plusMonths(6));
         return loan;
     }
 
@@ -133,9 +136,20 @@ class LoanScheduleBoundaryTest {
             })
     void combinesOnlyDrawnInterestOnlyWindowsWithoutOverridingALaterContractDeferral(
             String condition) {
+        try (ReportingClock.Scope ignored = onDay(LocalDate.of(2026, 12, 15))) {
+            verifyDeferral(condition);
+        }
+    }
+
+    private ReportingClock.Scope onDay(LocalDate day) {
+        return ReportingClock.use(
+                Clock.fixed(day.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+    }
+
+    private void verifyDeferral(String condition) {
         Liability loan = loan();
         loan.setMinimumPayment("100");
-        LocalDate today = LocalDate.now();
+        LocalDate today = ReportingClock.today();
         List<LiabilityTranche> supplied;
         int deferred;
         switch (condition) {
@@ -173,6 +187,23 @@ class LoanScheduleBoundaryTest {
         if (!condition.equals("open-ended"))
             assertThat(schedule.getLast().getRemainingBalance()).isZero();
         else assertThat(schedule.getLast().getRemainingBalance()).isEqualByComparingTo("1200");
+    }
+
+    @Test
+    void aFebruaryPrincipalStartLeavesOnlyJanuaryAfterTheDecemberDueDay() {
+        try (ReportingClock.Scope ignored = onDay(LocalDate.of(2026, 12, 30))) {
+            Liability loan = loan();
+            loan.setMinimumPayment("100");
+            loan.setAmortizationStartDate(LocalDate.of(2027, 2, 28));
+            when(tranches.findByLiabilityIdAndUserId(3L, 7L))
+                    .thenReturn(
+                            List.of(tranche(TrancheStatus.DRAWN, true, ReportingClock.today())));
+            List<AmortizationScheduleEntry> rows = schedule(loan);
+            assertThat(rows.getFirst().getPaymentDate()).isEqualTo(LocalDate.of(2027, 1, 28));
+            assertThat(rows.getFirst().isInterestOnlyPhase()).isTrue();
+            assertThat(rows.get(1).getPaymentDate()).isEqualTo(loan.getAmortizationStartDate());
+            assertThat(rows.get(1).getPrincipalPortion()).isEqualByComparingTo("100");
+        }
     }
 
     @Test

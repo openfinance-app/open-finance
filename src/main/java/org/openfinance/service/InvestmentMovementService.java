@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.openfinance.dto.InvestmentMovementRequest;
 import org.openfinance.dto.InvestmentQuote;
+import org.openfinance.entity.Asset;
 import org.openfinance.entity.Transaction;
 
 public interface InvestmentMovementService {
@@ -37,6 +38,9 @@ public interface InvestmentMovementService {
             String currency,
             LocalDate date,
             Long transactionId);
+
+    /** Lowest running balance from this posting onward, excluding the posting itself. */
+    BigDecimal quantityFloor(Asset asset, LocalDate date, Long excludedTransactionId);
 
     /** Apply before booking cash. The previous snapshot is a detached copy of the old movement. */
     void apply(

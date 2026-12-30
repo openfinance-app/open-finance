@@ -23,6 +23,7 @@ import org.openfinance.entity.EntityType;
 import org.openfinance.entity.OperationType;
 import org.openfinance.entity.PropertyConversionReceipt;
 import org.openfinance.entity.RealEstateValueHistory;
+import org.openfinance.entity.RealEstateValueHistory.HoldingOrigin;
 import org.openfinance.entity.Transaction;
 import org.openfinance.exception.AssetNotFoundException;
 import org.openfinance.exception.InvalidTransactionException;
@@ -244,6 +245,10 @@ public class PropertyConversionServiceImpl implements PropertyConversionService 
                             .propertyId(propertyId)
                             .userId(userId)
                             .effectiveDate(value.date())
+                            .holdingOrigin(
+                                    value.date().equals(values.getLast().date())
+                                            ? HoldingOrigin.CONVERSION
+                                            : HoldingOrigin.POSITION)
                             .recordedValue(value.value().toPlainString())
                             .currency(value.currency())
                             .build());

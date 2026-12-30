@@ -188,8 +188,19 @@ export interface Transaction {
   categoryColor?: string;
   transferId?: string;
   splitParentId?: number;
+  /** Historical terms for a transfer that buys units on the receiving account. */
+  investmentReceipt?: {
+    assetId: number;
+    exchangeRate: number;
+    quantity: number;
+    unitsPerAmount: number;
+    exactValues?: Record<string, string>;
+  };
   transferAmount?: number;
   transferCurrency?: string;
+  transferDate?: string;
+  transferInvestmentQuantity?: number;
+  transferAssetId?: number;
   transferOriginalAmount?: number;
   transferOriginalCurrency?: string;
   transferConversionRate?: number;
@@ -226,7 +237,67 @@ export interface TransferConversionRequest {
   changes?: TransactionRequest;
 }
 
-export interface TransactionRequest {
+export type CorrectionAction = 'PRICE' | 'FINANCING' | 'PAYMENT';
+
+/** Server-owned values for reviewing an existing payment or draw. */
+export interface TransactionCorrection {
+  kind: 'NONE' | 'LOCKED' | 'PURCHASE' | 'CONVERTED_DRAW' | 'PAYMENT_ONLY';
+  currency: string;
+  amount: number;
+  purchasePrice?: number;
+  loanId?: number;
+  balance?: number;
+  draw?: number;
+  minDraw?: number;
+  maxDraw?: number;
+  earliestDate?: string;
+  latestDate?: string;
+  exactValues?: Record<string, string>;
+}
+
+export interface CorrectionChoice {
+  action: CorrectionAction;
+  amount: string;
+  purchasePrice?: string;
+  loanId?: number;
+  balance?: string;
+  draw?: string;
+}
+
+export type TradeSource = 'RECORDED' | 'HISTORICAL' | 'MANUAL';
+
+export interface TradeExecution {
+  source: TradeSource;
+  fixed: 'SENT' | 'RECEIVED' | 'BOTH';
+  rate: string;
+  fee: string;
+}
+
+export interface TradeQuote {
+  date: string;
+  recordedDate?: string;
+  source: TradeSource;
+  recordedSource: TradeSource;
+  rate: number;
+  fee: number;
+  recordedRate: number;
+  historicalRate?: number;
+  discrepancy: boolean;
+  cashDecimals: number;
+  maximumSent?: number;
+  minimumReceived?: number;
+  exactValues?: Record<string, string>;
+}
+
+interface PostingCorrection {
+  execution?: TradeExecution;
+  receiptDate?: string;
+  receivedAmount?: string;
+  receivedQuantity?: string;
+  correction?: CorrectionChoice;
+}
+
+export interface TransactionRequest extends PostingCorrection {
   investment?: InvestmentMovementRequest | null;
   accountId: number;
   toAccountId?: number;
@@ -263,7 +334,7 @@ export interface TransactionRequest {
  * Request type for updating an existing transfer transaction.
  * Both sides of the transfer (source EXPENSE and destination INCOME) are updated atomically.
  */
-export interface TransferUpdateRequest {
+export interface TransferUpdateRequest extends PostingCorrection {
   investment?: InvestmentMovementRequest | null;
   fromAccountId: number;
   toAccountId: number;
@@ -275,7 +346,7 @@ export interface TransferUpdateRequest {
   date: string;
   description?: string;
   notes?: string;
-  payee?: string;
+  payee?: string | null;
   tags?: string[];
   paymentMethod?: PaymentMethod | null;
   isReconciled?: boolean;

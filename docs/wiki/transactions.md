@@ -84,6 +84,18 @@ When importing Skrooge JSON, expand a split in the preview to see which account 
 
 ---
 
+## Correcting a linked purchase payment
+
+When you change the amount of a payment linked to a physical asset or a property, review the figures and choose what else should change. For example, suppose a €1,000 purchase was recorded with €200 paid from your account and €800 paid directly to the seller by the lender. Your statement shows a €250 payment.
+
+| Choice | Purchase price | Amount financed |
+| --- | ---: | ---: |
+| **Adjust the purchase price** | €1,050 | €800 |
+| **Adjust the loan balance** | €1,000 | €750 |
+| **Change only the payment** | €1,000 | €800 |
+
+In all three cases the bank debit becomes €250. A price correction preserves separate dated appraisals. The loan option requires a single matching direct draw and respects the amount already repaid. A separate deposit from the lender stays on its own statement entry.
+
 ## Removing a payment
 
 **Delete** reverses the selected payment's effect on balances. A purchase payment can be linked to an asset or property. To reverse the whole purchase and its financing, open that item and review [Undo purchase](history.md#undo-a-purchase). For an eligible deletion, use [Operation History](history.md) to restore the payment.
@@ -116,6 +128,28 @@ Creating a transfer links two accounts together:
 2. A credit is recorded on the destination account.
 
 Deleting either record removes both. The transfer pair appears as a single linked item in each account’s ledger.
+
+### Correct a transfer
+
+Choose **Edit transfer** on either entry. Check **Date sent** and **Date received** against your statements. If the money arrived a day later, correcting the debit keeps the existing receipt date. For a foreign-currency cash transfer, changing only the receipt date keeps the amount credited. Changing the sending date can change the exchange rate.
+
+### Correct an investment transfer
+
+Open **Edit transfer** from either account. **Linked amounts** recalculates the opposite field as you type.
+
+| Transfer | What changes |
+| --- | --- |
+| Cash purchase | Change the amount paid to recalculate the units bought, or change the units to recalculate the payment. An imported portfolio valuation can differ from the cash cost. |
+| Sale | Change the units sold to recalculate the net proceeds, or change the proceeds to recalculate the units sold. |
+| Swap | Change either quantity to recalculate the other. The trade value sets the cost of the units received. It follows the units sent until you edit it separately. No cash moves. |
+
+For example, selling 2 units for €90 implies €45 per unit. Changing the proceeds to €135 updates the sale to 3 units. If you actually sold 2 units for €135, choose **Enter exact amounts** and enter both figures from your statement.
+
+Open Finance shows the source of the price. It compares the recorded rate with independent prices and exchange rates saved for the trade date. If either is missing, linked edits keep the recorded rate. A difference of 10% or more triggers a warning. If the original execution price is unverified and the rates differ that much, linked edits use the dated estimate. A known execution price takes precedence. You can apply the proposed amount explicitly or keep the recorded amounts. Opening the form, editing a note or correcting only the dates preserves the recorded trade.
+
+Choose **Set price and fee** to use an execution price from your statement. A fixed fee is included in the cash paid for a purchase, deducted from the cash received on a sale or deducted from the units received in a swap. Open Finance counts it once. **Restore recorded amounts** discards your changes to the trade before saving.
+
+Later transactions may require some of the units. The editor shows the limit if the correction would leave the holding short. If a correction fails, both accounts keep their existing entries. Use [Operation History](history.md) to undo a saved correction.
 
 ### Convert an existing transaction
 

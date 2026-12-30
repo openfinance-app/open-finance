@@ -178,6 +178,9 @@
     "allocation_percentage": "Allocation (%)",
     "investment_quantity": "Investment quantity",
     "investment_value": "Investment value",
+    "transfer_unit_rate": "Trade price",
+    "transfer_fee": "Included trade fee",
+    "transfer_rate_source": "Trade price source",
     "investment_price": "Investment price",
     "investment_cash": "Cash movement",
     "sale_fees": "Sale fees",
@@ -257,6 +260,8 @@
     "liability_asset_links": "Linked asset"
   },
   "values": {
+    "RECORDED": "Recorded amounts",
+    "HISTORICAL": "Historical estimate",
     "MANUAL": "Manual",
     "AUTOMATIC": "Automatic",
     "NEW": "New",

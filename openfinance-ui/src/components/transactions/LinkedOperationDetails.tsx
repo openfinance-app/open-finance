@@ -8,12 +8,15 @@ import { cn } from '@/lib/utils';
 import { useAsset } from '@/hooks/useAssets';
 import { useLiability } from '@/hooks/useLiabilities';
 import { useProperty } from '@/hooks/useRealEstate';
+import { useTradeQuote } from '@/hooks/useTradeQuote';
+import { TradeComparison } from '@/components/transactions/TradeComparison';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { getTransferSource } from '@/hooks/useTransactions';
 import type { Transaction } from '@/types/transaction';
 import { decimalField, equalDecimals, ExactDecimal } from '@/utils/exact-decimal';
 import { formatExactNumber } from '@/utils/format';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
+import { transferTrade, executionRate, purchaseQuote, displayRate } from '@/utils/transfer-trade';
 import { linkedOperationSummary } from '@/utils/linked-operation';
 
 function Field({
@@ -33,11 +36,21 @@ function Field({
   );
 }
 
-function RecordedAmount({ value, currency }: { value: string; currency?: string }) {
+function RecordedAmount({
+  value,
+  currency,
+  rate,
+}: {
+  value: string;
+  currency?: string;
+  rate?: boolean;
+}) {
   const { format } = useFormatCurrency();
   return (
     <PrivateAmount inline className="max-w-full break-words font-mono tabular-nums">
-      {currency ? format(value, currency, { showSymbol: false }) : formatExactNumber(value)}
+      {currency && !rate
+        ? format(value, currency, { showSymbol: false })
+        : formatExactNumber(value)}
       {currency ? ` ${currency}` : ''}
     </PrivateAmount>
   );
@@ -53,27 +66,65 @@ export function LinkedOperationDetails({
   const { t } = useTranslation('transactions');
   const { t: ta } = useTranslation('assets');
   const { date: formatDate } = useDateFormatter();
-  // The receiving leg has no holding link of its own. Resolve the booked source,
-  // rather than describing the recipient's cash credit as a second unit movement.
+  // Purchases already carry both sides. Resolve the outgoing holding for sales and swaps.
   const incomingTransfer =
-    !!transaction.transferId && transaction.splitParentId == null && transaction.type === 'INCOME';
+    !!transaction.transferId &&
+    transaction.splitParentId == null &&
+    transaction.type === 'INCOME' &&
+    !transaction.investmentReceipt;
   const source = useQuery({
     queryKey: ['transactions', 'transfer-source', transaction.transferId],
     queryFn: () => getTransferSource(transaction.transferId!),
     enabled: incomingTransfer,
   });
   const booked = incomingTransfer && source.data ? source.data : transaction;
-  const { data: asset } = useAsset(booked.assetId ?? null);
+  const trade = transferTrade(booked);
+  const { data: pricing } = useTradeQuote(
+    trade || booked.investmentReceipt ? booked.transferId : undefined
+  );
+  const { data: otherHolding } = useAsset(trade?.swap ? (booked.transferAssetId ?? null) : null);
+  const assetId = booked.investmentReceipt?.assetId ?? booked.assetId;
+  const { data: asset } = useAsset(assetId ?? null);
   const { data: liability } = useLiability(booked.liabilityId ?? null);
   const { data: property } = useProperty(booked.realEstateId ?? 0);
   const operation = linkedOperationSummary(booked);
   if (!operation) return null;
 
-  const quantity =
-    booked.investmentQuantity == null
+  const quantity = booked.investmentReceipt
+    ? new ExactDecimal(decimalField(booked.investmentReceipt, 'quantity'))
+    : booked.investmentQuantity == null
       ? null
       : new ExactDecimal(decimalField(booked, 'investmentQuantity'));
   const currency = booked.investmentCurrency || asset?.currency || booked.currency;
+  const proceeds =
+    trade && executionRate(trade.sent, trade.received, trade.swap ? undefined : trade.currency);
+  const cost =
+    booked.investmentReceipt && booked.transferAmount != null && booked.transferCurrency
+      ? decimalField(booked, booked.type === 'INCOME' ? 'transferAmount' : 'amount')
+      : undefined;
+  const costCurrency = booked.type === 'INCOME' ? booked.transferCurrency : booked.currency;
+  const unitCost =
+    cost && quantity ? executionRate(quantity.toFixed(), cost, costCurrency) : undefined;
+  const quoted = purchaseQuote(booked);
+  const priceUnit = trade?.swap
+    ? otherHolding?.name || booked.toAccountName || t('investment.linkedHolding')
+    : trade?.currency ||
+      (booked.type === 'INCOME' ? booked.transferOriginalCurrency : booked.originalCurrency) ||
+      costCurrency ||
+      currency;
+  const bookedRate = pricing && (
+    <>
+      <PrivateAmount className="font-mono tabular-nums">
+        {displayRate(decimalField(pricing, 'recordedRate'), priceUnit)}
+      </PrivateAmount>
+      <span className="text-sm text-text-secondary">
+        {t(`trade.source.${pricing.recordedSource}`, {
+          date: formatDate(pricing.recordedDate ?? pricing.date),
+        })}
+      </span>
+    </>
+  );
+  const separateDates = booked.transferDate && booked.transferDate !== booked.date;
   const distinctInvestmentValue =
     quantity &&
     booked.investmentValue != null &&
@@ -87,11 +138,15 @@ export function LinkedOperationDetails({
       className="sm:col-span-2 border-t border-border pt-4"
     >
       <span>{t(operation.labelKey)}</span>
-      {booked.assetId && (
+      {assetId && (
         <>
           {' · '}
           <Link
-            to={`/assets?highlight=${booked.assetId}`}
+            to={
+              asset?.realEstateId
+                ? `/real-estate?highlight=${asset.realEstateId}`
+                : `/assets?highlight=${assetId}`
+            }
             onClick={onNavigate}
             className="text-link"
           >
@@ -137,13 +192,24 @@ export function LinkedOperationDetails({
           )}
         </p>
       )}
-      {(quantity ||
+      {(separateDates ||
+        quantity ||
         booked.saleFees != null ||
         booked.valuationChange != null ||
         (booked.liabilityId &&
           booked.movementType === 'REPAYMENT' &&
           booked.principalAmount != null)) && (
         <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          {separateDates && booked.transferDate && (
+            <>
+              <Field label={t('trade.sentDate')}>
+                {formatDate(booked.type === 'INCOME' ? booked.transferDate : booked.date)}
+              </Field>
+              <Field label={t('trade.receivedDate')}>
+                {formatDate(booked.type === 'INCOME' ? booked.date : booked.transferDate)}
+              </Field>
+            </>
+          )}
           {booked.valuationChange != null && (
             <Field label={ta('costEntry.valueChange')}>
               <RecordedAmount
@@ -173,12 +239,92 @@ export function LinkedOperationDetails({
               <RecordedAmount value={quantity.abs().toFixed()} />
             </Field>
           )}
-          {distinctInvestmentValue && (
+          {trade && (
+            <>
+              <Field
+                label={
+                  trade.swap
+                    ? t('linkedOperation.details.unitsAdded')
+                    : t('trade.proceeds', { name: trade.currency })
+                }
+              >
+                <RecordedAmount
+                  value={trade.received}
+                  currency={trade.swap ? undefined : trade.currency}
+                />
+                {trade.swap && booked.transferAssetId && (
+                  <>
+                    {' · '}
+                    <Link
+                      to={`/assets?highlight=${booked.transferAssetId}`}
+                      className="text-link"
+                      onClick={onNavigate}
+                    >
+                      {otherHolding?.name ||
+                        booked.toAccountName ||
+                        t('linkedOperation.details.assetFallback')}
+                    </Link>
+                  </>
+                )}
+              </Field>
+              {!trade.swap &&
+                booked.transferCurrency &&
+                trade.currency !== booked.transferCurrency && (
+                  <Field label={t('trade.deposit')}>
+                    <RecordedAmount
+                      value={decimalField(booked, 'transferAmount')}
+                      currency={booked.transferCurrency}
+                    />
+                  </Field>
+                )}
+              {proceeds && (
+                <Field
+                  label={t(trade.swap ? 'trade.rate' : 'trade.price', {
+                    name: booked.assetName || asset?.name || t('investment.linkedHolding'),
+                  })}
+                >
+                  {bookedRate || (
+                    <RecordedAmount
+                      value={proceeds}
+                      rate
+                      currency={trade.swap ? undefined : trade.currency}
+                    />
+                  )}
+                </Field>
+              )}
+            </>
+          )}
+          {cost && (
+            <Field label={t('trade.cost')}>
+              <RecordedAmount value={cost} currency={costCurrency} />
+            </Field>
+          )}
+          {quoted && (
+            <Field label={t('trade.quote')}>
+              <RecordedAmount value={quoted} currency={costCurrency} />
+            </Field>
+          )}
+          {unitCost && (
+            <Field label={t('trade.execution')}>
+              {bookedRate || <RecordedAmount value={unitCost} currency={costCurrency} rate />}
+            </Field>
+          )}
+          {pricing && pricing.fee > 0 && (
+            <Field label={t('trade.feeDetail')}>
+              <RecordedAmount value={decimalField(pricing, 'fee')} currency={priceUnit} rate />
+            </Field>
+          )}
+          {pricing?.discrepancy && (
+            <div className="sm:col-span-2">
+              <TradeComparison quote={pricing} unit={priceUnit} />
+            </div>
+          )}
+          {!trade && !cost && distinctInvestmentValue && (
             <Field label={t('linkedOperation.details.recordedValue')}>
               <RecordedAmount value={decimalField(booked, 'investmentValue')} currency={currency} />
             </Field>
           )}
-          {quantity && booked.investmentPrice != null && (
+          {quantity && !trade && !cost && booked.investmentPrice != null && (
             <Field
               label={t(
                 booked.investmentPriceSource === 'HISTORICAL_CLOSE'

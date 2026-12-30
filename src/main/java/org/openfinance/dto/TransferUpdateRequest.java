@@ -28,7 +28,7 @@ import org.openfinance.validation.ValidCurrency;
  * @see TransactionRequest
  */
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class TransferUpdateRequest {
@@ -97,11 +97,26 @@ public class TransferUpdateRequest {
     @Digits(integer = 34, fraction = 48, message = "{transaction.amount.digits}")
     private BigDecimal conversionRate;
 
-    /**
-     * Updated date for both transactions in the transfer.
-     *
-     * <p>Both sides of the transfer will have the same date.
-     */
+    /** Separate settlement date, if explicitly edited. Existing statement dates are preserved. */
+    private LocalDate receiptDate;
+
+    /** Cash proceeds in the sale currency, which can differ from the bank's settlement currency. */
+    @DecimalMin(value = "0", inclusive = false, message = "{transfer.amount.min}")
+    @Digits(integer = 26, fraction = 18, message = "{transfer.amount.digits}")
+    private BigDecimal receivedAmount;
+
+    /** Received holding units on a purchase or swap. */
+    @DecimalMin(value = "0", inclusive = false, message = "{transfer.amount.min}")
+    @Digits(integer = 26, fraction = 18, message = "{transfer.amount.digits}")
+    private BigDecimal receivedQuantity;
+
+    /** Explicitly reviewed investment transfer terms, omitted for metadata edits. */
+    @jakarta.validation.Valid private TradeExecution execution;
+
+    /** Explicit confirmation for a historical draw that changes a converted liability. */
+    @jakarta.validation.Valid private TransactionCorrection.Choice correction;
+
+    /** Posting date of the debit. */
     @NotNull(message = "{transfer.date.required}")
     private LocalDate date;
 
@@ -128,6 +143,18 @@ public class TransferUpdateRequest {
      */
     @Size(max = 100, message = "{transfer.payee.max}")
     private String payee;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore private boolean payeePresent;
+
+    @com.fasterxml.jackson.annotation.JsonSetter("payee")
+    public void setPayee(String value) {
+        payee = value;
+        payeePresent = true;
+    }
+
+    public boolean isPayeePresent() {
+        return payeePresent || payee != null;
+    }
 
     private org.openfinance.entity.PaymentMethod paymentMethod;
     @com.fasterxml.jackson.annotation.JsonIgnore private boolean paymentMethodPresent;

@@ -855,6 +855,8 @@ public class NetWorthService {
             java.util.function.Consumer<NetWorth> collect) {
         if (snapshotDates.isEmpty()) return 0;
         List<Transaction> allTransactions = transactionRepository.findByUserId(userId);
+        List<Transaction> investmentMovements =
+                InvestmentTransfer.withCosts(assets, allTransactions);
         // Group transactions by source account and destination account
         Map<Long, List<Transaction>> txBySourceAccount =
                 allTransactions.stream().collect(Collectors.groupingBy(Transaction::getAccountId));
@@ -986,9 +988,9 @@ public class NetWorthService {
                     BigDecimal marketValue =
                             recordedQuotesOnly
                                     ? historicalAssetValuation.recordedValueAt(
-                                            asset, allTransactions, targetDate, baseCurrency)
+                                            asset, investmentMovements, targetDate, baseCurrency)
                                     : historicalAssetValuation.valueAt(
-                                            asset, allTransactions, targetDate, baseCurrency);
+                                            asset, investmentMovements, targetDate, baseCurrency);
                     totalAssets = totalAssets.add(marketValue);
                 }
 

@@ -68,6 +68,95 @@ class MixedPaymentIntegrationTest extends AuditApiTestSupport {
     }
 
     @Test
+    void canAnnotateAConvertedLoanStatementButCannotRewriteItsAllocations() throws Exception {
+        long bank = account(owner), debt = account(owner);
+        Map<String, Object> line = transfer(bank, "210", "INCOME");
+        Map<String, Object> interest =
+                data("amount", "10", "categoryId", category(), "direction", "EXPENSE");
+        Map<String, Object> request = payment(debt, "INCOME", "200", line, interest);
+        JsonNode created = json("POST", "/transactions", request, owner, 201);
+        long mirror = created.path("splits").get(0).path("transferTransactionId").asLong();
+        String path = "/transactions/" + created.path("id").asLong();
+        line.put("transferTransactionId", mirror);
+        jdbc.update(
+                "UPDATE accounts SET liability_converted_at=? WHERE id=?", START.plusDays(3), debt);
+
+        request.put("notes", "Checked statement");
+        JsonNode saved = json("PUT", path, request, owner, 200);
+        assertThat(saved.path("notes").asText()).isEqualTo("Checked statement");
+        assertThat(saved.path("splits").get(0).path("transferTransactionId").asLong())
+                .isEqualTo(mirror);
+        request.put("date", START.plusDays(1).toString());
+        json("PUT", path, request, owner, 400);
+        request.put("date", START.plusDays(2).toString());
+        line.put("amount", "211");
+        interest.put("amount", "11");
+        json("PUT", path, request, owner, 400);
+        money(get("/transactions/" + mirror), "amount", "210");
+        balance(debt, "1200");
+        balance(bank, "790");
+    }
+
+    @Test
+    void canAnnotateAPaymentToAConvertedAccountWithoutReposting() throws Exception {
+        long bank = account(owner), debt = account(owner);
+        Map<String, Object> line = transfer(debt, "200", "EXPENSE");
+        Map<String, Object> request =
+                payment(
+                        bank,
+                        "EXPENSE",
+                        "210",
+                        line,
+                        data("amount", "10", "categoryId", category()));
+        JsonNode created = json("POST", "/transactions", request, owner, 201);
+        long mirror = created.path("splits").get(0).path("transferTransactionId").asLong();
+        String path = "/transactions/" + created.path("id").asLong();
+        line.put("transferTransactionId", mirror);
+        jdbc.update(
+                "UPDATE accounts SET liability_converted_at=? WHERE id=?", START.plusDays(3), debt);
+        request.put("notes", "Checked statement");
+        JsonNode saved = json("PUT", path, request, owner, 200);
+        assertThat(saved.path("notes").asText()).isEqualTo("Checked statement");
+        assertThat(saved.path("splits").get(0).path("transferTransactionId").asLong())
+                .isEqualTo(mirror);
+        request.put("amount", "211");
+        line.put("amount", "201");
+        json("PUT", path, request, owner, 400);
+        money(get("/transactions/" + mirror), "amount", "200");
+        balance(debt, "1200");
+        balance(bank, "790");
+    }
+
+    @Test
+    void independentSplitStatementDateSurvivesEditsAndInvalidatesEarlierBalances()
+            throws Exception {
+        long bank = account(owner), deposit = account(owner);
+        Map<String, Object> line = transfer(deposit, "200", "EXPENSE");
+        Map<String, Object> request =
+                payment(
+                        bank,
+                        "EXPENSE",
+                        "210",
+                        line,
+                        data("amount", "10", "categoryId", category()));
+        JsonNode created = json("POST", "/transactions", request, owner, 201);
+        long mirror = created.path("splits").get(0).path("transferTransactionId").asLong();
+        String path = "/transactions/" + created.path("id").asLong();
+        line.put("transferTransactionId", mirror);
+        jdbc.update("UPDATE transactions SET transaction_date=? WHERE id=?", START, mirror);
+        jdbc.update("UPDATE users SET base_currency='EUR' WHERE id=?", owner.id());
+        money(history(START, START).get(0), "netWorth", "2200");
+        line.put("amount", "201");
+        request.put("amount", "211");
+        json("PUT", path, request, owner, 200);
+        assertThat(get("/transactions/" + mirror).path("date").asText())
+                .isEqualTo(START.toString());
+        money(history(START, START).get(0), "netWorth", "2201");
+        json("DELETE", path, null, owner, 204);
+        money(history(START, START).get(0), "netWorth", "2000");
+    }
+
+    @Test
     void oneStatementTwoAccountsAndOnlyTheFeeIsSpending() throws Exception {
         long bank = account(owner), deposit = account(owner), category = category();
         var request =

@@ -66,6 +66,27 @@ describe('Operation history details', () => {
     expect(screen.getByText('Reviewed')).toBeVisible();
     expect(screen.getAllByText('—')).toHaveLength(2);
   });
+  it('keeps the trade price source readable while hiding rates and fees', async () => {
+    state.visible = false;
+    state.details.mockResolvedValue(
+      page([
+        {
+          ...record([
+            { field: 'transfer_rate_source', before: 'RECORDED', after: 'HISTORICAL' },
+            { field: 'transfer_unit_rate', before: '74539.56', after: '61133.05' },
+            { field: 'transfer_fee', before: '0', after: '0.92' },
+          ]),
+          recordType: 'transactions',
+        },
+      ])
+    );
+    renderWithProviders(<HistoryEntryDetails entry={entry} />);
+    expect(await screen.findByText(tr('fields.transfer_rate_source'))).toBeVisible();
+    expect(screen.getByText(tr('values.RECORDED'))).toBeVisible();
+    expect(screen.getByText(tr('values.HISTORICAL'))).toBeVisible();
+    expect(screen.getAllByText('••••')).toHaveLength(4);
+    expect(screen.queryByText(/74539|61133|0\.92/)).toBeNull();
+  });
   it('labels valuation methods while hiding the monetary basis in privacy mode', async () => {
     state.visible = false;
     state.details.mockResolvedValue(

@@ -2,6 +2,7 @@ package org.openfinance.service;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,7 +38,8 @@ public class SplitTransferService {
     private final AccountCurrencyService accountCurrency;
 
     /** Preserve statement references, notes and reconciliation on existing counterpart postings. */
-    public List<Transaction> replace(Transaction parent, List<TransactionSplitRequest> requested) {
+    public List<Transaction> replace(
+            Transaction parent, List<TransactionSplitRequest> requested, LocalDate previousDate) {
         Map<Long, TransactionSplit> remaining = existing(parent);
         Map<Integer, Transaction> links = new HashMap<>();
         List<Transaction> changed = new ArrayList<>();
@@ -51,7 +53,7 @@ public class SplitTransferService {
                     throw new InvalidTransactionException(
                             "Transfer line does not belong to this payment");
                 }
-                Transaction booked = post(parent, line, other);
+                Transaction booked = post(parent, line, other, previousDate);
                 links.put(i, booked);
                 changed.add(booked);
             }
@@ -93,7 +95,10 @@ public class SplitTransferService {
     }
 
     private Transaction post(
-            Transaction parent, TransactionSplitRequest line, TransactionSplit priorLine) {
+            Transaction parent,
+            TransactionSplitRequest line,
+            TransactionSplit priorLine,
+            LocalDate previousDate) {
         Long owner = parent.getUserId();
         if (parent.getAccountId().equals(line.getToAccountId())) {
             throw InvalidTransactionException.sameTransferAccounts(parent.getAccountId());
@@ -115,13 +120,15 @@ public class SplitTransferService {
                         ? TransactionType.INCOME
                         : TransactionType.EXPENSE;
         Transaction other;
+        LocalDate settlement = parent.getDate();
         if (priorLine != null) {
             other = priorLine.getTransferTransaction();
+            if (!other.getDate().equals(previousDate)) settlement = other.getDate();
             // The linked statement may have independent FX metadata (or none) after an import.
             // Compare the original allocation itself before deciding to touch that statement.
             if (other.getAccountId().equals(account.getId())
                     && parent.getAccountId().equals(other.getToAccountId())
-                    && other.getDate().equals(parent.getDate())
+                    && other.getDate().equals(settlement)
                     && other.getType() == otherType
                     && other.getAmount().compareTo(amount) == 0
                     && other.getCurrency().equalsIgnoreCase(currency)
@@ -132,7 +139,7 @@ public class SplitTransferService {
         } else {
             other = newPosting(parent, line);
         }
-        other.setDate(parent.getDate());
+        other.setDate(settlement);
         other.setAccountId(account.getId());
         other.setAccount(account);
         other.setToAccountId(parent.getAccountId());
@@ -163,11 +170,8 @@ public class SplitTransferService {
     }
 
     private Account account(Long id, Long owner) {
-        Account account =
-                accounts.findByIdAndUserId(id, owner)
-                        .orElseThrow(() -> AccountNotFoundException.byIdAndUser(id, owner));
-        account.requireEditableLedger();
-        return account;
+        return accounts.findByIdAndUserId(id, owner)
+                .orElseThrow(() -> AccountNotFoundException.byIdAndUser(id, owner));
     }
 
     private void remove(Transaction old) {
@@ -181,6 +185,8 @@ public class SplitTransferService {
     }
 
     private void adjust(Account account, Transaction posting, boolean reverse) {
+        // Comparing an unchanged split is safe even when its old account became a liability.
+        account.requireEditableLedger();
         if (!reverse
                 && (account.getOpeningDate() == null
                         || posting.getDate().isBefore(account.getOpeningDate()))) {

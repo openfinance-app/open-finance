@@ -477,6 +477,42 @@ describe('useTransactions', () => {
       });
     });
 
+    it('refreshes history, debt, and valuations after a payment correction', async () => {
+      mockSessionStorage.getItem.mockReturnValue('test-key');
+      mockedApiClient.put.mockResolvedValue({ data: { id: 1 } });
+      const keys = [
+        ['networth', 'history'],
+        ['assets', 'valuations', 2],
+        ['realEstate', 'detail', 3],
+        ['liabilities', 4, 'tranches'],
+        ['investmentQuote', 2],
+        ['bank-connections'],
+        ['history'],
+      ];
+      for (const key of keys) queryClient.setQueryData(key, {});
+      const { result } = renderHook(() => useUpdateTransaction(), { wrapper });
+      const correction = { action: 'PRICE', amount: '200', purchasePrice: '1000' } as const;
+      await result.current.mutateAsync({
+        id: 1,
+        data: {
+          type: 'EXPENSE',
+          accountId: 1,
+          realEstateId: 3,
+          amount: '250',
+          currency: 'EUR',
+          date: '2026-01-01',
+          description: 'Payment',
+          correction,
+        },
+      });
+      expect(mockedApiClient.put).toHaveBeenCalledWith(
+        '/transactions/1',
+        expect.objectContaining({ correction }),
+        expect.any(Object)
+      );
+      for (const key of keys) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    });
+
     it('calls PUT /transactions/:id', async () => {
       mockSessionStorage.getItem.mockReturnValue('test-key');
       mockedApiClient.put.mockResolvedValue({ data: { id: 1 } });
@@ -525,9 +561,13 @@ describe('useTransactions', () => {
       mockSessionStorage.getItem.mockReturnValue('test-key');
       mockedApiClient.put.mockResolvedValue({ data: { id: 1 } });
 
+      queryClient.setQueryData(['bank-connections'], {});
+      queryClient.setQueryData(['history'], []);
+      queryClient.setQueryData(['networth', 'history'], []);
+      queryClient.setQueryData(['investmentQuote', 1], {});
       const { result } = renderHook(() => useUpdateTransfer(), { wrapper });
       await result.current.mutateAsync({
-        transferId: 99,
+        transferId: '99',
         data: {
           fromAccountId: 1,
           toAccountId: 2,
@@ -535,8 +575,12 @@ describe('useTransactions', () => {
           currency: 'USD',
           date: '2026-01-01',
         },
-      } as any);
+      });
 
+      expect(queryClient.getQueryState(['bank-connections'])?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(['history'])?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(['networth', 'history'])?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(['investmentQuote', 1])?.isInvalidated).toBe(true);
       expect(mockedApiClient.put).toHaveBeenCalledWith(
         '/transactions/transfers/99',
         expect.any(Object),
@@ -549,9 +593,13 @@ describe('useTransactions', () => {
     it('calls DELETE /transactions/:id', async () => {
       mockSessionStorage.getItem.mockReturnValue('test-key');
       mockedApiClient.delete.mockResolvedValue({});
+      queryClient.setQueryData(['history'], []);
+      queryClient.setQueryData(['networth', 'history'], []);
 
       const { result } = renderHook(() => useDeleteTransaction(), { wrapper });
       await result.current.mutateAsync(42);
+      expect(queryClient.getQueryState(['history'])?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(['networth', 'history'])?.isInvalidated).toBe(true);
 
       expect(mockedApiClient.delete).toHaveBeenCalledWith('/transactions/42', expect.any(Object));
     });

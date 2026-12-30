@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { chooseRecord } from './helpers/record-picker';
 import { expect, test } from '@playwright/test';
 import { createRecordSession } from './helpers/record-session';
@@ -82,4 +83,63 @@ test('recording a loan payment reopens Payments only after saving', async ({ pag
   await expect(dialog.getByRole('link', { name: 'Loan payment: Home loan' })).toBeInViewport();
   await expect(dialog.getByRole('link', { name: 'First instalment' })).toBeVisible();
   expect((await api('GET', '/liabilities/' + loan.id)).currentBalance).toBe(820);
+});
+
+test('correct a down payment and its direct financing in one save', async ({ page }) => {
+  const api = await createRecordSession(page, 'en', 'downpayment');
+  const date = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const currency = 'EUR';
+  const account = await api('POST', '/accounts', {
+    name: 'Checking',
+    type: 'CHECKING',
+    currency,
+    initialBalance: 1000,
+    openingDate: '2020-01-01',
+  });
+  const purchase = await api('POST', '/real-estate/purchase', {
+    operationId: randomUUID(),
+    accountId: account.id,
+    route: 'DIRECT',
+    downPayment: 200,
+    loanAmount: 800,
+    property: {
+      name: 'Residence',
+      address: 'Example Street',
+      propertyType: 'RESIDENTIAL',
+      purchasePrice: 1000,
+      purchaseDate: date,
+      acquisitionType: 'PURCHASE',
+      isActive: true,
+      currency,
+    },
+    newMortgage: {
+      name: 'Mortgage',
+      type: 'MORTGAGE',
+      principal: 800,
+      currentBalance: 0,
+      startDate: date,
+      currency,
+    },
+  });
+  const { content } = await api('GET', '/transactions/search?accountId=' + account.id);
+  expect(content).toHaveLength(1);
+  await page.goto('/transactions');
+  await page
+    .locator('#transaction-' + content[0].id)
+    .getByRole('button', { name: /^Actions / })
+    .click();
+  await page.getByRole('menuitem', { name: /^Edit transaction/ }).click();
+  const dialog = page.getByRole('dialog');
+  const save = dialog.getByRole('button', { name: 'Update Transaction' });
+  await dialog.locator('#amount').fill('250');
+  const financing = dialog.getByRole('radio', { name: /adjust the loan balance/i });
+  await expect(financing).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expect(financing).toHaveAccessibleName(/800.*750/);
+  await financing.check();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect((await api('GET', '/accounts/' + account.id)).ownBalance).toBe(750);
+  expect((await api('GET', '/liabilities/' + purchase.mortgageId)).currentBalance).toBe(750);
+  expect((await api('GET', '/real-estate/' + purchase.propertyId)).purchasePrice).toBe(1000);
 });

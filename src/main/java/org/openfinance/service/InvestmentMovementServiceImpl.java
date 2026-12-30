@@ -35,6 +35,7 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
     private final TransactionRepository transactions;
     private final MarketDataService marketData;
     private final ExchangeRateService exchangeRates;
+    private final ConvertedPropertyRevaluation convertedProperties;
 
     @Override
     @Transactional(readOnly = true)
@@ -63,7 +64,7 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
         return InvestmentQuote.builder()
                 .assetId(assetId)
                 .quantity(units(value, price))
-                .availableQuantity(removableQuantity(asset, date, transactionId))
+                .availableQuantity(quantityFloor(asset, date, transactionId).max(BigDecimal.ZERO))
                 .price(price)
                 .value(value)
                 .currency(asset.getCurrency())
@@ -72,11 +73,16 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
                 .build();
     }
 
-    private BigDecimal removableQuantity(Asset asset, LocalDate date, Long excludedTransactionId) {
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal quantityFloor(Asset asset, LocalDate date, Long excludedTransactionId) {
         if (date.isBefore(asset.getPurchaseDate())) return BigDecimal.ZERO;
         List<Transaction> movements =
                 transactions.findByAssetIdAndUserId(asset.getId(), asset.getUserId()).stream()
-                        .filter(tx -> tx.getInvestmentQuantity() != null)
+                        .filter(
+                                tx ->
+                                        tx.getInvestmentQuantity() != null
+                                                && !Boolean.TRUE.equals(tx.getIsDeleted()))
                         .sorted(
                                 Comparator.comparing(Transaction::getDate)
                                         .thenComparing(Transaction::getId))
@@ -90,11 +96,16 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
         BigDecimal available = null;
         for (Transaction movement : movements) {
             if (Objects.equals(excludedTransactionId, movement.getId())) continue;
-            if (available == null && movement.getDate().isAfter(date)) available = quantity;
+            boolean later =
+                    movement.getDate().isAfter(date)
+                            || (movement.getDate().equals(date)
+                                    && excludedTransactionId != null
+                                    && movement.getId() > excludedTransactionId);
+            if (available == null && later) available = quantity;
             quantity = quantity.add(movement.getInvestmentQuantity());
             if (available != null) available = available.min(quantity);
         }
-        return (available == null ? quantity : available).max(BigDecimal.ZERO);
+        return available == null ? quantity : available;
     }
 
     @Override
@@ -235,7 +246,12 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
         boolean income =
                 request.getOperation() == Operation.ADD || request.getOperation() == Operation.SELL;
         if (income != (tx.getType() == TransactionType.INCOME)
-                || (tx.getTransferId() != null && request.getOperation() != Operation.REMOVE))
+                || (tx.getTransferId() != null
+                        && request.getOperation() != Operation.REMOVE
+                        && !(request.getOperation() == Operation.ADD
+                                && tx.getInvestmentQuantity() != null
+                                && tx.getInvestmentQuantity().signum() > 0
+                                && !tx.isInvestmentCash())))
             throw invalid(
                     "operation", "The investment operation does not match this transaction type");
         if (tx.getLiabilityId() != null
@@ -365,7 +381,21 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
         transactions.flush();
         for (Long id : ids) {
             Asset converted = assets.findByIdAndUserId(id, current.getUserId()).orElse(null);
-            if (converted != null && converted.getType() == AssetType.REAL_ESTATE) continue;
+            if (converted != null && converted.getType() == AssetType.REAL_ESTATE) {
+                if (converted.getImportSource() != null
+                        && previous != null
+                        && current.getTransferId() != null
+                        && current.getType() == TransactionType.INCOME
+                        && previous.getInvestmentQuantity() != null
+                        && current.getInvestmentQuantity() != null) {
+                    convertedProperties.rebuild(
+                            converted,
+                            previous,
+                            current,
+                            transactions.findByAssetIdAndUserId(id, current.getUserId()));
+                }
+                continue;
+            }
             Asset asset = holding(id, current.getUserId());
             // A transfer can move a previously booked receipt without applying a new instruction.
             if (id.equals(current.getAssetId()) && current.getInvestmentQuantity() != null)
@@ -380,7 +410,8 @@ public class InvestmentMovementServiceImpl implements InvestmentMovementService 
                         .min(LocalDate::compareTo)
                         .ifPresent(asset::setPurchaseDate);
             }
-            InvestmentHoldings.update(asset, movements);
+            InvestmentHoldings.update(
+                    asset, InvestmentTransfer.withCosts(asset, movements, transactions));
             assets.save(asset);
         }
     }

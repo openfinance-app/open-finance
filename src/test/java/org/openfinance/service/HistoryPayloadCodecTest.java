@@ -12,6 +12,41 @@ class HistoryPayloadCodecTest {
     private final HistoryPayloadCodec codec = new HistoryPayloadCodec();
 
     @Test
+    void preservesBothLegacyAndExplicitValuationOriginsForUndo() {
+        HistoryChangeSet state =
+                codec.read(
+                        """
+                {"format":1,"changes":[{"table":"real_estate_value_history","id":13,
+                "before":{"id":"13"},"after":{"id":"13","holding_origin":"POSITION"}}],"guards":[]}
+                """);
+        assertThat(state.changes().getFirst().before()).containsEntry("holding_origin", null);
+        assertThat(state.changes().getFirst().after()).containsEntry("holding_origin", "POSITION");
+        assertThat(codec.read(codec.write(state))).isEqualTo(state);
+    }
+
+    @Test
+    void mirrorsNewTransferColumnsForUndoWithoutLosingExistingExecutions() {
+        for (String table : List.of("transactions", "transactions_archive")) {
+            HistoryChangeSet state =
+                    codec.read(
+                            """
+            {"format":1,"changes":[{"table":"%s","id":9,
+            "before":{"id":"9"},"after":{"id":"9","transfer_unit_rate":"secret","transfer_rate_source":"MANUAL","transfer_fee":"secret2"}}],"guards":[]}
+            """
+                                    .formatted(table));
+            assertThat(state.changes().getFirst().before())
+                    .containsEntry("transfer_fee", null)
+                    .containsEntry("transfer_unit_rate", null)
+                    .containsEntry("transfer_rate_source", null);
+            assertThat(state.changes().getFirst().after())
+                    .containsEntry("transfer_fee", "secret2")
+                    .containsEntry("transfer_unit_rate", "secret")
+                    .containsEntry("transfer_rate_source", "MANUAL");
+            assertThat(codec.read(codec.write(state))).isEqualTo(state);
+        }
+    }
+
+    @Test
     void readsNumericIdsFromExistingFormatOneHistory() {
         HistoryChangeSet state =
                 codec.read(

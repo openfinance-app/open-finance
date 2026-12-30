@@ -12,6 +12,8 @@ public interface LiabilityTrancheRepository extends JpaRepository<LiabilityTranc
 
     List<LiabilityTranche> findByUserId(Long userId);
 
+    List<LiabilityTranche> findByAssetIdAndUserId(Long assetId, Long userId);
+
     List<LiabilityTranche> findByRealEstateIdAndUserId(Long realEstateId, Long userId);
 
     boolean existsByAssetIdAndUserId(Long assetId, Long userId);

@@ -275,6 +275,9 @@ public class DataExportService {
                             data.put("transferId", transaction.getTransferId());
                             data.put("movementType", transaction.getMovementType());
                             data.put("saleFees", transaction.getSaleFees());
+                            data.put("transferUnitRate", transaction.getTransferUnitRate());
+                            data.put("transferFee", transaction.getTransferFee());
+                            data.put("transferRateSource", transaction.getTransferRateSource());
                             data.put("valuationChange", transaction.getValuationChange());
                             data.put("principalAmount", transaction.getPrincipalAmount());
                             data.put("liabilityId", transaction.getLiabilityId());

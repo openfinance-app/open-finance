@@ -388,6 +388,19 @@ public class Transaction {
     @Convert(converter = EncryptedBigDecimalConverter.class)
     private BigDecimal investmentValue;
 
+    /** Gross price in the entered cash currency, or units received per unit sent for swaps. */
+    @Column(name = "transfer_unit_rate", length = 512)
+    @Convert(converter = EncryptedBigDecimalConverter.class)
+    private BigDecimal transferUnitRate;
+
+    /** Already included in the cash total or deducted from the units received. */
+    @Column(name = "transfer_fee", length = 512)
+    @Convert(converter = EncryptedBigDecimalConverter.class)
+    private BigDecimal transferFee;
+
+    @Column(name = "transfer_rate_source", length = 30)
+    private String transferRateSource;
+
     /** Fees already deducted from the net sale payment, not a second cash expense. */
     @Column(name = "sale_fees", length = 512)
     @Convert(converter = EncryptedBigDecimalConverter.class)
