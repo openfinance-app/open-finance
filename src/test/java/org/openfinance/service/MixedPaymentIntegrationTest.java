@@ -143,7 +143,8 @@ class MixedPaymentIntegrationTest extends AuditApiTestSupport {
         long mirror = created.path("splits").get(0).path("transferTransactionId").asLong();
         String path = "/transactions/" + created.path("id").asLong();
         line.put("transferTransactionId", mirror);
-        jdbc.update("UPDATE transactions SET transaction_date=? WHERE id=?", START, mirror);
+        jdbc.update(
+                "UPDATE transactions SET transaction_date=? WHERE id=?", START.toString(), mirror);
         jdbc.update("UPDATE users SET base_currency='EUR' WHERE id=?", owner.id());
         money(history(START, START).get(0), "netWorth", "2200");
         line.put("amount", "201");

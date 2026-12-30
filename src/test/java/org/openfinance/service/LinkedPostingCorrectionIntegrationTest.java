@@ -447,7 +447,10 @@ class LinkedPostingCorrectionIntegrationTest extends AuditApiTestSupport {
                         "SELECT id FROM transactions WHERE account_id=? AND transaction_type='INCOME'",
                         Long.class,
                         b);
-        jdbc.update("UPDATE transactions SET transaction_date=? WHERE id=?", RECEIVED, credit);
+        jdbc.update(
+                "UPDATE transactions SET transaction_date=? WHERE id=?",
+                RECEIVED.toString(),
+                credit);
         return new Pair(
                 a, b, credit, "/transactions/transfers/" + source.path("transferId").asText());
     }
@@ -501,16 +504,18 @@ class LinkedPostingCorrectionIntegrationTest extends AuditApiTestSupport {
     void deletingFromLaterStatementInvalidatesEarlierSnapshot() throws Exception {
         Pair pair = nextDayTransfer();
         money(history(SENT, SENT).get(0), "netWorth", "1900");
-        assertThat(savedNetWorth()).isNotEmpty();
+        assertThat(savedSnapshotsOn(SENT)).isOne();
         json("DELETE", "/transactions/" + pair.credit(), null, owner, 204);
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT count(*) FROM net_worth WHERE user_id=? AND snapshot_date=?",
-                                Integer.class,
-                                owner.id(),
-                                SENT))
-                .isZero();
+        assertThat(savedSnapshotsOn(SENT)).isZero();
         money(history(SENT, SENT).get(0), "netWorth", "2000");
+    }
+
+    private Integer savedSnapshotsOn(LocalDate date) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM net_worth WHERE user_id=? AND snapshot_date=?",
+                Integer.class,
+                owner.id(),
+                date.toString());
     }
 
     @Test
