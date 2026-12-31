@@ -16,6 +16,7 @@
     "swagger-ui-dist": "5.36.0"
   },
   "overrides": {
-    "dompurify": "$dompurify"
+    "dompurify": "$dompurify",
+    "js-yaml": "4.3.3"
   }
 }
