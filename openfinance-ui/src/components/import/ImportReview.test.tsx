@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 import { ImportReview } from '@/components/import/ImportReview';
@@ -65,7 +65,7 @@ vi.mock('@/components/ui/CategorySelect', () => ({
     </select>
   ),
   CategoryCombobox: ({ onValueChange }: { onValueChange: (name: string, id?: number) => void }) => (
-    <button onClick={() => onValueChange('Courses alimentaires', 308)}>
+    <button type="button" onClick={() => onValueChange('Courses alimentaires', 308)}>
       Choose existing groceries
     </button>
   ),
@@ -419,7 +419,7 @@ describe('ImportReview source categories', () => {
     expect(screen.queryByText('Split Lines')).not.toBeInTheDocument();
   });
 
-  it('preserves exact decimal strings when saving a category edit', async () => {
+  it('edits the split category instead of the original imported category and keeps exact amounts', async () => {
     const onTransactionsChange = vi.fn();
     const transaction = {
       ...transactionDefaults,
@@ -427,7 +427,7 @@ describe('ImportReview source categories', () => {
       amount: '-0.123456789012345679',
       currency: 'ETH',
       payee: 'Crypto purchase',
-      category: null,
+      category: 'Stale category',
       memo: '',
       validationErrors: [],
       splits: [
@@ -446,11 +446,16 @@ describe('ImportReview source categories', () => {
       />
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit transaction' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Choose existing groceries' }));
-    fireEvent.click(screen.getByTitle('Save'));
+    expect(screen.queryByText('Stale category')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.t('import:review.details.editCategories') })
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getAllByRole('button', { name: 'Choose existing groceries' })[0]);
+    fireEvent.click(dialog.getByRole('button', { name: i18n.t('import:review.actions.save') }));
 
     const updated = onTransactionsChange.mock.lastCall?.[0][0] as ImportTransactionDTO;
+    expect(updated.splits[0].category).toBe('Courses alimentaires');
     expect(updated.amount).toBe('-0.123456789012345679');
     expect(updated.splits.map(split => split.amount)).toEqual([
       '-0.123456789012345678',

@@ -99,7 +99,7 @@ public class TransactionResponse {
      */
     private BigDecimal conversionRate;
 
-    /** ID of the category (null for transfers or uncategorized transactions). */
+    /** ID of the category (null for split payments, transfers and uncategorized transactions). */
     private Long categoryId;
 
     /** Name of the category (decrypted, denormalized for convenience). */
@@ -266,8 +266,7 @@ public class TransactionResponse {
      * Flag indicating whether this transaction has split lines.
      *
      * <p>When {@code true}, the {@code splits} list contains the individual category allocations.
-     * The parent-level {@code categoryId} is ignored for categorization purposes when splits are
-     * present.
+     * Only the individual lines carry categories.
      *
      * <p>Requirement REQ-SPL-2.4: hasSplits flag in list/search responses
      */
@@ -284,6 +283,18 @@ public class TransactionResponse {
      * <p>Requirement REQ-SPL-2.4: Include splits in list/search responses
      */
     private List<TransactionSplitResponse> splits;
+
+    /** Older imports may retain a category on the payment even after it was split. */
+    public void attachSplits(List<TransactionSplitResponse> lines) {
+        hasSplits = lines != null && !lines.isEmpty();
+        splits = hasSplits ? lines : null;
+        if (hasSplits) {
+            categoryId = null;
+            categoryName = null;
+            categoryIcon = null;
+            categoryColor = null;
+        }
+    }
 
     // === Currency Conversion Fields (Requirement REQ-9.1) ===
 

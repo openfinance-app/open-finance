@@ -55,6 +55,8 @@ Spending anomalies are also detected automatically every day in the background. 
 
 Your top 3 insights appear in the **AI Insights** section of the [Dashboard](dashboard.md), ordered by priority.
 
+Select **View transaction details** on an [unusual transaction alert](anomaly-detection.md) or in its full description to open the flagged payment in [Transactions](transactions.md). If the payment was deleted, you can still read and dismiss the alert.
+
 ---
 
 ## Dismissing Insights

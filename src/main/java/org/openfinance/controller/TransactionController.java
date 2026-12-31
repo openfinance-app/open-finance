@@ -737,6 +737,7 @@ public class TransactionController {
             @RequestParam(required = false) Boolean bankSynced,
             @RequestParam(required = false) Boolean bankReviewPending,
             @RequestParam(required = false) Boolean aiReviewPending,
+            @RequestParam(required = false) Boolean hasSplits,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Boolean includeSubcategories,
             @RequestParam(required = false) TransactionType type,
@@ -772,6 +773,7 @@ public class TransactionController {
                         .bankSynced(bankSynced)
                         .bankReviewPending(bankReviewPending)
                         .aiReviewPending(aiReviewPending)
+                        .hasSplits(hasSplits)
                         .recordId(recordId)
                         .keyword(keyword)
                         .keywordRegex(keywordRegex)

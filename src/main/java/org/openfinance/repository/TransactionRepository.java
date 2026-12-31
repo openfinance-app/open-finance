@@ -47,6 +47,10 @@ public interface TransactionRepository
     @Query("SELECT e.transactionId FROM PendingTransactionEdit e WHERE e.userId = :owner")
     Set<Long> pendingEditTransactionIds(@Param("owner") Long owner);
 
+    @Query(
+            "SELECT t.id FROM Transaction t WHERE t.userId = :owner AND t.isDeleted = false AND t.id IN :ids")
+    Set<Long> findActiveIds(@Param("owner") Long owner, @Param("ids") Set<Long> ids);
+
     List<Transaction> findByUserIdAndIdInAndBankReviewPendingTrueAndIsDeletedFalse(
             Long userId, List<Long> ids);
 

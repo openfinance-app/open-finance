@@ -608,6 +608,23 @@ describe('Import review decisions and selected-row edits', () => {
     expect(screen.getByRole('checkbox', { name: 'Select all' })).not.toBeChecked();
   });
 
+  it('applies bulk categories only to unsplit payments in a mixed import', () => {
+    const split = {
+      ...row,
+      splits: [
+        { category: 'Food', amount: '-10', memo: '' },
+        { category: 'Fees', amount: '-10', memo: '' },
+      ],
+    };
+    renderRows([split, row]);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Category name' }), {
+      target: { value: 'Travel' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to 2' }));
+    expect(reviewed()).toEqual([split, { ...row, category: 'Travel' }]);
+  });
+
   it('bulk edits matched transfer amounts once per side and preserves the direction when both are selected', () => {
     const debit = { ...row, transfer: true, transferGroupKey: 'pair' };
     const credit = { ...debit, amount: '20' };

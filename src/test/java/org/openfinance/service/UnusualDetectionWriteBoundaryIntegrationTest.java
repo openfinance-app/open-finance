@@ -7,9 +7,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -51,6 +53,61 @@ class UnusualDetectionWriteBoundaryIntegrationTest extends AuditApiTestSupport {
                     "spring.datasource.hikari.connection-init-sql",
                     () -> "PRAGMA busy_timeout=100");
         }
+    }
+
+    @Test
+    void alertsLinkToTheirOriginalTransactionsWhileTheyAreAvailable() throws Exception {
+        long cash = account(owner);
+        List<Long> ids = new ArrayList<>();
+        for (int amount : List.of(10, 100)) {
+            Map<String, Object> request = movement(cash, amount, LocalDate.now());
+            request.put("payee", "New merchant");
+            ids.add(json("POST", "/transactions", request, owner, 201).path("id").asLong());
+        }
+        EncryptionContext.setKey(keys.getKeyBySessionToken(owner.session()).orElseThrow());
+        assertThat(detector.detectAndPersist(owner.id(), LocalDateTime.now().minusHours(1)))
+                .isEqualTo(2);
+        for (String endpoint : List.of("/insights/top/3", "/insights")) {
+            JsonNode alerts = json("GET", endpoint, null, owner, 200);
+            assertThat(alerts)
+                    .extracting(alert -> alert.path("transactionId").asLong())
+                    .containsExactlyInAnyOrderElementsOf(ids);
+            assertThat(alerts).allSatisfy(alert -> assertThat(alert.has("sourceKey")).isFalse());
+        }
+
+        json("DELETE", "/transactions/" + ids.getFirst(), null, owner, 204);
+        for (String endpoint : List.of("/insights/top/3", "/insights")) {
+            JsonNode remaining = json("GET", endpoint, null, owner, 200);
+            assertThat(remaining)
+                    .filteredOn(alert -> alert.hasNonNull("transactionId"))
+                    .extracting(alert -> alert.path("transactionId").asLong())
+                    .containsExactly(ids.getLast());
+        }
+    }
+
+    @Test
+    void malformedAndForeignSourcesRemainVisibleWithoutLinks() throws Exception {
+        Auth other = register();
+        long foreignId =
+                json(
+                                "POST",
+                                "/transactions",
+                                movement(account(other), 25, LocalDate.now()),
+                                other,
+                                201)
+                        .path("id")
+                        .asLong();
+        EncryptionContext.setKey(keys.getKeyBySessionToken(owner.session()).orElseThrow());
+        writer.appendUnusual(
+                owner.id(),
+                List.of(
+                        alert("amount:" + foreignId),
+                        alert("new-payee:9223372036854775808"),
+                        alert("legacy")));
+
+        assertThat(json("GET", "/insights/top/3", null, owner, 200))
+                .hasSize(3)
+                .allSatisfy(alert -> assertThat(alert.has("transactionId")).isFalse());
     }
 
     @Test

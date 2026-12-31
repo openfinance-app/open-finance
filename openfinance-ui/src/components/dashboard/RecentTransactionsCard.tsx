@@ -14,6 +14,7 @@ import { TransactionAmount } from '@/components/transactions/TransactionAmount';
 import { useActivePayees } from '@/hooks/usePayees';
 import { useCategories } from '@/hooks/useCategories';
 import { transactionCategoryLabel } from '@/utils/category-path';
+import { buildTransactionsLink } from '@/utils/navigation';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import PeriodLabel from '@/components/dashboard/PeriodLabel';
 import type { DateRange } from '@/utils/dashboard-period';
@@ -192,10 +193,11 @@ export default function RecentTransactionsCard({
             transaction.payee.trim().toLocaleLowerCase() !== title.trim().toLocaleLowerCase();
 
           // Keep the leaf on the compact row and the full path in its tooltip.
+          const categoryPath = transactionCategoryLabel(categories, transaction);
           const categoryName =
-            transaction.category?.name ||
-            transaction.categoryName ||
-            (transaction.categoryId != null &&
+            categoryPath &&
+            (transaction.category?.name ||
+              transaction.categoryName ||
               categories.find(c => c.id === transaction.categoryId)?.name);
           const categoryColor = transaction.category?.color || transaction.categoryColor;
           const categoryIcon = transaction.category?.icon || transaction.categoryIcon;
@@ -203,7 +205,7 @@ export default function RecentTransactionsCard({
           return (
             <div
               key={transaction.id}
-              onClick={() => navigate(`/transactions?recordId=${transaction.id}`)}
+              onClick={() => navigate(buildTransactionsLink({ recordId: transaction.id }))}
               className="flex flex-wrap cursor-pointer items-center gap-x-2.5 @max-[25rem]:gap-x-1.5 gap-y-1 py-2 px-3 rounded-lg hover:bg-surface-elevated transition-colors"
             >
               {/* Payee avatar / type icon */}
@@ -266,10 +268,7 @@ export default function RecentTransactionsCard({
                           aria-hidden="true"
                         />
                       )}
-                      <span
-                        className="truncate"
-                        title={transactionCategoryLabel(categories, transaction)}
-                      >
+                      <span className="truncate" title={categoryPath}>
                         {categoryName}
                       </span>
                     </span>

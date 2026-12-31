@@ -2190,6 +2190,27 @@ class BankSyncFlowTest {
                 .anySatisfy(line -> assertThat(line.getTags()).containsExactly("shared"));
     }
 
+    private void assertBankSplitFilter(Long transactionId) throws Exception {
+        String body =
+                mvc.perform(
+                                get("/api/v1/transactions/search")
+                                        .param("bankSynced", "true")
+                                        .param("hasSplits", "true")
+                                        .header("Authorization", "Bearer " + login.getToken())
+                                        .header("X-Encryption-Session", login.getEncryptionKey()))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        EncryptionContext.setKey(key);
+        JsonNode matches = json.readTree(body).path("content");
+        assertThat(matches).hasSize(1);
+        JsonNode payment = matches.get(0);
+        assertThat(payment.path("id").asLong()).isEqualTo(transactionId);
+        assertThat(payment.hasNonNull("categoryId")).isFalse();
+        assertThat(payment.path("splits")).hasSize(2);
+    }
+
     @Test
     void reviewEditsLedgerRowsInPlaceAndOnlyConfirmsSelectedRows() throws Exception {
         Long id = connect();
@@ -2203,6 +2224,7 @@ class BankSyncFlowTest {
         Long categoryId = saveMetadataForLater(first, original);
         confirmFirstWithSplits(postedRows(account), categoryId);
         assertConfirmedBooking(original, categoryId);
+        assertBankSplitFilter(original.getId());
         assertThat(postedRows(account)).hasSize(1);
         BigDecimal oldEffect =
                 original.getType() == TransactionType.EXPENSE

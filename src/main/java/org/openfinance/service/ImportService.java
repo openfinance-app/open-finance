@@ -3211,8 +3211,9 @@ public class ImportService {
                             amount.divide(originalAmount, 18, java.math.RoundingMode.HALF_EVEN));
         }
 
-        // Map category
+        // Split categories are resolved individually in buildSplitRequests.
         if (mapCategory
+                && !importedTx.isSplitTransaction()
                 && importedTx.getCategory() != null
                 && !importedTx.getCategory().trim().isEmpty()) {
             String categoryName = importedTx.getCategory().trim();

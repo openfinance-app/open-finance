@@ -1465,7 +1465,12 @@ public class TransactionService {
     @Caching(
             evict = {
                 @CacheEvict(
-                        value = {"dashboardSummary", "accountSummaries", "netWorthSummary"},
+                        value = {
+                            "dashboardSummary",
+                            "accountSummaries",
+                            "netWorthSummary",
+                            "insights"
+                        },
                         key = "#userId"),
                 @CacheEvict(
                         value = {
@@ -2163,10 +2168,8 @@ public class TransactionService {
                 throw new InvalidTransactionException(
                         "A mixed payment cannot also be a linked instrument movement");
             }
-            if (mixed) {
-                request.setCategoryId(null);
-                request.setToAccountId(null);
-            }
+            request.setCategoryId(null);
+            if (mixed) request.setToAccountId(null);
         }
         // Validate transfer-specific rules
         if (request.getType() == TransactionType.TRANSFER) {
@@ -2590,8 +2593,11 @@ public class TransactionService {
                             });
         }
 
-        // Populate denormalized category fields
-        if (transaction.getCategoryId() != null) {
+        response.attachSplits(
+                transaction.getId() == null
+                        ? List.of()
+                        : transactionSplitService.getSplitsForTransaction(transaction.getId()));
+        if (!response.getHasSplits() && transaction.getCategoryId() != null) {
             categoryRepository
                     .findByIdAndUserId(transaction.getCategoryId(), transaction.getUserId())
                     .ifPresent(
@@ -2614,14 +2620,6 @@ public class TransactionService {
                                 response.setCategoryIcon(category.getIcon());
                                 response.setCategoryColor(category.getColor());
                             });
-        }
-
-        // Populate split details (REQ-SPL-2.3, REQ-SPL-2.4)
-        if (transaction.getId() != null) {
-            List<TransactionSplitResponse> splits =
-                    transactionSplitService.getSplitsForTransaction(transaction.getId());
-            response.setHasSplits(!splits.isEmpty());
-            response.setSplits(splits.isEmpty() ? null : splits);
         }
 
         populateTransferFields(response, transaction, transferLegs);

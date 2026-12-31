@@ -74,6 +74,9 @@ public class TransactionSearchCriteria {
 
     private Boolean aiReviewPending;
 
+    /** Restrict results to payments with one or more split lines. */
+    private Boolean hasSplits;
+
     /**
      * Filter by specific category ID.
      *
@@ -214,6 +217,7 @@ public class TransactionSearchCriteria {
                 || Boolean.TRUE.equals(bankSynced)
                 || Boolean.TRUE.equals(bankReviewPending)
                 || Boolean.TRUE.equals(aiReviewPending)
+                || Boolean.TRUE.equals(hasSplits)
                 || categoryId != null
                 || type != null
                 || Boolean.TRUE.equals(excludeTransfers)

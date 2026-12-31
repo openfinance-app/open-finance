@@ -1,6 +1,7 @@
 package org.openfinance.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -38,6 +39,10 @@ public class InsightResponse {
 
     /** Unique identifier. */
     private Long id;
+
+    /** The owner's active payment behind an unusual transaction alert, when available. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long transactionId;
 
     /** Type of insight (SPENDING_ANOMALY, BUDGET_WARNING, etc.). */
     @NotNull(message = "{insight.type.required}")

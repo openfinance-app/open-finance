@@ -4,6 +4,7 @@ import dashboardEn from '../public/locales/en/dashboard.json' with { type: 'json
 import dashboardFr from '../public/locales/fr/dashboard.json' with { type: 'json' };
 import commonEn from '../public/locales/en/common.json' with { type: 'json' };
 import commonFr from '../public/locales/fr/common.json' with { type: 'json' };
+import transactionsFr from '../public/locales/fr/transactions.json' with { type: 'json' };
 
 async function api<T>(page: Page, path: string, body?: unknown): Promise<T> {
   const result = await page.evaluate(
@@ -37,10 +38,7 @@ test.beforeEach(async ({ page, request }) => {
   await loginAs(page, credentials);
 });
 
-test('keeps the French empty state and partial refresh inside a resized insights card', async ({
-  page,
-}, testInfo) => {
-  const labels = dashboardFr.insightsCard;
+async function useFrench(page: Page) {
   await api(page, '/users/me/onboarding', {
     country: 'FR',
     baseCurrency: 'EUR',
@@ -50,6 +48,112 @@ test('keeps the French empty state and partial refresh inside a resized insights
     numberFormat: '1,234.56',
     amountDisplayMode: 'base',
   });
+}
+
+test('opens the payment from an unusual transaction alert and filters split payments in French', async ({
+  page,
+}, testInfo) => {
+  await useFrench(page);
+  await page.setViewportSize({ width: 1455, height: 915 });
+  const account = await api<{ id: number }>(page, '/accounts', {
+    name: 'Compte courant',
+    type: 'CHECKING',
+    currency: 'EUR',
+    initialBalance: 500,
+  });
+  const expense = {
+    accountId: account.id,
+    type: 'EXPENSE',
+    currency: 'EUR',
+    date: new Date().toISOString().slice(0, 10),
+  };
+  const category = (name: string) => api<{ id: number }>(page, '/categories', { name });
+  const software = await category('Logiciels');
+  const streaming = await category('Services de streaming');
+  const supplies = await category('Articles ménagers');
+  await api(page, '/transactions', { ...expense, amount: 5, description: 'Autre dépense' });
+  const payment = await api<{ id: number }>(page, '/transactions', {
+    ...expense,
+    amount: 100,
+    description: 'Facture carte',
+    categoryId: software.id,
+    splits: [
+      { amount: 10, categoryId: streaming.id },
+      { amount: 90, categoryId: supplies.id },
+    ],
+  });
+  // The detector normally runs on a schedule. All transaction requests use the real API.
+  const alert = {
+    id: 937,
+    type: 'UNUSUAL_TRANSACTION',
+    transactionId: payment.id,
+    priority: 'HIGH',
+    dismissed: false,
+    title: 'Transaction inhabituellement élevée détectée',
+    description: 'Vérifiez cette transaction si elle vous semble inattendue.',
+    createdAt: new Date().toISOString(),
+  };
+  await page.route('**/api/v1/insights/top/3', route => route.fulfill({ json: [alert] }));
+  await page.reload();
+  const card = page.locator('.react-grid-item').filter({ hasText: alert.title });
+  const link = { name: dashboardFr.transactions.viewTransaction };
+  await card.screenshot({ path: testInfo.outputPath('unusual-transaction.png') });
+  await card.getByRole('button', { name: alert.title }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(alert.description);
+  await expect(dialog.getByRole('link', link)).toHaveAttribute(
+    'href',
+    `/transactions?recordId=${payment.id}`
+  );
+  await page.keyboard.press('Escape');
+  await card.getByRole('link', link).click();
+  await expect(dialog).toContainText('Facture carte');
+  await expect(dialog).not.toContainText('Logiciels');
+  await dialog.getByRole('button', { name: transactionsFr.detail.tabs.splits }).click();
+  await expect(dialog).toContainText('Services de streaming');
+  await expect(dialog).toContainText('Articles ménagers');
+  await page.keyboard.press('Escape');
+
+  const filters = page.getByRole('region', { name: commonFr.formLayout.filterResults });
+  await filters.getByRole('button', { name: commonFr.formLayout.reset }).click();
+  await expect(page.getByText('Autre dépense', { exact: true })).toBeVisible();
+  await filters.getByText(commonFr.formLayout.moreFilters, { exact: true }).click();
+  const keys = transactionsFr.filterKeys;
+  const boxes = [keys.bankSynced, keys.bankReviewPending, keys.aiReviewPending, keys.hasSplits].map(
+    name => filters.getByRole('checkbox', { name })
+  );
+  for (const width of [1455, 1280]) {
+    await page.setViewportSize({ width, height: 915 });
+    const positions = await Promise.all(boxes.map(box => box.boundingBox()));
+    for (const box of positions) expect(box!.y).toBeCloseTo(positions[0]!.y, 0);
+    await filters.screenshot({ path: testInfo.outputPath(`transaction-filters-${width}.png`) });
+  }
+  await boxes[3].check();
+  await expect(page.getByText('Autre dépense', { exact: true })).toHaveCount(0);
+  const row = page.locator(`#transaction-${payment.id}`);
+  await row.getByRole('button', { name: commonFr.aria.toggleSplitDetails }).click();
+  await expect(row).toContainText('Services de streaming');
+  await expect(row).toContainText('Articles ménagers');
+  await expect(row).not.toContainText('Logiciels');
+  await row.screenshot({ path: testInfo.outputPath('split-payment.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(boxes[3]).toBeChecked();
+  for (const box of boxes) {
+    const bounds = await box.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  }
+  await boxes[2].evaluate(box => box.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.screenshot({ path: testInfo.outputPath('transaction-filters-mobile.png') });
+  await boxes[3].uncheck();
+  await expect(page.getByText('Autre dépense', { exact: true })).toBeVisible();
+});
+
+test('keeps the French empty state and partial refresh inside a resized insights card', async ({
+  page,
+}, testInfo) => {
+  const labels = dashboardFr.insightsCard;
+  await useFrench(page);
   await page.route('**/api/v1/insights/generate', route =>
     route.fulfill({ json: [], headers: { 'X-Insights-Unavailable-Sources': 'REGION_COMPARISON' } })
   );
@@ -103,17 +207,7 @@ for (const width of [1280, 390]) {
       const language = width === 390 ? 'fr' : 'en';
       const labels = (language === 'fr' ? dashboardFr : dashboardEn).insightsCard;
       const common = language === 'fr' ? commonFr : commonEn;
-      if (language === 'fr') {
-        await api(page, '/users/me/onboarding', {
-          country: 'FR',
-          baseCurrency: 'EUR',
-          secondaryCurrency: '',
-          language,
-          dateFormat: 'DD/MM/YYYY',
-          numberFormat: '1,234.56',
-          amountDisplayMode: 'base',
-        });
-      }
+      if (language === 'fr') await useFrench(page);
       for (let index = 1; index <= 4; index++) {
         await api(page, '/accounts', {
           name: `Card checking ${index}`,

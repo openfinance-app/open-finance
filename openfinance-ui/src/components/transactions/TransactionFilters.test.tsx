@@ -200,6 +200,26 @@ describe('TransactionFilters', () => {
     expect(mockOnFiltersChange).toHaveBeenLastCalledWith({ accountId: 7, bankSynced: undefined });
   });
 
+  it('adds and removes the split filter independently of the other checkboxes', async () => {
+    const user = userEvent.setup();
+    const filters = { accountId: 7, bankSynced: true, aiReviewPending: true };
+    const { rerender } = renderWithProviders(
+      <TransactionFilters filters={filters} onFiltersChange={mockOnFiltersChange} />
+    );
+    await user.click(screen.getByText('More filters'));
+    const split = screen.getByRole('checkbox', { name: 'Split transactions' });
+    expect(split).not.toBeChecked();
+    await user.click(split);
+    const selected = { ...filters, hasSplits: true };
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith(selected);
+    rerender(<TransactionFilters filters={selected} onFiltersChange={mockOnFiltersChange} />);
+    expect(split).toBeChecked();
+    expect(screen.getByText('4 active')).toBeVisible();
+    expect(screen.getByText('3 active')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Remove filter: Split transactions' }));
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith({ ...filters, hasSplits: undefined });
+  });
+
   it('renders date from/to inputs', () => {
     renderWithProviders(<TransactionFilters filters={{}} onFiltersChange={mockOnFiltersChange} />);
     expect(screen.getByLabelText('From', { selector: 'input' })).toBeInTheDocument();

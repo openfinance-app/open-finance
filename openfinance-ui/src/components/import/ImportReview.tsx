@@ -50,6 +50,7 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { translateCategoryName } from '@/utils/categoryTranslation';
 import {
   hasMixedAllocation,
+  hasReviewCategories,
   reviewSplitDirection,
   reviewSplitAmount,
   isSplitAmountError,
@@ -125,7 +126,7 @@ function autoAssignCategory(
   transaction: ImportTransactionDTO,
   categories: CategoryPathNode[]
 ): string | null {
-  if (transaction.category?.trim()) {
+  if (!transaction.splits?.length && transaction.category?.trim()) {
     const matches = matchingCategories(categories, transaction.category);
     return matches.length === 1 ? categoryPath(categories, matches[0].id) : transaction.category;
   }
@@ -292,12 +293,11 @@ export function ImportReview({
   const uniqueCategories = useMemo(() => {
     const map = new Map<string, number>();
     transactions.forEach(t => {
-      if (t.category) map.set(t.category, (map.get(t.category) ?? 0) + 1);
       if (t.splits?.length) {
         t.splits.forEach(s => {
           if (s.category) map.set(s.category, (map.get(s.category) ?? 0) + 1);
         });
-      }
+      } else if (t.category) map.set(t.category, (map.get(t.category) ?? 0) + 1);
     });
     return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
   }, [transactions]);
@@ -357,11 +357,7 @@ export function ImportReview({
         (categoryMappings[name] != null ||
           matchingCategories(categories, name).length === 1 ||
           newCategoryNames.includes(name));
-      return (
-        mapped(transaction.category) ||
-        (!!transaction.splits?.length &&
-          transaction.splits.every(split => split.transferLine || mapped(split.category)))
-      );
+      return hasReviewCategories(transaction, mapped);
     },
     [categoryMappings, categories, newCategoryNames]
   );
@@ -803,7 +799,6 @@ export function ImportReview({
       {selectedRows.size > 0 && !assignments && (
         <ImportReviewBulkEdit
           key={bulkRevision}
-          posted={posted}
           onDraftChange={posted ? setBulkEditing : undefined}
           transactions={transactions}
           selected={selectedRows}
@@ -1112,7 +1107,7 @@ export function ImportReview({
                           <span aria-hidden="true" className="review-field-label">
                             {t('review.table.category')}
                           </span>
-                          {isEditing && !(posted && hasSplits) ? (
+                          {isEditing && !hasSplits ? (
                             <CategoryCombobox
                               value={editState.category}
                               onValueChange={(name, id) => {
@@ -1123,7 +1118,7 @@ export function ImportReview({
                               placeholder={t('review.table.noCategory')}
                               className="w-full text-sm"
                             />
-                          ) : transaction.category ? (
+                          ) : !hasSplits && transaction.category ? (
                             <span className="inline-flex items-baseline gap-1">
                               <Tag className="h-3 w-3 text-text-tertiary flex-shrink-0" />
                               <span className="min-w-0" title={transaction.category}>

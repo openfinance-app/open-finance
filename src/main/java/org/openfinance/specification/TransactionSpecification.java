@@ -1,5 +1,7 @@
 package org.openfinance.specification;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -48,7 +50,8 @@ public class TransactionSpecification {
      *   <li>keyword - LIKE search on description/notes/payee (if provided)
      *   <li>accountId = ? (if provided)
      *   <li>categoryId = ? (if provided)
-     *   <li>type = ? (if provided)
+     *   <li>type matches a split line or an unsplit payment (if provided)
+     *   <li>at least one split line exists (if hasSplits = true)
      *   <li>date BETWEEN ? AND ? (if dateFrom/dateTo provided)
      *   <li>amount BETWEEN ? AND ? (if amountMin/amountMax provided)
      *   <li>tags LIKE ? (if provided)
@@ -170,49 +173,8 @@ public class TransactionSpecification {
                         criteriaBuilder.equal(root.get("categoryId"), criteria.getCategoryId()));
             }
 
-            // A payment may contain an incoming transfer and an expense regardless of its net sign.
-            if (criteria.getType() != null) {
-                Subquery<Long> matchingLine = query.subquery(Long.class);
-                Root<TransactionSplit> part = matchingLine.from(TransactionSplit.class);
-                Predicate local = criteriaBuilder.equal(part.get("transactionId"), root.get("id"));
-                if (criteria.getType() == TransactionType.TRANSFER) {
-                    matchingLine
-                            .select(part.get("id"))
-                            .where(
-                                    local,
-                                    criteriaBuilder.isNotNull(part.get("transferTransactionId")));
-                    predicates.add(
-                            criteriaBuilder.or(
-                                    criteriaBuilder.isNotNull(root.get("transferId")),
-                                    criteriaBuilder.equal(
-                                            root.get("type"), TransactionType.TRANSFER),
-                                    criteriaBuilder.exists(matchingLine)));
-                } else {
-                    Predicate direction =
-                            criteriaBuilder.equal(
-                                    criteriaBuilder.coalesce(
-                                            part.<TransactionType>get("direction"),
-                                            root.<TransactionType>get("type")),
-                                    criteria.getType());
-                    if (Boolean.TRUE.equals(criteria.getExcludeTransfers())) {
-                        direction =
-                                criteriaBuilder.and(
-                                        direction,
-                                        criteriaBuilder.isNull(part.get("transferTransactionId")));
-                    }
-                    matchingLine.select(part.get("id")).where(local, direction);
-                    Subquery<Long> anyLine = query.subquery(Long.class);
-                    Root<TransactionSplit> any = anyLine.from(TransactionSplit.class);
-                    anyLine.select(any.get("id"))
-                            .where(criteriaBuilder.equal(any.get("transactionId"), root.get("id")));
-                    predicates.add(
-                            criteriaBuilder.or(
-                                    criteriaBuilder.exists(matchingLine),
-                                    criteriaBuilder.and(
-                                            criteriaBuilder.not(criteriaBuilder.exists(anyLine)),
-                                            criteriaBuilder.equal(
-                                                    root.get("type"), criteria.getType()))));
-                }
+            if (criteria.getType() != null || Boolean.TRUE.equals(criteria.getHasSplits())) {
+                predicates.add(matchesPayment(root, query, criteriaBuilder, criteria));
             }
             if (Boolean.TRUE.equals(criteria.getExcludeTransfers())) {
                 predicates.add(criteriaBuilder.isNull(root.get("transferId")));
@@ -278,5 +240,61 @@ public class TransactionSpecification {
             // Combine all predicates with AND logic
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    /** A split can contain income, expenses and transfers regardless of its net sign. */
+    private static Predicate matchesPayment(
+            Root<Transaction> root,
+            CriteriaQuery<?> query,
+            CriteriaBuilder builder,
+            TransactionSearchCriteria criteria) {
+        TransactionType type = criteria.getType();
+        Predicate matchingLine =
+                hasLine(
+                        root,
+                        query,
+                        builder,
+                        type,
+                        Boolean.TRUE.equals(criteria.getExcludeTransfers()));
+        if (Boolean.TRUE.equals(criteria.getHasSplits())) return matchingLine;
+        if (type == TransactionType.TRANSFER) {
+            return builder.or(
+                    builder.isNotNull(root.get("transferId")),
+                    builder.equal(root.get("type"), TransactionType.TRANSFER),
+                    matchingLine);
+        }
+        return builder.or(
+                matchingLine,
+                builder.and(
+                        builder.not(hasLine(root, query, builder, null, false)),
+                        builder.equal(root.get("type"), type)));
+    }
+
+    /** Existence keeps pagination and totals at one row per payment regardless of line count. */
+    private static Predicate hasLine(
+            Root<Transaction> root,
+            CriteriaQuery<?> query,
+            CriteriaBuilder builder,
+            TransactionType type,
+            boolean excludeTransfers) {
+        Subquery<Long> lines = query.subquery(Long.class);
+        Root<TransactionSplit> line = lines.from(TransactionSplit.class);
+        Predicate matches = builder.equal(line.get("transactionId"), root.get("id"));
+        if (type == TransactionType.TRANSFER) {
+            matches = builder.and(matches, builder.isNotNull(line.get("transferTransactionId")));
+        } else if (type != null) {
+            Predicate direction =
+                    builder.equal(
+                            builder.coalesce(
+                                    line.<TransactionType>get("direction"),
+                                    root.<TransactionType>get("type")),
+                            type);
+            matches = builder.and(matches, direction);
+            if (excludeTransfers) {
+                matches = builder.and(matches, builder.isNull(line.get("transferTransactionId")));
+            }
+        }
+        lines.select(line.get("id")).where(matches);
+        return builder.exists(lines);
     }
 }

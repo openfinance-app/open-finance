@@ -74,6 +74,8 @@ Use **Split transaction** when one statement entry pays for several things. For 
 3. Set the other line to **Transfer to**, choose the account that tracks the deposit and enter €200. If that account uses another currency, enter the amount credited in that currency too.
 4. Save once. Expand the split badge to inspect the two lines. The paying account shows one €220 debit. The deposit account shows one linked €200 credit. Spending is €20.
 
+To find these payments, open **Filters**, expand **More filters** and select **Split transactions**. Each payment appears once. Expand it to see the categories on its individual lines. This also applies to imported and bank-synced payments that originally had a single category.
+
 Enter positive amounts on all lines. **Income** and **Transfer from** add money. **Expense** and **Transfer to** subtract it. The net must match the statement amount and direction exactly. For example, a €100 purchase with a €15 refund can share one €85 expense. Each line can have a note and tags. A split needs at least one expense or income line. Use a regular transfer to move money between accounts with no income or expense.
 
 Expand a payment in the list or open its **Splits** tab. Select **Transfer to** or **Transfer from** followed by the account name to see the entry in the other account. Select **View split payment** there to return to the breakdown. Both links work across account filters. Close the details to return to the same list.

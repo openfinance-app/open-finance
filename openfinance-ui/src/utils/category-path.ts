@@ -56,11 +56,15 @@ export function categoryPath(
 export function transactionCategoryLabel(
   categories: CategoryPathNode[],
   transaction: {
+    hasSplits?: boolean;
+    splits?: readonly unknown[] | null;
     categoryId?: number | null;
     category?: CategoryPathNode;
     categoryName?: string | null;
   }
 ): string {
+  // An imported payment may still carry the category it had before it was split.
+  if (transaction.hasSplits || transaction.splits?.length) return '';
   const id = transaction.categoryId ?? transaction.category?.id;
   const path = id == null ? '' : categoryPath(categories, id, 'display', ' > ');
   return path || transaction.category?.name || transaction.categoryName || '';

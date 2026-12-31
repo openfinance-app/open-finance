@@ -421,7 +421,30 @@ describe('InsightsCard', () => {
     expect(screen.queryByText('Custom error message')).not.toBeInTheDocument();
   });
 
-  it('renders unusual transaction insight type', () => {
+  it.each(['en', 'fr'])(
+    'links the alert and its details to the flagged transaction in %s',
+    async language => {
+      await i18n.changeLanguage(language);
+      mockUseTopInsightsReturn.data = [
+        makeInsight({
+          id: 50,
+          type: InsightType.UNUSUAL_TRANSACTION,
+          transactionId: 823,
+          title: 'Unusual tx',
+        }),
+      ];
+      renderWithProviders(<InsightsCard />);
+      const name = i18n.t('dashboard:transactions.viewTransaction');
+      const destination = '/transactions?recordId=823';
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', destination);
+      await userEvent.click(screen.getByRole('button', { name: 'Unusual tx' }));
+      const dialog = within(screen.getByRole('dialog'));
+      expect(dialog.getByRole('link', { name })).toHaveAttribute('href', destination);
+      expect(mockDismissMutateAsync).not.toHaveBeenCalled();
+    }
+  );
+
+  it('keeps unusual alerts without a transaction readable without a broken link', () => {
     mockUseTopInsightsReturn = {
       data: [makeInsight({ id: 50, type: InsightType.UNUSUAL_TRANSACTION, title: 'Unusual tx' })],
       isLoading: false,
@@ -430,5 +453,8 @@ describe('InsightsCard', () => {
     };
     renderWithProviders(<InsightsCard />);
     expect(screen.getByText('Unusual tx')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Unusual tx'));
+    expect(within(screen.getByRole('dialog')).queryByRole('link')).not.toBeInTheDocument();
   });
 });

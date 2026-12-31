@@ -722,6 +722,8 @@ for (const width of [1440, 1280, 390]) {
                   date: row.transactionDate,
                   amount: 12.5,
                   bankSynced: true,
+                  hasSplits: true,
+                  categoryName: row.category, // Legacy postings may retain the original category.
                   isReconciled: false,
                   notes: saved[0].memo,
                 },
@@ -824,6 +826,7 @@ for (const width of [1440, 1280, 390]) {
       await open.click();
       await expect(item).toContainText('Reviewed in OpenFinance');
       await expect(item).toContainText('Work trip');
+      await expect(item).not.toContainText(row.category);
       const expand = item.getByTitle(fr ? 'Afficher la ventilation' : 'Expand splits');
       await expect(expand).toBeVisible();
       for (const viewport of width === 390 ? [320, 390] : [width]) {
@@ -861,6 +864,7 @@ for (const width of [1440, 1280, 390]) {
         .getByRole('button', { name: fr ? 'Voir les transactions' : 'View Transactions' })
         .click();
       await expect(page.locator('#transaction-99')).toBeVisible();
+      await expect(page.locator('#transaction-99')).not.toContainText(row.category);
       const badge = { name: fr ? 'Synchro bancaire' : 'Bank sync', exact: true };
       await expect(page.locator('#transaction-99').getByRole('button', badge)).toHaveCount(0);
       await capture(page, info, 'ledger');
@@ -868,6 +872,7 @@ for (const width of [1440, 1280, 390]) {
       const detail = page.getByRole('dialog', { name: 'Coffee and bread' });
       await expect(detail.getByRole('button', badge)).toHaveCount(0);
       await expect(detail).toContainText('Reviewed in OpenFinance');
+      await expect(detail).not.toContainText(row.category);
       await capture(page, info, 'detail');
       await page.goto('/transactions?bankSynced=true');
       await expect(page.locator('#transaction-99')).toBeVisible();

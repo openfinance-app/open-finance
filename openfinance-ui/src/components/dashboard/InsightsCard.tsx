@@ -10,7 +10,9 @@
  * - Empty, loading, and error states
  */
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { DISMISS_ANIMATION_DELAY_MS } from '@/constants/timing';
+import { buildTransactionsLink } from '@/utils/navigation';
 import {
   AlertTriangle,
   AlertCircle,
@@ -52,6 +54,7 @@ import { useTranslation } from 'react-i18next';
  */
 const getInsightIcon = (type: InsightType) => {
   switch (type) {
+    case InsightType.UNUSUAL_TRANSACTION:
     case InsightType.SPENDING_ANOMALY:
       return <AlertTriangle className="h-5 w-5 text-primary" />;
     case InsightType.BUDGET_WARNING:
@@ -99,9 +102,27 @@ const getPriorityVariant = (priority: InsightPriority): 'error' | 'warning' | 'i
   }
 };
 
-/**
- * Individual insight item component
- */
+function InsightTransactionLink({ insight }: { insight: Insight }) {
+  const { t } = useTranslation('dashboard');
+  const { transactionId } = insight;
+  if (
+    insight.type !== InsightType.UNUSUAL_TRANSACTION ||
+    transactionId == null ||
+    !Number.isSafeInteger(transactionId) ||
+    transactionId <= 0
+  )
+    return null;
+
+  return (
+    <Link
+      className="text-link relative z-10 inline-flex min-h-6 items-center"
+      to={buildTransactionsLink({ recordId: transactionId })}
+    >
+      {t('transactions.viewTransaction')}
+    </Link>
+  );
+}
+
 interface InsightItemProps {
   insight: Insight;
   onDismiss: (id: number) => Promise<boolean>;
@@ -171,12 +192,14 @@ function InsightItem({ insight, onDismiss, onClick, isDismissing, t }: InsightIt
             </Badge>
           </div>
 
-          {/* Timestamp */}
-          <p className="text-xs text-text-muted">
-            {formatDistanceToNow(new Date(insight.createdAt), {
-              addSuffix: true,
-              locale: dateLocale,
-            })}
+          <p className="flex flex-wrap items-center gap-x-3 text-xs text-text-muted">
+            <span>
+              {formatDistanceToNow(new Date(insight.createdAt), {
+                addSuffix: true,
+                locale: dateLocale,
+              })}
+            </span>
+            <InsightTransactionLink insight={insight} />
           </p>
         </div>
       </div>
@@ -444,10 +467,11 @@ export default function InsightsCard() {
               <div className="flex-1 leading-tight mt-0.5">{selectedInsight?.title}</div>
             </DialogTitle>
           </DialogHeader>
-          <div className="py-2">
+          <div className="space-y-2 py-2 text-sm">
             <p className="text-sm text-text-secondary leading-relaxed">
               {selectedInsight?.description}
             </p>
+            {selectedInsight && <InsightTransactionLink insight={selectedInsight} />}
           </div>
           <div className="flex items-center justify-between mt-1">
             <span className="text-xs text-text-muted">

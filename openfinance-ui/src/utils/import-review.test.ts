@@ -107,6 +107,7 @@ describe('getImportReviewCounts', () => {
       ],
     });
     const partiallyCategorized = tx({
+      category: 'Original bank category',
       splits: [
         { category: 'Food', amount: '5', memo: '' },
         { category: '', amount: '5', memo: '' },

@@ -109,6 +109,14 @@ describe('RecentTransactionsCard', () => {
     }
   );
 
+  it('omits the original category on a split payment and keeps the payee', () => {
+    renderWithProviders(
+      <RecentTransactionsCard transactions={[{ ...transactions[1], hasSplits: true }]} />
+    );
+    expect(screen.queryByText('Food')).not.toBeInTheDocument();
+    expect(screen.getByText('Carrefour')).toBeVisible();
+  });
+
   it('renders transaction descriptions', () => {
     renderWithProviders(<RecentTransactionsCard transactions={transactions} />);
     expect(screen.getAllByText('Salary').length).toBeGreaterThanOrEqual(1);

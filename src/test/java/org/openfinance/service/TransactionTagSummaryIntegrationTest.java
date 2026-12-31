@@ -90,6 +90,72 @@ class TransactionTagSummaryIntegrationTest extends AuditApiTestSupport {
     }
 
     @Test
+    void splitFilterCountsPaymentsOnceBeforePagingAndCombinesWithAllocationFilters()
+            throws Exception {
+        Categories categories = categoryMovements();
+        create("EXPENSE", 45, "trip", List.of());
+        assertCount("", 4);
+        assertCount("hasSplits=false", 4);
+        assertCount("hasSplits=true", 3);
+        assertCount("hasSplits=true&type=EXPENSE&tag=trip", 2);
+        assertCount("hasSplits=true&type=INCOME", 1);
+        assertCount("hasSplits=true&categoryId=" + categories.groceries(), 2);
+        JsonNode totals = summary("hasSplits=true&size=1");
+        money(totals, "incomeAmount", "20");
+        money(totals, "expenseAmount", "190");
+        money(summary("hasSplits=true&tag=trip"), "expenseAmount", "100");
+    }
+
+    @Test
+    void splitPaymentsStoreOnlyTheirLineCategories() throws Exception {
+        long food = category("Food", null);
+        long housing = category("Housing", null);
+        Map<String, Object> request = movement(cash, 50, LocalDate.now());
+        request.put("categoryId", food);
+        request.put(
+                "splits",
+                List.of(
+                        data("amount", 20, "categoryId", food),
+                        data("amount", 30, "categoryId", housing)));
+        JsonNode payment = json("POST", "/transactions", request, owner, 201);
+
+        assertThat(payment.hasNonNull("categoryId")).isFalse();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT category_id FROM transactions WHERE id = ?",
+                                Long.class,
+                                payment.path("id").asLong()))
+                .isNull();
+        assertThat(payment.path("splits"))
+                .extracting(line -> line.path("categoryId").asLong())
+                .containsExactly(food, housing);
+    }
+
+    @Test
+    void oldImportedCategoryIsHiddenOnThePaymentButEachSplitKeepsItsCategory() throws Exception {
+        Categories categories = categoryMovements();
+        JsonNode page =
+                json(
+                        "GET",
+                        "/transactions/search?categoryId=" + categories.food(),
+                        null,
+                        owner,
+                        200);
+        JsonNode row = page.path("content").get(0);
+        JsonNode detail = json("GET", "/transactions/" + row.path("id").asLong(), null, owner, 200);
+        for (JsonNode payment : List.of(row, detail)) {
+            assertThat(payment.path("hasSplits").asBoolean()).isTrue();
+            for (String field :
+                    List.of("categoryId", "categoryName", "categoryColor", "categoryIcon")) {
+                assertThat(payment.hasNonNull(field)).as(field).isFalse();
+            }
+            assertThat(payment.path("splits"))
+                    .extracting(line -> line.path("categoryId").asLong())
+                    .containsExactly(categories.food(), categories.housing());
+        }
+    }
+
+    @Test
     void uncategorizedFilterIncludesOnlyUncategorizedAllocations() throws Exception {
         long food = category("Food", null);
         create(

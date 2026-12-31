@@ -396,6 +396,7 @@ export interface TransactionFilters {
   bankSynced?: boolean;
   bankReviewPending?: boolean;
   aiReviewPending?: boolean;
+  hasSplits?: boolean;
   recordId?: number;
   includeSubcategories?: boolean;
   payeeExact?: boolean;

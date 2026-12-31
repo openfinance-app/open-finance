@@ -428,7 +428,7 @@
     "liabilityBalance": "Balance & currency",
     "propertyIdentity": "Property details",
     "propertyValue": "Purchase & valuation",
-    "transactionFiltersHint": "Payee, amount, tags and custom dates",
+    "transactionFiltersHint": "Bank sync, pending reviews, split transactions, payee, amount, tags and custom dates",
     "accountFiltersHint": "Currency, institution and balance",
     "assetFiltersHint": "Currency, symbol, value and purchase dates",
     "liabilityFiltersHint": "Balance and comparison currency",

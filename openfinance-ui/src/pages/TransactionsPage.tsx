@@ -83,6 +83,7 @@ const DEEP_LINK_FILTER_KEYS = [
   'bankSynced',
   'bankReviewPending',
   'aiReviewPending',
+  'hasSplits',
   'dateFrom',
   'dateTo',
 ];
@@ -155,6 +156,7 @@ export default function TransactionsPage() {
       bankSynced: searchParams.get('bankSynced') === 'true' || undefined,
       bankReviewPending: searchParams.get('bankReviewPending') === 'true' || undefined,
       aiReviewPending: searchParams.get('aiReviewPending') === 'true' || undefined,
+      hasSplits: searchParams.get('hasSplits') === 'true' || undefined,
       dateFrom: dateFromFilter,
       dateTo: dateToFilter,
     },

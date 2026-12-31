@@ -30,6 +30,7 @@ import org.openfinance.dto.NetWorthAllocation;
 import org.openfinance.dto.NetWorthSummary;
 import org.openfinance.dto.PortfolioPerformance;
 import org.openfinance.dto.TransactionResponse;
+import org.openfinance.dto.TransactionSplitResponse;
 import org.openfinance.dto.YearlyBalanceResponse;
 import org.openfinance.entity.Account;
 import org.openfinance.entity.AccountType;
@@ -103,6 +104,7 @@ public class DashboardService {
     private final LiabilityService liabilityService;
     private final TransactionRepository transactionRepository;
     private final org.openfinance.repository.TransactionSplitRepository transactionSplitRepository;
+    private final TransactionSplitService transactionSplitService;
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
     private final UserSettingsRepository userSettingsRepository;
@@ -348,9 +350,12 @@ public class DashboardService {
                         : accountRepository.findAllByIds(accountIds).stream()
                                 .collect(Collectors.toMap(Account::getId, Function.identity()));
 
+        Map<Long, List<TransactionSplitResponse>> splits =
+                transactionSplitService.getSplitsForTransactions(
+                        transactions.stream().map(Transaction::getId).toList());
         Set<Long> categoryIds =
                 transactions.stream()
-                        .filter(t -> t.getCategoryId() != null)
+                        .filter(t -> t.getCategoryId() != null && !splits.containsKey(t.getId()))
                         .map(Transaction::getCategoryId)
                         .collect(Collectors.toSet());
 
@@ -406,9 +411,9 @@ public class DashboardService {
                                         }
                                     }
 
-                                    // Populate denormalized category fields using pre-loaded map
-                                    // (no extra query)
-                                    if (transaction.getCategoryId() != null) {
+                                    response.attachSplits(splits.get(transaction.getId()));
+                                    if (!response.getHasSplits()
+                                            && transaction.getCategoryId() != null) {
                                         Category category =
                                                 categoryMap.get(transaction.getCategoryId());
                                         if (category != null) {

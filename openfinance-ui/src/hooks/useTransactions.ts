@@ -80,6 +80,7 @@ function transactionSearchParams(filters?: TransactionFilters, paginated = true)
   if (filters?.bankSynced) params.append('bankSynced', 'true');
   if (filters?.bankReviewPending) params.append('bankReviewPending', 'true');
   if (filters?.aiReviewPending) params.append('aiReviewPending', 'true');
+  if (filters?.hasSplits) params.append('hasSplits', 'true');
   if (filters?.accountId) params.append('accountId', filters.accountId.toString());
   if (filters?.type) params.append('type', filters.type);
   if (filters?.excludeTransfers) params.append('excludeTransfers', 'true');
@@ -184,6 +185,7 @@ function invalidatePostings(client: ReturnType<typeof useQueryClient>): void {
     'accounts',
     'bank-connections',
     'dashboard',
+    'insights',
     'networth',
     'assets',
     'realEstate',

@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openfinance.dto.TransactionResponse;
+import org.openfinance.dto.TransactionSplitResponse;
 import org.openfinance.entity.Account;
 import org.openfinance.entity.Category;
 import org.openfinance.entity.Transaction;
@@ -54,6 +57,7 @@ class DashboardServiceBatchLoadTest {
     @Mock private RealEstateRepository realEstateRepository;
     @Mock private LiabilityRepository liabilityRepository;
     @Mock private TransactionRepository transactionRepository;
+    @Mock private TransactionSplitService transactionSplitService;
     @Mock private CategoryRepository categoryRepository;
     @Mock private UserRepository userRepository;
     @Mock private TransactionMapper transactionMapper;
@@ -128,6 +132,7 @@ class DashboardServiceBatchLoadTest {
                         transactionRepository,
                         org.mockito.Mockito.mock(
                                 org.openfinance.repository.TransactionSplitRepository.class),
+                        transactionSplitService,
                         categoryRepository,
                         userRepository,
                         org.mockito.Mockito.mock(
@@ -237,6 +242,35 @@ class DashboardServiceBatchLoadTest {
         ArgumentCaptor<Collection<Long>> captor = ArgumentCaptor.forClass(Collection.class);
         verify(accountRepository).findAllByIds(captor.capture());
         assertThat(captor.getValue()).containsExactlyInAnyOrder(100L, 200L);
+    }
+
+    @Test
+    @DisplayName("Recent split payments do not show or look up a stale parent category")
+    void recentSplitPaymentsOmitParentCategory() {
+        Transaction split = createTransaction(1L, 100L, null, 10L);
+        Transaction regular = createTransaction(2L, 100L, null, 11L);
+        when(transactionRepository.findByUserId(eq(userId), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(split, regular)));
+        List<TransactionSplitResponse> lines =
+                List.of(
+                        TransactionSplitResponse.builder().categoryId(12L).build(),
+                        TransactionSplitResponse.builder().categoryId(13L).build());
+        when(transactionSplitService.getSplitsForTransactions(List.of(1L, 2L)))
+                .thenReturn(Map.of(1L, lines));
+        when(categoryRepository.findAllByIds(Set.of(11L)))
+                .thenReturn(List.of(createCategory(11L, "Travel")));
+        when(transactionMapper.toResponse(split))
+                .thenReturn(TransactionResponse.builder().categoryId(10L).build());
+        when(transactionMapper.toResponse(regular))
+                .thenReturn(TransactionResponse.builder().categoryId(11L).build());
+
+        List<TransactionResponse> responses = dashboardService.getRecentTransactions(userId, 10);
+
+        assertThat(responses.getFirst().getHasSplits()).isTrue();
+        assertThat(responses.getFirst().getSplits()).isEqualTo(lines);
+        assertThat(responses.getFirst().getCategoryId()).isNull();
+        assertThat(responses.getFirst().getCategoryName()).isNull();
+        assertThat(responses.getLast().getCategoryName()).isEqualTo("Travel");
     }
 
     @Test

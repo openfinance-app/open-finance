@@ -102,6 +102,7 @@ class DashboardServiceTest {
 
     @Mock private TransactionRepository transactionRepository;
     @Mock private org.openfinance.repository.TransactionSplitRepository transactionSplitRepository;
+    @Mock private TransactionSplitService transactionSplitService;
 
     @Mock private TransactionMapper transactionMapper;
 

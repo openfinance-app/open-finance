@@ -509,7 +509,7 @@ export function AccountDetailModal({
                             >
                               <div className="flex min-w-0 flex-[1_1_9rem] items-center gap-3">
                                 <div className="w-9 h-9 rounded-full bg-surface-elevated flex items-center justify-center shrink-0">
-                                  {tx.category?.icon ? (
+                                  {categoryName && tx.category?.icon ? (
                                     <span className="text-base">{tx.category.icon}</span>
                                   ) : (
                                     <span className="text-muted-foreground text-sm">$</span>

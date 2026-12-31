@@ -920,6 +920,8 @@ test('import review saves transaction tags and both split lines through confirma
   });
   await save.click();
   await expect(page.getByRole('row', { name: /Travel desk/ })).toContainText('Reviewed');
+  await expect(fare.getByRole('button', { name: 'Edit split categories' })).toBeVisible();
+  await expect(fare).not.toContainText('Transport');
   await edit.click();
   const editRow = table
     .getByRole('row')
@@ -970,7 +972,14 @@ test('import review saves transaction tags and both split lines through confirma
     })
   );
   const booked = content.find((row: { payee: string }) => row.payee === 'Travel desk');
-  expect(booked).toMatchObject({ date: bookedDate, amount: 12.99, type: 'EXPENSE' });
+  expect(booked).toMatchObject({
+    date: bookedDate,
+    amount: 12.99,
+    type: 'EXPENSE',
+    hasSplits: true,
+  });
+  expect(booked.categoryId).toBeFalsy();
+  expect(booked.categoryName).toBeFalsy();
   expect(booked.description).toBe('Train fare for the work trip');
   expect(booked.notes).toBe('DU 071026 TRAIN');
   expect(booked.tags).toBe('Receipt,Reviewed');

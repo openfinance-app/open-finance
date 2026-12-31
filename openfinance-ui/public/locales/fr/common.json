@@ -428,7 +428,7 @@
     "liabilityBalance": "Solde et devise",
     "propertyIdentity": "Détails du bien",
     "propertyValue": "Achat et valorisation",
-    "transactionFiltersHint": "Bénéficiaire, montant, étiquettes et dates précises",
+    "transactionFiltersHint": "Synchronisation bancaire, vérifications en attente, transactions ventilées, bénéficiaire, montant, étiquettes et dates précises",
     "accountFiltersHint": "Devise, établissement et solde",
     "assetFiltersHint": "Devise, symbole, valeur et dates d’achat",
     "liabilityFiltersHint": "Solde et devise de comparaison",

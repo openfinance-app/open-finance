@@ -2,11 +2,12 @@
  * Insight types and interfaces
  * TASK-11.4.5: Display AI-Powered Insights in Dashboard
  *
- * Matches backend DTOs from org.openfinance.dto.InsightDto
+ * Matches backend DTOs from org.openfinance.dto.InsightResponse
  */
 
 export interface Insight {
   id: number;
+  transactionId?: number | null;
   type: InsightType;
   title: string;
   description: string;

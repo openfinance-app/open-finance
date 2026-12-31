@@ -10,6 +10,7 @@ import { toLocalISODate } from '@/utils/date';
 export type TransactionTypeFilter = 'INCOME' | 'EXPENSE' | 'TRANSFER';
 
 export interface TransactionsLinkParams {
+  recordId?: number;
   accountId?: number;
   assetId?: number;
   realEstateId?: number;
@@ -27,7 +28,7 @@ export interface TransactionsLinkParams {
 
 export function buildTransactionsLink(params: TransactionsLinkParams): string {
   const sp = new URLSearchParams();
-  for (const key of ['assetId', 'realEstateId', 'liabilityId', 'highlight'] as const) {
+  for (const key of ['recordId', 'assetId', 'realEstateId', 'liabilityId', 'highlight'] as const) {
     if (params[key] != null) sp.set(key, String(params[key]));
   }
   if (params.accountId != null) sp.set('accountId', String(params.accountId));

@@ -174,6 +174,15 @@ interface ImportReviewCounts {
   invalid: number;
 }
 
+export function hasReviewCategories(
+  transaction: ImportTransactionDTO,
+  assigned: (name: string | null) => boolean = Boolean
+): boolean {
+  return transaction.splits?.length
+    ? transaction.splits.every(split => split.transferLine || assigned(split.category))
+    : assigned(transaction.category);
+}
+
 export function getImportReviewCounts(
   transactions: ImportTransactionDTO[],
   skipDuplicates: boolean
@@ -194,13 +203,7 @@ export function getImportReviewCounts(
       counts.duplicates++;
     } else {
       counts.importable++;
-      if (
-        transaction.category ||
-        (transaction.splits?.length &&
-          transaction.splits.every(split => split.transferLine || split.category))
-      ) {
-        counts.categorized++;
-      }
+      if (hasReviewCategories(transaction)) counts.categorized++;
     }
   }
   return counts;

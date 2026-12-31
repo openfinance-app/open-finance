@@ -12,7 +12,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +43,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -182,8 +185,7 @@ public class InsightService {
                         generateRecurringBillingInsights(
                                 userId, deadline, unavailable, allowPublicSearch));
         List<Insight> saved = insightWriter.replaceGenerated(userId, generated, unavailable);
-        return new GenerationResult(
-                saved.stream().map(this::toDto).toList(), List.copyOf(unavailable));
+        return new GenerationResult(toResponses(userId, saved), List.copyOf(unavailable));
     }
 
     private void generateOptional(
@@ -213,14 +215,13 @@ public class InsightService {
     public List<InsightResponse> getInsights(Long userId) {
         log.debug("Fetching insights for user {}", userId);
         List<Insight> insights = insightRepository.findByUser_IdAndDismissedFalse(userId);
-        return insights.stream().map(this::toDto).collect(Collectors.toList());
+        return toResponses(userId, insights);
     }
 
     @Transactional(readOnly = true)
     public List<InsightResponse> getInsightHistory(Long userId) {
-        return insightRepository.findByUser_IdOrderByPriorityAscCreatedAtDesc(userId).stream()
-                .map(this::toDto)
-                .toList();
+        return toResponses(
+                userId, insightRepository.findByUser_IdOrderByPriorityAscCreatedAtDesc(userId));
     }
 
     /**
@@ -233,7 +234,11 @@ public class InsightService {
     @Transactional(readOnly = true)
     public Page<InsightResponse> getTopInsights(Long userId, int limit) {
         log.debug("Fetching top {} insights for user {}", limit, userId);
-        return insightRepository.findActivePage(userId, PageRequest.of(0, limit)).map(this::toDto);
+        Page<Insight> page = insightRepository.findActivePage(userId, PageRequest.of(0, limit));
+        return new PageImpl<>(
+                toResponses(userId, page.getContent()),
+                page.getPageable(),
+                page.getTotalElements());
     }
 
     /**
@@ -1280,10 +1285,30 @@ public class InsightService {
                 .build();
     }
 
+    /** Check all alert destinations together, without loading or decrypting transaction records. */
+    private List<InsightResponse> toResponses(Long userId, List<Insight> insights) {
+        List<InsightResponse> responses = insights.stream().map(this::toDto).toList();
+        Set<Long> ids =
+                responses.stream()
+                        .map(InsightResponse::getTransactionId)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet());
+        if (!ids.isEmpty()) {
+            Set<Long> active = transactionRepository.findActiveIds(userId, ids);
+            for (InsightResponse response : responses) {
+                Long id = response.getTransactionId();
+                if (id != null && !active.contains(id)) response.setTransactionId(null);
+            }
+        }
+        return responses;
+    }
+
     /** Convert entity to DTO. */
     private InsightResponse toDto(Insight insight) {
         return InsightResponse.builder()
                 .id(insight.getId())
+                .transactionId(
+                        UnusualTransactionDetectionService.transactionId(insight).orElse(null))
                 .type(insight.getType())
                 .title(insight.getTitle())
                 .description(insight.getDescription())

@@ -95,6 +95,17 @@ export function TransactionFilters({
     onFiltersChange({});
   };
 
+  const checkbox = (key: 'bankSynced' | 'bankReviewPending' | 'aiReviewPending' | 'hasSplits') => (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-balance">
+      <input
+        type="checkbox"
+        checked={!!filters[key]}
+        onChange={event => handleChange(key, event.target.checked || undefined)}
+      />
+      {t(`filterKeys.${key}`)}
+    </label>
+  );
+
   const { activeCount, additionalCount } = getTransactionFilterCounts(filters);
 
   return (
@@ -106,35 +117,15 @@ export function TransactionFilters({
       additionalDescription={t('common:formLayout.transactionFiltersHint')}
       additional={
         <>
-          <fieldset className="flex min-w-0 flex-wrap items-center gap-x-6 text-sm text-text-primary">
-            <legend className="sr-only">{t('list.badges.bankSynced')}</legend>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={!!filters.bankSynced}
-                onChange={event => handleChange('bankSynced', event.target.checked || undefined)}
-              />
-              {t('filterKeys.bankSynced')}
-            </label>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={!!filters.bankReviewPending}
-                onChange={event =>
-                  handleChange('bankReviewPending', event.target.checked || undefined)
-                }
-              />
-              {t('filterKeys.bankReviewPending')}
-            </label>
-          </fieldset>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary">
-            <input
-              type="checkbox"
-              checked={!!filters.aiReviewPending}
-              onChange={event => handleChange('aiReviewPending', event.target.checked || undefined)}
-            />
-            {t('filterKeys.aiReviewPending')}
-          </label>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-text-primary @4xl/workspace:flex-nowrap @min-[64rem]/workspace:gap-x-6">
+            <fieldset className="flex min-w-0 flex-wrap items-center gap-x-[inherit] @4xl/workspace:flex-nowrap">
+              <legend className="sr-only">{t('list.badges.bankSynced')}</legend>
+              {checkbox('bankSynced')}
+              {checkbox('bankReviewPending')}
+            </fieldset>
+            {checkbox('aiReviewPending')}
+            {checkbox('hasSplits')}
+          </div>
           {/* Payee filter - using PayeeSelector */}
           <div>
             <label

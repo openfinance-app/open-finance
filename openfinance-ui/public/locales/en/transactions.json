@@ -62,7 +62,8 @@
     "bankSynced": "Synced from a bank",
     "includeSubcategories": "Include subcategories",
     "bankReviewPending": "Bank transactions to confirm",
-    "aiReviewPending": "Pending AI edits"
+    "aiReviewPending": "Pending AI edits",
+    "hasSplits": "Split transactions"
   },
   "loadError": "Failed to load transactions. Please try again later.",
   "empty": {

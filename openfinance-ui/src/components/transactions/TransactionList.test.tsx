@@ -254,6 +254,20 @@ describe('TransactionList', () => {
   });
 
   describe('Split Transaction Display', () => {
+    it('hides a stale imported category before and after expanding a split payment', async () => {
+      mockAuthentication();
+      const user = userEvent.setup();
+      renderList({
+        transactions: [
+          { ...mockSplitTransaction, bankSynced: true, categoryId: 30, categoryName: 'Software' },
+        ],
+      });
+      expect(screen.queryByText('Software')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Toggle split details' }));
+      expect(screen.getByText('Split details for 2 splits')).toBeVisible();
+      expect(screen.queryByText('Software')).not.toBeInTheDocument();
+    });
+
     it('shows "Split" badge for transactions with hasSplits=true', () => {
       renderList();
 

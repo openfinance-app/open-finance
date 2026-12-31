@@ -19,6 +19,7 @@ export function getTransactionFilterCounts(filters: TransactionFilters) {
     filters.bankSynced,
     filters.bankReviewPending,
     filters.aiReviewPending,
+    filters.hasSplits,
     filters.payee,
     filters.tag,
     filters.minAmount,

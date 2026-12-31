@@ -62,7 +62,8 @@
     "bankSynced": "Synchronisées avec la banque",
     "includeSubcategories": "Inclure les sous-catégories",
     "bankReviewPending": "Opérations bancaires à confirmer",
-    "aiReviewPending": "Modifications de l’IA à examiner"
+    "aiReviewPending": "Modifications de l’IA à examiner",
+    "hasSplits": "Transactions ventilées"
   },
   "loadError": "Impossible de charger les transactions. Veuillez réessayer ultérieurement.",
   "empty": {

@@ -1466,6 +1466,7 @@ class ImportServiceSkroogeJsonTest {
                 "edited",
                 "cleared",
                 "split",
+                "split_with_source_category",
                 "skipped_closed"
             })
     void resolvesSourceCategoryWhenRootAndChildHaveTheSameName(String choice) throws Exception {
@@ -1511,6 +1512,8 @@ class ImportServiceSkroogeJsonTest {
         if (choice.equals("split")) {
             row.setCategory(null);
             row.setSourceCategoryId(null);
+        }
+        if (choice.startsWith("split")) {
             when(transactionSplitService.reconcileForImport(any(), any(), any()))
                     .thenAnswer(invocation -> invocation.getArgument(2));
             row.setSplits(
@@ -1583,7 +1586,7 @@ class ImportServiceSkroogeJsonTest {
         Long expectedCategory =
                 switch (choice) {
                     case "edited", "mapping", "mapping_sibling" -> 403L;
-                    case "cleared", "split" -> null;
+                    case "cleared", "split", "split_with_source_category" -> null;
                     default -> 401L;
                 };
         verify(transactionRepository)
@@ -1592,7 +1595,7 @@ class ImportServiceSkroogeJsonTest {
                                 transaction ->
                                         java.util.Objects.equals(
                                                 expectedCategory, transaction.getCategoryId())));
-        if (choice.equals("split")) {
+        if (choice.startsWith("split")) {
             verify(transactionSplitService)
                     .saveSplits(
                             eq(501L),

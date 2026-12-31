@@ -198,6 +198,9 @@ class MixedPaymentIntegrationTest extends AuditApiTestSupport {
         money(summary("categoryId=" + category), "netAmount", "-182.65");
         money(summary("tag=office"), "netAmount", "-182.65");
         money(summary("accountId=" + bank + "&type=TRANSFER"), "netAmount", "-200");
+        JsonNode splitTransfers = summary("hasSplits=true&type=TRANSFER");
+        assertThat(splitTransfers.path("transactionCount").asInt()).isOne();
+        money(splitTransfers, "netAmount", "-200");
         money(summary("excludeTransfers=true"), "netAmount", "-182.65");
         JsonNode daily =
                 get(

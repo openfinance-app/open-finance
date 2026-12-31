@@ -97,6 +97,7 @@ describe('useTransactions', () => {
         tag: 'food',
         bankSynced: true,
         bankReviewPending: true,
+        hasSplits: true,
         dateFrom: '2026-01-01',
         page: 1,
         size: 20,
@@ -115,6 +116,7 @@ describe('useTransactions', () => {
       const list = urls.find((url: URL) => url.pathname.endsWith('/search'))!;
       expect(list.searchParams.get('bankReviewPending')).toBe('true');
       expect(list.searchParams.get('bankSynced')).toBe('true');
+      expect(list.searchParams.get('hasSplits')).toBe('true');
       for (const key of [
         'payee',
         'payeeExact',
@@ -122,6 +124,7 @@ describe('useTransactions', () => {
         'includeSubcategories',
         'bankReviewPending',
         'bankSynced',
+        'hasSplits',
         'tag',
         'dateFrom',
       ]) {

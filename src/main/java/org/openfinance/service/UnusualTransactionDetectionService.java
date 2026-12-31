@@ -9,6 +9,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -66,6 +67,8 @@ public class UnusualTransactionDetectionService {
     private static final int MIN_HISTORY_FOR_STDDEV = 5;
     private static final BigDecimal RELATIVE_THRESHOLD_FACTOR = new BigDecimal("3");
     private static final int INSIGHT_WRITE_BATCH_SIZE = 100;
+    private static final String NEW_PAYEE_PREFIX = "unusual:new-payee:";
+    private static final String AMOUNT_PREFIX = "unusual:amount:";
 
     private final TransactionRepository transactionRepository;
     private final TransactionSplitRepository splitRepository;
@@ -74,6 +77,24 @@ public class UnusualTransactionDetectionService {
     private final UserRepository userRepository;
     private final MessageSource messageSource;
     private final ExchangeRateService exchangeRateService;
+
+    /** Read the stable payment ID from the detector's keys, including previously saved alerts. */
+    static Optional<Long> transactionId(Insight insight) {
+        String key = insight.getSourceKey();
+        if (insight.getType() != InsightType.UNUSUAL_TRANSACTION || key == null) {
+            return Optional.empty();
+        }
+        for (String prefix : List.of(NEW_PAYEE_PREFIX, AMOUNT_PREFIX)) {
+            if (!key.startsWith(prefix)) continue;
+            try {
+                long id = Long.parseLong(key.substring(prefix.length()));
+                if (id > 0 && key.equals(prefix + id)) return Optional.of(id);
+            } catch (NumberFormatException ignored) {
+                // A legacy or malformed key must not prevent the alert from being displayed.
+            }
+        }
+        return Optional.empty();
+    }
 
     /**
      * Analyses all transactions created for {@code userId} since {@code since} and persists an
@@ -201,7 +222,7 @@ public class UnusualTransactionDetectionService {
             List<Transaction> payeeHistory = prior.stream().filter(t -> samePayee(tx, t)).toList();
             if (payeeHistory.isEmpty()) {
                 Insight insight = buildNewPayeeInsight(user, tx, payee, amount);
-                insight.setSourceKey("unusual:new-payee:" + tx.getId());
+                insight.setSourceKey(NEW_PAYEE_PREFIX + tx.getId());
                 insights.add(insight);
                 return insights;
             }
@@ -219,7 +240,7 @@ public class UnusualTransactionDetectionService {
                                     .multiply(new BigDecimal("100"))
                                     .divide(mean, 0, RoundingMode.HALF_UP);
                     Insight insight = buildLargeAmountInsight(user, tx, payee, amount, mean, pct);
-                    insight.setSourceKey("unusual:amount:" + tx.getId());
+                    insight.setSourceKey(AMOUNT_PREFIX + tx.getId());
                     insights.add(insight);
                 }
             }
@@ -233,7 +254,7 @@ public class UnusualTransactionDetectionService {
             if (!amounts.isEmpty()
                     && amount.compareTo(mean(amounts).multiply(RELATIVE_THRESHOLD_FACTOR)) > 0) {
                 Insight insight = buildLargeAmountNoPayeeInsight(user, tx, amount);
-                insight.setSourceKey("unusual:amount:" + tx.getId());
+                insight.setSourceKey(AMOUNT_PREFIX + tx.getId());
                 insights.add(insight);
             }
         }

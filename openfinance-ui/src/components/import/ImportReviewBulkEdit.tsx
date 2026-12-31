@@ -32,7 +32,6 @@ interface Props {
   onCategory: (name: string, id?: number) => void;
   onClear: () => void;
   onRemove?: () => void;
-  posted: boolean;
   onDraftChange?: (editing: boolean) => void;
 }
 
@@ -95,7 +94,6 @@ export function ImportReviewBulkEdit({
   onCategory,
   onClear,
   onRemove,
-  posted,
   onDraftChange,
 }: Props) {
   const { t } = useTranslation('import');
@@ -126,8 +124,8 @@ export function ImportReviewBulkEdit({
   const invalidZero = hasTransactions && !mixed && equalDecimals(amount, 0);
   const editDescription = hasTransactions && (description.clear || !!description.text.trim());
   const editNotes = hasTransactions && (notes.clear || !!notes.text.trim());
-  const hasPostedSplits = posted && rows.some(row => row.splits.length);
-  const allSplit = !!hasPostedSplits && rows.every(row => row.splits.length);
+  const hasSplits = rows.some(row => row.splits?.length);
+  const allSplit = hasSplits && rows.every(row => row.splits?.length);
   const canApply =
     !invalidZero &&
     !invalidTags &&
@@ -179,8 +177,7 @@ export function ImportReviewBulkEdit({
           : updateReviewedDateAndAmount(row, row.transactionDate, amountChange);
       return {
         ...updateReviewedDateAndAmount(row, date || row.transactionDate, amountChange),
-        ...(category.name.trim() &&
-          !(posted && row.splits.length) && { category: category.name.trim() }),
+        ...(category.name.trim() && !row.splits?.length && { category: category.name.trim() }),
         ...(payee.trim() && { payee: payee.trim() }),
         ...(editDescription &&
           !row.openingBalance && { description: description.clear ? '' : description.text }),
@@ -188,7 +185,7 @@ export function ImportReviewBulkEdit({
         ...(tags.length > 0 && !row.openingBalance && { tags: mergedTags(row) }),
       };
     });
-    if (category.id != null) onCategory(category.name, category.id);
+    if (!allSplit && category.id != null) onCategory(category.name, category.id);
     onApply(updated);
   }
 
@@ -228,7 +225,7 @@ export function ImportReviewBulkEdit({
         <div>
           <div className="review-bulk-label">
             {t('review.table.category')}
-            {hasPostedSplits && <HelpTooltip text={t('bank:postedReview.splitHint')} />}
+            {hasSplits && <HelpTooltip text={t('bank:postedReview.splitHint')} />}
           </div>
           <ReviewCategorySelector
             label={t('review.table.category')}

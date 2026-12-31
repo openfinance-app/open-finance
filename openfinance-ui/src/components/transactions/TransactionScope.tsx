@@ -51,6 +51,7 @@ export function TransactionScope({
           'bankSynced',
           'bankReviewPending',
           'aiReviewPending',
+          'hasSplits',
         ] as const
       ).map(
         key =>
