@@ -10,9 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +48,7 @@ import org.openfinance.repository.RealEstateRepository;
 import org.openfinance.repository.RealEstateValueHistoryRepository;
 import org.openfinance.repository.UserRepository;
 import org.openfinance.security.EncryptionService;
+import org.openfinance.util.ReportingClock;
 
 /**
  * Unit tests for RealEstateService.
@@ -756,12 +758,11 @@ class RealEstateServiceTest {
 
     // ========== ROI CALCULATION TESTS ==========
 
-    @Test
-    @DisplayName("Should calculate ROI with rental income correctly")
-    void shouldCalculateROIWithRentalIncome() {
-        LocalDate today = LocalDate.now();
-        int yearsOwned = today.getYear() - purchaseDate.getYear();
-
+    @ParameterizedTest
+    @CsvSource({"2027-01-01, 6, 83", "2027-01-15, 7, 84"})
+    @DisplayName(
+            "Rental ROI counts complete years and months before and on the purchase anniversary")
+    void shouldCalculateROIWithRentalIncome(LocalDate today, long yearsOwned, long monthsOwned) {
         RealEstateProperty property =
                 RealEstateProperty.builder()
                         .id(propertyId)
@@ -779,7 +780,11 @@ class RealEstateServiceTest {
         when(realEstateRepository.findByIdAndUserId(propertyId, userId))
                 .thenReturn(Optional.of(property));
 
-        PropertyROIResponse roi = realEstateService.calculateROI(propertyId, userId);
+        PropertyROIResponse roi;
+        Clock clock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        try (ReportingClock.Scope ignored = ReportingClock.use(clock)) {
+            roi = realEstateService.calculateROI(propertyId, userId);
+        }
 
         assertThat(roi).isNotNull();
         assertThat(roi.getPropertyId()).isEqualTo(propertyId);
@@ -789,7 +794,6 @@ class RealEstateServiceTest {
         assertThat(roi.getMonthlyRentalIncome()).isEqualTo(new BigDecimal("3000.00"));
         assertThat(roi.getYearsOwned()).isEqualTo(yearsOwned);
 
-        long monthsOwned = ChronoUnit.MONTHS.between(purchaseDate, today);
         BigDecimal expectedTotalRental =
                 new BigDecimal("3000.00").multiply(new BigDecimal(monthsOwned));
         assertThat(roi.getTotalRentalIncome()).isEqualByComparingTo(expectedTotalRental);
@@ -798,9 +802,6 @@ class RealEstateServiceTest {
     @Test
     @DisplayName("Should calculate ROI without rental income correctly")
     void shouldCalculateROIWithoutRentalIncome() {
-        LocalDate today = LocalDate.now();
-        int yearsOwned = today.getYear() - purchaseDate.getYear();
-
         RealEstateProperty property =
                 RealEstateProperty.builder()
                         .id(propertyId)

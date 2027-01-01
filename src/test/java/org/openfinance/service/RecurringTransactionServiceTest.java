@@ -2,15 +2,18 @@ package org.openfinance.service;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,6 +36,7 @@ import org.openfinance.repository.CategoryRepository;
 import org.openfinance.repository.CurrencyRepository;
 import org.openfinance.repository.RecurringTransactionRepository;
 import org.openfinance.security.EncryptionService;
+import org.openfinance.util.ReportingClock;
 
 /**
  * Unit tests for RecurringTransactionService.
@@ -80,6 +84,7 @@ class RecurringTransactionServiceTest {
     private Category testIncomeCategory;
     private RecurringTransaction testRecurringTransaction;
     private RecurringTransactionRequest testRequest;
+    private ReportingClock.Scope calendar;
 
     @Test
     @DisplayName(
@@ -119,6 +124,10 @@ class RecurringTransactionServiceTest {
 
     @BeforeEach
     void setUp() {
+        // The monthly test schedule starts on this day and ends in December 2026.
+        calendar =
+                ReportingClock.use(
+                        Clock.fixed(Instant.parse("2026-03-01T12:00:00Z"), ZoneOffset.UTC));
         // Create test user
         testUser = User.builder().id(1L).username("testuser").email("test@example.com").build();
 
@@ -194,6 +203,11 @@ class RecurringTransactionServiceTest {
                         .endDate(LocalDate.of(2026, 12, 31))
                         .isActive(true)
                         .build();
+    }
+
+    @AfterEach
+    void restoreCalendar() {
+        calendar.close();
     }
 
     // ========== CREATE RECURRING TRANSACTION TESTS ==========
@@ -789,9 +803,8 @@ class RecurringTransactionServiceTest {
         @DisplayName("Should get due recurring transactions")
         void shouldGetDueRecurringTransactions() {
             // Given
-            LocalDate today = LocalDate.now();
             when(recurringTransactionRepository.findDueRecurringTransactionsByUserId(
-                            eq(1L), any(LocalDate.class)))
+                            1L, ReportingClock.today()))
                     .thenReturn(Collections.singletonList(testRecurringTransaction));
             when(accountRepository.findByIdAndUserId(100L, 1L))
                     .thenReturn(Optional.of(testAccount));
@@ -805,7 +818,7 @@ class RecurringTransactionServiceTest {
             assertThat(responses.get(0).getId()).isEqualTo(1L);
 
             verify(recurringTransactionRepository)
-                    .findDueRecurringTransactionsByUserId(eq(1L), any(LocalDate.class));
+                    .findDueRecurringTransactionsByUserId(1L, ReportingClock.today());
         }
 
         @Test
@@ -869,7 +882,7 @@ class RecurringTransactionServiceTest {
             // Given
             testRecurringTransaction.setIsActive(false); // Start as inactive
             testRecurringTransaction.setNextOccurrence(
-                    LocalDate.now().minusDays(10)); // Recent date
+                    ReportingClock.today().minusDays(10)); // Recent date
 
             when(recurringTransactionRepository.findByIdAndUserId(1L, 1L))
                     .thenReturn(Optional.of(testRecurringTransaction));
@@ -898,7 +911,7 @@ class RecurringTransactionServiceTest {
             // Given
             testRecurringTransaction.setIsActive(false);
             testRecurringTransaction.setNextOccurrence(
-                    LocalDate.now().minusMonths(2)); // More than 1 month old
+                    ReportingClock.today().minusMonths(2)); // More than 1 month old
 
             when(recurringTransactionRepository.findByIdAndUserId(1L, 1L))
                     .thenReturn(Optional.of(testRecurringTransaction));
@@ -917,7 +930,7 @@ class RecurringTransactionServiceTest {
             RecurringTransaction saved = captor.getValue();
 
             assertThat(saved.getIsActive()).isTrue();
-            assertThat(saved.getNextOccurrence()).isEqualTo(LocalDate.now());
+            assertThat(saved.getNextOccurrence()).isEqualTo(ReportingClock.today());
         }
     }
 
@@ -928,7 +941,8 @@ class RecurringTransactionServiceTest {
     class ProcessRecurringTransactionsTests {
         @Test
         void shouldCountOnlyCommittedOccurrencesAndContinueAfterFailure() {
-            LocalDate date = LocalDate.now();
+            LocalDate date = ReportingClock.today();
+            when(userReportingClock.forUser(1L)).thenReturn(ReportingClock.current());
             List<RecurringTransaction> templates =
                     java.util.stream.LongStream.rangeClosed(1, 3)
                             .mapToObj(
@@ -959,7 +973,7 @@ class RecurringTransactionServiceTest {
 
         @Test
         void shouldProcessOnlyTheRequestedUser() {
-            LocalDate date = LocalDate.now();
+            LocalDate date = ReportingClock.today();
             testRecurringTransaction.setNextOccurrence(date);
             when(recurringTransactionRepository.findDueRecurringTransactionsByUserId(1L, date))
                     .thenReturn(List.of(testRecurringTransaction));

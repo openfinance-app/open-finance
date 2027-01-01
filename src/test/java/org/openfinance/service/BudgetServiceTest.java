@@ -13,8 +13,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +51,7 @@ import org.openfinance.repository.CurrencyRepository;
 import org.openfinance.repository.TransactionRepository;
 import org.openfinance.repository.TransactionSplitRepository;
 import org.openfinance.security.EncryptionService;
+import org.openfinance.util.ReportingClock;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 
@@ -67,6 +71,10 @@ import org.springframework.context.i18n.LocaleContextHolder;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("BudgetService Unit Tests")
 class BudgetServiceTest {
+
+    // The February budget has ended and the annual budget has 30 days left.
+    private static final Clock BUDGET_CLOCK =
+            Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC);
 
     @Mock private BudgetRepository budgetRepository;
     @Mock private org.openfinance.repository.BudgetAlertRepository budgetAlertRepository;
@@ -683,7 +691,10 @@ class BudgetServiceTest {
                 .thenReturn(List.of());
 
         // When
-        BudgetProgressResponse progress = budgetService.calculateBudgetProgress(1L, 1L);
+        BudgetProgressResponse progress;
+        try (ReportingClock.Scope ignored = ReportingClock.use(BUDGET_CLOCK)) {
+            progress = budgetService.calculateBudgetProgress(1L, 1L);
+        }
 
         // Then
         assertThat(progress).isNotNull();
@@ -694,7 +705,7 @@ class BudgetServiceTest {
         assertThat(progress.getRemaining()).isEqualByComparingTo(new BigDecimal("250.00"));
         assertThat(progress.getPercentageSpent()).isEqualByComparingTo(new BigDecimal("50.00"));
         assertThat(progress.getStatus()).isEqualTo("ON_TRACK");
-        assertThat(progress.getDaysRemaining()).isGreaterThanOrEqualTo(0);
+        assertThat(progress.getDaysRemaining()).isEqualTo(30);
 
         verify(transactionRepository)
                 .findByCategoryIdInAndDateRange(anyList(), any(), any(), anyLong());
@@ -843,15 +854,16 @@ class BudgetServiceTest {
                 .thenReturn(List.of());
 
         // When
-        BudgetSummaryResponse summary = budgetService.getBudgetSummary(1L, BudgetPeriod.MONTHLY);
+        BudgetSummaryResponse summary;
+        try (ReportingClock.Scope ignored = ReportingClock.use(BUDGET_CLOCK)) {
+            summary = budgetService.getBudgetSummary(1L, BudgetPeriod.MONTHLY);
+        }
 
         // Then
         assertThat(summary).isNotNull();
         assertThat(summary.getPeriod()).isEqualTo(BudgetPeriod.MONTHLY);
         assertThat(summary.getTotalBudgets()).isEqualTo(2);
-        assertThat(summary.getActiveBudgets())
-                .isEqualTo(1); // budget2 ended 2026-02-28 (past); only testBudget
-        // (ends 2026-12-31) is active
+        assertThat(summary.getActiveBudgets()).isEqualTo(1);
         assertThat(summary.getTotalBudgeted())
                 .isEqualByComparingTo(new BigDecimal("700.00")); // 500 + 200
         assertThat(summary.getTotalSpent())
@@ -954,8 +966,8 @@ class BudgetServiceTest {
                 .findByCategoryIdInAndDateRange(
                         List.of(1L),
                         testBudget.getStartDate(),
-                        testBudget.getEndDate().isAfter(LocalDate.now())
-                                ? LocalDate.now()
+                        testBudget.getEndDate().isAfter(ReportingClock.today())
+                                ? ReportingClock.today()
                                 : testBudget.getEndDate(),
                         1L);
     }
@@ -1187,7 +1199,8 @@ class BudgetServiceTest {
                                         .build())
                 .when(service)
                 .calculateBudgetProgress(2L, 1L);
-        when(exchangeRateService.convert(new BigDecimal("100"), "USD", "EUR", LocalDate.now()))
+        when(exchangeRateService.convert(
+                        new BigDecimal("100"), "USD", "EUR", ReportingClock.today()))
                 .thenReturn(new BigDecimal("80"));
         BudgetSummaryResponse summary = service.getBudgetSummary(1L, BudgetPeriod.MONTHLY);
         assertThat(summary.getCurrency()).isEqualTo("EUR");
@@ -1195,7 +1208,8 @@ class BudgetServiceTest {
         assertThat(summary.getTotalSpent()).isEqualByComparingTo("565");
         assertThat(summary.getBudgets())
                 .allSatisfy(row -> assertThat(row.getCurrency()).isEqualTo("EUR"));
-        when(exchangeRateService.convert(new BigDecimal("100"), "USD", "EUR", LocalDate.now()))
+        when(exchangeRateService.convert(
+                        new BigDecimal("100"), "USD", "EUR", ReportingClock.today()))
                 .thenThrow(new IllegalStateException("Missing rate"));
         assertThatThrownBy(() -> service.getBudgetSummary(1L, BudgetPeriod.MONTHLY))
                 .isInstanceOf(IllegalStateException.class);
