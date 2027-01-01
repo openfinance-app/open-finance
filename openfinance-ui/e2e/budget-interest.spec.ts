@@ -352,6 +352,13 @@ for (const language of ['en', 'fr'] as const) {
     const interest = page
       .getByRole('heading', { name: a.interest.historyTitle })
       .locator('../../..');
+    const rateDate = new Intl.DateTimeFormat(language, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    const rateRow = (date: Date) =>
+      interest.getByRole('row', { name: c.actionsFor.replace('{{name}}', rateDate.format(date)) });
     await expect(interest.getByRole('combobox')).toHaveCount(0);
     await expect(interest.getByRole('button', { name: /^Actions / })).toHaveCount(5);
     const projection = interest.getByText(a.interest.projectedNet, { exact: true }).locator('..');
@@ -360,9 +367,8 @@ for (const language of ['en', 'fr'] as const) {
     await expect(projection).toContainText(expectedProjection);
     await expect(interest.getByText(flatCurrentRateProjection, { exact: true })).toHaveCount(0);
     // The previous August row is now visible in the complete rate history.
-    await interest
-      .getByRole('button', { name: /^Actions / })
-      .nth(2)
+    await rateRow(new Date(currentYear - 1, 7, 1))
+      .getByRole('button')
       .click();
     await page.getByRole('menuitem', { name: a.interest.editRate, exact: true }).click();
     await page
@@ -441,34 +447,33 @@ for (const language of ['en', 'fr'] as const) {
     const futureDate = `${String(tomorrow.getDate()).padStart(2, '0')}/${String(tomorrow.getMonth() + 1).padStart(2, '0')}/${tomorrow.getFullYear()}`;
     const projectedWithExtraRate = (rate: string) =>
       annualProjection({ from: isoDate(tomorrow), rate });
+    // The new rate can precede the scheduled February and August changes.
+    const futureRow = rateRow(tomorrow);
     await interest.getByRole('button', { name: a.interest.addRate, exact: true }).click();
     await page.getByLabel(a.interest.addDialog.effectiveDate, { exact: false }).fill(futureDate);
     await page.getByLabel(a.interest.addDialog.interestRate, { exact: false }).fill('2');
     await page.getByRole('button', { name: a.interest.addDialog.saveRate, exact: true }).click();
+    await expect(futureRow.getByRole('cell', { name: '2.00%', exact: true })).toBeVisible();
     await expect(projection).toContainText(projectedWithExtraRate('0.02'));
     await visitDashboard(projectedWithExtraRate('0.02'));
     await returnToInterest();
     await expect(earned).toContainText(money(summary.yearToDate));
     await expect(lifetime).toContainText(money(summary.historicalAccumulated));
-    await interest
-      .getByRole('button', { name: /^Actions / })
-      .last()
-      .click();
+    await futureRow.getByRole('button').click();
     await page.getByRole('menuitem', { name: a.interest.editRate, exact: true }).click();
     await page.getByLabel(a.interest.addDialog.interestRate, { exact: false }).fill('2.5');
     await page.getByRole('button', { name: a.interest.addDialog.saveRate, exact: true }).click();
+    await expect(futureRow.getByRole('cell', { name: '2.50%', exact: true })).toBeVisible();
     await expect(projection).toContainText(projectedWithExtraRate('0.025'));
     await visitDashboard(projectedWithExtraRate('0.025'));
     await returnToInterest();
-    await interest
-      .getByRole('button', { name: /^Actions / })
-      .last()
-      .click();
+    await futureRow.getByRole('button').click();
     await page.getByRole('menuitem', { name: a.interest.deleteRate, exact: true }).click();
     await page
       .getByRole('dialog', { name: a.interest.deleteRate })
       .getByRole('button', { name: c.delete, exact: true })
       .click();
+    await expect(futureRow).toHaveCount(0);
     await expect(projection).toContainText(expectedProjection);
     await visitDashboard(expectedProjection);
     await returnToInterest();
