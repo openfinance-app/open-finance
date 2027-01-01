@@ -25,7 +25,8 @@ import { useCategories } from '@/hooks/useCategories';
 import { useTransactionTags } from '@/hooks/useTransactionTags';
 import type { AdvancedSearchRequest, SearchResultType } from '@/types/search';
 import type { TransactionType } from '@/types/transaction';
-import { getDaysAgo, getStartOfMonth, getStartOfYear } from '@/utils/date';
+import { getStartOfMonth, getStartOfYear } from '@/utils/date';
+import { periodToDateRange } from '@/utils/navigation';
 
 interface AdvancedFilterPanelProps {
   filters: AdvancedSearchRequest;
@@ -55,8 +56,8 @@ const datePresetKeys: {
   getValue: (today: string) => { from: string; to: string };
 }[] = [
   { key: 'today', getValue: (today: string) => ({ from: today, to: today }) },
-  { key: 'last7days', getValue: (today: string) => ({ from: getDaysAgo(7, today), to: today }) },
-  { key: 'last30days', getValue: (today: string) => ({ from: getDaysAgo(30, today), to: today }) },
+  { key: 'last7days', getValue: today => periodToDateRange(7, today) },
+  { key: 'last30days', getValue: today => periodToDateRange(30, today) },
   { key: 'thisMonth', getValue: (today: string) => ({ from: getStartOfMonth(today), to: today }) },
   { key: 'thisYear', getValue: (today: string) => ({ from: getStartOfYear(today), to: today }) },
 ];

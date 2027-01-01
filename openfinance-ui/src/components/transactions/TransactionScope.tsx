@@ -58,7 +58,11 @@ export function TransactionScope({
           filters[key] && (
             <FilterChip
               key={key}
-              label={t(`filterKeys.${key}`)}
+              label={
+                key === 'noCategory' && (filters.categoryId || filters.categoryIds?.length)
+                  ? t('filterKeys.includesUncategorized')
+                  : t(`filterKeys.${key}`)
+              }
               onRemove={() => onChange({ ...filters, [key]: undefined })}
             />
           )

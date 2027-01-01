@@ -80,6 +80,31 @@ describe('transaction query boundaries', () => {
     expect(list.searchParams.get('sort')).toBe('amount,asc');
     for (const [key, value] of summary.searchParams) expect(list.searchParams.get(key)).toBe(value);
   });
+  it('sends the same category union for list and summary without making uncategorized exclusive', async () => {
+    vi.mocked(apiClient.get).mockImplementation(async url => ({
+      data: url.startsWith('/transactions/search') ? [] : {},
+    }));
+    renderWithProviders(
+      <Results
+        filters={{
+          categoryIds: [3, 5],
+          noCategory: true,
+          includeSubcategories: true,
+          excludeTransfers: true,
+        }}
+      />
+    );
+    await waitFor(() => expect(screen.getByRole('status')).not.toHaveTextContent('Loading'));
+    const calls = vi.mocked(apiClient.get).mock.calls.map(([url]) => new URL(url, 'http://test'));
+    for (const endpoint of ['/transactions/search', '/transactions/summary']) {
+      const params = calls.find(url => url.pathname === endpoint)!.searchParams;
+      expect(params.get('categoryIds')).toBe('3,5');
+      expect(params.get('includeUncategorized')).toBe('true');
+      expect(params.has('noCategory')).toBe(false);
+      expect(params.get('includeSubcategories')).toBe('true');
+      expect(params.get('excludeTransfers')).toBe('true');
+    }
+  });
   it.each([
     { tags: ' food, , travel ', expected: ['food', 'travel'] },
     { tags: ' , ', expected: undefined },

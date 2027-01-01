@@ -765,6 +765,38 @@ describe('CategoriesPage', () => {
     expect(names).toEqual(['Actions for Most', 'Actions for Middle', 'Actions for Zero']);
   });
 
+  it('combines multiple groups with search and only removes missing groups on refresh', async () => {
+    const user = userEvent.setup();
+    mockCategoryData = [...mockCategoryData, { ...mockCategoryData[1], id: 4, name: 'Rent' }];
+    const { rerender } = renderWithProviders(<CategoriesPage />);
+    const group = screen.getByRole('combobox', { name: 'Category group' });
+    await user.click(group);
+    await user.click(screen.getByRole('option', { name: 'Salary' }));
+    await user.click(screen.getByRole('option', { name: 'Food & Dining' }));
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
+    expect(
+      within(screen.getByRole('listbox')).getAllByRole('option', { selected: true })
+    ).toHaveLength(2);
+    await user.keyboard('{Escape}');
+    expect(group).toHaveTextContent('2 groups');
+    expect(screen.getByRole('button', { name: 'Actions for Salary' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Actions for Rent' })).not.toBeInTheDocument();
+    const search = screen.getByRole('textbox', { name: /search categories/i });
+    await user.type(search, 'r');
+    expect(screen.getByRole('button', { name: 'Actions for Groceries' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Actions for Rent' })).not.toBeInTheDocument();
+    await user.clear(search);
+    mockCategoryData = mockCategoryData.slice(1);
+    rerender(<CategoriesPage />);
+    await waitFor(() => expect(group).toHaveTextContent('Salary'));
+    expect(screen.queryByRole('button', { name: 'Actions for Rent' })).not.toBeInTheDocument();
+    await user.click(group);
+    await user.click(screen.getByRole('option', { name: 'Salary' }));
+    await user.keyboard('{Escape}');
+    expect(group).toHaveTextContent('All groups');
+    expect(screen.getByRole('button', { name: 'Actions for Rent' })).toBeVisible();
+  });
+
   it('returns to all groups when the selected root disappears after refresh', async () => {
     const { rerender } = renderWithProviders(<CategoriesPage />);
     chooseOption(screen.getByRole('combobox', { name: 'Category group' }), 'Food & Dining');

@@ -47,6 +47,7 @@
     "maxAmount": "Max Amount",
     "clear": "Clear",
     "noCategory": "No Category",
+    "includesUncategorized": "Includes uncategorized",
     "noPayee": "No Payee",
     "filterByTag": "Filter by Tag",
     "filteredByTag": "Filtered by tag:",

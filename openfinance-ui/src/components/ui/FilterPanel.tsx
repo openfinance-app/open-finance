@@ -28,8 +28,8 @@ export function FilterPanel({
       aria-label={t('formLayout.filterResults')}
       className="filter-panel min-w-0 [overflow-wrap:anywhere] rounded-xl border border-border bg-surface p-4 sm:p-5"
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-sm font-semibold text-text-primary">
             {t('formLayout.filterResults')}
           </h2>

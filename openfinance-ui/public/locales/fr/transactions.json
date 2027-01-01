@@ -47,6 +47,7 @@
     "maxAmount": "Montant max.",
     "clear": "Effacer",
     "noCategory": "Sans catégorie",
+    "includesUncategorized": "Inclut les opérations sans catégorie",
     "noPayee": "Sans bénéficiaire",
     "filterByTag": "Filtrer par étiquette",
     "filteredByTag": "Filtré par étiquette :",

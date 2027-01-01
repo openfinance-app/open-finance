@@ -26,15 +26,13 @@ import { Loader2, FolderOpen, Plus, ChevronRight, ChevronDown, Check } from 'luc
 import type { CategoryTreeNode } from '@/types/transaction';
 import { Button } from '@/components/ui/Button';
 
-interface CategorySelectProps {
+interface CommonCategorySelectProps {
   id?: string;
   ref?: React.Ref<HTMLButtonElement>;
   'aria-required'?: boolean;
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
-  value?: number;
-  onValueChange: (value: number | undefined, displayPath?: string) => void;
   placeholder?: string;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -64,6 +62,24 @@ interface CategorySelectProps {
    */
   allowCreateInline?: boolean;
 }
+
+type CategorySelectProps = CommonCategorySelectProps &
+  (
+    | {
+        multiple?: false;
+        value?: number;
+        onValueChange: (value: number | undefined, displayPath?: string) => void;
+      }
+    | {
+        /** In filters an empty list selects everything, while null selects uncategorized lines. */
+        multiple: true;
+        value: readonly (number | null)[];
+        onValueChange: (value: (number | null)[]) => void;
+        allowCreateInline?: never;
+        allowCreateNew?: never;
+        draftName?: never;
+      }
+  );
 
 interface CategoryOption {
   category: CategoryTreeNode;
@@ -109,6 +125,7 @@ export function CategorySelect({
   'aria-label': ariaLabel,
   'aria-describedby': describedBy,
   'aria-invalid': invalid,
+  multiple,
   value,
   onValueChange,
   placeholder: suppliedPlaceholder,
@@ -141,15 +158,27 @@ export function CategorySelect({
     );
   }, [flatList, searchQuery]);
 
+  const selectedId = multiple ? (value.length === 1 ? value[0] : undefined) : value;
   const selected = useMemo(
-    () => flatList.find(({ category }) => category.id === value),
-    [flatList, value]
+    () => flatList.find(({ category }) => category.id === selectedId),
+    [flatList, selectedId]
   );
   const selectedCategory = selected?.category;
   const selectionLabel = draftName || selected?.path.join(' / ');
+  const selectedIds = useMemo(() => new Set(multiple ? value : [value]), [multiple, value]);
+  const uncategorized = t('select.uncategorized');
+  const showUncategorized =
+    multiple && (!searchQuery.trim() || createSearchMatcher(searchQuery)(uncategorized));
 
   const inReview = draftName !== undefined;
-  const selectItem = (categoryId: number | undefined, newName?: string) => {
+  const selectItem = (categoryId: number | null | undefined, newName?: string) => {
+    if (multiple) {
+      if (categoryId === undefined) onValueChange([]);
+      else if (selectedIds.has(categoryId)) onValueChange(value.filter(id => id !== categoryId));
+      else onValueChange([...value, categoryId]);
+      return;
+    }
+    if (categoryId === null) return;
     if (inReview) {
       const match = flatList.find(item => item.category.id === categoryId);
       onValueChange(categoryId, match?.path.join(':') ?? newName ?? '');
@@ -162,7 +191,7 @@ export function CategorySelect({
   };
 
   const handleCreateInline = async () => {
-    if (!searchQuery.trim() || isCreating) return;
+    if (multiple || !searchQuery.trim() || isCreating) return;
     setCreateError(null);
     if (inReview) {
       selectItem(undefined, searchQuery.trim());
@@ -213,6 +242,7 @@ export function CategorySelect({
   );
   const hasDraft = !!draftName && value === undefined;
   const showNone = allowNone && !searchQuery.trim();
+  const isDefault = multiple ? !value.length : value === undefined && !hasDraft;
   const navigation = useComboboxNavigation({
     open: isOpen,
     onOpenChange: open => {
@@ -227,13 +257,19 @@ export function CategorySelect({
       ? []
       : [
           ...(showNone ? ['__none__'] : []),
+          ...(showUncategorized ? ['__uncategorized__'] : []),
           ...flatCategories.map(({ category }) => String(category.id)),
           ...(showCreateInline && !isCreating ? ['__create__'] : []),
         ],
-    firstMatch: flatCategories.length ? String(flatCategories[0].category.id) : undefined,
-    selectedValue: hasDraft ? undefined : value === undefined ? '__none__' : String(value),
+    firstMatch: showUncategorized ? '__uncategorized__' : flatCategories[0]?.category.id.toString(),
+    selectedValue: isDefault
+      ? '__none__'
+      : selectedId === null
+        ? '__uncategorized__'
+        : selectedId?.toString(),
     onSelect: id => {
       if (id === '__create__') void handleCreateInline();
+      else if (id === '__uncategorized__') selectItem(null);
       else selectItem(id === '__none__' ? undefined : Number(id));
     },
     searchQuery,
@@ -289,10 +325,20 @@ export function CategorySelect({
                     )
                   </span>
                 </span>
+              ) : multiple && value.length > 1 ? (
+                t('list.categoriesSelected', { count: value.length })
+              ) : selectedId === null ? (
+                uncategorized
+              ) : multiple && selectedId !== undefined ? (
+                isLoading ? (
+                  t('common:loading')
+                ) : (
+                  t('unknownCategory')
+                )
               ) : hasDraft ? (
                 draftName
               ) : (
-                <span className="text-text-muted">
+                <span className={multiple ? undefined : 'text-text-muted'}>
                   {allowNone && noneLabel ? noneLabel : placeholder}
                 </span>
               )}
@@ -306,6 +352,7 @@ export function CategorySelect({
 
       <PickerContent
         navigation={navigation}
+        multiple={multiple}
         search={searchQuery}
         onSearch={query => {
           setCreateError(null);
@@ -363,12 +410,27 @@ export function CategorySelect({
             className={itemClass}
             onClick={() => selectItem(undefined)}
           >
-            {value === undefined && !hasDraft && (
+            {isDefault && (
               <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
                 <Check className="h-4 w-4 text-primary" />
               </span>
             )}
             <span className="text-text-tertiary">{noneLabel ?? t('select.noCategory')}</span>
+          </button>
+        )}
+
+        {showUncategorized && !isLoading && (
+          <button
+            {...navigation.getOptionProps('__uncategorized__')}
+            type="button"
+            className={itemClass}
+            aria-selected={selectedIds.has(null)}
+            onClick={() => selectItem(null)}
+          >
+            {selectedIds.has(null) && (
+              <Check className="absolute left-2 size-4 text-primary" aria-hidden />
+            )}
+            {uncategorized}
           </button>
         )}
 
@@ -379,10 +441,11 @@ export function CategorySelect({
               {...navigation.getOptionProps(String(category.id))}
               key={category.id}
               type="button"
+              aria-selected={selectedIds.has(category.id)}
               className={cn(itemClass, 'cursor-pointer')}
               onClick={() => selectItem(category.id)}
             >
-              {value === category.id && (
+              {selectedIds.has(category.id) && (
                 <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
                   <Check className="h-4 w-4 text-primary" />
                 </span>
@@ -431,11 +494,15 @@ export function CategorySelect({
           ))}
 
         {/* Empty State */}
-        {!isLoading && !isError && flatCategories.length === 0 && !showCreateInline && (
-          <div className="p-4 text-center text-sm text-text-tertiary">
-            {t(searchQuery.trim() ? 'empty.noMatch' : 'empty.noCategories')}
-          </div>
-        )}
+        {!isLoading &&
+          !isError &&
+          flatCategories.length === 0 &&
+          !showCreateInline &&
+          !showUncategorized && (
+            <div className="p-4 text-center text-sm text-text-tertiary">
+              {t(searchQuery.trim() ? 'empty.noMatch' : 'empty.noCategories')}
+            </div>
+          )}
 
         {/* Inline create item */}
         {!isLoading && showCreateInline && (

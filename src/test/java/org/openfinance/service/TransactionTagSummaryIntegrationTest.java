@@ -188,6 +188,68 @@ class TransactionTagSummaryIntegrationTest extends AuditApiTestSupport {
     }
 
     @Test
+    void multipleCategoriesMatchEachPaymentOnceAndSumOnlyTheSelectedLines() throws Exception {
+        Categories categories = categoryMovements();
+        create("EXPENSE", 7, null, List.of());
+        String selection =
+                "categoryIds="
+                        + categories.food()
+                        + ","
+                        + categories.housing()
+                        + "&type=EXPENSE&excludeTransfers=true&dateFrom="
+                        + LocalDate.now()
+                        + "&dateTo="
+                        + LocalDate.now();
+
+        assertCount(selection, 2);
+        money(summary(selection), "expenseAmount", "160");
+        money(summary(selection), "incomeAmount", "0");
+        assertCount(selection + "&tag=home", 1);
+        money(summary(selection + "&tag=home"), "expenseAmount", "60");
+        assertCount(selection + "&includeUncategorized=true", 3);
+        money(summary(selection + "&includeUncategorized=true"), "expenseAmount", "167");
+        money(summary(selection + "&includeSubcategories=true"), "expenseAmount", "190");
+
+        String overlapping =
+                "categoryIds="
+                        + categories.food()
+                        + ","
+                        + categories.groceries()
+                        + ","
+                        + categories.food()
+                        + "&includeSubcategories=true";
+        assertCount(overlapping, 3);
+        money(summary(overlapping), "expenseAmount", "70");
+        money(summary(overlapping), "incomeAmount", "5");
+        assertCount("categoryIds=999998,999999&includeSubcategories=true", 0);
+    }
+
+    @Test
+    void mixedSelectionIncludesUncategorizedSplitsAndOrdinaryPayments() throws Exception {
+        long food = category("Food", null);
+        long other = category("Other", null);
+        create(
+                "EXPENSE",
+                100,
+                null,
+                List.of(
+                        data("amount", 40, "categoryId", food),
+                        data("amount", 30, "categoryId", other),
+                        data("amount", 30)));
+        create("EXPENSE", 7, null, List.of());
+        Map<String, Object> named = movement(cash, 9, LocalDate.now());
+        named.put("type", "EXPENSE");
+        named.put("categoryId", food);
+        json("POST", "/transactions", named, owner, 201);
+
+        String selection = "categoryId=" + food + "&includeUncategorized=true";
+        assertCount(selection, 3);
+        money(summary(selection), "expenseAmount", "86");
+        assertCount("noCategory=true", 2);
+        money(summary("noCategory=true"), "expenseAmount", "37");
+    }
+
+    @Test
     void categoryTreeBudgetsAndDashboardReconcileSplitsWithoutCountingParentsTwice()
             throws Exception {
         Categories categories = categoryMovements();

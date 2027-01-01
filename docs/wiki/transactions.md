@@ -55,6 +55,14 @@ Transactions are the primary record of financial activity. Each transaction belo
 
 ---
 
+## Filter by category
+
+Open **Filters** and select one or more entries under **Category**. A transaction matches any selected category. You can include **Uncategorized** alongside named categories. **Include subcategories** applies to every selected category. Choose **All categories** to clear just this selection.
+
+A split payment appears once in the list. The summary adds only its matching lines, even when both a parent and its subcategory are selected. For example, if €12 of a €40 payment matches your selection, the expense total includes €12. Expand the payment to see where the remaining €28 went.
+
+Opening a category or **Other** from the cash flow diagram keeps the dashboard's date range. **Last 7 days** and **Last 30 days** include today, so a seven-day view ending May 26 starts May 20.
+
 ## Clone a transaction
 
 On the **Transactions** page, open the **⋯** menu on a card and choose **Clone transaction**. The add form opens with today's date and the original transaction's editable details. Review the amount and other fields, then select **Create Transaction**. Cancelling leaves the original unchanged and creates no entry.

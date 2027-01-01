@@ -1,4 +1,4 @@
-import { chooseRecord } from './helpers/record-picker';
+import { toggleRecords } from './helpers/record-picker';
 import { expect, test, type Page } from '@playwright/test';
 import { loginAs, registerWithRetry } from './helpers/auth';
 import en from '../public/locales/en/categories.json' with { type: 'json' };
@@ -180,7 +180,7 @@ for (const language of ['en', 'fr'] as const) {
         });
         if (language === 'fr') {
           if (width === 390) {
-            await chooseRecord(page.getByRole('combobox', { name: labels.list.group }), 'Maison');
+            await toggleRecords(page.getByRole('combobox', { name: labels.list.group }), 'Maison');
             await expect(page.getByRole('button', { name: actions('Loyer') })).toHaveCount(0);
             await page.getByRole('button', { name: labels.list.expandAll, exact: true }).click();
             await page.getByRole('main').evaluate(element => {
@@ -191,7 +191,7 @@ for (const language of ['en', 'fr'] as const) {
               fullPage: true,
               animations: 'disabled',
             });
-            await chooseRecord(
+            await toggleRecords(
               page.getByRole('combobox', { name: labels.list.group }),
               labels.list.allGroups
             );
@@ -250,7 +250,7 @@ for (const language of ['en', 'fr'] as const) {
       }
     }
     await page.setViewportSize({ width: 1280, height: 1000 });
-    await chooseRecord(page.getByRole('combobox', { name: labels.list.group }), 'Maison');
+    await toggleRecords(page.getByRole('combobox', { name: labels.list.group }), 'Maison');
     await expect(page.getByRole('button', { name: actions('Salaire') })).toHaveCount(0);
     await expect(directLink()).toBeVisible();
     const search = page.getByRole('textbox', { name: labels.search.placeholder });
@@ -261,7 +261,7 @@ for (const language of ['en', 'fr'] as const) {
     await search.fill('Salaire');
     await expect(page.getByText(labels.empty.noMatch, { exact: true })).toBeVisible();
     await search.fill('');
-    await chooseRecord(
+    await toggleRecords(
       page.getByRole('combobox', { name: labels.list.group }),
       labels.list.allGroups
     );

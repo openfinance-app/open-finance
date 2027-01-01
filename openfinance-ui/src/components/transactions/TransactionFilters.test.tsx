@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useState } from 'react';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/mocks/server';
+import type { TransactionFilters as Filters } from '@/types/transaction';
 import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TransactionFilters } from './TransactionFilters';
@@ -9,18 +13,6 @@ vi.mock('@/components/ui/PayeeSelector', () => ({
   PayeeSelector: ({ value, onValueChange, placeholder }: any) => (
     <select
       data-testid="payee-selector"
-      value={value || ''}
-      onChange={(e: any) => onValueChange(e.target.value)}
-    >
-      <option value="">{placeholder}</option>
-    </select>
-  ),
-}));
-
-vi.mock('@/components/ui/CategorySelect', () => ({
-  CategorySelect: ({ value, onValueChange, placeholder }: any) => (
-    <select
-      data-testid="category-selector"
       value={value || ''}
       onChange={(e: any) => onValueChange(e.target.value)}
     >
@@ -55,7 +47,6 @@ vi.mock('@/hooks/useTransactionTags', () => ({
 vi.mock('@/utils/date', async importOriginal => ({
   ...(await importOriginal<typeof import('@/utils/date')>()),
   getToday: () => '2026-05-26',
-  getDaysAgo: (days: number) => '2026-05-19',
   getStartOfMonth: () => '2026-05-01',
   getStartOfYear: () => '2026-01-01',
 }));
@@ -255,8 +246,68 @@ describe('TransactionFilters', () => {
   it('renders account, category, payee selectors', () => {
     renderWithProviders(<TransactionFilters filters={{}} onFiltersChange={mockOnFiltersChange} />);
     expect(screen.getByTestId('account-selector')).toBeInTheDocument();
-    expect(screen.getByTestId('category-selector')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent('All categories');
     expect(screen.getByTestId('payee-selector')).toBeInTheDocument();
+  });
+
+  it('searches and toggles multiple categories and clears only that selection', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/v1/categories/tree', () =>
+        HttpResponse.json([
+          { id: 2, name: 'Home', subcategories: [{ id: 3, name: 'Repair' }] },
+          { id: 4, name: 'Car', subcategories: [{ id: 5, name: 'Repair' }] },
+        ])
+      )
+    );
+    function Form() {
+      const [filters, setFilters] = useState<Filters>({ categoryId: 3, type: 'EXPENSE' });
+      return (
+        <TransactionFilters
+          filters={filters}
+          onFiltersChange={value => {
+            mockOnFiltersChange(value);
+            setFilters(value);
+          }}
+        />
+      );
+    }
+    renderWithProviders(<Form />);
+    const trigger = screen.getByRole('combobox', { name: 'Category' });
+    await waitFor(() => expect(trigger).toHaveTextContent('Home / Repair'));
+    await user.click(screen.getByRole('checkbox', { name: 'Include subcategories' }));
+    await user.click(trigger);
+    const list = screen.getByRole('listbox', { name: 'All categories' });
+    expect(list).toHaveAttribute('aria-multiselectable', 'true');
+    const search = screen.getByRole('combobox', { name: /Search categories/ });
+    await user.type(search, 'car:repair{Enter}');
+    expect(within(list).getByRole('option', { selected: true })).toHaveTextContent('Car');
+    expect(trigger).toHaveTextContent('2 categories');
+    await user.clear(search);
+    await user.click(within(list).getByRole('option', { name: 'Uncategorized' }));
+    expect(trigger).toHaveTextContent('3 categories');
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith({
+      categoryId: undefined,
+      categoryIds: [3, 5],
+      noCategory: true,
+      includeSubcategories: true,
+      type: 'EXPENSE',
+    });
+    await user.click(within(list).getByRole('option', { name: 'Uncategorized' }));
+    await user.type(search, 'home:repair{Enter}');
+    expect(trigger).toHaveTextContent('Car / Repair');
+    await user.clear(search);
+    await user.click(within(list).getByRole('option', { name: 'All categories' }));
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveTextContent('All categories');
+    expect(screen.queryByRole('checkbox', { name: 'Include subcategories' })).toBeNull();
+    expect(mockOnFiltersChange).toHaveBeenLastCalledWith({
+      categoryId: undefined,
+      categoryIds: undefined,
+      noCategory: undefined,
+      includeSubcategories: undefined,
+      type: 'EXPENSE',
+    });
   });
 
   it('renders noCategory badge when filter is active', () => {
@@ -397,19 +448,23 @@ describe('TransactionFilters', () => {
     expect(mockOnFiltersChange).toHaveBeenCalled();
   });
 
-  it('calls onFiltersChange with last7Days preset', async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<TransactionFilters filters={{}} onFiltersChange={mockOnFiltersChange} />);
-    await user.click(
-      screen.getByRole('button', { name: /last\s*7\s*days|filterKeys\.last7Days/i })
-    );
-    expect(mockOnFiltersChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        dateFrom: '2026-05-19',
-        dateTo: '2026-05-26',
-      })
-    );
-  });
+  it.each([
+    ['Last 7 days', '2026-05-20'],
+    ['Last 30 days', '2026-04-27'],
+  ])(
+    'recognizes the dashboard range and preserves the selection for %s',
+    async (name, dateFrom) => {
+      const user = userEvent.setup();
+      const filters = { categoryIds: [1, 2], dateFrom, dateTo: '2026-05-26' };
+      renderWithProviders(
+        <TransactionFilters filters={filters} onFiltersChange={mockOnFiltersChange} />
+      );
+      const shortcut = screen.getByRole('button', { name });
+      expect(shortcut).toHaveAttribute('aria-pressed', 'true');
+      await user.click(shortcut);
+      expect(mockOnFiltersChange).toHaveBeenCalledWith(filters);
+    }
+  );
 
   it('converts empty string to undefined in handleChange', async () => {
     const user = userEvent.setup();

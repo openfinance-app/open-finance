@@ -4,6 +4,7 @@ import { FilterChoice } from '@/components/ui/FilterChoice';
 import { FilterPanel } from '@/components/ui/FilterPanel';
 import { TransactionScope } from '@/components/transactions/TransactionScope';
 import { getTransactionFilterCounts } from '@/utils/filter-utils';
+import { categoryFilters } from '@/utils/transaction-categories';
 import { useState } from 'react';
 /**
  * TransactionFilters Component
@@ -23,7 +24,8 @@ import { CategorySelect } from '@/components/ui/CategorySelect';
 import { AccountSelector } from '@/components/ui/AccountSelector';
 import { useTransactionTags } from '@/hooks/useTransactionTags';
 import type { TransactionFilters as Filters, TransactionType } from '@/types/transaction';
-import { getDaysAgo, getStartOfMonth, getStartOfYear } from '@/utils/date';
+import { getStartOfMonth, getStartOfYear } from '@/utils/date';
+import { periodToDateRange } from '@/utils/navigation';
 
 interface TransactionFiltersProps {
   filters: Filters;
@@ -49,11 +51,11 @@ export function TransactionFilters({
     { label: t('filterKeys.today'), getValue: () => ({ from: today, to: today }) },
     {
       label: t('filterKeys.last7Days'),
-      getValue: () => ({ from: getDaysAgo(7, today), to: today }),
+      getValue: () => periodToDateRange(7, today),
     },
     {
       label: t('filterKeys.last30Days'),
-      getValue: () => ({ from: getDaysAgo(30, today), to: today }),
+      getValue: () => periodToDateRange(30, today),
     },
     {
       label: t('filterKeys.thisMonth'),
@@ -107,6 +109,8 @@ export function TransactionFilters({
   );
 
   const { activeCount, additionalCount } = getTransactionFilterCounts(filters);
+  const namedCategories = filters.categoryIds ?? (filters.categoryId ? [filters.categoryId] : []);
+  const selectedCategories = filters.noCategory ? [...namedCategories, null] : namedCategories;
 
   return (
     <FilterPanel
@@ -228,7 +232,7 @@ export function TransactionFilters({
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div className="grid grid-cols-1 gap-4 @lg/workspace:grid-cols-2 @4xl/workspace:grid-cols-4 @min-[68rem]/workspace:grid-cols-6">
           {' '}
           {/* Search keyword */}
@@ -243,7 +247,7 @@ export function TransactionFilters({
                 type="text"
                 placeholder={t('filterKeys.searchPlaceholder')}
                 {...textField('keyword')}
-                className="pl-10 pr-10"
+                className="h-11 pl-10 pr-10 md:h-10"
               />
               <RegexToggle
                 enabled={!!filters.keywordRegex}
@@ -278,7 +282,7 @@ export function TransactionFilters({
               id="type"
               value={filters.type || ''}
               onChange={e => handleChange('type', e.target.value || undefined)}
-              className="w-full h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
+              className="w-full h-11 md:h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
               <option value="">{t('filterKeys.allTypes')}</option>
               {transactionTypes.map(type => (
@@ -298,21 +302,17 @@ export function TransactionFilters({
             </label>
             <CategorySelect
               id="filter-category"
-              value={filters.categoryId}
-              onValueChange={val => handleChange('categoryId', val)}
+              multiple
+              value={selectedCategories}
+              onValueChange={values =>
+                onFiltersChange({
+                  ...filters,
+                  ...categoryFilters(values, filters.includeSubcategories),
+                })
+              }
               placeholder={t('filterKeys.allCategories')}
-              allowNone={true}
+              noneLabel={t('filterKeys.allCategories')}
             />
-            {filters.categoryId && (
-              <label className="mt-2 flex items-center gap-2 text-xs text-text-secondary">
-                <input
-                  type="checkbox"
-                  checked={!!filters.includeSubcategories}
-                  onChange={event => handleChange('includeSubcategories', event.target.checked)}
-                />
-                {t('filterKeys.includeSubcategories')}
-              </label>
-            )}
           </div>
           {/* Sort selector */}
           <div>
@@ -324,7 +324,7 @@ export function TransactionFilters({
               data-testid="filter-sort"
               value={filters.sort || 'date,desc'}
               onChange={e => handleChange('sort', e.target.value || undefined)}
-              className="w-full h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
+              className="w-full h-11 md:h-10 px-3 pr-8 rounded-lg bg-background border border-border text-text-primary text-sm placeholder:text-text-muted hover:border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
             >
               {sortOptions.map(option => (
                 <option key={option.value} value={option.value}>
@@ -334,20 +334,33 @@ export function TransactionFilters({
             </select>
           </div>
         </div>
-        {/* Date presets */}
-        <div className="flex flex-wrap gap-2">
-          {datePresets.map(preset => (
-            <FilterChoice
-              key={preset.label}
-              selected={
-                filters.dateFrom === preset.getValue().from &&
-                filters.dateTo === preset.getValue().to
-              }
-              onClick={() => handleDatePreset(preset.getValue)}
-            >
-              {preset.label}
-            </FilterChoice>
-          ))}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 @min-[68rem]/workspace:grid @min-[68rem]/workspace:grid-cols-6">
+          <div className="flex flex-wrap gap-x-2 gap-y-1 @min-[68rem]/workspace:col-span-4">
+            {datePresets.map(preset => (
+              <FilterChoice
+                key={preset.label}
+                selected={
+                  filters.dateFrom === preset.getValue().from &&
+                  filters.dateTo === preset.getValue().to
+                }
+                onClick={() => handleDatePreset(preset.getValue)}
+              >
+                {preset.label}
+              </FilterChoice>
+            ))}
+          </div>
+          {namedCategories.length > 0 && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-secondary md:min-h-8 @min-[68rem]/workspace:col-span-2">
+              <input
+                type="checkbox"
+                checked={!!filters.includeSubcategories}
+                onChange={event =>
+                  handleChange('includeSubcategories', event.target.checked || undefined)
+                }
+              />
+              {t('filterKeys.includeSubcategories')}
+            </label>
+          )}
         </div>
       </div>
     </FilterPanel>

@@ -160,6 +160,7 @@ export type IDailyCashFlow = ICashFlowPeriod;
 export interface ICashflowSankeyNode {
   name: string;
   amount: number;
+  exactValues?: Record<string, string>;
   color?: string | null;
   icon?: string | null;
   /** Category id for this flow (null/undefined = uncategorized bucket). */

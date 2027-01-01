@@ -34,6 +34,8 @@ Food & Drink
 
 Parent categories aggregate the totals of all their children in budget summaries and spending breakdowns.
 
+Use **Category group** to select several top-level categories. Search, sorting, and **Hide empty categories** work within the selected branches. The summary above the list still covers the full tree. Select a group again to remove it, or choose **All groups** to restore the full tree.
+
 ---
 
 ## MCC Codes

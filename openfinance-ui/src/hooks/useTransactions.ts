@@ -85,7 +85,12 @@ function transactionSearchParams(filters?: TransactionFilters, paginated = true)
   if (filters?.type) params.append('type', filters.type);
   if (filters?.excludeTransfers) params.append('excludeTransfers', 'true');
   if (filters?.categoryId) params.append('categoryId', filters.categoryId.toString());
-  if (filters?.noCategory) params.append('noCategory', 'true');
+  if (filters?.categoryIds?.length) params.append('categoryIds', filters.categoryIds.join(','));
+  if (filters?.noCategory) {
+    // The existing noCategory API filter is exclusive, including on split payments.
+    const mixed = filters.categoryId || filters.categoryIds?.length;
+    params.append(mixed ? 'includeUncategorized' : 'noCategory', 'true');
+  }
   if (filters?.payee) params.append('payee', filters.payee);
   if (filters?.noPayee) params.append('noPayee', 'true');
   if (filters?.dateFrom) params.append('dateFrom', filters.dateFrom);

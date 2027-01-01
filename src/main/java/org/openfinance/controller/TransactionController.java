@@ -3,6 +3,7 @@ package org.openfinance.controller;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -646,6 +647,8 @@ public class TransactionController {
      *   <li>keyword - String - Search in description, notes, payee (case-insensitive)
      *   <li>accountId - Long - Filter by account ID
      *   <li>categoryId - Long - Filter by category ID
+     *   <li>categoryIds - Comma-separated IDs of categories to include
+     *   <li>includeUncategorized - Include unassigned amounts in the category selection
      *   <li>type - TransactionType - Filter by INCOME, EXPENSE, or TRANSFER
      *   <li>dateFrom - LocalDate (ISO-8601) - Start date (inclusive)
      *   <li>dateTo - LocalDate (ISO-8601) - End date (inclusive)
@@ -739,6 +742,8 @@ public class TransactionController {
             @RequestParam(required = false) Boolean aiReviewPending,
             @RequestParam(required = false) Boolean hasSplits,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Set<Long> categoryIds,
+            @RequestParam(required = false) Boolean includeUncategorized,
             @RequestParam(required = false) Boolean includeSubcategories,
             @RequestParam(required = false) TransactionType type,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -780,6 +785,8 @@ public class TransactionController {
                         .excludeTransfers(excludeTransfers)
                         .accountId(accountId)
                         .categoryId(categoryId)
+                        .categoryIds(categoryIds)
+                        .includeUncategorized(includeUncategorized)
                         .includeSubcategories(includeSubcategories)
                         .type(type)
                         .dateFrom(dateFrom)

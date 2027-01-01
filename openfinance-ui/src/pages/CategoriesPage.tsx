@@ -452,7 +452,7 @@ export default function CategoriesPage() {
   const [hideEmpty, setHideEmpty] = useViewState('hideEmpty', false);
   const [sortBy, setSortBy] = useViewState<SortOption>('sortBy', 'name');
   const [formError, setFormError] = useState<string | null>(null);
-  const [selectedRoot, setSelectedRoot] = useViewState<number | 'all'>('selectedRoot', 'all');
+  const [selectedRoots, setSelectedRoots] = useViewState<number[]>('selectedRoots', []);
   const [expandedNodes, setExpandedNodes] = useViewState<Map<number, boolean>>(
     'expandedNodes',
     () => new Map()
@@ -489,11 +489,22 @@ export default function CategoriesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categories, sortBy]);
 
+  const roots = useMemo(() => {
+    if (!selectedRoots.length) return sortedTree;
+    const selected = new Set(selectedRoots);
+    return sortedTree.filter(root => selected.has(root.id));
+  }, [selectedRoots, sortedTree]);
+
+  // A refresh can remove or reparent one group without invalidating the rest of the selection.
+  useEffect(() => {
+    if (isLoading || error || !selectedRoots.length || roots.length === selectedRoots.length)
+      return;
+    setSelectedRoots(roots.map(root => root.id));
+  }, [roots, selectedRoots, isLoading, error, setSelectedRoots]);
+
   const searchTrimmed = searchQuery.trim();
   const searchResults = useMemo(() => {
     if (!searchTrimmed) return [];
-    const roots =
-      selectedRoot === 'all' ? sortedTree : sortedTree.filter(c => c.id === selectedRoot);
     const results: CategorySearchNode[] = [];
     const findMatches = (nodes: CategoryTreeNode[], parentName?: string): void => {
       for (const node of nodes) {
@@ -508,23 +519,7 @@ export default function CategoriesPage() {
     findMatches(roots);
     return results.sort(compareNodes);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sortedTree, searchTrimmed, searchRegex, sortBy, selectedRoot]);
-
-  const selectedNode =
-    selectedRoot === 'all' ? null : (sortedTree.find(c => c.id === selectedRoot) ?? null);
-
-  // Clear a group filter when its category is deleted.
-  useEffect(() => {
-    if (
-      !isLoading &&
-      !error &&
-      selectedRoot !== 'all' &&
-      !sortedTree.some(c => c.id === selectedRoot)
-    ) {
-      setSelectedRoot('all');
-      setExpandedNodes(new Map());
-    }
-  }, [sortedTree, selectedRoot, isLoading, error, setSelectedRoot, setExpandedNodes]);
+  }, [roots, searchTrimmed, searchRegex, sortBy]);
 
   const handleCreate = () => {
     setFormError(null);
@@ -595,7 +590,7 @@ export default function CategoriesPage() {
 
   const isSearching = searchTrimmed.length > 0;
   const visibleCategories = useMemo(() => {
-    const nodes = isSearching ? searchResults : selectedNode ? [selectedNode] : sortedTree;
+    const nodes = isSearching ? searchResults : roots;
     if (!hideEmpty) return nodes;
     const withActivity = (branches: CategorySearchNode[]): CategorySearchNode[] =>
       branches.flatMap(node => {
@@ -612,7 +607,7 @@ export default function CategoriesPage() {
         ];
       });
     return withActivity(nodes);
-  }, [isSearching, searchResults, selectedNode, sortedTree, hideEmpty]);
+  }, [isSearching, searchResults, roots, hideEmpty]);
   const expandableIds = useMemo(() => {
     const result: number[] = [];
     const visit = (nodes: CategoryTreeNode[]): void => {
@@ -641,7 +636,7 @@ export default function CategoriesPage() {
     <BulkSelection
       resource="categories"
       items={bulkItems}
-      scopeKey={JSON.stringify([searchQuery, searchRegex, sortBy, selectedRoot])}
+      scopeKey={JSON.stringify([searchQuery, searchRegex, sortBy, selectedRoots, hideEmpty])}
       className="space-y-5"
     >
       <PageHeader
@@ -715,14 +710,23 @@ export default function CategoriesPage() {
               <span className="mb-1.5 block">{t('list.group')}</span>
               <SearchableSelect
                 aria-label={t('list.group')}
-                value={String(selectedRoot)}
+                value={selectedRoots.length > 1 ? undefined : String(selectedRoots[0] ?? '')}
+                selectedValues={selectedRoots.length ? selectedRoots.map(String) : ['']}
+                placeholder={t('list.groupsSelected', { count: selectedRoots.length })}
                 onValueChange={value => {
-                  setSelectedRoot(value === 'all' ? 'all' : Number(value));
+                  const id = Number(value);
+                  setSelectedRoots(previous =>
+                    !value
+                      ? []
+                      : previous.includes(id)
+                        ? previous.filter(root => root !== id)
+                        : [...previous, id]
+                  );
                   setExpandedNodes(new Map());
                 }}
                 className="md:h-11"
                 options={[
-                  { value: 'all', label: t('list.allGroups') },
+                  { value: '', label: t('list.allGroups') },
                   ...sortedTree.map(root => ({
                     value: String(root.id),
                     label: root.name || t('unknownCategory'),

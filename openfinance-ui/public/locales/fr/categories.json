@@ -45,6 +45,8 @@
   "list": {
     "label": "Liste des catégories",
     "group": "Groupe de catégories",
+    "groupsSelected": "{{count}} groupes",
+    "categoriesSelected": "{{count}} catégories",
     "allGroups": "Tous les groupes",
     "expandAll": "Tout développer",
     "collapseAll": "Tout réduire",
@@ -56,6 +58,7 @@
   },
   "select": {
     "noCategory": "Aucune catégorie",
+    "uncategorized": "Sans catégorie",
     "createNew": "Créer une nouvelle catégorie",
     "createNamed": "Créer « {{name}} »"
   },

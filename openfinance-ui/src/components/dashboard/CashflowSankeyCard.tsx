@@ -23,7 +23,7 @@ import { SankeyViewport } from '@/components/dashboard/SankeyViewport';
 import PeriodLabel from '@/components/dashboard/PeriodLabel';
 import { ConvertedAmount } from '@/components/ui/ConvertedAmount';
 import { useVisibility } from '@/context/VisibilityContext';
-import type { ICashflowSankeyNode } from '@/types/dashboard';
+import { categoryFilters } from '@/utils/transaction-categories';
 import type { DateRange } from '@/components/ui/PeriodSelector';
 import { dateRangeToDays, previousEqualPeriod } from '@/utils/dashboard-period';
 import {
@@ -94,18 +94,19 @@ const SURPLUS_GAP = 14;
 const SURPLUS_MAX = SVG_W - EXP_BAR_X - 4;
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
-interface FlowNodeLayout extends ComparedFlowNode {
+interface FlowNode extends ComparedFlowNode {
   color: string;
+  /** Present only on the synthetic Other row. Null is an uncategorized flow. */
+  memberCategoryIds?: (number | null)[];
+}
+
+interface FlowNodeLayout extends FlowNode {
   barY: number; // top of fixed-height bar
-  isOther?: boolean;
 }
 
 // ─── Stack helper ─────────────────────────────────────────────────────────────
 /** Place fixed-height bars centred on centerY with ROW_H pitch. */
-function stackBars(
-  nodes: Array<ComparedFlowNode & { color: string }>,
-  centerY: number
-): FlowNodeLayout[] {
+function stackBars(nodes: FlowNode[], centerY: number): FlowNodeLayout[] {
   if (!nodes.length) return [];
   const blockH = nodes.length * BAR_H + (nodes.length - 1) * (ROW_H - BAR_H);
   let y = centerY - blockH / 2;
@@ -217,29 +218,23 @@ export default function CashflowSankeyCard({
   );
 
   const navToFlow = useCallback(
-    (node: ICashflowSankeyNode, type: 'INCOME' | 'EXPENSE') => {
-      if (node.categoryId != null) {
-        navigate(
-          buildTransactionsLink({
-            categoryId: node.categoryId,
-            excludeTransfers: true,
-            type,
-            dateRange: navDateRange,
-          })
-        );
-      } else {
-        navigate(
-          buildTransactionsLink({
-            noCategory: true,
-            excludeTransfers: true,
-            type,
-            dateRange: navDateRange,
-          })
-        );
-      }
+    (node: FlowNode, type: 'INCOME' | 'EXPENSE') => {
+      navigate(
+        buildTransactionsLink({
+          ...categoryFilters(node.memberCategoryIds ?? [node.categoryId ?? null]),
+          excludeTransfers: true,
+          type,
+          dateRange: navDateRange,
+        })
+      );
     },
     [navigate, navDateRange]
   );
+
+  const flowLabel = (node: FlowNode, type: 'INCOME' | 'EXPENSE') =>
+    node.memberCategoryIds
+      ? t(type === 'INCOME' ? 'cashflowSankey.viewOtherIncome' : 'cashflowSankey.viewOtherExpenses')
+      : t('cashflowSankey.viewFlow', { name: node.name });
 
   const [showVariations, setShowVariations] = useState(true);
   const currentRange = dateRange ?? periodToDateRange(period, today);
@@ -271,10 +266,7 @@ export default function CashflowSankeyCard({
   const layout = useMemo(() => {
     if (!data) return null;
 
-    function collapseNodes(
-      nodes: ComparedFlowNode[],
-      palette: string[]
-    ): Array<ComparedFlowNode & { color: string }> {
+    function collapseNodes(nodes: ComparedFlowNode[], palette: string[]): FlowNode[] {
       const sorted = [...nodes].sort((a, b) => b.amount - a.amount);
       if (sorted.length <= MAX_ROWS) {
         return sorted.map((n, i) => ({ ...n, color: n.color ?? palette[i % palette.length] }));
@@ -294,8 +286,8 @@ export default function CashflowSankeyCard({
           color: '#6b7280',
           icon: null,
           categoryId: null,
-          isOther: true,
-        } as ComparedFlowNode & { color: string },
+          memberCategoryIds: rest.map(node => node.categoryId ?? null),
+        },
       ];
     }
 
@@ -396,6 +388,76 @@ export default function CashflowSankeyCard({
     ) : (
       <tspan fill={color}>{label}</tspan>
     );
+  };
+
+  const renderFlowRows = (nodes: FlowNodeLayout[], type: 'INCOME' | 'EXPENSE') => {
+    const income = type === 'INCOME';
+    const barX = income ? INC_BAR_X : EXP_BAR_X;
+    const labelX = income ? INC_LBL_X : EXP_LBL_X;
+    const anchor = income ? 'end' : 'start';
+    return nodes.map(node => {
+      const cy = barCY(node);
+      return (
+        <g
+          key={node.memberCategoryIds ? 'other' : (node.categoryId ?? 'uncategorized')}
+          role="button"
+          tabIndex={0}
+          className="group/flow cursor-pointer"
+          aria-label={flowLabel(node, type)}
+          onClick={() => navToFlow(node, type)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              navToFlow(node, type);
+            }
+          }}
+        >
+          {/* One hit area covers the bar, the label and the space between both text lines. */}
+          <rect
+            x={income ? -LABEL_MARGIN : barX}
+            y={cy - ROW_H / 2}
+            width={LABEL_MARGIN + INC_BAR_X + BAR_W}
+            height={ROW_H}
+            rx={4}
+            className="fill-transparent group-hover/flow:fill-surface-elevated group-focus-visible/flow:fill-surface-elevated"
+          />
+          <rect
+            x={barX - 2}
+            y={node.barY - 1}
+            width={BAR_W + 4}
+            height={BAR_H + 2}
+            fill="var(--color-surface)"
+            rx={3}
+          />
+          <rect x={barX} y={node.barY} width={BAR_W} height={BAR_H} fill={node.color} rx={2} />
+          <text
+            x={labelX}
+            y={cy - 3}
+            textAnchor={anchor}
+            fontSize={10}
+            fill="var(--color-text-primary)"
+            fontWeight={500}
+          >
+            <title>{node.name}</title>
+            {node.name.length > 20 ? node.name.slice(0, 19) + '…' : node.name}
+            {renderVariation(node, type)}
+          </text>
+          <text
+            x={labelX}
+            y={cy + 4}
+            textAnchor={anchor}
+            dominantBaseline="hanging"
+            fontSize={9}
+            fill="var(--color-text-secondary)"
+            className="font-mono"
+          >
+            {isAmountsVisible
+              ? format(decimalValue(node, 'amount') ?? node.amount, currency)
+              : '••••'}
+          </text>
+        </g>
+      );
+    });
   };
 
   return (
@@ -546,9 +608,7 @@ export default function CashflowSankeyCard({
               fill={`url(#${gradId}ig${i})`}
               visibility={n.amount === 0 ? 'hidden' : undefined}
               className="cursor-pointer"
-              onClick={() => {
-                if (!n.isOther) navToFlow(n, 'INCOME');
-              }}
+              onClick={() => navToFlow(n, 'INCOME')}
             />
           ))}
 
@@ -560,131 +620,12 @@ export default function CashflowSankeyCard({
               fill={`url(#${gradId}eg${i})`}
               visibility={n.amount === 0 ? 'hidden' : undefined}
               className="cursor-pointer"
-              onClick={() => {
-                if (!n.isOther) navToFlow(n, 'EXPENSE');
-              }}
+              onClick={() => navToFlow(n, 'EXPENSE')}
             />
           ))}
 
-          {/* ── Income bars (on top of ribbons, with background blocker) ─── */}
-          {incLayout.map((n, i) => {
-            const cy = barCY(n);
-            return (
-              <g
-                key={`ib${i}`}
-                role="button"
-                tabIndex={0}
-                className="cursor-pointer"
-                aria-label={n.isOther ? undefined : t('cashflowSankey.viewFlow', { name: n.name })}
-                onClick={() => {
-                  if (!n.isOther) navToFlow(n, 'INCOME');
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (!n.isOther) navToFlow(n, 'INCOME');
-                  }
-                }}
-              >
-                {/* Dark background rect to block ribbon bleed */}
-                <rect
-                  x={INC_BAR_X - 2}
-                  y={n.barY - 1}
-                  width={BAR_W + 4}
-                  height={BAR_H + 2}
-                  fill="#111827"
-                  rx={3}
-                />
-                <rect x={INC_BAR_X} y={n.barY} width={BAR_W} height={BAR_H} fill={n.color} rx={2} />
-                <text
-                  x={INC_LBL_X}
-                  y={cy - 3}
-                  textAnchor="end"
-                  dominantBaseline="auto"
-                  fontSize={10}
-                  fill="var(--color-text-primary)"
-                  fontWeight={500}
-                >
-                  <title>{n.name}</title>
-                  {n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name}
-                  {renderVariation(n, 'INCOME')}
-                </text>
-                <text
-                  x={INC_LBL_X}
-                  y={cy + 4}
-                  textAnchor="end"
-                  dominantBaseline="hanging"
-                  fontSize={9}
-                  fill="var(--color-text-secondary)"
-                  className="font-mono"
-                >
-                  {isAmountsVisible
-                    ? format(decimalValue(n, 'amount') ?? n.amount, currency)
-                    : '••••'}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* ── Expense bars (on top of ribbons, with background blocker) ── */}
-          {expLayout.map((n, i) => {
-            const cy = barCY(n);
-            return (
-              <g
-                key={`eb${i}`}
-                role="button"
-                tabIndex={0}
-                className="cursor-pointer"
-                aria-label={n.isOther ? undefined : t('cashflowSankey.viewFlow', { name: n.name })}
-                onClick={() => {
-                  if (!n.isOther) navToFlow(n, 'EXPENSE');
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (!n.isOther) navToFlow(n, 'EXPENSE');
-                  }
-                }}
-              >
-                {/* Dark background rect to block ribbon bleed */}
-                <rect
-                  x={EXP_BAR_X - 2}
-                  y={n.barY - 1}
-                  width={BAR_W + 4}
-                  height={BAR_H + 2}
-                  fill="#111827"
-                  rx={3}
-                />
-                <rect x={EXP_BAR_X} y={n.barY} width={BAR_W} height={BAR_H} fill={n.color} rx={2} />
-                <text
-                  x={EXP_LBL_X}
-                  y={cy - 3}
-                  textAnchor="start"
-                  dominantBaseline="auto"
-                  fontSize={10}
-                  fill="var(--color-text-primary)"
-                  fontWeight={500}
-                >
-                  <title>{n.name}</title>
-                  {n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name}
-                  {renderVariation(n, 'EXPENSE')}
-                </text>
-                <text
-                  x={EXP_LBL_X}
-                  y={cy + 4}
-                  textAnchor="start"
-                  dominantBaseline="hanging"
-                  fontSize={9}
-                  fill="var(--color-text-secondary)"
-                  className="font-mono"
-                >
-                  {isAmountsVisible
-                    ? format(decimalValue(n, 'amount') ?? n.amount, currency)
-                    : '••••'}
-                </text>
-              </g>
-            );
-          })}
+          {renderFlowRows(incLayout, 'INCOME')}
+          {renderFlowRows(expLayout, 'EXPENSE')}
 
           {/* ── Surplus / Deficit indicator ────────────────────────────────── */}
           {data.surplus !== 0 &&
@@ -787,11 +728,10 @@ export default function CashflowSankeyCard({
               </p>
               {(type === 'INCOME' ? incLayout : expLayout).map(node => (
                 <button
-                  key={node.isOther ? 'other' : (node.categoryId ?? 'uncategorized')}
+                  key={node.memberCategoryIds ? 'other' : (node.categoryId ?? 'uncategorized')}
                   type="button"
-                  disabled={node.isOther}
                   onClick={() => navToFlow(node, type)}
-                  aria-label={t('cashflowSankey.viewFlow', { name: node.name })}
+                  aria-label={flowLabel(node, type)}
                   className="w-full flex min-h-11 flex-wrap items-center gap-x-1 py-1 text-left [overflow-wrap:anywhere] hover:bg-surface-elevated rounded"
                 >
                   <span

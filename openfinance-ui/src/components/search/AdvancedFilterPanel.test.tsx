@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import { renderWithProviders, mockAuthentication } from '@/test/test-utils';
 
+vi.mock('@/hooks/useReportingCalendar', () => ({ useToday: () => '2026-05-26' }));
+
 vi.mock('@/hooks/useAccounts', () => ({
   useAccounts: () => ({
     data: [
@@ -206,18 +208,19 @@ describe('AdvancedFilterPanel', () => {
     );
   });
 
-  it('applies date preset on click', () => {
+  it.each([
+    ['Today', '2026-05-26'],
+    ['Last 7 days', '2026-05-20'],
+    ['Last 30 days', '2026-04-27'],
+  ])('applies the inclusive range for %s', (name, dateFrom) => {
     const onFiltersChange = vi.fn();
     renderWithProviders(
       <AdvancedFilterPanel {...defaultProps} onFiltersChange={onFiltersChange} />
     );
     fireEvent.click(screen.getByRole('button', { name: /advanced filters/i }));
-    fireEvent.click(screen.getByText(/today/i));
+    fireEvent.click(screen.getByRole('button', { name }));
     expect(onFiltersChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        dateFrom: expect.any(String),
-        dateTo: expect.any(String),
-      })
+      expect.objectContaining({ dateFrom, dateTo: '2026-05-26' })
     );
   });
 

@@ -18,8 +18,7 @@ final class TransactionSummaryAmounts {
     private TransactionSummaryAmounts() {}
 
     static boolean filtersAllocations(TransactionSearchCriteria criteria) {
-        return criteria.getCategoryId() != null
-                || Boolean.TRUE.equals(criteria.getNoCategory())
+        return criteria.hasCategoryFilter()
                 || (criteria.getTag() != null && !criteria.getTag().isBlank())
                 || (criteria.getTags() != null && !criteria.getTags().isBlank());
     }
@@ -118,7 +117,7 @@ final class TransactionSummaryAmounts {
         boolean transfer = split.getToAccountId() != null;
         if (transfer
                 && (Boolean.TRUE.equals(criteria.getExcludeTransfers())
-                        || Boolean.TRUE.equals(criteria.getNoCategory()))) return false;
+                        || criteria.acceptsUncategorized())) return false;
         if (criteria.getType() == TransactionType.TRANSFER && !transfer) return false;
         if (criteria.getType() != null
                 && criteria.getType() != TransactionType.TRANSFER
@@ -129,9 +128,9 @@ final class TransactionSummaryAmounts {
 
     private static boolean matchesCategory(
             Long categoryId, TransactionSearchCriteria criteria, Set<Long> categoryIds) {
-        return (criteria.getCategoryId() == null
-                        || (categoryId != null && categoryIds.contains(categoryId)))
-                && (!Boolean.TRUE.equals(criteria.getNoCategory()) || categoryId == null);
+        if (!criteria.hasCategoryFilter()) return true;
+        if (categoryId == null) return criteria.acceptsUncategorized();
+        return !Boolean.TRUE.equals(criteria.getNoCategory()) && categoryIds.contains(categoryId);
     }
 
     private static boolean matchesTags(

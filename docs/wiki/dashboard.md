@@ -113,6 +113,8 @@ Breaks your net worth into its components:
 
 A Sankey diagram showing where your money comes from and where it goes — from income sources down through spending categories.
 
+Select an income source or expense category to open its [transactions](transactions.md#filter-by-category) for the displayed period. When either side has more than nine categories, the diagram shows the eight largest and groups the rest under **Other**. Select **Other** to see those categories together, including uncategorized amounts if they contributed to the group. Internal transfers and changes in investment units alone do not contribute to cash flow.
+
 ### Borrowing Capacity
 
 Borrowing Capacity uses the latest income payment categorized as salary, including an imported category named “Salaire net” or “Net salary”. For split payments it counts only the salary lines. The card shows the date of the payment used. If there is no recorded salary, it labels the historical monthly income average as the fallback. Monthly expenses and this fallback span the calendar months from the first through the latest eligible posting as of today, including intervening months with no activity. Internal transfers, loan proceeds and holdings-only entries are excluded. Foreign-currency transactions use their transaction-date rates.

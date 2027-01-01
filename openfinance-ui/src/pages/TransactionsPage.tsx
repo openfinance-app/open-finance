@@ -2,6 +2,8 @@ import { listQueries } from '@/utils/query-group';
 import { QueryError } from '@/components/ui/QueryError';
 import { ActiveFilterRow, FilterChip } from '@/components/ui/FilterChip';
 import { getTransactionFilterCounts, selectedRecordId } from '@/utils/filter-utils';
+import { categoryFilters, categoryFiltersFromLink } from '@/utils/transaction-categories';
+import { categoryPath } from '@/utils/category-path';
 import { FilterToggle } from '@/components/ui/FilterToggle';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { TransactionScope } from '@/components/transactions/TransactionScope';
@@ -73,6 +75,7 @@ const DEEP_LINK_FILTER_KEYS = [
   'liabilityId',
   'category',
   'categoryId',
+  'categoryIds',
   'noCategory',
   'noPayee',
   'payee',
@@ -103,11 +106,6 @@ export default function TransactionsPage() {
     Number.isSafeInteger(requestedHighlightId) && requestedHighlightId > 0
       ? requestedHighlightId
       : null;
-  const categoryId = searchParams.get('category') ? parseInt(searchParams.get('category')!) : null;
-  const categoryIdParam = searchParams.get('categoryId')
-    ? parseInt(searchParams.get('categoryId')!)
-    : null;
-  const noCategoryParam = searchParams.get('noCategory') === '1';
   const noPayeeParam = searchParams.get('noPayee') === '1';
   const payeeParam = searchParams.get('payee') || undefined;
   const typeParam = searchParams.get('type');
@@ -139,12 +137,10 @@ export default function TransactionsPage() {
     {
       page: 0,
       size: 20,
-      categoryId: categoryId || categoryIdParam || undefined,
-      noCategory: noCategoryParam || undefined,
+      ...categoryFiltersFromLink(searchParams),
       noPayee: noPayeeParam || undefined,
       payee: payeeParam,
       payeeExact: searchParams.get('payeeExact') === 'true' || undefined,
-      includeSubcategories: searchParams.get('includeSubcategories') === 'true' || undefined,
       recordId,
       accountId: scopeId('accountId'),
       importSessionId,
@@ -468,6 +464,22 @@ export default function TransactionsPage() {
               onRemove={() => handleFiltersChange({ ...filters, accountId: undefined })}
             />
           )}
+          {(filters.categoryIds?.length || filters.categoryId) && (
+            <FilterChip
+              label={
+                filters.categoryIds?.length
+                  ? t('categories:list.categoriesSelected', { count: filters.categoryIds.length })
+                  : categoryPath(categories, filters.categoryId, 'display', ' / ') ||
+                    t('form.category')
+              }
+              onRemove={() =>
+                handleFiltersChange({
+                  ...filters,
+                  ...categoryFilters(filters.noCategory ? [null] : []),
+                })
+              }
+            />
+          )}
           <TransactionScope filters={filters} onChange={handleFiltersChange} />
         </ActiveFilterRow>
       )}
@@ -562,7 +574,11 @@ export default function TransactionsPage() {
             onViewDetail={tx => setDetail({ id: tx.id })}
             onViewLinkedTransaction={viewLinkedTransaction}
             onFilterByCategory={filterCategoryId => {
-              setFilters(prev => ({ ...prev, categoryId: filterCategoryId, page: 0 }));
+              setFilters(prev => ({
+                ...prev,
+                ...categoryFilters([filterCategoryId]),
+                page: 0,
+              }));
               setShowFilters(true);
             }}
             onFilterByAccount={filterAccountId => {

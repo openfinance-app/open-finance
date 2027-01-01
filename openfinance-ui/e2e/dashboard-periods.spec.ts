@@ -252,8 +252,12 @@ for (const viewport of [
       '12/31/2025'
     );
 
-    const futureHistory = responseFor(page, '/networth-history', '2027-01-01', '2027-12-31');
-    await selectCustom(page, '2027-01-01', '2027-12-31');
+    // The browser is fixed in October 2026, but the server also includes today's snapshot.
+    const futureYear = Math.max(2026, new Date().getFullYear()) + 1;
+    const futureStart = `${futureYear}-01-01`;
+    const futureEnd = `${futureYear}-12-31`;
+    const futureHistory = responseFor(page, '/networth-history', futureStart, futureEnd);
+    await selectCustom(page, futureStart, futureEnd);
     const emptyHistory = await futureHistory;
     expect(emptyHistory.status()).toBe(200);
     expect(await emptyHistory.json()).toEqual([]);

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -1999,14 +2000,15 @@ public class TransactionService {
         return matchedTransactionIds;
     }
 
-    private java.util.Set<Long> matchingCategoryIds(
+    private Set<Long> matchingCategoryIds(
             Long userId, org.openfinance.dto.TransactionSearchCriteria criteria) {
-        if (criteria.getCategoryId() == null) return java.util.Set.of();
+        Set<Long> requested = criteria.requestedCategoryIds();
+        if (requested.isEmpty()) return Set.of();
         List<org.openfinance.entity.Category> categories = categoryRepository.findByUserId(userId);
-        java.util.Set<Long> ids = new java.util.HashSet<>();
-        if (categories.stream().noneMatch(c -> c.getId().equals(criteria.getCategoryId())))
-            return ids;
-        ids.add(criteria.getCategoryId());
+        Set<Long> ids = new HashSet<>();
+        for (org.openfinance.entity.Category category : categories) {
+            if (requested.contains(category.getId())) ids.add(category.getId());
+        }
         if (Boolean.TRUE.equals(criteria.getIncludeSubcategories())) {
             boolean changed;
             do {

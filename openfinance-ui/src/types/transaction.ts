@@ -404,7 +404,9 @@ export interface TransactionFilters {
   accountId?: number;
   type?: TransactionType;
   categoryId?: number;
-  /** When true, filter to show only transactions without a category assigned */
+  /** Multiple named categories are matched as alternatives. */
+  categoryIds?: number[];
+  /** Select uncategorized allocations, alone or with named categories. */
   noCategory?: boolean;
   payee?: string;
   /** When true, filter to show only transactions without a payee assigned */

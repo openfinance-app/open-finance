@@ -49,7 +49,7 @@ public class TransactionSpecification {
      *   <li>isDeleted = false (always included, exclude soft-deleted)
      *   <li>keyword - LIKE search on description/notes/payee (if provided)
      *   <li>accountId = ? (if provided)
-     *   <li>categoryId = ? (if provided)
+     *   <li>categoryId in the selected categories, optionally including unassigned lines
      *   <li>type matches a split line or an unsplit payment (if provided)
      *   <li>at least one split line exists (if hasSplits = true)
      *   <li>date BETWEEN ? AND ? (if dateFrom/dateTo provided)
@@ -167,16 +167,31 @@ public class TransactionSpecification {
                                 root.get("accountId").in(sourceAccount)));
             }
 
-            // Filter by category
-            if (matchedIds == null && criteria.getCategoryId() != null) {
-                predicates.add(
-                        criteriaBuilder.equal(root.get("categoryId"), criteria.getCategoryId()));
+            // Prefiltered payments already matched the category on the correct allocation.
+            if (matchedIds == null && criteria.hasCategoryFilter()) {
+                Predicate selected =
+                        criteria.hasNamedCategories()
+                                        && !Boolean.TRUE.equals(criteria.getNoCategory())
+                                ? root.get("categoryId").in(criteria.requestedCategoryIds())
+                                : criteriaBuilder.disjunction();
+                if (criteria.acceptsUncategorized()) {
+                    selected =
+                            criteriaBuilder.or(
+                                    selected, criteriaBuilder.isNull(root.get("categoryId")));
+                }
+                predicates.add(selected);
             }
 
             if (criteria.getType() != null || Boolean.TRUE.equals(criteria.getHasSplits())) {
                 predicates.add(matchesPayment(root, query, criteriaBuilder, criteria));
             }
             if (Boolean.TRUE.equals(criteria.getExcludeTransfers())) {
+                // Match CashFlowLines.eligible before pagination. A units-only entry has a
+                // valuation but moves no cash, while an investment with a cash leg still counts.
+                predicates.add(
+                        criteriaBuilder.or(
+                                criteriaBuilder.isNull(root.get("investmentQuantity")),
+                                criteriaBuilder.isTrue(root.get("investmentCash"))));
                 predicates.add(criteriaBuilder.isNull(root.get("transferId")));
                 predicates.add(
                         criteriaBuilder.notEqual(
@@ -221,11 +236,6 @@ public class TransactionSpecification {
                 predicates.add(
                         criteriaBuilder.equal(
                                 root.get("isReconciled"), criteria.getIsReconciled()));
-            }
-
-            // Split-aware category filtering is already applied when matched IDs are provided.
-            if (matchedIds == null && Boolean.TRUE.equals(criteria.getNoCategory())) {
-                predicates.add(criteriaBuilder.isNull(root.get("categoryId")));
             }
 
             // Filter for transactions without a payee (payee IS NULL or empty string)

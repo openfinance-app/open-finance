@@ -476,7 +476,7 @@ describe('CashflowSankeyCard comparison and zoom', () => {
   });
 
   it.each([false, true])(
-    'groups small flows without turning Other into uncategorized navigation (comparison %s)',
+    'opens exactly the categories in Other on either side (comparison %s)',
     comparison => {
       const nodes = Array.from({ length: 11 }, (_, index) => ({
         name: `Source ${index}`,
@@ -492,35 +492,73 @@ describe('CashflowSankeyCard comparison and zoom', () => {
           expenseCategories: nodes,
         }
       );
-      renderWithProviders(<CashflowSankeyCard currency="USD" dateRange={range} />);
+      renderWithProviders(
+        <CashflowSankeyCard currency="USD" dateRange={range} navDateRange={range} />
+      );
       if (!comparison)
         fireEvent.click(screen.getByRole('button', { name: 'Show/hide variations' }));
       const viewport = screen.getByRole('group', { name: 'Cash flow diagram' });
-      const groups = within(viewport)
-        .getAllByRole('button')
-        .filter(button => button.textContent?.includes('Other'));
-      expect(groups).toHaveLength(2);
-      for (const group of groups) {
+      const ribbons = viewport.querySelectorAll('path');
+      expect(ribbons).toHaveLength(18);
+      for (const [type, index] of [
+        ['income', 8],
+        ['expense', 17],
+      ] as const) {
+        const group = within(viewport).getByRole('button', {
+          name: `View other ${type} transactions`,
+        });
         expect(group).toHaveTextContent('$0.30');
+        mockNavigate.mockClear();
         fireEvent.click(group);
         fireEvent.keyDown(group, { key: 'Enter' });
         fireEvent.keyDown(group, { key: ' ' });
+        fireEvent.click(ribbons[index]);
+        expect(mockNavigate).toHaveBeenCalledTimes(4);
+        for (const [link] of mockNavigate.mock.calls) {
+          expect(link).toBe(
+            `/transactions?categoryIds=18%2C19%2C20&type=${type.toUpperCase()}&excludeTransfers=true&dateFrom=2026-08-01&dateTo=2026-08-31`
+          );
+        }
       }
-      const ribbons = viewport.querySelectorAll('path');
-      expect(ribbons).toHaveLength(18);
-      fireEvent.click(ribbons[8]);
-      fireEvent.click(ribbons[17]);
-      expect(mockNavigate).not.toHaveBeenCalled();
       fireEvent.click(ribbons[0]);
       expect(mockNavigate).toHaveBeenLastCalledWith(
-        '/transactions?categoryId=10&type=INCOME&excludeTransfers=true'
+        '/transactions?categoryId=10&type=INCOME&excludeTransfers=true&dateFrom=2026-08-01&dateTo=2026-08-31'
       );
       fireEvent.click(ribbons[9]);
       expect(mockNavigate).toHaveBeenLastCalledWith(
-        '/transactions?categoryId=10&type=EXPENSE&excludeTransfers=true'
+        '/transactions?categoryId=10&type=EXPENSE&excludeTransfers=true&dateFrom=2026-08-01&dateTo=2026-08-31'
       );
     }
   );
+
+  it('keeps uncategorized in a mixed Other group on mobile and distinguishes a real Other category', () => {
+    const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+    try {
+      mockPeriods({
+        ...current,
+        expenseCategories: [
+          ...Array.from({ length: 9 }, (_, i) => ({
+            name: i === 0 ? 'Other' : `Category ${i}`,
+            categoryId: i + 1,
+            amount: 10 - i,
+          })),
+          { name: 'Uncategorized', categoryId: null, amount: 1 },
+        ],
+      });
+      renderWithProviders(<CashflowSankeyCard dateRange={range} navDateRange={range} />);
+      const list = within(screen.getByRole('list', { name: 'Category details' }));
+      fireEvent.click(list.getByRole('button', { name: 'View other expense transactions' }));
+      expect(mockNavigate).toHaveBeenLastCalledWith(
+        '/transactions?categoryId=9&noCategory=1&type=EXPENSE&excludeTransfers=true&dateFrom=2026-08-01&dateTo=2026-08-31'
+      );
+      fireEvent.click(list.getByRole('button', { name: 'View Other transactions' }));
+      expect(mockNavigate).toHaveBeenLastCalledWith(
+        '/transactions?categoryId=1&type=EXPENSE&excludeTransfers=true&dateFrom=2026-08-01&dateTo=2026-08-31'
+      );
+    } finally {
+      width.mockRestore();
+    }
+  });
 
   it('keeps full category names accessible when diagram labels are shortened', () => {
     const name = 'A very long descriptive category name';

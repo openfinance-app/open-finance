@@ -2,6 +2,8 @@ package org.openfinance.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,7 +23,7 @@ import org.openfinance.entity.TransactionType;
  *   <li><strong>keyword</strong> - Search in description, notes, payee (case-insensitive, partial
  *       match)
  *   <li><strong>accountId</strong> - Filter by specific account
- *   <li><strong>categoryId</strong> - Filter by specific category
+ *   <li><strong>categoryId, categoryIds</strong> - Match any selected category
  *   <li><strong>type</strong> - Filter by transaction type (INCOME, EXPENSE, TRANSFER)
  *   <li><strong>dateFrom, dateTo</strong> - Filter by date range (inclusive)
  *   <li><strong>amountMin, amountMax</strong> - Filter by amount range
@@ -77,14 +79,36 @@ public class TransactionSearchCriteria {
     /** Restrict results to payments with one or more split lines. */
     private Boolean hasSplits;
 
-    /**
-     * Filter by specific category ID.
-     *
-     * <p>If null, includes transactions from all categories (including uncategorized).
-     */
+    /** Single category links and multi-category selections share the same allocation filter. */
     private Long categoryId;
 
+    private Set<Long> categoryIds;
+
+    /** Include unassigned allocations alongside named categories. noCategory remains exclusive. */
+    private Boolean includeUncategorized;
+
     private Boolean includeSubcategories;
+
+    public boolean hasNamedCategories() {
+        return categoryId != null || (categoryIds != null && !categoryIds.isEmpty());
+    }
+
+    public boolean acceptsUncategorized() {
+        return Boolean.TRUE.equals(includeUncategorized)
+                || (Boolean.TRUE.equals(noCategory) && !hasNamedCategories());
+    }
+
+    public boolean hasCategoryFilter() {
+        return hasNamedCategories() || acceptsUncategorized();
+    }
+
+    public Set<Long> requestedCategoryIds() {
+        Set<Long> ids = new HashSet<>();
+        if (categoryIds != null) ids.addAll(categoryIds);
+        if (categoryId != null) ids.add(categoryId);
+        ids.remove(null);
+        return ids;
+    }
 
     /**
      * Filter by transaction type (INCOME, EXPENSE, TRANSFER).
@@ -93,7 +117,7 @@ public class TransactionSearchCriteria {
      */
     private TransactionType type;
 
-    /** Excludes both paired transfer legs and legacy single-row transfers from cash-flow views. */
+    /** Restrict cash-flow views to cash movements, excluding transfers and units-only postings. */
     private Boolean excludeTransfers;
 
     /**
@@ -218,7 +242,7 @@ public class TransactionSearchCriteria {
                 || Boolean.TRUE.equals(bankReviewPending)
                 || Boolean.TRUE.equals(aiReviewPending)
                 || Boolean.TRUE.equals(hasSplits)
-                || categoryId != null
+                || hasCategoryFilter()
                 || type != null
                 || Boolean.TRUE.equals(excludeTransfers)
                 || dateFrom != null
@@ -230,7 +254,6 @@ public class TransactionSearchCriteria {
                 || tag != null
                 || payee != null
                 || isReconciled != null
-                || Boolean.TRUE.equals(noCategory)
                 || Boolean.TRUE.equals(noPayee)
                 || realEstateId != null
                 || assetId != null

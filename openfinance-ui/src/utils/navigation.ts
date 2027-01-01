@@ -17,6 +17,7 @@ export interface TransactionsLinkParams {
   liabilityId?: number;
   highlight?: number;
   categoryId?: number;
+  categoryIds?: number[];
   includeSubcategories?: boolean;
   payee?: string;
   payeeExact?: boolean;
@@ -33,6 +34,7 @@ export function buildTransactionsLink(params: TransactionsLinkParams): string {
   }
   if (params.accountId != null) sp.set('accountId', String(params.accountId));
   if (params.categoryId != null) sp.set('categoryId', String(params.categoryId));
+  if (params.categoryIds?.length) sp.set('categoryIds', params.categoryIds.join(','));
   if (params.includeSubcategories) sp.set('includeSubcategories', 'true');
   if (params.payee) sp.set('payee', params.payee);
   if (params.payeeExact) sp.set('payeeExact', 'true');

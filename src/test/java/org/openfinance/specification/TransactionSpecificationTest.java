@@ -155,7 +155,8 @@ class TransactionSpecificationTest {
     }
 
     @Test
-    @DisplayName("realEstateId filter returns only transactions linked to that property")
+    @DisplayName(
+            "Cash flow links exclude internal transfers and holdings-only movements before pagination")
     void cashFlowDrilldownExcludesTransferLegsBeforePagination() {
         Transaction purchase = transactionRepository.save(linkedTx(null, null, null));
         Transaction source = linkedTx(null, null, null);
@@ -168,6 +169,13 @@ class TransactionSpecificationTest {
         Transaction legacy = linkedTx(null, null, null);
         legacy.setType(TransactionType.TRANSFER);
         transactionRepository.save(legacy);
+        Transaction holdings = linkedTx(null, null, null);
+        holdings.setInvestmentQuantity(BigDecimal.ONE);
+        transactionRepository.save(holdings);
+        Transaction cashTrade = linkedTx(null, null, null);
+        cashTrade.setInvestmentQuantity(BigDecimal.TEN);
+        cashTrade.setInvestmentCash(true);
+        transactionRepository.save(cashTrade);
         TransactionSearchCriteria criteria =
                 TransactionSearchCriteria.builder()
                         .type(TransactionType.EXPENSE)
@@ -181,23 +189,21 @@ class TransactionSpecificationTest {
                         TransactionSpecification.buildSpecification(userId, criteria, null),
                         org.springframework.data.domain.PageRequest.of(0, 1));
 
-        assertThat(results.getTotalElements()).isEqualTo(1);
-        assertThat(results.getContent())
-                .extracting(Transaction::getId)
-                .containsExactly(purchase.getId());
+        assertThat(results.getTotalElements()).isEqualTo(2);
+        assertThat(results.getContent()).hasSize(1);
         criteria.setType(null);
         assertThat(
                         transactionRepository.findAll(
                                 TransactionSpecification.buildSpecification(
                                         userId, criteria, null)))
                 .extracting(Transaction::getId)
-                .containsExactly(purchase.getId());
+                .containsExactlyInAnyOrder(purchase.getId(), cashTrade.getId());
         criteria.setExcludeTransfers(false);
         assertThat(
                         transactionRepository.count(
                                 TransactionSpecification.buildSpecification(
                                         userId, criteria, null)))
-                .isEqualTo(4);
+                .isEqualTo(6);
     }
 
     @Test

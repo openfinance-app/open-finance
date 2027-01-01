@@ -715,6 +715,22 @@ describe('TransactionsPage deep links', () => {
     expect(lastCapturedFilters?.type).toBeUndefined();
   });
 
+  it('lets a collapsed filter remove named categories and uncategorized independently', async () => {
+    const user = userEvent.setup();
+    renderPage('?categoryIds=12,23&noCategory=1&includeSubcategories=true&accountId=1');
+    await user.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+    expect(
+      screen.getByRole('button', { name: /Remove filter: Includes uncategorized/ })
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Remove filter: 2 categories' }));
+    expect(lastCapturedFilters?.categoryIds).toBeUndefined();
+    expect(lastCapturedFilters?.includeSubcategories).toBeUndefined();
+    expect(lastCapturedFilters?.noCategory).toBe(true);
+    await user.click(screen.getByRole('button', { name: /remove filter: no category/i }));
+    expect(lastCapturedFilters?.noCategory).toBeUndefined();
+    expect(lastCapturedFilters?.accountId).toBe(1);
+  });
+
   it.each([
     ['assetId', 'assets'],
     ['realEstateId', 'real-estate'],
@@ -810,13 +826,28 @@ describe('TransactionsPage deep links', () => {
     expect(lastCapturedFilters?.accountId).toBe(3);
   });
 
-  it('updates filters in place when the list fires onFilterByCategory', () => {
-    renderPage('');
+  it('keeps grouped cash flow filters after consuming the link, then replaces them on a category click', () => {
+    renderPage(
+      '?categoryIds=12,23,12&categoryIds=bad,0,45&noCategory=1&type=EXPENSE&excludeTransfers=true&dateFrom=2026-01-01&dateTo=2026-01-31'
+    );
+    expect(lastCapturedFilters).toMatchObject({
+      categoryIds: [12, 23, 45],
+      noCategory: true,
+      type: 'EXPENSE',
+      excludeTransfers: true,
+      dateFrom: '2026-01-01',
+      dateTo: '2026-01-31',
+    });
+    expect(window.location.search).not.toContain('categoryIds');
     expect(capturedListProps).not.toBeNull();
     act(() => {
       capturedListProps.onFilterByCategory(7);
     });
     expect(lastCapturedFilters?.categoryId).toBe(7);
+    expect(lastCapturedFilters?.categoryIds).toBeUndefined();
+    expect(lastCapturedFilters?.noCategory).toBeUndefined();
+    expect(lastCapturedFilters?.includeSubcategories).toBeUndefined();
+    expect(lastCapturedFilters?.type).toBe('EXPENSE');
     expect(lastCapturedFilters?.page).toBe(0);
   });
 
